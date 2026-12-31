@@ -41,21 +41,10 @@ for (const mobile of [false, true]) {
     await click('Calibrar');
     await page.waitForTimeout(300);
     assert.ok((await state())?.calibrating);
-    // Ocho pulsaciones con el pulso, programadas dentro de la página contra el reloj del juego.
-    // Pulsar desde el conductor (esperar y evaluar) cuesta en CI más de 250 ms por pulsación y
-    // la calibración medía siempre el tope.
-    await page.evaluate(
-      () =>
-        new Promise((done) => {
-          const s0 = quyca.modules.baile.state(), t0 = performance.now() / 1000 - s0.now;
-          let i = 0;
-          const next = () => {
-            if (i >= 8) return done();
-            setTimeout(() => { quyca.modules.baile.hit(1); i++; next(); }, Math.max(0, t0 + i * 0.6 - performance.now() / 1000) * 1000);
-          };
-          next();
-        }),
-    );
+    // Ocho pulsaciones exactamente sobre el pulso, con el tiempo que fija la prueba: el reloj real
+    // de una máquina lenta (CI) retrasa cada temporizador casi 200 ms y la medición no dice nada
+    // sobre el juego. La medición con pulsaciones fuera de tiempo está en baile.test.mjs.
+    for (let i = 0; i < 8; i++) await page.evaluate((t) => quyca.modules.baile.hit(1, t), i * 0.6);
     assert.equal((await state())?.taps, 8, 'ocho pulsaciones registradas');
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(200);
@@ -82,9 +71,8 @@ for (const mobile of [false, true]) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
       } else await page.keyboard.press(KEYS[note.next.lane]);
     }
-    // Las demás notas las toca un acompañante dentro de la página: cada nota pendiente recibe su
-    // propio setTimeout contra el reloj del juego. Un intervalo corto que mire la ventana pierde
-    // notas en una máquina lenta (CI) y el puntaje baja del mínimo.
+    // Las demás notas las toca un acompañante dentro de la página, cada una en su tiempo exacto
+    // (el tiempo lo fija la prueba; el reloj real de una máquina lenta retrasa cada temporizador).
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa2.png` });
     await page.evaluate(
       () =>
@@ -99,7 +87,7 @@ for (const mobile of [false, true]) {
               const key = n.t + ':' + n.lane;
               if (queued.has(key)) continue;
               queued.add(key);
-              setTimeout(() => quyca.modules.baile.hit(n.lane), Math.max(0, n.t - s.now) * 1000);
+              setTimeout(() => quyca.modules.baile.hit(n.lane, n.t), Math.max(0, n.t - s.now) * 1000);
             }
           }, 100);
         }),

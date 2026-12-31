@@ -343,9 +343,11 @@ export function create(ctx) {
     if (ctx.peers.size) ctx.net.send('dance:stop', { to: partner?.peer ?? null });
     if (reason) notify(reason);
   }
-  function strike(lane) {
+  // `en` (segundos desde el inicio de la ronda) solo lo usa la prueba en modo test para tocar en
+  // un tiempo exacto; sin él vale el reloj real.
+  function strike(lane, en) {
     if (!mode || mode.done) return;
-    const now = performance.now() / 1000 - mode.t0;
+    const now = en ?? performance.now() / 1000 - mode.t0;
     mode.game.hit(lane, now);
     if (mode.calibrating) mode.taps.push(now + offset);
   }
