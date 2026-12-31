@@ -268,9 +268,12 @@ export class Match {
     let angle = q.facing;
     const goal = attackSign(q.team) * PITCH.length / 2;
     const toGoal = Math.atan2(-q.v * 0.6, goal - q.u);
-    const off = Math.abs(Math.atan2(Math.sin(toGoal - angle), Math.cos(toGoal - angle)));
+    // El giro más corto hasta el centro del arco: quien ataca hacia -u mira cerca de 180° y el
+    // arco también, pero a veces a un lado y otro del cambio de signo.
+    const giro = Math.atan2(Math.sin(toGoal - angle), Math.cos(toGoal - angle));
+    const off = Math.abs(giro);
     // Si mira cerca del arco y está en su campo de ataque, el tiro se acerca al centro del arco.
-    if (off < 0.6 && (goal - q.u) * attackSign(q.team) > 0 && Math.abs(q.u) < PITCH.length / 2) angle += (toGoal - angle) * 0.55;
+    if (off < 0.6 && (goal - q.u) * attackSign(q.team) > 0 && Math.abs(q.u) < PITCH.length / 2) angle += giro * 0.55;
     return this.kick(q, { angle, speed: 9 + 7 * clamp(power, 0, 1), lift: 0.1 + 0.14 * clamp(power, 0, 1) });
   }
   stepBall(dt) {
