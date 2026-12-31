@@ -68,3 +68,43 @@ test('una tesela corrupta o de otro formato se rechaza', async () => {
   await assert.rejects(abrirAlturas(mala), /QTS1/);
   assert.throws(() => leerIndice({ formato: 'OTRO', version: 1, teselas: [] }), /Formato/);
 });
+
+import { deflateSync } from 'node:zlib';
+
+const original = Buffer.from(cargar(indice.teselas[0]));
+const exacto = b => Uint8Array.from(b).buffer;
+test('rechaza índices ambiguos o fuera del perfil nacional', () => {
+  const t = indice.teselas[0];
+  for (const cambio of [{ version: 99 }, { rejilla: 0 }, { marco: {} }, { teselas: [t, t] },
+    ...[{ ix: 1.5 }, { id: '' }, { archivo: '../otro' }, { bytes: 5e6 }, { sha256: '?' }, { alturas_m: [5, 1] }]
+      .map(c => ({ teselas: [{ ...t, ...c }] }))]) assert.throws(() => leerIndice({ ...indice, ...cambio }), /índice/);
+});
+
+test('valida cabecera y tabla completa antes de leer incluso la primera sección', async () => {
+  for (const n of [-1, 8, 0.5, NaN]) await assert.rejects(seccion(exacto(original), n), /Sección/);
+  for (const fin of [0, 39, 103, 105, original.length - 1])
+    await assert.rejects(abrirAlturas(exacto(original.subarray(0, fin))), /QTS1/);
+  for (const pos of [4, 6, 8, 12, 16, 18, 20, 24, 28, 30, 32, 39, 43, 44, 59, 96, 100]) {
+    const b = Buffer.from(original); b[pos] ^= 128;
+    await assert.rejects(abrirAlturas(exacto(b)), /QTS1/, `posición ${pos}`);
+  }
+  await assert.rejects(abrirAlturas(exacto(Buffer.concat([original, Buffer.alloc(1)]))), /QTS1/);
+});
+
+const minimo = 4 + 361 ** 2;
+function sustituir(crudo, declarado = crudo.length) {
+  const z = deflateSync(crudo);
+  const b = Buffer.concat([original.subarray(0, 104), z, original.subarray(104 + original.readUInt32LE(44))]);
+  b.writeUInt32LE(declarado, 40); b.writeUInt32LE(z.length, 44);
+  return exacto(b);
+}
+test('detiene la salida excesiva y detecta la incompleta', async () => {
+  await assert.rejects(seccion(sustituir(Buffer.alloc(8e6), minimo), 0), /excede/);
+  await assert.rejects(seccion(sustituir(Buffer.alloc(minimo), minimo + 1), 0), /incompleta/);
+});
+test('varints truncados, no mínimos, desbordados o con muestras fuera de uint16', async () => {
+  for (const fin of [[128], [128, 0], [255, 255, 8], [128, 128, 128, 0], [1], [254, 255, 7, 2]]) {
+    const b = Buffer.concat([Buffer.alloc(minimo - (fin.length === 4 && fin[0] === 254 ? 2 : 1)), Buffer.from(fin)]);
+    await assert.rejects(abrirAlturas(sustituir(b)), /varint|muestra/);
+  }
+});
