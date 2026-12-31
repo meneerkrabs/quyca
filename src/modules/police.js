@@ -84,7 +84,11 @@ export function create(ctx) {
     };
     ui.choose('Un testigo vio cómo tomó el vehículo. ¿Qué desea hacer?', [
       [t('Teruggeven','Devolver'), () => {
-        if (ctx.drive.source === 'theft') ctx.drive.toggle();
+        if (ctx.drive.source !== 'theft') {
+          ui.message('Ya no tiene el vehículo. Puede pagar o reclamar.');
+          return false;
+        }
+        ctx.drive.toggle();
         if (ctx.drive.source === 'theft') return false;
         finish('Vehículo devuelto. Gracias.');
       }],
