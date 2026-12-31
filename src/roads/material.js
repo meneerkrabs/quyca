@@ -55,6 +55,7 @@ export function lighting() {
   shape.setAttribute('bulb',new T.Uint8BufferAttribute(bulbs,1)); shape.computeVertexNormals();
   return { night, batch(matrices) {
     const mesh = new T.InstancedMesh(shape,mat,matrices.length);
+    mesh.castShadow = mesh.receiveShadow = true;
     matrices.forEach((m,i) => mesh.setMatrixAt(i,m));
     return mesh;
   } };

@@ -121,11 +121,11 @@ export function monitor(ctx, pref, mobile, visible) {
   return t => {
     // Cambiar el tamaño antes del dibujo: redimensionar después borraría ese cuadro.
     if (renderer.getPixelRatio() !== gfx.ratio) renderer.setPixelRatio(gfx.ratio);
-    if (document.hidden || (box.hidden && (ctx.test || mode !== 'auto'))) return ctx.draw();
+    if (document.hidden || (box.hidden && (ctx.test || mode !== 'auto'))) return ctx.draw(true);
     const dt = t - last;
     last = t;
     const ms = query.begin();
-    ctx.draw();
+    ctx.draw(true);
     query.end();
     if (warmup) warmup--;
     else if (counts(dt)) {
