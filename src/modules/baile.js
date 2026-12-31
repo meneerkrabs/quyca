@@ -279,10 +279,10 @@ export function create(ctx) {
   // Sitios del corro en grupo, en grados: en el ordenador la jugadora a la derecha (de perfil ante
   // la cámara) y las tres personas del local detrás; en el teléfono, vertical, la jugadora al fondo
   // mirando a la cámara y las demás delante y a los lados.
-  const CIRCLE = [90, 200, 270, 340],
-    CIRCLE_PHONE = [180, 60, 300, 0];
+  const CIRCLE = [90, 150, 210, 270],
+    CIRCLE_PHONE = [180, 130, 230, 160];
   const circle = () => (ctx.camera.aspect < 0.8 ? CIRCLE_PHONE : CIRCLE),
-    ringR = () => (ctx.camera.aspect < 0.8 ? 1.4 : 1.9);
+    ringR = () => (ctx.camera.aspect < 0.8 ? 0.9 : 1.9);
   const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   const gameYaw = (libraryYaw) => Math.atan2(-Math.sin(libraryYaw), -Math.cos(libraryYaw));
   function position(how, partner) {
@@ -503,10 +503,10 @@ export function create(ctx) {
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
       grupo = mode.how === 'grupo',
-      dist = grupo ? (portrait ? 5.2 : 4.2) : portrait ? 4.6 : mode.how === 'pareja' ? 3.8 : 3.8;
+      dist = grupo ? (portrait ? 5.5 : 4.3) : portrait ? 4.6 : 3.8;
     // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + 0.1 * halfH,
+      lookY = base + (grupo && portrait ? -0.05 : 0.1) * halfH,
       me = position(mode.how, mode.partner);
     let toward = me,
       side = 0,
@@ -527,7 +527,7 @@ export function create(ctx) {
     } else if (grupo) {
       // Vista algo elevada del corro, mirando al centro.
       toward = spot;
-      rise = 1.7;
+      rise = 0.9;
     }
     camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + rise + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);
