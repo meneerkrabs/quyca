@@ -304,6 +304,15 @@ export function place(world, trunks = [], lamps = []) {
     }
   }
   // Paradas del bus de la vía circunvalar: un poste con letrero junto a la vía, mirando a la calzada.
+  // Un poste fino puede estar en la cuneta o en una pendiente; solo respeta edificios y otros objetos.
+  const pole = (kind, x, z, yaw) => {
+    const r = 0.2;
+    if (!clear(x, z, r, false, true)) return false;
+    const item = { kind, x, y: world.height(x, z), z, yaw, r, water: false, solid: 0.07, estimated: true, d: Infinity };
+    reserve(item);
+    items.push(item);
+    return true;
+  };
   const ring = world.roads.find((r) => /Circunvalar/i.test(r.name || ''));
   for (const s of world.stops ?? []) {
     if (!ring) break;
@@ -314,7 +323,22 @@ export function place(world, trunks = [], lamps = []) {
       const px = ax + t * dx, pz = az + t * dz, d = Math.hypot(s.x - px, s.z - pz);
       if (d < 16 && (!best || d < best.d)) best = { d, px, pz };
     }
-    if (best) add('signparada', s.x, s.z, Math.atan2(best.px - s.x, best.pz - s.z));
+    if (best) {
+      const dx = best.px - s.x,
+        dz = best.pz - s.z,
+        l = Math.hypot(dx, dz) || 1,
+        yaw = Math.atan2(dx, dz);
+      // Junto a la parada, mirando a la calzada; prueba otras posiciones si la primera está ocupada.
+      for (const [along, away] of [
+        [0.9, 0],
+        [-0.9, 0],
+        [0, 1.2],
+        [0.9, 1.2],
+        [-0.9, 1.2],
+        [0, 0],
+      ])
+        if (pole('signparada', s.x + (-dz / l) * along + (dx / l) * away, s.z + (dx / l) * along + (dz / l) * away, yaw)) break;
+    }
   }
   return items;
 }

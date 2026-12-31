@@ -41,6 +41,16 @@ for (const mobile of [false, true]) {
     console.log(mobile ? 'mobiel' : 'desktop', ready);
     assert.ok(!ready.fail, JSON.stringify(ready));
     assert.ok(ready.canBoard, 'se puede subir junto a la puerta con las puertas abiertas');
+    // Cada parada de la vía tiene su letrero PARADA, con el letrero mirando a la calzada.
+    const signs = await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      const all = modules.props.items.filter((i) => i.kind === 'signparada');
+      const stop = ctx.life.line.served[1].find((s) => !s.estimated) ?? ctx.life.line.served[1][0];
+      const near = all.reduce((best, i) => Math.min(best, Math.hypot(i.x - stop.x, i.z - stop.z)), 1e9);
+      return { total: all.length, near };
+    });
+    assert.ok(signs.total >= 10, `letreros PARADA: ${signs.total}`);
+    assert.ok(signs.near < 6, `letrero PARADA a ${signs.near.toFixed(1)} m de la parada`);
     await tick(2);
     await shot('parada');
     // Sube con F, como en el juego.
@@ -50,6 +60,7 @@ for (const mobile of [false, true]) {
     let p = await pose();
     assert.equal(p.busy, 'bus');
     assert.equal(p.vehicle, 'bus');
+    assert.ok(await page.evaluate(() => quyca.ctx.scene.getObjectByName('bus:interior').visible), 'el interior del bus se ve al subir');
     // Camina hacia el pasillo y al lado de un asiento.
     const before = await page.evaluate(() => quyca.modules.bus.state().local);
     await key('keydown', 'KeyA');

@@ -21,6 +21,30 @@ const css = `
 .bus-ride button{flex:none;cursor:pointer;color:#082e39;background:#ffce7a;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;font:inherit;white-space:nowrap}
 .bus-ride button[hidden]{display:none}
 `;
+// Une cajas de colores en una sola geometría (posiciones, normales y color por vértice).
+function merged(boxes) {
+  const pos = [],
+    norm = [],
+    col = [],
+    c = new T.Color();
+  for (const b of boxes) {
+    const g = new T.BoxGeometry(b.w, b.h, b.d).translate(b.x, b.y, b.z),
+      a = g.attributes.position,
+      n = g.attributes.normal;
+    c.setHex(b.color);
+    for (let i = 0; i < a.count; i++) {
+      pos.push(a.getX(i), a.getY(i), a.getZ(i));
+      norm.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  return g;
+}
 export function create(ctx) {
   const { world, player: p, camera, bus, t, input } = ctx,
     touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -44,10 +68,13 @@ export function create(ctx) {
     next: t('Volgende halte', 'Próxima parada'),
     doors: t('Deuren open', 'Puertas abiertas'),
     on: touch
-      ? t('Je zit in de bus van de ringweg. Loop door het gangpad en tik op Ga zitten of Bajar.',
-          'Estás en el bus de la vía circunvalar. Camina por el pasillo y toca Sentarse o Bajar.')
-      : t('Je zit in de bus van de ringweg. Loop door het gangpad, F om te gaan zitten, E om uit te stappen.',
+      ? t('Je loopt in de bus van de ringweg. Tik op Ga zitten bij een zitplaats of op Bajar bij een halte.',
+          'Estás en el bus de la vía circunvalar. Toca Sentarse junto a un asiento o Bajar en una parada.')
+      : t('Je loopt in de bus van de ringweg. Loop door het gangpad, F om te gaan zitten, E om uit te stappen.',
           'Estás en el bus de la vía circunvalar. Camina por el pasillo, F para sentarte, E para bajar.'),
+    seated: touch
+      ? t('Je zit bij het raam. Tik op Opstaan of op Bajar bij een halte.', 'Estás sentado junto a la ventanilla. Toca Pararse o Bajar en una parada.')
+      : t('Je zit bij het raam. F om op te staan, E om uit te stappen.', 'Estás sentado junto a la ventanilla. F para pararte, E para bajar.'),
     off: (name) => (name ? t(`Je stapt uit bij ${name}`, `Bajas en ${name}`) : t('Je stapt uit de bus', 'Bajas del bus')),
     lost: t('De bus is weg. Je staat weer op de weg.', 'El bus se fue. Estás de nuevo en la vía.'),
     estimated: t(' (geschat)', ' (estimada)'),
@@ -57,6 +84,33 @@ export function create(ctx) {
     still = new Map(),
     lastPose = null;
   const root = new T.Object3D();
+  // Interior del bus: techo claro, paneles bajo las ventanas, suelo con pasillo, barandillas,
+  // mamparo del conductor y la puerta abierta. Una sola malla de colores planos.
+  const interior = new T.Mesh(
+    merged([
+      { x: 0, y: 2.6, z: -0.05, w: 1.9, h: 0.02, d: 6.5, color: 0xe6e0d4 },
+      { x: -0.5, y: 2.585, z: -0.05, w: 0.16, h: 0.01, d: 5.6, color: 0xfff6d8 },
+      { x: 0.5, y: 2.585, z: -0.05, w: 0.16, h: 0.01, d: 5.6, color: 0xfff6d8 },
+      { x: 1.0, y: 0.93, z: -0.05, w: 0.03, h: 0.76, d: 6.5, color: 0xd8d1c2 },
+      { x: -1.0, y: 0.93, z: -1.15, w: 0.03, h: 0.76, d: 4.3, color: 0xd8d1c2 },
+      { x: -1.0, y: 0.93, z: 2.6, w: 0.03, h: 0.76, d: 1.2, color: 0xd8d1c2 },
+      { x: 0, y: 0.56, z: 0, w: 1.98, h: 0.02, d: 6.6, color: 0x4b5057 },
+      { x: 0, y: 0.575, z: -1.2, w: 0.66, h: 0.01, d: 4.4, color: 0x7b828a },
+      { x: -0.33, y: 0.575, z: 1.5, w: 1.36, h: 0.01, d: 1.0, color: 0x7b828a },
+      { x: 0.36, y: 1.55, z: 2.0, w: 0.03, h: 0.5, d: 1.3, color: 0xd8d1c2 },
+      { x: 0.36, y: 2.3, z: 2.0, w: 0.03, h: 0.5, d: 1.3, color: 0xd8d1c2 },
+      { x: -0.44, y: 1.55, z: 1.05, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
+      { x: -0.44, y: 1.55, z: -1.6, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
+      { x: 0.44, y: 1.55, z: 0.95, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
+      { x: -1.045, y: 1.45, z: 1.5, w: 0.02, h: 1.8, d: 0.96, color: 0x1b2a30 },
+      { x: -1.12, y: 0.42, z: 1.5, w: 0.16, h: 0.03, d: 0.96, color: 0x2b2f36 },
+      { x: 0, y: 1.0, z: 3.38, w: 1.9, h: 0.9, d: 0.03, color: 0x246483 },
+    ]),
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+  );
+  interior.visible = false;
+  interior.name = 'bus:interior';
+  ctx.scene.add(interior);
   const stop = (s) => (s.name || stopName(s, world.places) || 'Parada') + (s.estimated ? words().estimated : '');
   people(ctx, 1).then((v) => (avatar = v));
   const actor = () => ride && ctx.dynamic.get(ride.id);
@@ -89,6 +143,7 @@ export function create(ctx) {
     ride = { id: 'life:v' + c.id, local: { x: DOOR.x + 0.55, z: DOOR.z }, seat: null, face: Math.PI / 2, orbit: 0, pitch: -0.06, speed: 0 };
     Object.assign(p, { busy: 'bus', mode: 'bus', vehicle: 'bus', speed: 0 });
     panel.classList.add('on');
+    interior.visible = true;
     notify(words().on);
     return true;
   }
@@ -118,6 +173,7 @@ export function create(ctx) {
     const name = c?.stop ? stop(c.stop) : '';
     ride = null;
     panel.classList.remove('on');
+    interior.visible = false;
     Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
     bus.emit('teleport', pose ?? space.nearest(p));
     notify(c ? words().off(name || (lastPose?.stop ? stop(lastPose.stop) : '')) : words().lost);
@@ -136,6 +192,7 @@ export function create(ctx) {
     ride.local = { x: s.x, z: s.z };
     ride.face = 0;
     ride.pitch = -0.1;
+    notify(words().seated);
   }
   // F (sentarse o pararse) y E (bajar) llegan por ctx.input: teclado, botones táctiles y mando.
   sit.onclick = toggleSeat;
@@ -187,6 +244,8 @@ export function create(ctx) {
     root.position.set(c.x, base, c.z);
     root.rotation.set(0, Math.atan2(c.dx, c.dz), 0);
     root.updateMatrix();
+    interior.position.copy(root.position);
+    interior.rotation.copy(root.rotation);
     avatar?.add({ id: 'bus', x: ride.local.x, y: ride.seat ? ride.seat.y - HIP : FLOOR, z: ride.local.z, yaw: ride.face,
       look: PLAYER, speed: ride.speed, parent: root, clip: ride.seat ? 'sit' : moving ? 'walk' : 'idle' });
     avatar?.flush(dt);
