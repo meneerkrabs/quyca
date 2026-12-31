@@ -7,6 +7,11 @@ import { engine } from '../drive/audio.js';
 export function create(ctx) {
   const drive = controller(ctx), poll = controls(ctx), audio = engine(ctx);
   const camera = follow(ctx, drive.space), draw = models(ctx);
+  ctx.drive = {
+    space: drive.space,
+    get parked() { return drive.parked; },
+    toggle: drive.toggle,
+  };
   return {
     update(dt) {
       poll(dt);

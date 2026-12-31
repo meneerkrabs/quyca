@@ -1,3 +1,4 @@
+import { invitation } from '../game/plek.js';
 import { connect } from '../net/room.js';
 import { goodName, invite } from '../net/protocol.js';
 import { view } from '../net/view.js';
@@ -18,7 +19,19 @@ export function create(ctx) {
   const open = add(root,'button','Samen spelen','Jugar juntos');
   const panel = add(root,'div'); panel.hidden = true;
   panel.style.cssText = 'background:#052535f5;color:white;padding:14px;border-radius:16px;width:min(330px,94vw);max-height:75dvh;overflow:auto';
-  open.onclick = () => { panel.hidden = !panel.hidden; };
+  if (ctx.drive) {
+    root.style.cssText='position:fixed;right:var(--right);top:calc(env(safe-area-inset-top) + 64px);z-index:20;pointer-events:auto;text-align:center';
+    open.hidden=true;
+    const close=add(panel,'button','Sluiten','Cerrar');
+    close.onclick=()=>open.click();
+  }
+  open.onclick = () => {
+    panel.hidden = !panel.hidden;
+    if (ctx.drive) {
+      ctx.netOpen=!panel.hidden;
+      (panel.hidden ? document.querySelector('.game-net') : panel.querySelector('button')).focus();
+    }
+  };
   panel.onkeydown = panel.onkeyup = e => e.stopPropagation();
   const form = add(panel,'div');
   add(form,'p','Spelers kunnen elkaars IP-adres zien. Deel de link alleen met bekenden.', 'Los jugadores pueden ver sus direcciones IP. Comparte el enlace solo con conocidos.');
@@ -62,7 +75,7 @@ export function create(ctx) {
     try {
       const hash = invite(location.hash);
       const turn = urls ? [{urls, username:user.value, credential:password.value}] : undefined;
-      history.replaceState(null,'',hash); link.value = location.href; link.hidden = true;
+      history.replaceState(null,'',invitation(location.href,hash)); link.value = location.href; link.hidden = true;
       session = connect(ctx,hash,name.value.trim(),turn,blocked,status);
       password.value = ''; online.hidden = false; form.hidden = true; status('search');
     } catch { status('offline'); }
@@ -85,6 +98,7 @@ export function create(ctx) {
   };
   addEventListener('pagehide', () => { if (session) leave.click(); });
   return {
+    toggle: () => open.click(),
     get session() { return ctx.test ? session : undefined; },
     update() {
       if (!session) return;

@@ -89,10 +89,29 @@ function roads(world) {
   return { at, surface, segments };
 }
 
-export function makeSpace(world, dynamic, trunks = []) {
+// Zo ver uit de kust kun je nog staan of rijden. Daarna begint zwemmen.
+export const WADE = 12;
+const depth = d => d * .11;
+
+export function makeSpace(world, dynamic, trunks = [], bed) {
   const stems = grid(), walls = grid(), land = coastline(world), route = roads(world);
   for (const b of world.buildings) walls.add(b, b.ring, 1.2);
-  for (const t of trunks) stems.add(t, [[t.x, t.z]], t.r + 1.2);
+  function addTrees(trees) { for (const t of trees) stems.add(t, [[t.x, t.z]], t.r + 1.2); }
+  addTrees(trunks);
+  const edges = grid();
+  for (const ring of world.land ?? []) {
+    let a = ring.at(-1);
+    for (const b of ring) { edges.add([a, b], [a, b], WADE); a = b; }
+  }
+  // Meters uit de kust: 0 op land, brug en landingsbaan, Infinity voorbij het ondiepe water.
+  function shore(x, z) {
+    if (land(x, z)) return 0;
+    const road = route.at(x, z);
+    if (road?.bridge || road?.kind === 'runway') return 0;
+    let near = Infinity;
+    for (const [a, b] of edges.at(x, z)) near = Math.min(near, project(x, z, a, b).d2);
+    return near <= WADE * WADE ? Math.sqrt(near) : Infinity;
+  }
   // Los van muren, zodat de camera niet op elke palm inzoomt.
   function stem(x, z, r) {
     for (const t of stems.at(x, z)) {
@@ -118,10 +137,8 @@ export function makeSpace(world, dynamic, trunks = []) {
       const a = x + i * u * span, b = z + i * v * span;
       const hit = wall(a, b, radius) ?? stem(a, b, radius);
       if (hit) return hit;
-      if (!land(a, b)) {
-        const road = route.at(a, b);
-        if (!(road?.bridge || road?.kind === 'runway')) return { kind: 'sea', id: 'sea' };
-      }
+      const d = shore(a, b);
+      if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };
     }
     for (const [id, other] of dynamic) {
       const ox = x - other.x, oz = z - other.z;
@@ -135,7 +152,15 @@ export function makeSpace(world, dynamic, trunks = []) {
       return { kind: other.kind, id, dx, dz };
     }
   }
+  // Zichtbare grond; voorbij de kustlijn loopt die af naar de zeebodem.
+  function ground(x, z) {
+    const d = shore(x, z), y = world.height(x, z);
+    // Wegen liggen op het DEM, los strand volgt het getekende zand.
+    if (bed && d < Infinity && (d || !route.at(x, z))) return bed(x, z);
+    return d && d < Infinity ? Math.max(0, y * (1 - d / 4)) - depth(d) : y;
+  }
   const free = p => !contact(p, p.x, p.z);
+  const dry = p => !shore(p.x, p.z) && free(p);
   // Kleinere stappen dan de kleinste straal. Probeer de tangentiële beweging
   // opnieuw tegen alle muren, ook wanneer twee gebouwen elkaar overlappen.
   function move(p, dx, dz) {
@@ -174,11 +199,11 @@ export function makeSpace(world, dynamic, trunks = []) {
     candidates.sort((a, b) => a.score - b.score);
     for (const { x, z, yaw } of candidates) {
       const pose = { x, z, yaw, vehicle: p.vehicle };
-      if (!free(pose)) continue;
+      if (!dry(pose)) continue;
       if (start && move(pose, -35 * Math.sin(yaw), -35 * Math.cos(yaw))) continue;
       return { x, z, yaw };
     }
     if (start) return nearest(p);
   }
-  return { move, free, wall, nearest, contact, ...route };
+  return { addTrees, move, free, dry, shore, ground, wall, nearest, contact, ...route };
 }

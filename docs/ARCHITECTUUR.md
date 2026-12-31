@@ -42,11 +42,19 @@ Voertuigen: `golfkar`, `scooter`, `motor`, `auto`, `taxi`, `voet`.
 
 `ctx.trunks` (boomstammen), `ctx.sea` (golfhoogte en bodem) en `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) komen uit natuur, terrein en leven. `ctx.paused` zet rijden, leven en water stil zolang je alleen speelt. Bus-events `earn`, `buy` en `found` gaan van water naar spel.
 
-Zoomen: scrollen of knijpen met twee vingers. Toetsen: F actie, E in en uit, C zicht, R terug naar de weg, M kaart, B zee, Esc menu.
+Zee: `ctx.drive.space.shore(x, z)` geeft meters uit de kust en `ground(x, z)` de zichtbare grond, ook onder water. Voertuigen slaan af als het te diep wordt; te voet volgt `water:enter`. Zoomen: scrollen of knijpen met twee vingers. Toetsen: F actie, E in en uit, C zicht, R terug naar de weg, M kaart, B zee, Esc menu.
 
 ## Hud
 
-Elke module zet eigen elementen in `ctx.hud` met een eigen klasse als voorvoegsel (`drive-`, `game-`, `net-`). Linksonder is voor sturen, rechtsonder voor gas en rem, linksboven voor geld en opdracht, rechtsboven voor minimap en menu.
+Elke module zet eigen elementen in `ctx.hud` met een eigen klasse als voorvoegsel (`drive-`, `game-`, `net-`). Linksboven staan straat en buurt. Rechtsboven staan vervoermiddel, samen spelen, menu, saldo, tijd en tijdens het rijden de snelheid. De minimap verhuist op touchschermen van linksonder naar linksboven om het stuur en de pedalen vrij te houden. Onder in het midden staat hoogstens één contextactie.
+
+## Opstarten en delen
+
+`main.js` begint met terrein, wegen en rijden. De rijmodule bouwt de botsingsindex meteen op uit de contouren. De worker in `src/buildings/worker.js` maakt de zichtbare geometrie en stuurt buffers terug. Natuur levert later de stamindex. Zee en netwerk worden pas bij gebruik geïmporteerd, in testmodus vooraf. De markeringen `rijden` en `volledig` meten het eerste bestuurbare frame en het eerste frame na alle opstartstappen. `node scripts/meet-hud.mjs [dist-map]` meet vijf koude en warme bezoeken met gzip, 150 ms, 1,6 Mbit/s en CPU-vertraging 4x in Chrome.
+
+Het bouwscript laat de brondata staan en encodeert lijnen voor distributie als verschillen in decimeters. Alleen gehashte assets mogen in de serviceworkercache; navigaties gaan naar het netwerk. `?test&sw=1` activeert de worker expliciet. `test/update.browser.mjs` wisselt in één browsersessie van publicatie.
+
+`?plek=12.58420,-81.69440&kijk=90&stand=voet` gebruikt breedtegraad, lengtegraad, kompasrichting en vervoermiddel. Het spel zet onveilige starts op de dichtstbijzijnde vrije weg. Een plek delen maakt een nieuwe URL zonder fragment. Een uitnodiging gebruikt uitsluitend de kamer in het fragment, nooit de locatieparameters. Het 404-document vertaalt `/san-andres/lat,lon` met of zonder `/quyca/` ervoor.
 
 ## Budget
 

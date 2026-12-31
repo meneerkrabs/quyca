@@ -3,7 +3,9 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { open } from './browser.mjs';
 
-const bundle = await readFile('dist/main.js');
+const html = await readFile('dist/index.html','utf8');
+const bundle = Buffer.concat(await Promise.all([...html.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map(m=>readFile('dist/'+m[1]))));
+assert.ok(bundle.length);
 async function report(line) {
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, line + '\n');

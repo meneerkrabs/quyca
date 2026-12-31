@@ -8,48 +8,84 @@ export function element(parent, tag, text = '', click) {
 export function ui(ctx) {
   const root = element(ctx.hud, 'section');
   root.className = 'game-ui';
-  element(
-    root,
-    'style',
-    `
-.game-ui{--ink:#082332;--mint:#81f3ce;--edge:max(12px,env(safe-area-inset-top));font:600 14px/1.4 system-ui;color:#f5faf8}
-.game-ui button{cursor:pointer;color:inherit;font:inherit;border:1px solid #ffffff30;background:#103749;padding:9px 13px;min-height:42px;border-radius:14px}
-.game-ui button:is(:hover,:focus-visible){background:#176253;outline:2px solid var(--mint)}
-.game-ui button:disabled{opacity:.55}
-.game-left,.game-right{position:absolute;top:var(--edge);display:grid;gap:6px}
-.game-left{left:12px;width:min(342px,calc(100vw - 149px))}
-.game-right{right:12px;justify-items:end}
-.game-left>*{background:#082332ef;padding:10px 14px;border-radius:16px;white-space:pre-line;overflow-wrap:anywhere}
-.game-left strong,.game-panel h2{color:var(--mint)}
-.game-left button{text-align:left;white-space:pre-line;border-left:4px solid #ffbc5a}
-.game-left output:empty{display:none}.game-left output{color:#ffdb99}
-.game-right button:first-child{border-radius:50%;padding:0;overflow:hidden;border:3px solid #f3fff5}
-.game-right canvas{display:block;width:162px;height:162px}
-.game-panel:not([hidden]){pointer-events:auto;position:fixed;inset:0;z-index:8;background:#0218229c;display:grid;place-items:center;padding:14px}
-.game-panel article{width:min(480px,92vw);background:#082332fa;padding:18px;border-radius:22px;max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 16px 60px #04162088}
-.game-panel h2{font-size:21px;margin:6px 0 16px}.game-panel button{margin:3px;max-width:97%}
-.game-panel button:first-child{float:right}.game-panel button:last-child:not(:first-child){color:var(--mint)}
-.game-panel p{white-space:pre-line;font-weight:450}.game-panel img,.game-panel canvas,.game-panel input{display:block;width:100%;border-radius:12px;margin:9px auto}.game-panel input{height:38px}
-.game-panel canvas.game-map{width:auto;max-height:54dvh;max-width:100%}
-@media(max-width:600px){.game-ui{font-size:12px}.game-right canvas{width:108px;height:108px}.game-left>*{padding:8px 10px}.game-panel{font-size:15px}}
-`,
-  );
-  const left = element(root, 'div'),
-    right = element(root, 'div');
-  left.className = 'game-left';
-  right.className = 'game-right';
-  const stats = element(left, 'strong'),
-    task = element(left, 'button'),
-    notice = element(left, 'output');
-  const map = element(right, 'button'),
-    mini = element(map, 'canvas'),
-    menu = element(right, 'button');
+  const box = (name, tag = 'div', parent = root) => {
+    const node = element(parent, tag);
+    node.className = 'game-' + name;
+    return node;
+  };
+  const paths = {
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    car: 'M3 17V11l3-6h12l3 6v6H3Zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3',
+    foot: 'M15 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM5 13l1-4 6-1 4 4h4M12 8l-2 6 5 3 1 5M10 14l-2 5-4 2',
+    net: 'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM1 20a7 7 0 0 1 14 0M16 5a3 3 0 0 1 0 6m1 3q5 0 5 6',
+    search: 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 4 6 6',
+    zoom: 'M5 12h14M12 5v14',
+    out: 'M5 12h14',
+    expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+    dismiss: 'M6 6l12 12M6 18 18 6',
+  };
+  const icon = (parent, id, nl, es) => {
+    const b = box(id, 'button', parent);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+    const label = () => {
+      b.title = b.ariaLabel = ctx.t(nl, es);
+    };
+    ctx.bus.on('lang', label);
+    label();
+    return b;
+  };
+  const address = box('address'),
+    street = element(address, 'strong'),
+    district = element(address, 'span');
+  const right = box('right'),
+    tools = box('tools', 'div', right);
+  const ride = icon(tools, 'car', 'Uitstappen · E', 'Bajar · E');
+  const net = icon(tools, 'net', 'Samen spelen', 'Jugar juntos');
+  const menu = icon(tools, 'menu', 'Menu', 'Menú');
+  const stats = box('stats', 'div', right),
+    speed = box('speed', 'div', right);
+  const chart = box('chart'),
+    map = box('mini', 'button', chart),
+    mini = element(map, 'canvas');
+  const controls = box('controls', 'div', chart);
+  const search = icon(controls, 'search', 'Zoeken', 'Buscar');
+  const zoom = icon(controls, 'zoom', 'Inzoomen', 'Acercar'),
+    out = icon(controls, 'out', 'Uitzoomen', 'Alejar');
+  const expand = icon(controls, 'expand', 'Grote kaart · M', 'Mapa grande · M');
   mini.width = mini.height = 330;
+  const task = box('task', 'button'),
+    context = box('context', 'button');
+  const toast = box('toast'),
+    notice = element(toast, 'output');
+  icon(toast, 'dismiss', 'Sluiten', 'Cerrar').onclick = () => {
+    notice.textContent = '';
+  };
   const overlay = element(root, 'div');
   overlay.className = 'game-panel';
   overlay.hidden = true;
   const panel = element(overlay, 'article');
   panel.role = 'dialog';
   panel.tabIndex = -1;
-  return { stats, task, notice, map, mini, menu, overlay, panel };
+  return {
+    ride,
+    paths,
+    net,
+    street,
+    district,
+    speed,
+    search,
+    zoom,
+    out,
+    expand,
+    context,
+    root,
+    stats,
+    task,
+    notice,
+    map,
+    mini,
+    menu,
+    overlay,
+    panel,
+  };
 }

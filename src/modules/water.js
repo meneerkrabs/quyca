@@ -370,6 +370,26 @@ export function create(ctx) {
     p.speed = 0;
     display();
   }
+  const load = async () =>
+    (sea ??= await (loading ??= fetch(world.base + 'diepte.bin')
+      .then((r) => r.arrayBuffer())
+      .then((b) => chart(new Uint8Array(b)))));
+  let wading = false;
+  bus.on('water:enter', async (at) => {
+    if (wading || mode || player.busy) return;
+    wading = true;
+    try {
+      await load();
+      if (!player.busy && !mode && player.mode === 'voet' && Math.hypot(player.x - at.x, player.z - at.z) < 8) {
+        audio();
+        start({ x: at.x, z: at.z }, 'swim');
+      }
+    } catch {
+      loading = null;
+      message(t('Diepte laden mislukt', 'Error al cargar profundidad'));
+    }
+    wading = false;
+  });
   function display() {
     ui.reset();
     if (!mode && !open) {
@@ -377,9 +397,7 @@ export function create(ctx) {
         if (player.busy) return;
         audio();
         try {
-          sea ??= await (loading ??= fetch(world.base + 'diepte.bin')
-            .then((r) => r.arrayBuffer())
-            .then((b) => chart(new Uint8Array(b))));
+          await load();
           if (!player.busy) {
             open = true;
             display();
@@ -585,6 +603,13 @@ export function create(ctx) {
           p.z = z;
         } else {
           p.speed = 0;
+          const land = mode === 'zwem' && gas > 0 && nearby(world, p, true);
+          const out = land && [land.x - p.x, land.z - p.z];
+          // Zwem je naar het strand, dan loop je vanzelf de zee uit.
+          if (out && Math.hypot(...out) < 18 && -Math.sin(p.yaw) * out[0] - Math.cos(p.yaw) * out[1] > 0) {
+            home({ x: land.x, z: land.z });
+            return;
+          }
           if (gas) message(t('Kust of rif: draai om', 'Costa o arrecife: gira'));
         }
       }

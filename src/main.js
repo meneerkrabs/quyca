@@ -8,60 +8,227 @@ import * as nature from './modules/nature.js';
 import * as props from './modules/props.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
-import * as water from './modules/water.js';
-import * as net from './modules/net.js';
+import { locate } from './game/plek.js';
 import * as game from './modules/game.js';
 
-const q = new URLSearchParams(location.search), test = q.has('test');
+const q = new URLSearchParams(location.search),
+  test = q.has('test');
 const status = document.querySelector('#laden');
 try {
-  const world = await loadWorld();
+  if ('serviceWorker' in navigator && (!test || q.get('sw') === '1'))
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(console.warn);
+  const bar = status.querySelector('progress'),
+    labelLoad = status.querySelector('span');
+  const assets = Object.fromEntries(
+    [...document.querySelectorAll('link[data-file]')].map((e) => [e.dataset.file, e.href]),
+  );
+  const world = await loadWorld(undefined, assets, () => bar.value++);
   const mobile = matchMedia('(pointer: coarse)').matches;
-  const ctx = makeContext(world, { quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'), lang: q.get('taal') || (test || navigator.language.startsWith('nl') ? 'nl' : 'es'), test });
-  ctx.setLang(ctx.lang === 'es' ? 'es' : 'nl');
-  const sources = document.querySelector('#bronnen'), label = sources.firstElementChild;
-  const name = () => { document.documentElement.lang = ctx.lang; label.textContent = ctx.t('Bronnen', 'Fuentes'); };
-  ctx.bus.on('lang', name); name();
+  const ctx = makeContext(world, {
+    quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'),
+    lang: document.documentElement.lang,
+    test,
+  });
+  ctx.setLang(ctx.lang);
+  const sources = document.querySelector('#bronnen'),
+    label = sources.firstElementChild;
+  const name = () => {
+    document.documentElement.lang = ctx.lang;
+    document.querySelector('link[rel=manifest]').href = ctx.t('./app-nl.webmanifest', './app.webmanifest');
+    label.textContent = ctx.t('Bronnen', 'Fuentes');
+  };
+  ctx.bus.on('lang', name);
+  name();
   // Geef de focus terug, anders klapt de spatiebalk de lijst open tijdens het rijden.
   sources.addEventListener('toggle', () => label.blur());
-  const gl = (ctx.renderer = new THREE.WebGLRenderer({ antialias: ctx.quality === 'hoog', logarithmicDepthBuffer: true }));
+  const gl = (ctx.renderer = new THREE.WebGLRenderer({
+    antialias: ctx.quality === 'hoog',
+    logarithmicDepthBuffer: true,
+  }));
   gl.setPixelRatio(Math.min(devicePixelRatio, ctx.quality === 'hoog' ? 2 : 1.25));
   document.querySelector('#wereld').append(gl.domElement);
-  const fit = () => { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); gl.setSize(innerWidth, innerHeight); };
-  addEventListener('resize', fit); fit();
+  const fit = () => {
+    ctx.camera.aspect = innerWidth / innerHeight;
+    ctx.camera.updateProjectionMatrix();
+    gl.setSize(innerWidth, innerHeight);
+  };
+  addEventListener('resize', fit);
+  fit();
 
-  // Volgorde telt: rijden zet de speler, daarna volgen wereld, verkeer, netwerk en spel.
-  const running = [], errors = [];
-  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, props, drive, life, water, net, game })) {
-    status.textContent = `${ctx.t('Laden', 'Cargando')}: ${name}`;
-    try {
-      const made = await m.create(ctx);
-      running.push([name, made]);
-      if (name === 'nature') ctx.trunks = made.trunks;
-      if (name === 'life') ctx.life = made;
-    } catch (e) { errors.push(`${name}: ${e.message}`); console.error(name, e); }
-  }
-  // Gebouwen en wegen veranderen niet meer: na het uploaden is de kopie in de browser overbodig.
-  const drop = function () { this.array = null; };
-  ctx.scene.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.userData.static) return;
-    o.geometry.computeBoundingSphere();
-    for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(drop);
-  });
-  // Zonder die kopie kan een verloren WebGL-context niet worden hersteld; de voortgang is bewaard.
+  // Elke nieuwe statische batch voorbereiden vóór zijn eerste render, ook na een workerbericht.
+  const drop = function () {
+    this.array = null;
+  };
+  const upload = (mesh) => {
+    if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.userData.static) return;
+    if (mesh.geometry.attributes.position.onUploadCallback === drop) return;
+    mesh.geometry.computeBoundingSphere();
+    for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a?.onUpload(drop);
+  };
   gl.domElement.addEventListener('webglcontextlost', () => {
-    const again = () => { if (!document.hidden) location.reload(); };
-    document.addEventListener('visibilitychange', again); again();
+    const again = () => {
+      if (!document.hidden) location.reload();
+    };
+    document.addEventListener('visibilitychange', again);
+    again();
   });
-  let last = performance.now(), frames = 0;
+  // De gedeelde modellenbibliotheek laadt één keer voor bestuurder, mensen op straat en medespelers.
+  const peopleReady = new Promise((resolve) => {
+    const added = ({ child }) => {
+      if (child.name !== 'people') return;
+      ctx.scene.removeEventListener('childadded', added);
+      resolve();
+    };
+    ctx.scene.addEventListener('childadded', added);
+  });
+  const running = [],
+    modules = {},
+    errors = [];
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  async function start(name, module) {
+    const count = ctx.trunks?.length ?? 0;
+    const made = await module.create(ctx);
+    if (name === 'roads' || name === 'buildings') ctx.scene.traverse(upload);
+    if (name === 'props') ctx.drive.space.addTrees(ctx.trunks.slice(count));
+    modules[name] = made;
+    running.push([name, made]);
+    if (name === 'nature') {
+      ctx.trunks = made.trunks;
+      ctx.drive.space.addTrees(ctx.trunks);
+    }
+    if (name === 'life') ctx.life = made;
+    return made;
+  }
+  const progress = (nl, es) => {
+    labelLoad.textContent = ctx.t(nl, es);
+    bar.value++;
+  };
+  progress('Terrein', 'Terreno');
+  await start('terrain', terrain);
+  progress('Wegen', 'Vías');
+  await start('roads', roads);
+  progress('Voertuigen', 'Vehículos');
+  await start('drive', drive);
+  ctx.trackSpot = locate(ctx, ctx.drive.space, q);
+  const daylight = new THREE.HemisphereLight(0xfffaf0, 0x9acacd, 2.3);
+  ctx.scene.add(daylight);
+  ctx.scene.background = new THREE.Color(0x90d2ef);
+  let ready = false,
+    interactive = false;
+  let last = performance.now(),
+    frames = 0;
   const step = (dt) => {
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
     ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
-    if (ctx.clock.hours >= 24) { ctx.clock.hours -= 24; ctx.clock.day++; }
-    for (const [name, m] of running) if (!paused || !['drive', 'life', 'water'].includes(name)) try { m?.update?.(dt); } catch (e) { if (errors.length < 20) { errors.push(`${name}: ${e.message}`); console.error(name, e); } }
+    if (ctx.clock.hours >= 24) {
+      ctx.clock.hours -= 24;
+      ctx.clock.day++;
+    }
+    for (const [name, m] of running)
+      if (!paused || !['drive', 'life', 'water'].includes(name))
+        try {
+          m?.update?.(dt);
+        } catch (e) {
+          if (errors.length < 20) {
+            errors.push(`${name}: ${e.message}`);
+            console.error(name, e);
+          }
+        }
   };
-  gl.setAnimationLoop((t) => { const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)); last = t; step(dt); gl.render(ctx.scene, ctx.camera); frames++; });
+  gl.setAnimationLoop((t) => {
+    if (test && !ready) return;
+    const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
+    last = t;
+    step(dt);
+    gl.render(ctx.scene, ctx.camera);
+    if (!interactive) {
+      interactive = true;
+      performance.mark('rijden');
+      status.classList.add('klein');
+    }
+    if (ready && ++frames === 1) performance.mark('volledig');
+  });
+  await nextFrame();
+  progress('Gebouwen', 'Edificios');
+  const blocks = start('buildings', buildings).catch((e) => {
+    errors.push(e.message);
+    console.error(e);
+  });
+  const labels = { nature: ['Natuur', 'Naturaleza'], props: ['Straten', 'Calles'], life: ['Verkeer', 'Tráfico'] };
+  for (const [name, module] of Object.entries({ nature, props, life })) {
+    await nextFrame();
+    if (name === 'nature') ctx.scene.remove(daylight);
+    await start(name, module);
+    progress(...labels[name]);
+  }
+  let water, net;
+  const loadSea = () =>
+    (water ??= import('./modules/water.js')
+      .then((m) => start('water', m))
+      .catch((e) => {
+        water = null;
+        throw e;
+      }));
+  const loadNet = () =>
+    (net ??= import('./modules/net.js')
+      .then((m) => start('net', m))
+      .catch((e) => {
+        net = null;
+        throw e;
+      }));
+  const failed = () =>
+    ctx.bus.emit('notify', { text: ctx.t('Laden mislukt. Probeer opnieuw.', 'Error al cargar. Inténtalo de nuevo.') });
+  ctx.openSea = async () => {
+    try {
+      await loadSea();
+      document.querySelector('#water-menu')?.click();
+    } catch {
+      failed();
+    }
+  };
+  // Wie de zee in loopt gaat vanzelf zwemmen; de zee laadt dan pas.
+  let retry = 0;
+  ctx.bus.on('water:enter', () => {
+    if (water || performance.now() < retry) return;
+    retry = performance.now() + 5000;
+    loadSea().catch(failed);
+  });
+  ctx.openNet = async () => {
+    try {
+      (await loadNet()).toggle?.();
+    } catch {
+      failed();
+    }
+  };
+  addEventListener('keydown', (e) => {
+    if (!water && !e.repeat && e.code === 'KeyB' && !ctx.paused && !ctx.netOpen) ctx.openSea();
+  });
+  if (test) {
+    await loadSea();
+    await loadNet();
+  }
+  await nextFrame();
+  await start('game', game);
+  progress('Mensen', 'Personas');
+  await Promise.all([blocks, peopleReady]);
+  progress('Klaar', 'Listo');
+  ready = true;
+  last = performance.now();
   status.remove();
-  window.quyca = { ctx, step, errors, modules: Object.fromEntries(running), get frames() { return frames; }, get info() { return { calls: gl.info.render.calls, triangles: gl.info.render.triangles }; } };
-} catch (e) { status.textContent = `Laden mislukt: ${e.message}`; console.error(e); }
+  window.quyca = {
+    ctx,
+    step,
+    errors,
+    modules,
+    get frames() {
+      return frames;
+    },
+    get info() {
+      return { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+    },
+  };
+} catch (e) {
+  status.textContent = `${document.documentElement.lang === 'es' ? 'Error al cargar' : 'Laden mislukt'}: ${e.message}`;
+  console.error(e);
+}

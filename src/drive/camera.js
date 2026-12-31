@@ -1,6 +1,6 @@
 import { clamp } from './physics.js';
 
-export function follow({ THREE, camera, player: p, input, world, dynamic }, space) {
+export function follow({ THREE, camera, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
@@ -39,7 +39,7 @@ export function follow({ THREE, camera, player: p, input, world, dynamic }, spac
       const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26 }[vehicle];
       const seat = vehicle === 'golfkar' ? -.31 : ['auto', 'taxi'].includes(vehicle) ? -.39 : 0;
       camera.position.set(x + seat * Math.cos(yaw), y + eye, z - seat * Math.sin(yaw));
-      const grade = world.height(x - u, z - v) - world.height(x, z);
+      const grade = space.ground(x - u, z - v) - space.ground(x, z);
       camera.lookAt(camera.position.x - u, y + eye + grade - Math.tan(.13 + pitch), camera.position.z - v);
       distance = 0;
       return first;
@@ -63,7 +63,7 @@ export function follow({ THREE, camera, player: p, input, world, dynamic }, spac
     const stride = high ? .5 : .14;
     for (let s = .14; s <= length + .14; s += stride) {
       const a = x + desired.x * s, b = z + desired.z * s;
-      if (anchor.y + desired.y * s < world.height(a, b) + .35 || (!high && space.wall(a, b, .24))) {
+      if (anchor.y + desired.y * s < space.ground(a, b) + .35 || (!high && space.wall(a, b, .24))) {
         distance = Math.max(.04, s - .15);
         break;
       }

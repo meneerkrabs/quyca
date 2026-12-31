@@ -80,7 +80,7 @@ export function atlas(ctx, places) {
   let last,
     goal,
     route = [];
-  return function draw(canvas, target, big = false, water = []) {
+  return function draw(canvas, target, big = false, water = [], zoom = 1, center = {x:400,z:0}) {
     if (goal !== target || !last || distance(p, last) > 10) {
       last = { ...p };
       goal = target;
@@ -113,14 +113,14 @@ export function atlas(ctx, places) {
     const g = canvas.getContext('2d'),
       w = canvas.width,
       h = canvas.height,
-      k = big ? h / 14500 : w / 950;
+      k = big ? h * zoom / 14500 : w * zoom / 950;
     g.save();
     g.fillStyle = '#086586';
     g.fillRect(0, 0, w, h);
     g.translate(w / 2, h / 2);
     g.rotate(big ? 0 : p.yaw);
     g.scale(k, k);
-    g.translate(big ? -400 : -p.x, big ? 0 : -p.z);
+    g.translate(big ? -center.x : -p.x, big ? -center.z : -p.z);
     g.fillStyle = '#184d47';
     g.fill(coast);
     g.strokeStyle = '#64e7ce';
