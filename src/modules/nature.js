@@ -72,16 +72,36 @@ export function create(ctx) {
     light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
   const dome = skyDome(uniforms), rain = drops(breeze,high);
   scene.add(sun,sun.target,sky,dome,rain);
-  Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:360});
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(1024,1024);
-  sun.shadow.normalBias=0.11;
-  let shadows = high, seconds = 0;
+  // La cámara ortográfica sigue al jugador, no la rotación de la vista.
+  const span = 80, resolution = 2048, texel = span / resolution;
+  const right = new T.Vector3(), up = new T.Vector3();
+  const axes = [right, up];
+  const shadow = sun.shadow;
+  Object.assign(shadow.camera, { left:-span/2, right:span/2, top:span/2, bottom:-span/2, near:1, far:260 });
+  shadow.camera.updateProjectionMatrix();
+  shadow.mapSize.set(resolution, resolution);
+  shadow.normalBias = .065;
+  shadow.bias = -.00006;
+  shadow.radius = .8;
+  let shadows, seconds = 0;
   function setShadows(enabled) {
     shadows = high && enabled;
     if (renderer) renderer.shadowMap.enabled = shadows;
+    if (!shadows) sun.castShadow = false;
   }
-  setShadows(high);
+  setShadows(ctx.gfx?.shadows ?? high);
+  function aim(v) {
+    const center = sun.target.position.set(player.x, player.y, player.z);
+    if (sun.castShadow) {
+      right.crossVectors(shadow.camera.up, v).normalize();
+      up.crossVectors(v, right);
+      for (const axis of axes) {
+        const d = center.dot(axis);
+        center.addScaledVector(axis, Math.round(d / texel) * texel - d);
+      }
+    }
+    sun.position.copy(center).addScaledVector(v, v.y > 0 ? 130 : -130);
+  }
   const color = new T.Color();
   function update(dt) {
     control.update(dt);
@@ -98,7 +118,10 @@ export function create(ctx) {
     const beam=direct*(1-cloud*.88);
     if (sea) { sea.sunlight.value.copy(v); sea.shine.value=beam; }
     const above=!(player.underwater>0);
-    dome.visible=sun.visible=sky.visible=above;
+    // Conservar las luces en el programa, sin iluminar ni actualizar el mapa al bucear.
+    dome.visible=above;
+    shadow.autoUpdate=above;
+    if (!above) sun.intensity=sky.intensity=0;
     rain.visible=above && amount>.01;
     if (!above) return;
     scene.fog=fog; scene.background=background;
@@ -113,14 +136,16 @@ export function create(ctx) {
     dome.position.copy(camera.position);
     rain.position.copy(camera.position);
     rain.geometry.setDrawRange(0,2*Math.floor(amount*rain.geometry.attributes.position.count/2));
-    sky.color.set(0x7899e7).lerp(color.set(0xf5faff),day);
-    sky.intensity=.27+day*(1.75-.65*amount)+flash*5;
-    sun.target.position.set(player.x,player.y,player.z);
-    sun.position.copy(sun.target.position).addScaledVector(v,v.y>0?165:-165);
-    sun.color.set(0xff793a).lerp(color.set(0xfff5da),direct);
+    const warm = 1-T.MathUtils.smoothstep(v.y,.04,.52);
+    sky.color.set(0x829fea).lerp(color.set(0xd4e6ff),day);
+    sky.groundColor.set(0x998583).lerp(color.set(0xbcb5af),day);
+    sky.intensity=.34+day*(1.09+.59*cloud-.54*amount)+flash*5;
+    sun.color.set(0xfff3d9).lerp(color.set(0xff8942),warm);
     if (v.y<0) sun.color.set(0x85baff);
-    sun.intensity=v.y<0 ? .21*(1-day) : 2.18*beam;
+    sun.intensity=v.y<0 ? .27*(1-day) : 3.12*beam;
     sun.castShadow=shadows && beam>.15;
+    shadow.intensity=T.MathUtils.smoothstep(beam,.15,.55);
+    aim(v);
   }
   update(0);
   return {update,setTime:control.setTime,setWeather:control.setWeather,setShadows,trunks:trees.trunks,seaHeight:sea?.height};

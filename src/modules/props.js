@@ -34,6 +34,7 @@ export function create(ctx) {
     templates = new Map();
   function batch(id, geo, capacity, mat = plain) {
     const mesh = new T.InstancedMesh(geo, mat, capacity);
+    mesh.castShadow = mesh.receiveShadow = mat.isMeshLambertMaterial === true;
     mesh.count = 0;
     mesh.frustumCulled = false;
     group.add(mesh);

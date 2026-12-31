@@ -23,7 +23,11 @@ if(part==9. || part==10.){
  }
 }
 // Negative appearance code hides the contact shadow during a jump.
+#if defined(USE_SHADOWMAP) || defined(PROFUNDIDAD)
+if(part==13.) transformed=vec3(0.);
+#else
 if(part==13. && motion.w<0.) transformed=vec3(0.);
+#endif
 if(part==14. && pose.x==0.) transformed=vec3(0.);
 if(part==15. && (pose.x!=0. || variant>1.)) transformed=vec3(0.);
 if(part==16. && pose.x==0.){
@@ -69,6 +73,11 @@ export function animals(ctx, max = 256) {
       'attribute float part; attribute vec4 motion, pose;\n' +
       s.vertexShader.replace('#include <begin_vertex>', motion);
   };
+  const depth = new T.MeshDepthMaterial();
+  depth.onBeforeCompile = s => {
+    material.onBeforeCompile(s);
+    s.vertexShader = '#define PROFUNDIDAD\nvec4 vColor;\n' + s.vertexShader;
+  };
   function batch(k) {
     const g = ['lobito','anolis','lagartija'].includes(k) ? lagartija(k) : k === 'rog' ? marine('ray') : k === 'rifvis' ? marine('parrot') : model(k);
     for (const name of ['motion', 'pose'])
@@ -78,6 +87,8 @@ export function animals(ctx, max = 256) {
       );
     const m = new T.InstancedMesh(g, material, max);
     m.name = 'animals:' + k;
+    m.castShadow = m.receiveShadow = k !== 'rog' && k !== 'rifvis';
+    m.customDepthMaterial = depth;
     m.count = 0;
     m.visible = false;
     m.frustumCulled = false;

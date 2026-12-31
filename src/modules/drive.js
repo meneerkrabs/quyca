@@ -9,8 +9,11 @@ export function create(ctx) {
   const camera = follow(ctx, drive.space), draw = models(ctx);
   ctx.drive = {
     space: drive.space,
-    get parked() { return drive.parked; },
+    get parked() { return ctx.lent ? null : drive.parked; },
     toggle: drive.toggle,
+    start: drive.start,
+    taxi: drive.taxi,
+    get source() { return drive.source; },
   };
   return {
     update(dt) {
@@ -19,7 +22,7 @@ export function create(ctx) {
       audio();
       // Zee en bus nemen de speler over: laat het figuur niet bevroren achter.
       if (ctx.player.busy) return draw.clear();
-      draw(dt, drive.parked, camera(dt));
+      draw(dt, ctx.drive.parked, camera(dt));
     },
   };
 }

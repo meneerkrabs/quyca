@@ -22,6 +22,8 @@ test('alleen begrensde verkeersrijen in centimeters', () => {
   const world = rows => valid(['w',[9,1,24],[0,0,0,0,0,true,0,false],rows]);
   const car = [1,3,502,0,700,30,314];
   assert.ok(world([car]));
+  assert.ok(world([[1,1,0,0,0,0,0,821]]));
+  for (const bits of [-1,832,2.5,6]) assert.ok(!world([[1,1,0,0,0,0,0,bits]]));
   for (const rows of [{}, [car, car], [[1]], [[0,0,0,0,4000,0,0]]]) assert.ok(!world(rows));
 });
 test('controleer inhoud en begrens per afzender', () => {
