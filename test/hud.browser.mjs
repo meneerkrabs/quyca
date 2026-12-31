@@ -72,6 +72,12 @@ for (const mobile of [false, true]) {
     await shot('voet');
     await page.keyboard.press('m');
     await shot('kaart');
+    const map=page.locator('.game-map');
+    const pixels=await map.evaluate(c=>c.toDataURL());
+    await map.hover();
+    await page.mouse.wheel(0,-240);
+    await page.waitForFunction(data=>document.querySelector('.game-map').toDataURL()!==data,pixels);
+    assert.equal(await page.evaluate(()=>quyca.ctx.input.zoom),0);
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'share', { value: ({ url }) => (window.shared = url) });
       location.hash = 'wereld=a&sleutel=b';

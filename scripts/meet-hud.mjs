@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 const root = process.argv[2] || 'dist';
+// Tel ook verzoeken uit de worker: CDP op de paginatarget mist die.
+let bytes=0;
 const server = http
   .createServer(async (req, res) => {
     try {
@@ -19,7 +21,9 @@ const server = http
               ? 'image/webp'
               : 'text/html';
       res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=600' });
-      res.end(gzipSync(data));
+      const zipped=gzipSync(data);
+      bytes+=zipped.length;
+      res.end(zipped);
     } catch {
       res.writeHead(404);
       res.end();
@@ -44,20 +48,21 @@ try {
       uploadThroughput: 93750,
     });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    let bytes = 0;
-    cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
+
     const row = [];
     for (let i = 0; i < 2; i++) {
       bytes = 0;
       await page.goto('http://127.0.0.1:' + server.address().port + '/');
       await page.waitForFunction(() => window.quyca?.frames > 0, null, { timeout: 90000 });
+      const drive=await page.evaluate(()=>performance.getEntriesByName('rijden')[0]?.startTime??performance.now());
+      await page.waitForFunction(()=>!!quyca.ctx.scene.getObjectByName('people'));
       row.push(
-        ...(await page.evaluate(() => {
+        ...(await page.evaluate((drive) => {
           const ms = performance.now();
           return ['first-contentful-paint', 'rijden', 'volledig'].map((k) =>
-            Math.round(performance.getEntriesByName(k)[0]?.startTime ?? ms),
+            Math.round(performance.getEntriesByName(k)[0]?.startTime ?? (k==='rijden'?drive:ms)),
           );
-        })),
+        },drive)),
         bytes,
       );
     }

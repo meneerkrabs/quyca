@@ -4,7 +4,10 @@ import { transform } from '../src/compact.js';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSpot, spotURL, invitation } from '../src/game/plek.js';
+import { loadWorld } from '../src/world.js';
+import { makeSpace } from '../src/drive/space.js';
+import { serve } from '../scripts/serve.mjs';
+import { readSpot, spotURL, invitation, locate } from '../src/game/plek.js';
 test('kompas, meters en gescheiden links', () => {
   const base = 'https://quyca.world/quyca/?test&plek=0,0&stand=taxi&kijk=40#wereld=a&sleutel=b';
   const p = { x: 2238.1, z: -4890.4, yaw: -Math.PI / 2, mode: 'voet' };
@@ -37,4 +40,32 @@ test('Pages 404 houdt basispad, taal en uitnodiging intact', async () => {
     runInNewContext(script, { URL, location });
     assert.equal(result, base + '?taal=es&plek=12.58420,-81.69440#wereld=a&sleutel=b');
   }
+});
+test('start op vrije weg, niet in bebouwing of zee; vervang de URL pas na 10 m én 3 s',async t=>{
+  const site=await serve();
+  t.after(site.close);
+  const world=await loadWorld(site.url+'data/san-andres/');
+  const space=makeSpace(world,new Map());
+  const changes=[];
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  globalThis.location=new URL(site.url);
+  globalThis.history={replaceState:(state,title,url)=>changes.push(url)};
+  t.after(()=>{delete globalThis.history;delete globalThis.location;});
+  const player={x:1900,z:-4700,vehicle:'voet',mode:'voet',yaw:0};
+  const ctx={world,player,bus:{emit(name,v){Object.assign(player,v);}}};
+  for(const plek of ['onbekend','0,0','12.54000,-81.66900','12.58420,-81.69440']) {
+    locate(ctx,space,new URLSearchParams({plek,kijk:'90',stand:'voet'}));
+    assert.ok(ctx.spot.invalid,plek);
+    assert.ok(space.free(player)&&space.at(player.x,player.z),plek);
+    assert.equal(player.yaw,-Math.PI/2);
+  }
+  const update=locate(ctx,space,new URLSearchParams('test&taal=es'));
+  now=3000;player.x+=9;update();assert.equal(changes.length,0);
+  player.x+=2;update();assert.equal(changes.length,1);
+  assert.ok(changes[0].includes('&taal=es'));
+  player.x+=20;now=5999;update();assert.equal(changes.length,1);
+  now=6000;update();assert.equal(changes.length,2);
+  location.hash='wereld=a&sleutel=b';
+  player.x+=20;now=9000;update();assert.equal(changes.length,2);
 });

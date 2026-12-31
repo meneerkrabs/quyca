@@ -604,26 +604,35 @@ export function create(ctx) {
     c.className = 'game-map';
     c.width = 600;
     c.height = 1000;
-    draw(
-      c,
-      target(),
-      true,
-      waterOn ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))] : [],
-    );
-    let selected = p;
-    const pick = button(shareLabel(), () => share(selected));
-    c.style.cursor = 'crosshair';
+    const layer=waterOn ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))] : [];
+    let selected=p, scale=1;
+    const center={x:400,z:0};
+    const paint=()=>draw(c,selected===p?target():selected,true,layer,scale,center);
+    paint();
+    const pick=button(shareLabel(),()=>share(selected));
+    c.style.cursor='crosshair';
+    const offset=(e)=>{
+      const rect=c.getBoundingClientRect(),k=14500/rect.height;
+      return {x:(e.clientX-rect.left-rect.width/2)*k,z:(e.clientY-rect.top-rect.height/2)*k};
+    };
+    c.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const next=Math.min(16,Math.max(1,scale*Math.exp(-e.deltaY*(e.deltaMode?.04:.002))));
+      const d=offset(e);
+      for(const axis of ['x','z']) center[axis]=next===1?(axis==='x'?400:0):center[axis]+d[axis]*(1/scale-1/next);
+      scale=next;
+      paint();
+    },{passive:false});
     c.onclick = (e) => {
-      const rect = c.getBoundingClientRect(),
-        k = 14500 / rect.height;
+      const d=offset(e);
       selected = {
-        x: 400 + (e.clientX - rect.left - rect.width / 2) * k,
-        z: (e.clientY - rect.top - rect.height / 2) * k,
+        x: center.x+d.x/scale,
+        z: center.z+d.z/scale,
         yaw: 0,
         mode: 'voet',
         name: t('Kaartpunt', 'Punto'),
       };
-      draw(c, selected, true, waterOn ? water : []);
+      paint();
       pick.title = spotURL(selected);
       route.hidden = false;
     };
