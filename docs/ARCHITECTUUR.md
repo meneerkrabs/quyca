@@ -1,6 +1,6 @@
 # Architectuur
 
-Browserspel met Three.js, gewone ES-modules en esbuild. Geen eigen spelserver. Alles in het Nederlands en Spaans via `ctx.t(nl, es)`. Geen em-dashes in teksten.
+Browserspel met Three.js, gewone ES-modules en esbuild. Geen eigen spelserver. Alles wat in de wereld geschreven of gesproken wordt is Spaans: borden, menukaarten, kentekens, graffiti, radio en stemmen. Gebruik daar nooit `ctx.t`. Bediening en ondertitels zijn meertalig via `ctx.t(nl, es)`; de README is Spaans. Geen em-dashes in teksten.
 
 ## Wereld
 

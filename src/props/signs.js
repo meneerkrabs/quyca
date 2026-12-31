@@ -1,10 +1,11 @@
 import * as T from 'three';
+// Alles wat in de wereld geschreven staat is Spaans, ongeacht de taal van de bediening.
 export function signs(t) {
   const names = {
-    fruit: 'FRUTA FRESCA  /  FRESH FRUUT',
-    coco: 'COCO FRÍO  /  KUUL KOKONAT',
-    cart: 'EMPANADAS  /  HAT PATTY',
-    menu: 'JUGOS|Juus|Mango|Coco|Piña',
+    fruit: 'FRUTA FRESCA',
+    coco: 'COCO FRÍO',
+    cart: 'EMPANADAS',
+    menu: 'JUGOS|Mora|Mango|Coco|Piña',
   };
   const materials = {};
   for (const id of [...Object.keys(names), 'signyield', 'signspeed', 'signschool', 'signarrow', 'signstop']) {
@@ -38,8 +39,8 @@ export function signs(t) {
       g.lineWidth = 5;
       g.strokeRect(-122, -122, 244, 244);
       if (id === 'menu')
-        names[id].split('|').forEach((s, i) => text(s, i * 42 - 84, 31, i < 2 ? '#ffde83' : 'white'));
-      else text(names[id], 0, 75);
+        names[id].split('|').forEach((s, i) => text(s, i * 42 - 84, 31, i < 1 ? '#ffde83' : 'white'));
+      else text(names[id], 0, id === 'coco' ? 48 : 38);
     }
     if (id === 'signstop') {
       poly(8, 126, 0.393, red);

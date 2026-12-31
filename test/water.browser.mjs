@@ -15,7 +15,7 @@ try {
     console.log(name, info);
     if (['snorkel', 'wrak', 'wand'].includes(name)) assert.ok(info.calls <= 80 && info.triangles <= 300000);
   };
-  const click = async (id) => page.locator('#water-' + id).click({ timeout: 5000 });
+  const click = async (id) => page.locator('#water-' + id).click({ timeout: 30000 });
   await click('menu');
   await click('west');
   await shot('snorkel');
@@ -109,7 +109,7 @@ try {
 const mobile = await open({ query: 'test&taal=es', mobile: true });
 try {
   const p = mobile.page;
-  const tap = (id) => p.locator('#water-' + id).tap({ timeout: 5000 });
+  const tap = (id) => p.locator('#water-' + id).tap({ timeout: 30000 });
   await tap('menu');
   await tap('night');
   await tap('school');

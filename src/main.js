@@ -17,10 +17,10 @@ const status = document.querySelector('#laden');
 try {
   const world = await loadWorld();
   const mobile = matchMedia('(pointer: coarse)').matches;
-  const ctx = makeContext(world, { quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'), lang: q.get('taal') || 'nl', test });
-  if (q.get('taal') === 'es') ctx.setLang('es');
+  const ctx = makeContext(world, { quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'), lang: q.get('taal') || (test || navigator.language.startsWith('nl') ? 'nl' : 'es'), test });
+  ctx.setLang(ctx.lang === 'es' ? 'es' : 'nl');
   const sources = document.querySelector('#bronnen'), label = sources.firstElementChild;
-  const name = () => { label.textContent = ctx.t('Bronnen', 'Fuentes'); };
+  const name = () => { document.documentElement.lang = ctx.lang; label.textContent = ctx.t('Bronnen', 'Fuentes'); };
   ctx.bus.on('lang', name); name();
   // Geef de focus terug, anders klapt de spatiebalk de lijst open tijdens het rijden.
   sources.addEventListener('toggle', () => label.blur());
