@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { groundShadows, contact } from '../gfx/contact.js';
 
 // Coordenadas de la rejilla en unidades de 8 m. Un bloque mide 768 m.
 const size = 96, stride = 704;
@@ -126,6 +127,7 @@ export function blocks(distance, height, material, gfx) {
 // Three llama a LOD.update con la cámara definitiva, después de conducir o
 // navegar. Los intervalos consecutivos comparten una sola llamada WebGL.
 function terrainLOD(list,geometry,material,gfx) {
+  groundShadows(material, contact(gfx, false));
   const land = new T.LOD(), frustum = new T.Frustum(), matrix = new T.Matrix4();
   land.name = 'land';
   function batch() {

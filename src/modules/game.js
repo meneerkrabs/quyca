@@ -1,3 +1,4 @@
+import { mobility } from '../game/mobility.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -766,6 +767,7 @@ export function create(ctx) {
       show(t('Werk', 'Trabajo'));
       work();
     });
+    rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
     button(shareLabel(), () => share(p));
     if (!p.busy)
@@ -793,10 +795,12 @@ export function create(ctx) {
     button(t('Verder', 'Continuar'), close);
   }
 
+  const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
   function action() {
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
     if (ctx.busride?.canBoard()) return ctx.busride.board();
+    if (rides.open()) return;
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -907,10 +911,11 @@ export function create(ctx) {
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
+    rides.update();
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;
-    if (!s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
+    if (!ctx.drive.source && !s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
     if (s.job) s.job.time += dt;
     if (s.home) {
       s.seconds += dt;
@@ -940,7 +945,7 @@ export function create(ctx) {
 
     if ((refresh -= dt) > 0) return;
     refresh = 0.15;
-    const v = target(),
+    const v = rides.destination ?? target(),
       route = draw(u.mini, v, false, [], zoom),
       aim = route.find((n) => distance(p, n) > 32) ?? v;
     const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + p.yaw;
@@ -980,7 +985,8 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
-      if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
+      if (p.passenger) hint(t('Uitstappen','Bajar'), 'E', ctx.drive.toggle);
+      else if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
       else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(
           [shop, home, stall].includes(v)
@@ -996,11 +1002,12 @@ export function create(ctx) {
           action,
         );
       else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
+      else if (rides.nearby()) hint(t('Voertuig', 'Vehículo'), 'F', action);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }
     const j = s.job;
-    const title = focus
+    const title = rides.destination ? 'Taxi · '+v.name : focus
       ? t('Op weg', 'En ruta')
       : j
         ? jobName(j) + ' · ' + (j.loaded ? '2/2' : '1/2') + ' · ' + Math.floor(j.time) + ' s'

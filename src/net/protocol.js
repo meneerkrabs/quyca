@@ -24,7 +24,7 @@ export function allow(meter, now, size = 0) {
 const range = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const tuple = (a,n) => Array.isArray(a) && a.length === n;
 export const goodName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,19}$/u.test(s);
-const vehicles = ['golfkar','scooter','motor','auto','taxi','voet','bus'];
+const vehicles = ['golfkar','scooter','motor','auto','taxi','voet','bus','suv','pickup','golfkar-lang'];
 function bounded(v, depth = 0) {
   if (depth > 6) return false;
   if (v === null || typeof v === 'boolean') return true;
@@ -42,8 +42,9 @@ function traffic(rows) {
   if (!Array.isArray(rows) || rows.length > 40) return false;
   const seen = new Set();
   for (const row of rows) {
-    if (!tuple(row,7) || !row.every(Number.isSafeInteger)) return false;
+    if ((!tuple(row,7) && !tuple(row,8)) || !row.every(Number.isSafeInteger)) return false;
     const [id,type,x,z,vx,vz,yaw] = row;
+    if (row.length === 8 && (!range(row[7],0,831) || (row[7]&6) === 6 || (type >= 6 && row[7]))) return false;
     if (id < 0 || seen.has(id) || !range(type,0,9) || Math.abs(x)>2e6 || Math.abs(z)>2e6 ||
         Math.hypot(vx,vz)>3000 || Math.abs(yaw)>315) return false;
     seen.add(id);
