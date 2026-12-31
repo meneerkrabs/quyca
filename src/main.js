@@ -14,6 +14,8 @@ import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
 import * as police from './modules/police.js';
 import { locate } from './game/plek.js';
+import { prepared, keepOut } from './plantas.js';
+import { findSpot } from './futbol/spot.js';
 import * as game from './modules/game.js';
 import * as interiors from './modules/interiors.js';
 
@@ -130,8 +132,18 @@ try {
   ctx.scene.add(daylight);
   ctx.scene.background = new THREE.Color(0x90d2ef);
   let ready = false,
-    interactive = false;
+    interactive = false,
+    pitch = null;
   let coach = null;
+  // La cancha de fútbol playa se carga cuando el jugador se acerca a Spratt Bight.
+  const loadFutbol = () =>
+    (pitch ??= import('./modules/futbol.js')
+      .then((m) => start('futbol', m))
+      .then((m) => (ctx.futbol = m))
+      .catch((e) => {
+        pitch = null;
+        throw e;
+      }));
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
@@ -143,7 +155,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water', 'police', 'bus'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -184,6 +196,10 @@ try {
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
     busNear(t);
+    if (!pitch && t - (loadFutbol.at ?? 0) > 1500) {
+      loadFutbol.at = t;
+      if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 320) loadFutbol().catch(() => {});
+    }
     step(dt);
     if (ready) render(t);
     else ctx.draw();
@@ -197,13 +213,17 @@ try {
   await nextFrame();
   progress('Gebouwen', 'Edificios');
   const bytes = await plants;
+  await preparePlants(world, bytes);
+  // La cancha de fútbol playa se busca antes de colocar accesorios y calles: su zona queda reservada
+  // (ctx.reserved), sin sombrillas ni palmas encima.
+  ctx.reserved = [findSpot(ctx, { avoid: prepared.get(world) })];
+  keepOut(world, ctx.reserved);
   const layout = streets(ctx, bytes);
   layout.catch(() => {});
   const blocks = start('buildings', buildings).catch((e) => {
     errors.push(e.message);
     console.error(e);
   });
-  await preparePlants(world, bytes);
   const labels = {
     nature: ['Natuur', 'Naturaleza'],
     props: ['Straten', 'Calles'],
@@ -265,6 +285,7 @@ try {
     await loadSea();
     await loadNet();
     await loadBus();
+    await loadFutbol();
   }
   await nextFrame();
   await new Promise((resolve) => setTimeout(resolve, 0));

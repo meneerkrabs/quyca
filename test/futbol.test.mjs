@@ -1,0 +1,269 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Match, BALL, PITCH, ROUND, KICKOFF, GOAL_PAUSE, SLOTS, TEAMS, toWorld, toLocal, gameYaw, roundOver } from '../src/futbol/model.js';
+import { valid } from '../src/net/protocol.js';
+
+const hyp = Math.hypot;
+// Avanza la simulación hasta que se cumpla una condición, con pasos de 1/60 s.
+function until(m, cond, seconds = 10, opts = {}) {
+  for (let i = 0; i < seconds * 60; i++) {
+    m.step(1 / 60, opts);
+    if (cond(m)) return i / 60;
+  }
+  return -1;
+}
+// Avanza un tiempo con pasos de 1/60 s (la simulación limita cada paso a 50 ms).
+function run(m, seconds, opts = {}) {
+  for (let i = 0; i < seconds * 60; i++) m.step(1 / 60, opts);
+}
+// Un partido en juego, con la IA quieta para probar la física y las reglas.
+function playing({ ai = false } = {}) {
+  const m = new Match();
+  m.setHumans(['ik']);
+  until(m, (x) => x.phase === 'play', KICKOFF + 1, { ai });
+  assert.equal(m.phase, 'play');
+  return m;
+}
+// Todos los puestos de la IA lejos del balón.
+function quiet(m) {
+  m.place({ ball: [0, 0], players: { 1: [9, 5], 2: [-9, -5], 3: [9, -5], 4: [-9.2, 0], 5: [9.2, 0] }, me: [-1, -4] });
+}
+
+test('física del balón en la arena: rueda, frena y se para', () => {
+  const m = playing();
+  quiet(m);
+  Object.assign(m.ball, { u: -8, v: 0, y: BALL.radius, vu: 6, vv: 0, vy: 0 });
+  let d = 0, prev = m.ball.u;
+  for (let i = 0; i < 300; i++) {
+    m.step(1 / 60, { ai: false });
+    d += m.ball.u - prev;
+    prev = m.ball.u;
+  }
+  // 6 m/s con 4 m/s² de frenado recorren 4,5 m; el balón acaba parado dentro de la cancha.
+  assert.ok(Math.abs(d - 4.5) < 0.15, `recorrió ${d.toFixed(2)} m`);
+  assert.equal(m.ball.vu, 0);
+  assert.equal(m.phase, 'play');
+});
+
+test('rebote y gravedad: cada bote pierde energía y el balón cae con 9,81 m/s²', () => {
+  const m = playing();
+  quiet(m);
+  Object.assign(m.ball, { u: 0, v: 0, y: 2, vu: 0, vv: 0, vy: 0 });
+  let apex = 0, bounces = 0, wasFalling = false;
+  for (let i = 0; i < 240; i++) {
+    m.step(1 / 60, { ai: false });
+    if (m.ball.vy > 0) apex = Math.max(apex, m.ball.y);
+    if (wasFalling && m.ball.vy > 0) bounces++;
+    wasFalling = m.ball.vy < 0;
+  }
+  assert.ok(bounces >= 2, `botó ${bounces} veces`);
+  // Cae desde 1,78 m (el centro a 2 m menos el radio) y sube hasta 0,42² de eso por encima del suelo.
+  assert.ok(apex - BALL.radius > 0.27 && apex - BALL.radius < 0.36, `primer bote ${(apex - BALL.radius).toFixed(2)} m (1,78 m × 0,42² ≈ 0,31)`);
+  assert.equal(m.ball.y, BALL.radius);
+  // Caída libre desde 2 m (1,78 m hasta el radio): unos 0,60 s en tocar el suelo.
+  Object.assign(m.ball, { u: 0, v: 0, y: 2, vu: 0, vv: 0, vy: 0 });
+  const t = until(m, (x) => x.ball.y <= BALL.radius, 2, { ai: false });
+  assert.ok(Math.abs(t - 0.6) < 0.03, `cayó en ${t.toFixed(2)} s`);
+});
+
+test('patear: la fuerza viene de cuánto se mantiene y el toque corto es un pase', () => {
+  const m = playing();
+  m.place({ ball: [2, 0], me: [1.2, 0], players: { 2: [6, 0.5] } });
+  m.me.facing = 0;
+  assert.ok(m.humanKick(m.me, { power: 1, shot: true }));
+  assert.ok(Math.abs(m.ball.vu - 16) < 0.01 && m.ball.vv === 0, `tiro a ${m.ball.vu.toFixed(1)} m/s`);
+  assert.equal(m.lastTouch, 0);
+  // Enfriamiento: no patea dos veces seguidas aunque tenga el balón al lado.
+  assert.equal(m.humanKick(m.me, { power: 1, shot: true }), false);
+  run(m, 0.4, { ai: false });
+  m.place({ ball: [2, 0], me: [1.2, 0], players: { 2: [6, 0.5] } });
+  assert.ok(m.humanKick(m.me, { power: 0.3, shot: true }));
+  assert.ok(Math.abs(m.ball.vu - 11.1) < 0.01, `tiro suave a ${m.ball.vu.toFixed(1)} m/s`);
+  // Toque corto: el balón va hacia el compañero de adelante (2), no recto.
+  run(m, 0.4, { ai: false });
+  m.place({ ball: [2, 0], me: [1.2, 0], players: { 2: [6, 3] } });
+  assert.ok(m.humanKick(m.me, { power: 0.2, shot: false }));
+  const angle = Math.atan2(m.ball.vv, m.ball.vu);
+  assert.ok(angle > 0.5 && angle < 1.0, `pase con ángulo ${angle.toFixed(2)} hacia el compañero en (6, 3)`);
+  // Ayuda de puntería: mirando cerca del arco, el tiro se acerca al centro.
+  run(m, 0.4, { ai: false });
+  m.place({ ball: [6, 2], me: [5.3, 2.3], players: { 5: [9.2, -1.3] } });
+  m.me.facing = 0;
+  assert.ok(m.humanKick(m.me, { power: 0.8, shot: true }));
+  assert.ok(m.ball.vv < 0, `tiro corregido hacia el arco (vv ${m.ball.vv.toFixed(2)})`);
+});
+
+test('gol: el balón dentro del arco suma, celebra y saca quien lo recibió', () => {
+  const m = playing();
+  m.place({ ball: [8.5, 0.6], me: [7.6, 0.4], players: { 5: [9.2, -1.3], 1: [4, 5], 3: [9, 5] } });
+  m.me.facing = Math.atan2(0.2, 1.5);
+  assert.ok(m.humanKick(m.me, { power: 1, shot: true }));
+  const t = until(m, (x) => x.phase === 'goal', 3, { ai: false });
+  assert.ok(t > 0 && t < 1, `gol tras ${t.toFixed(2)} s`);
+  assert.deepEqual(m.score, [1, 0]);
+  assert.equal(m.kickoff, 1);
+  assert.ok(m.events.some((e) => e.kind === 'goal' && e.team === 0));
+  // El balón se queda en la red y nadie lo saca.
+  run(m, 0.5, { ai: false });
+  assert.ok(m.ball.u > PITCH.length / 2);
+  // Después de la pausa, saque para azul con el marcador intacto.
+  run(m, GOAL_PAUSE + 0.05, { ai: false });
+  assert.equal(m.phase, 'kickoff');
+  assert.deepEqual(m.score, [1, 0]);
+  assert.equal(m.kickoff, 1);
+  // Un balón que pasa por fuera del arco no es gol.
+  until(m, (x) => x.phase === 'play', KICKOFF + 1, { ai: false });
+  m.place({ ball: [10.5, 3] });
+  m.step(1 / 60, { ai: false });
+  assert.equal(m.phase, 'out');
+  assert.deepEqual(m.score, [1, 0]);
+});
+
+test('fin de la ronda: primero a tres o al cumplirse el tiempo', () => {
+  const m = playing();
+  for (let g = 0; g < 3; g++) {
+    m.phase = 'play';
+    m.place({ ball: [8.5, -0.6], me: [7.6, -0.4], players: { 5: [9.2, 1.3] } });
+    m.me.facing = Math.atan2(-0.2, 1.5);
+    assert.ok(m.humanKick(m.me, { power: 1, shot: true }));
+    until(m, (x) => x.phase === 'goal', 3, { ai: false });
+    run(m, GOAL_PAUSE + 0.05, { ai: false });
+  }
+  assert.deepEqual(m.score, [3, 0]);
+  assert.equal(m.phase, 'end');
+  assert.equal(m.winner, 0);
+  assert.ok(m.events.some((e) => e.kind === 'end' && e.team === 0));
+  // Por tiempo: empate sin goles.
+  const n = playing();
+  n.time = 0.05;
+  run(n, 0.1, { ai: false });
+  assert.equal(n.phase, 'end');
+  assert.equal(n.winner, -1);
+  assert.equal(roundOver([3, 1], 40), true);
+  assert.equal(roundOver([1, 1], 0), true);
+  assert.equal(roundOver([2, 2], 1), false);
+});
+
+test('fuera: el balón vuelve a la cancha y lo juega el otro equipo', () => {
+  const m = playing();
+  quiet(m);
+  Object.assign(m.ball, { u: 0, v: 5.5, vu: 0, vv: 6, vy: 0 });
+  m.lastTouch = 0;
+  until(m, (x) => x.phase === 'out', 2, { ai: false });
+  assert.equal(m.phase, 'out');
+  assert.equal(m.awarded, 1);
+  const spot = { ...m.spot };
+  run(m, 1.3, { ai: false });
+  assert.equal(m.phase, 'play');
+  assert.deepEqual([m.ball.u, m.ball.v], [spot.u, spot.v]);
+  assert.equal(m.freeFor, 1);
+  assert.ok(Math.abs(m.ball.v) <= PITCH.width / 2);
+  // Durante el saque, amarillo no puede patear aunque tenga el balón al lado.
+  m.me.u = m.ball.u - 0.5;
+  m.me.v = m.ball.v;
+  assert.equal(m.humanKick(m.me, { power: 1, shot: true }), false);
+  run(m, 2, { ai: false });
+  assert.equal(m.freeFor, -1);
+  assert.equal(m.humanKick(m.me, { power: 1, shot: true }), true);
+});
+
+test('portero: cubre el arco siguiendo el balón y despeja cuando lo tiene', () => {
+  const m = playing();
+  m.place({ ball: [7, -1], me: [-3, -4], players: { 1: [-3, 3], 2: [-8, 5], 3: [-6, -4] } });
+  run(m, 1);
+  const k = m.players[5];
+  assert.ok(Math.abs(k.v + 1) < 0.5 && k.u > 8.5 && k.u < 9.6, `portero en (${k.u.toFixed(1)}, ${k.v.toFixed(1)})`);
+  // Balón parado junto al portero: lo despeja hacia el campo contrario, a un compañero.
+  m.place({ ball: [9, -1], players: { 5: [9.2, -1], 1: [-3, 3] } });
+  until(m, (x) => hyp(x.ball.vu, x.ball.vv) > 3, 2);
+  assert.equal(m.kicker, 5);
+  assert.ok(m.ball.vu < 0, `despeje hacia el campo contrario (vu ${m.ball.vu.toFixed(1)})`);
+  assert.ok(m.events.every((e) => e.kind !== 'goal'));
+  // Un tiro raso al centro del arco lo detiene el portero que está a la vista.
+  const s = playing();
+  s.place({ ball: [-6, 0], players: { 4: [-9.2, 0], 5: [9.2, 0] } });
+  run(s, 0.3);
+  Object.assign(s.ball, { u: -6, v: 0, y: BALL.radius, vu: -14, vv: 0, vy: 0 });
+  run(s, 1);
+  assert.deepEqual(s.score, [0, 0]);
+  assert.ok(s.ball.u > -PITCH.length / 2, `el balón no entró (u ${s.ball.u.toFixed(2)})`);
+});
+
+test('la IA juega: va al balón, conduce y tira al arco', () => {
+  const m = playing({ ai: true });
+  // Sin personas cerca: azul (1) es el más cercano al balón en su equipo y tiene el arco cerca.
+  m.place({ ball: [-6, 0], me: [6, -5], players: { 1: [-3, 0], 3: [0, 4], 4: [-9.2, 1.4] } });
+  let shot = false, minD = Infinity;
+  for (let i = 0; i < 60 * 4 && !(shot = m.kicker === 1 && hyp(m.ball.vu, m.ball.vv) > 10); i++) {
+    m.step(1 / 60, { input: null });
+    minD = Math.min(minD, Math.hypot(m.players[1].u - m.ball.u, m.players[1].v - m.ball.v));
+  }
+  assert.ok(minD < 0.95, `el jugador 1 llegó al balón (a ${minD.toFixed(2)} m)`);
+  assert.ok(shot, 'azul terminó tirando');
+  assert.equal(m.kicker, 1);
+  // El compañero de amarillo (2) acompaña la jugada hacia el balón cuando no es el más cercano.
+  const n = playing({ ai: true });
+  n.place({ ball: [6, -3], me: [5, -2.5], players: { 1: [4, 5], 3: [9, 5] } });
+  run(n, 1.5);
+  assert.ok(n.players[2].u > -2.5, `el 2 se corrió hacia el balón (u ${n.players[2].u.toFixed(1)})`);
+});
+
+test('personas conectadas: puestos por orden de id, puestos extra y estado de red', () => {
+  const m = new Match();
+  m.setHumans(['ana', 'ik', 'zoe'], { me: 'ik' });
+  assert.deepEqual(m.players.slice(0, 3).map((q) => q.human), ['ana', 'ik', 'zoe']);
+  assert.equal(m.players[0].team, 0);
+  assert.equal(m.players[1].team, 1);
+  assert.equal(m.players[4].human, null, 'los porteros son de la IA');
+  assert.equal(m.me, m.players[1]);
+  m.setHumans(['ana', 'ik', 'luz', 'pepe', 'zoe'], { me: 'ik' });
+  assert.equal(m.players.length, SLOTS.length + 1);
+  assert.equal(m.players[6].human, 'zoe');
+  assert.equal(m.players[6].team, 0);
+  m.setHumans(['ik'], { me: 'ik' });
+  assert.equal(m.players.length, SLOTS.length);
+  assert.equal(m.me, m.players[0]);
+  // Estado de red: ida y vuelta, y rechazo de datos malos.
+  until(m, (x) => x.phase === 'play', KICKOFF + 1);
+  const s = m.pack();
+  assert.equal(valid(['m', 'futbol:match', s]), true);
+  const n = new Match();
+  n.setHumans(['ik']);
+  assert.equal(n.apply(s), 1);
+  assert.equal(n.phase, m.phase);
+  assert.deepEqual(n.score, m.score);
+  assert.equal(n.ball.u, m.ball.u);
+  assert.equal(n.apply(s), 0, 'la misma fase no avisa dos veces');
+  assert.equal(n.apply(null), -1);
+  assert.equal(n.apply({ ...s, b: [Infinity, 0, 0, 0, 0, 0] }), -1);
+  assert.equal(n.apply({ ...s, ph: 'otro', b: [0, 0, 0, 0, 0, 0], s: [0, 0], ai: [] }), 1);
+  // Una pantalla que no lleva el partido solo mueve a su jugador; el balón y la IA siguen la red.
+  const o = new Match();
+  o.setHumans(['ik']);
+  o.phase = 'play';
+  o.apply({ ...s, ph: 'play', b: [3, 2, BALL.radius, 1, 0, 0], s: [0, 0], t: 100, ai: [[1, 1, 0, 0], [2, 2, 0, 0], [3, 3, 0, 0], [4, 4, 0, 0], [-9.2, 0, 0, 0], [9.2, 0, 0, 0]] });
+  run(o, 1, { input: { u: 0, v: 1, run: false }, remote: true });
+  assert.ok(o.me.v > 3.5, `la persona local se movió hasta v ${o.me.v.toFixed(2)}`);
+  assert.ok(o.players[1].u > 1.9, `la IA siguió el estado recibido (u ${o.players[1].u.toFixed(2)})`);
+  assert.ok(Math.abs(o.ball.u - 3) < 0.05 && Math.abs(o.ball.v - 2) < 0.05, `el balón siguió la red (${o.ball.u.toFixed(2)}, ${o.ball.v.toFixed(2)})`);
+});
+
+test('coordenadas de la cancha y rumbo', () => {
+  const uz = Math.sqrt(1 - 0.81), spot = { x: 1900, z: -5120, ux: 0.9, uz, vx: -uz, vz: 0.9 };
+  const w = toWorld(spot, 10, -3);
+  const l = toLocal(spot, w.x, w.z);
+  assert.ok(Math.abs(l.u - 10) < 1e-9 && Math.abs(l.v + 3) < 1e-9);
+  // Mirando hacia u positivo (este, con componente sur): el rumbo del juego apunta a ese vector.
+  const yaw = gameYaw(spot, 0);
+  assert.ok(Math.abs(Math.sin(yaw) + spot.ux) < 1e-9 && Math.abs(Math.cos(yaw) + spot.uz) < 1e-9);
+  assert.equal(TEAMS.length, 2);
+  assert.equal(ROUND.seconds, 120);
+});
+
+test('la red acepta a quien juega al fútbol solo a pie', () => {
+  const pose = [1900, 2.5, -5120, 0.3];
+  assert.ok(valid(['p', pose, 0, 'voet', 'futbol', 'Luz', 1]));
+  assert.ok(!valid(['p', pose, 0, 'auto', 'futbol', 'Luz', 1]), 'en carro no');
+  assert.ok(!valid(['p', pose, 0, 'voet', 'futbol2', 'Luz', 1]));
+  assert.ok(valid(['p', pose, 0, 'voet', 'voet', 'Luz', 1]));
+});

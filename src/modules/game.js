@@ -794,9 +794,10 @@ export function create(ctx) {
   }
 
   function action() {
-    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
+    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego la cancha.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
     if (ctx.busride?.canBoard()) return ctx.busride.board();
+    if (ctx.futbol?.near()) return ctx.futbol.open();
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -854,6 +855,8 @@ export function create(ctx) {
         document.querySelector('#water-close').click();
         return;
       }
+      // Jugando fútbol, Esc deja la cancha; el módulo de fútbol se encarga.
+      if (ctx.player.busy === 'futbol') return;
       if (e.target.tagName === 'INPUT' && !['Escape', 'Tab'].includes(e.code) && e.target.type !== 'range') return;
       if (screen && e.code === 'Tab') {
         e.preventDefault();
@@ -996,6 +999,7 @@ export function create(ctx) {
           action,
         );
       else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
+      else if (ctx.futbol?.near()) hint(t('Voetballen', 'Jugar fútbol'), 'F', ctx.futbol.open);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }

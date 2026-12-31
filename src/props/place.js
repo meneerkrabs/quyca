@@ -11,7 +11,7 @@ function distance(x, z, [a, b], [c, d]) {
   return (x - a - u * t) ** 2 + (z - b - v * t) ** 2;
 }
 // Indexeer zowel de bronlijnen als de vloeiende bochten uit roads.
-export function clearance(world, trunks = [], lamps = []) {
+export function clearance(world, trunks = [], lamps = [], reserved = []) {
   const grid = new Map(),
     rows = new Map();
   function index(points, r, item) {
@@ -50,6 +50,8 @@ export function clearance(world, trunks = [], lamps = []) {
   }
   for (const p of trunks) reserve(p);
   for (const p of lamps) reserve({ ...p, r: 3 });
+  // Zonas reservadas del juego (ctx.reserved: { x, z, r }), como la cancha de fútbol: sin accesorios dentro.
+  for (const p of reserved) reserve(p);
   const seen = new Set(),
     fixed = new Set();
   for (const { line } of world.roads)
@@ -137,8 +139,8 @@ const radius = {
   net: 1.3,
 };
 const solid = { fruit: 1, coco: 1, cart: 0.8, pole: 0.18, boat: 1, canoe: 0.6, wall: 0.85, pier: 1, tent: 1 };
-export function place(world, trunks = [], lamps = []) {
-  const { clear, reserve } = clearance(world, trunks, lamps),
+export function place(world, trunks = [], lamps = [], reserved = []) {
+  const { clear, reserve } = clearance(world, trunks, lamps, reserved),
     random = randomSource(),
     items = [];
   const pick = (list) => list[Math.floor(random() * list.length)];
