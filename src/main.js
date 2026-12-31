@@ -8,6 +8,7 @@ import * as nature from './modules/nature.js';
 import * as props from './modules/props.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
+import * as police from './modules/police.js';
 import { locate } from './game/plek.js';
 import * as game from './modules/game.js';
 
@@ -126,7 +127,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -155,8 +156,13 @@ try {
     errors.push(e.message);
     console.error(e);
   });
-  const labels = { nature: ['Natuur', 'Naturaleza'], props: ['Straten', 'Calles'], life: ['Verkeer', 'Tráfico'] };
-  for (const [name, module] of Object.entries({ nature, props, life })) {
+  const labels = {
+    nature: ['Natuur', 'Naturaleza'],
+    props: ['Straten', 'Calles'],
+    life: ['Verkeer', 'Tráfico'],
+    police: ['Policía', 'Policía'],
+  };
+  for (const [name, module] of Object.entries({ nature, props, life, police })) {
     await nextFrame();
     if (name === 'nature') ctx.scene.remove(daylight);
     await start(name, module);

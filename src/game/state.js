@@ -1,5 +1,8 @@
 export const price = 3143300,
-  deposit = 6000000;
+  deposit = 6000000,
+  helmetPrice = 120000;
+// Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
+export const added = ['helmet', 'wear', 'warnings', 'fines'];
 export function fresh() {
   return {
     version: 2,
@@ -19,6 +22,10 @@ export function fresh() {
     job: null,
     day: 1,
     hours: 9,
+    helmet: false,
+    wear: true,
+    warnings: 0,
+    fines: 0,
   };
 }
 export function restore(raw) {
@@ -29,6 +36,7 @@ export function restore(raw) {
   }
   for (const k of Object.keys(s)) {
     const v = raw[k];
+    if (v === undefined && added.includes(k)) continue;
     check(typeof v === typeof s[k]);
     if (typeof v === 'number')
       check(
