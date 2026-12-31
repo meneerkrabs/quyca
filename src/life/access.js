@@ -27,7 +27,7 @@ export function witness(c, actors, wall) {
 export function access(ctx, cars, remove) {
   const { net, bus, player, dynamic } = ctx;
   const drivers = [];
-  let pending, serial = 0;
+  let pickup, pending, serial = 0;
   function grant(data) {
     const { id, to, vehicle, x, z, yaw, token, report } = data;
     const i = cars.findIndex(c => c.id === id);
@@ -35,17 +35,18 @@ export function access(ctx, cars, remove) {
         Math.hypot(cars[i].x-x,cars[i].z-z) > 6) return;
     const { dx, dz } = cars[i];
     remove(i);
-    drivers.push({ id:'salida:'+id, x:x+dz, z:z-dx, dx:dz, dz:-dx, vx:1.5*dz, vz:-1.5*dx, kind:'mens', time:6 });
+    if (!data.taxi) drivers.push({ id:'salida:'+id, x:x+dz, z:z-dx, dx:dz, dz:-dx, vx:1.5*dz, vz:-1.5*dx, kind:'mens', time:6 });
     if (to !== net.id || pending?.token !== token || pending?.id !== id) return;
     pending = null;
+    if (data.taxi) return pickup?.();
     if (ctx.drive.start('theft', {x,z,yaw,vehicle}) && report) bus.emit('police:theft');
   }
-  function decide(from, { id, host, token }) {
+  function decide(from, { id, host, token, taxi }) {
     if (!net.host || host !== net.id || !Number.isSafeInteger(token)) return;
     const c = cars.find(o => o.id === id);
     if (!c || !available(c, from === net.id ? player : ctx.peers.get(from))) return;
     const data = { id, token, to:from, x:c.x, z:c.z, yaw:Math.atan2(-c.dx,-c.dz), vehicle:model(c),
-      report:witness(c,dynamic.values(),ctx.drive.space.wall) };
+      taxi:taxi === true && c.kind === 'taxi', report:witness(c,dynamic.values(),ctx.drive.space.wall) };
     grant(data);
     net.send('drive:taken',data);
   }
@@ -54,9 +55,10 @@ export function access(ctx, cars, remove) {
     if (type === 'drive:take') decide(from,data);
     if (type === 'drive:taken' && !net.host && from === net.hostId) grant(data);
   });
-  function take(c) {
+  function take(c, onTaxi) {
     if (!available(c,player) || ctx.drive.source || ctx.report) return;
-    pending = { id:c.id, token:++serial, host:net.host ? net.id : net.hostId };
+    pickup = onTaxi;
+    pending = { taxi:!!onTaxi, id:c.id, token:++serial, host:net.host ? net.id : net.hostId };
     if (net.host) decide(net.id,pending);
     else net.send('drive:take',pending);
   }

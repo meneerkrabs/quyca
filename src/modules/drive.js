@@ -12,6 +12,7 @@ export function create(ctx) {
     get parked() { return drive.parked; },
     toggle: drive.toggle,
     start: drive.start,
+    taxi: drive.taxi,
     get source() { return drive.source; },
   };
   return {

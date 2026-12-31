@@ -59,6 +59,8 @@ Los perfiles `suv`, `pickup` y `golfkar-lang` se pueden usar también en `stand`
 
 A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca el bus). `drive:take` lleva id, anfitrión y turno; solo el anfitrión comprueba la pose, retira la fila y responde `drive:taken`. Se conserva el máximo id al cambiar de anfitrión; la pose del nuevo conductor es independiente del tráfico. Se envían las siete columnas compatibles; la octava de `life.snapshot` es local. `drive.source` distingue un uso temporal y no sustituye `parked`. Al salir de un vehículo tomado se deja de usar. Solo un peatón a 24 m o menos sin paredes interpuestas genera `police:theft`. Devolución, multa de juego o reclamo ante el agente.
 
+Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Una transacción al subir; `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
+
 ## Interiores
 
 `src/interiors/san-andres/tiendas.json` contiene los puntos de © OpenStreetMap contributors (ODbL 1.0) y la configuración ficticia de juego (MIT). Se importa con esbuild para no pedir archivos al entrar. `puerta` es `[x, z, yaw]` sobre la fachada, orientada hacia la calle. En la planta local se entra por `(0, 0)` hacia `-z`. Cada estante es `[x, z, ancho, ...productos]` y reparte el frente en partes iguales. El catálogo define `[nombre, pesos de juego, energía, forma, color]`. El ciclo ficticio de festivos se repite cada 30 días de juego. Los cierres comprobados se anotan en `correcciones-tiendas.json` con `id`, `fuente` y `fecha`.

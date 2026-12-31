@@ -30,6 +30,37 @@ for (const mobile of [false,true]) {
     await shot('reporte');
     await page.locator('.police-panel button:visible').first().click();
     assert.equal(await page.evaluate(()=>quyca.ctx.player.mode),'voet');
+    const trip = await page.evaluate(() => {
+      const {ctx,modules}=quyca, {drive,player:p}=ctx;
+      const origin = drive.parked;
+      Object.assign(p,{x:origin.x,z:origin.z});
+      const before = modules.game.balance;
+      modules.game.menu();
+      const click = re => [...document.querySelectorAll('button')].find(b=>re.test(b.textContent))?.click();
+      click(/Taxi ·/);
+      const fare = document.querySelector('.game-fare');
+      if (!fare) return document.body.innerText.slice(-500);
+      const amount = +fare.dataset.cost;
+      fare.click(); fare.click();
+      const start = drive.source;
+      let steps = 0;
+      while (drive.source && steps++ < 30000) modules.drive.update(.1);
+      return [start,amount,before-modules.game.balance,p.mode,drive.parked===origin];
+    });
+    assert.equal(trip[0],'taxi',JSON.stringify(trip));
+    assert.ok(trip[1] > 0);
+    assert.deepEqual(trip.slice(2),[trip[1],'voet',true]);
+    const early = await page.evaluate(() => {
+      const {ctx,modules}=quyca;
+      modules.game.menu();
+      [...document.querySelectorAll('button')].find(b=>/Taxi ·/.test(b.textContent)).click();
+      document.querySelector('.game-fare').click();
+      modules.drive.update(.1);
+      const riding = ctx.player.passenger;
+      ctx.drive.toggle();
+      return [riding,ctx.player.mode];
+    });
+    assert.deepEqual(early,[true,'voet']);
     assert.deepEqual(errors,[]);
   } finally { await close(); }
 }

@@ -22,7 +22,7 @@ export function controller(ctx) {
   const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
   place(space.nearest(p, true));
   // El vehículo propio sigue estacionado mientras se usa uno temporal.
-  let source = null;
+  let source = null, route;
   function start(kind, {x,z,yaw,vehicle}) {
     if (source || p.busy || p.mode !== 'voet' || !Object.hasOwn(profiles,vehicle) || vehicle === 'voet') return false;
     source = kind;
@@ -33,7 +33,8 @@ export function controller(ctx) {
   function leave(pos) {
     const vehicle = p.vehicle, previous = source;
     if (!source) parked = { ...p, speed:0, steer:0 };
-    source = null;
+    source = route = null;
+    p.passenger = false;
     place(pos);
     bus.emit('exit', {vehicle, source:previous});
   }
@@ -46,6 +47,32 @@ export function controller(ctx) {
       leave(pos);
       return;
     }
+    if (source) leave({ ...space.nearest({...p,vehicle:'voet'}), vehicle:'voet', mode:'voet' });
+  }
+  function taxi(path) {
+    if (!start('taxi',{...path[0],yaw:p.yaw,vehicle:'taxi'})) return false;
+    route = path.slice().reverse();
+    p.passenger = true;
+    return true;
+  }
+  function travel(dt) {
+    p.speed = Math.min(11,p.speed+3*dt);
+    let remaining = dt*p.speed;
+    while (route.length) {
+      const {x,z} = route.at(-1), dx = x-p.x, dz = z-p.z, d = Math.hypot(dx,dz);
+      if (d > .001) p.yaw = Math.atan2(-dx,-dz);
+      if (d > remaining) {
+        p.x += dx*remaining/d;
+        p.z += dz*remaining/d;
+        p.y = height(p.x,p.z);
+        return;
+      }
+      p.x = x; p.z = z;
+      remaining -= d;
+      route.pop();
+    }
+    exit();
+    bus.emit('notify',{text:'¡Llegamos! Gracias por viajar conmigo.'});
   }
   function drown() {
     if (source) return leave({ ...space.nearest({...p,vehicle:'voet'}), vehicle:'voet', mode:'voet' });
@@ -168,6 +195,7 @@ export function controller(ctx) {
       rebound = 0;
     }
     if (input.enter) toggle();
+    if (route) return travel(dt);
     if (input.reset) reset();
     elapsed += dt;
     const { x, z } = p;
@@ -183,5 +211,5 @@ export function controller(ctx) {
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { update, toggle, space, start, get source() { return source; }, get parked() { return parked; } };
+  return { update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
 }

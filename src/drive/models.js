@@ -14,7 +14,7 @@ export function models(ctx) {
   // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
   const body = new T.Object3D(), back = new T.Quaternion(), side = new T.Vector3(1, 0, 0);
   let avatar, lean = 0;
-  people(ctx, 1).then(value => { avatar = value; });
+  people(ctx, 2).then(value => { avatar = value; });
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
@@ -46,7 +46,11 @@ export function models(ctx) {
         root.position.y += .22 * lean;
       }
       root.rotation.z += 1.38 * lean;
-      if (!walk && !first) {
+      if (p.passenger) {
+        const guest = fleet.seats(kind)[1];
+        avatar?.add({ x:-seat.x, y:seat.y-HIP.drive, z:-seat.z, yaw:Math.PI, look:28, clip:'drive', parent:root });
+        if (!first) avatar?.add({ x:-guest.x, y:guest.y-.47, z:-guest.z, yaw:Math.PI, look:PLAYER, clip:'sit', parent:root });
+      } else if (!walk && !first) {
         const helmet = bike && !!ctx.helmet;
         avatar?.add(falling
           ? { x: 0, y: 0, z: 0, yaw: Math.PI, look: PLAYER, helmet, clip: 'idle', lying: true, parent: body }
