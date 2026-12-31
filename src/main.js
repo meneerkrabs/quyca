@@ -41,6 +41,18 @@ try {
       if (name === 'life') ctx.life = made;
     } catch (e) { errors.push(`${name}: ${e.message}`); console.error(name, e); }
   }
+  // Gebouwen en wegen veranderen niet meer: na het uploaden is de kopie in de browser overbodig.
+  const drop = function () { this.array = null; };
+  ctx.scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.userData.static) return;
+    o.geometry.computeBoundingSphere();
+    for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(drop);
+  });
+  // Zonder die kopie kan een verloren WebGL-context niet worden hersteld; de voortgang is bewaard.
+  gl.domElement.addEventListener('webglcontextlost', () => {
+    const again = () => { if (!document.hidden) location.reload(); };
+    document.addEventListener('visibilitychange', again); again();
+  });
   let last = performance.now(), frames = 0;
   const step = (dt) => {
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.

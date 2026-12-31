@@ -129,7 +129,7 @@ export function create({ scene, world, player, quality, clock, t }) {
     g.setAttribute('color',new T.Uint8BufferAttribute(b.rgb,3,true));
     g.setAttribute('strip',new T.Float32BufferAttribute(b.strip,4)); g.computeVertexNormals();
     g.setAttribute('normal',new T.Int8BufferAttribute(g.attributes.normal.array.map(n => 127*n),3,true));
-    b.road = new T.Mesh(g,material); mesh.add(b.road);
+    b.road = new T.Mesh(g,material); b.road.userData.static = true; mesh.add(b.road);
     if (b.poles.length) {
       count += b.poles.length; b.lights = lamps.batch(b.poles); mesh.add(b.lights);
     }

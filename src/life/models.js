@@ -3,7 +3,7 @@ import { vehicles } from '../models/vehicles.js';
 import { animals } from '../models/animals.js';
 // Modellen in meters, lokale neus naar +Z. Eén instanced buffer per grondvorm.
 const ink=0x232132, glass=0x32637b, cream=0xffefd0, gold=0xffac15;
-const shirts=[0xf44b44,0x10b5ad,0xffad22,0x436bd7], skin=[0x89482d,0xc57b4e,0x673522,0xe8a679];
+const shirts=[0xf44b44,0x10b5ad,0xffad22,0x436bd7];
 const sides=[-1,1];
 // Hoogte van de heup boven de oorsprong van een zittend mens.
 const HIP={ride:.53,drive:.47};
@@ -23,7 +23,6 @@ export function models(ctx) {
     };
   }
   const box=batch(new T.BoxGeometry(),4096), gem=batch(new T.IcosahedronGeometry(.5),2048);
-  const wheel=batch(new T.CylinderGeometry(.5,.5,1,8).rotateZ(Math.PI/2),256);
   let crowd;
   people(ctx,192).then(value=>{crowd=value;});
   function human(a,t,ride=false,seat=0) {
@@ -78,10 +77,6 @@ export function models(ctx) {
       root.position.set(a.x,y+(a.jump?.58*Math.sin(a.jump*Math.PI/.55):0),a.z);
       root.rotation.set(0,Math.atan2(a.dx,a.dz),0); root.updateMatrix();
       if(!car && a.kind!=='mens') { fauna.add(a,root.position.y); continue; }
-      if(!car && !a.jump) {
-        const r=a.r;
-        gem(0x5f5148,0,.002,0,2*r,.024,1.6*r);
-      }
       if(a.fall>0) {
         const lean=Math.min(1,(2.5-a.fall)/.38,a.fall/.68);
         root.rotation.z=1.38*lean; root.position.y+=.22*lean; root.updateMatrix();

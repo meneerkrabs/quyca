@@ -15,6 +15,7 @@ for (const mobile of [false, true]) {
   const profile = mobile ? 'mobiel' : 'desktop';
   if (process.argv[2] && process.argv[2] !== profile) continue;
   const { page, errors, close, loadMs } = await open({ mobile });
+  const cdp = await page.context().newCDPSession(page);
   try {
     const result = await page.evaluate(() => {
       const { ctx, step, errors } = window.quyca;
@@ -42,9 +43,12 @@ for (const mobile of [false, true]) {
         for (let i = 0; i < 240; i++) step(1 / 60);
         const ms = (performance.now() - start) / 240;
         ctx.renderer.render(ctx.scene, ctx.camera);
-        return { ...q.info, ms, errors: q.errors, bytes: performance.memory.usedJSHeapSize,
-          offset: Math.hypot(x - ctx.player.x, z - ctx.player.z) };
+        return { ...q.info, ms, errors: q.errors,           offset: Math.hypot(x - ctx.player.x, z - ctx.player.z) };
       }, { x, z });
+      // Tel alleen wat echt in gebruik is, niet wat nog opgeruimd wordt.
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
+      m.bytes = heap.usedSize + heap.backingStorageSize;
       await report(`|${profile} (${result.quality})|${x}, ${z}|${loadMs}|${m.ms.toFixed(4)}|${m.calls}|${m.triangles}|${(m.bytes / 1e6).toFixed(1)}|`);
       assert.deepEqual([...errors, ...m.errors], []);
       assert.ok(m.offset < 5 && m.calls > 0 && m.triangles > 0 && Number.isFinite(m.ms));

@@ -17,6 +17,7 @@ Elk bestand in `src/modules/` exporteert `create(ctx)` en geeft `{ update(dt)?, 
 | `terrain`, `roads` | eigen meshes | world |
 | `buildings` | eigen meshes, gevels, verlichte ramen | clock |
 | `nature` | licht, lucht, mist, zee, bomen, `clock.rate`, `weather` | player |
+| `props` | eigen meshes, vult `ctx.trunks` aan met stevige voorwerpen | world, nature |
 | `drive` | `player`, `input`, `camera`, invoer van toetsen, touch en gamepad | dynamic, weather, world |
 | `water` | zwemmen, duiken, boot, vissen; `player` zolang `player.busy` gelijk is aan `'water'` | sea, world |
 | `life` | `dynamic`: verkeer, mensen, dieren | player, peers, clock, net.host |
