@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { inside, pairs } from '../src/world.js';
+import { step, profiles, DT } from '../src/drive/physics.js';
+
+function accelerate(vehicle, seconds, env = {}) {
+  const p = { vehicle, speed: 0, yaw: 0, steer: 0 };
+  for (let i = 0; i < seconds / DT; i++) step(p, { throttle: 1 }, env);
+  return p;
+}
+
+test('snelheden, helling, ondergrond, regen, handrem en bocht', () => {
+  const cart = accelerate('golfkar', 20);
+  assert.ok(Math.abs(cart.speed * 3.6 - 30) < 1);
+  for (const type of ['motor', 'scooter', 'auto', 'taxi']) {
+    assert.ok(accelerate(type, 20).speed > cart.speed);
+  }
+  for (const env of [{ grade: .15 }, { wet: 1 }, { surface: 'grass' }, { surface: 'sand' }]) {
+    assert.ok(accelerate('auto', 2, env).speed < accelerate('auto', 2).speed);
+  }
+  for (let i = 0; i < 120; i++) step(cart, { handbrake: true, steer: 1 }, {});
+  assert.ok(cart.yaw < 0);
+  assert.equal(cart.speed, 0);
+});
+import { makeSpace } from '../src/drive/space.js';
+const data = name => JSON.parse(readFileSync(new URL(`../data/san-andres/${name}.json`, import.meta.url)));
+const buildings = data('gebouwen').gebouwen.map(([levels, ...xy], id) => ({ id, ring: pairs(xy) }));
+const world = { buildings, onLand: () => true, roads: [], areas: [] };
+
+test('600 aanrijdingen uit willekeurige richtingen op San Andrés', () => {
+  assert.equal(buildings.length, 20924);
+  const space = makeSpace(world, new Map());
+  let seed = 31337;
+  const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+  let hits = 0;
+  for (let i = 0; i < 5000 && hits < 600; i++) {
+    const { ring } = buildings[Math.floor(rand() * buildings.length)];
+    const yaw = rand() * 2 * Math.PI, dx = 22 * Math.sin(yaw), dz = 22 * Math.cos(yaw);
+    const p = { x: ring[0][0] + dx / 2, z: ring[0][1] + dz / 2, vehicle: 'auto', yaw };
+    if (!space.free(p)) continue;
+    const hit = space.move(p, -dx, -dz);
+    assert.equal(hit?.kind, 'building');
+    assert.ok(space.free(p));
+    assert.ok(!buildings.some(b => inside(p.x, p.z, b.ring)));
+    hits++;
+  }
+  assert.equal(hits, 600);
+});
+
+test('langs muur glijden, achteruit loskomen en dynamisch obstakel', () => {
+  const dynamic = new Map();
+  const space = makeSpace({ ...world, buildings: [{ id: 42, ring: [[0,-8],[2,-8],[2,8],[0,8]] }] }, dynamic);
+  const p = { vehicle: 'voet', x: -2, z: 0, yaw: 0 };
+  assert.equal(space.move(p, 5, 4).id, 42);
+  assert.ok(p.z > 3.9 && p.x < 0);
+  dynamic.set(8, { x: -4, z: 4, r: 1, kind: 'bus' });
+  assert.equal(space.move(p, -8, 0).id, 8);
+  assert.ok(p.x < -2 && p.x > -3);
+});
+
+test('kust stopt de speler, brug en landingsbaan blijven toegankelijk', () => {
+  const road = { kind: 'runway', width: 4, line: [[-7, 0], [6, 0]] };
+  const space = makeSpace({ ...world, buildings: [], onLand: x => x < 0,
+    roads: [road, { ...road, line: [[-7, 6], [7, 6]], kind: 'path', bridge: true }] }, new Map());
+  const p = { vehicle: 'voet', x: -2, z: -5, yaw: 0 };
+  assert.equal(space.move(p, 5, 0).kind, 'sea');
+  assert.ok(p.x < 0);
+  for (const z of [0, 6]) {
+    Object.assign(p, { x: -2, z });
+    space.move(p, 5, 0);
+    assert.ok(p.x > 2.9);
+  }
+});
+import { makeContext } from '../src/context.js';
+import { controller } from '../src/drive/control.js';
+function shore() {
+  const ctx = makeContext({ ...world, buildings: [], height: () => 1, onLand: (x, z) => z > 0,
+    roads: [{ kind: 'trunk', width: 6, line: [[0,10],[0,8],[0,6],[0,4]] }] });
+  const drive = controller(ctx);
+  ctx.bus.emit('vehicle', { vehicle: 'voet' });
+  ctx.bus.emit('teleport', { x: 0, z: .1, yaw: 0 });
+  ctx.input.throttle = 1;
+  return { ctx, drive };
+}
+
+test('water neemt in dezelfde stap over, blokkeert wijzigingen en geeft te voet terug', () => {
+  const { ctx, drive } = shore();
+  ctx.bus.on('water:enter', ({ x, z }) => Object.assign(ctx.player, { busy: 'water', mode: 'zwem', x, z }));
+  drive.update(.5);
+  assert.equal(ctx.player.busy, 'water');
+  assert.ok(ctx.player.z <= 0);
+  const saved = structuredClone(ctx.player);
+  ctx.bus.emit('teleport', { x: 4, z: 5, yaw: 1 });
+  ctx.bus.emit('vehicle', { vehicle: 'motor' });
+  drive.update(1);
+  assert.deepEqual(ctx.player, saved);
+  Object.assign(ctx.player, { busy: false, mode: 'voet', z: 5, speed: 0 });
+  ctx.input.throttle = 0;
+  drive.update(.1);
+  assert.equal(ctx.player.z, 5);
+  ctx.bus.emit('teleport', { x: 2, z: 3, yaw: 1 });
+  assert.equal(ctx.player.z, 3);
+});
+
+test('zonder watermodule blijft een wandelaar op de kant', () => {
+  const { ctx, drive } = shore();
+  drive.update(.25);
+  assert.ok(ctx.player.z > 0);
+});
+import { follow } from '../src/drive/camera.js';
+test('camera trekt vóór een muur en blijft boven een talud', () => {
+  const ctx = makeContext({ ...world, height: (x, z) => z > 4 ? 8 : 0,
+    roads: [{ kind: 'trunk', line: [[0,1],[0,0],[0,-1],[0,-2]], width: 6 }],
+    buildings: [{ id: 1, ring: [[-1,2],[1,2],[1,3],[-1,3]] }] });
+  const space = makeSpace(ctx.world, ctx.dynamic), camera = follow(ctx, space);
+  camera(.1);
+  assert.ok(ctx.camera.position.z > 0 && ctx.camera.position.z < 2);
+  ctx.player.x = 8;
+  for (let i = 0; i < 120; i++) camera(1 / 60);
+  assert.ok(ctx.camera.position.z > 3 && ctx.camera.position.z <= 4);
+});
+
+test('vaste stappen, geparkeerde wagen en rennen', () => {
+  const a = shore(), b = shore();
+  for (const { ctx } of [a, b]) {
+    ctx.bus.emit('teleport', { x: 2, z: 20, yaw: 0 });
+    ctx.input.run = true;
+  }
+  a.drive.update(1);
+  for (let i = 0; i < 60; i++) b.drive.update(1 / 60);
+  assert.deepEqual(a.ctx.player, b.ctx.player);
+  assert.ok(a.ctx.player.z < 17);
+  assert.equal(a.drive.parked.z, 8);
+});
+
+test('hit-event en loskomen na overlap met bewegend verkeer', () => {
+  const { ctx, drive } = shore();
+  ctx.bus.emit('teleport', { x: 1, z: 9, yaw: 0 });
+  const hits = [];
+  ctx.bus.on('hit', h => hits.push(h));
+  ctx.dynamic.set('b', { kind: 'bus', x: 1, z: 7, r: 1 });
+  drive.update(1);
+  assert.equal(hits[0].id, 'b');
+  assert.equal(hits[0].kind, 'bus');
+  assert.ok(hits[0].speed > 0);
+  ctx.dynamic.get('b').z = 7.3;
+  Object.assign(ctx.input, { throttle: 0, brake: 1 });
+  drive.update(1);
+  assert.ok(ctx.player.z > 9);
+});
+test('start op rechterstrook van Circunvalar, vrije uitloop en wegdek', () => {
+  const osm = data('osm');
+  const roads = osm.wegen.map(r => ({ name: r.n, width: r.w, line: pairs(r.p), kind: r.k, surface: r.s, bridge: !!r.b, oneway: r.o }));
+  const land = osm.land.map(pairs);
+  const map = { ...world, roads, land, height: () => 0,
+    areas: [{ kind: 'natural=beach', ring: [[6000,0],[6010,0],[6010,10],[6000,10]] }] };
+  const space = makeSpace(map, new Map());
+  const p = { vehicle: 'golfkar', x: 0, z: 0 };
+  Object.assign(p, space.nearest(p, true));
+  const road = space.at(p.x, p.z);
+  assert.match(road.name, /Circunvalar/);
+  assert.equal(space.surface(p.x, p.z), road.surface || 'asphalt');
+  assert.equal(space.surface(6003, 3), 'sand');
+  assert.equal(space.surface(6012, 3), 'grass');
+  const center = space.nearest(p);
+  assert.ok(Math.abs((p.x - center.x) * Math.cos(p.yaw) - (p.z - center.z) * Math.sin(p.yaw) - road.width / 4) < .01);
+  assert.ok(land.some(r => inside(p.x, p.z, r)));
+  assert.equal(space.move(p, -32 * Math.sin(p.yaw), -32 * Math.cos(p.yaw)), undefined);
+});

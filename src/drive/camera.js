@@ -1,0 +1,57 @@
+import { clamp } from './physics.js';
+
+export function follow({ THREE, camera, player: p, input, world }, space) {
+  const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
+  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0;
+  return dt => {
+    if (camera.near !== .08) {
+      camera.near = .08;
+      camera.updateProjectionMatrix();
+    }
+    if (input.camera) { first = !first; orbit = pitch = distance = 0; }
+    if (input.lookX || input.lookY) {
+      orbit -= input.lookX;
+      pitch = clamp(pitch + input.lookY, -.39, .88);
+      hold = 1.4;
+    } else if ((hold -= dt) < 0 && Math.abs(p.speed) > .5) {
+      orbit *= Math.exp(-dt * 3);
+      pitch *= Math.exp(-dt * 3);
+    }
+    const { x, y, z, yaw, vehicle } = p;
+    const theta = yaw + orbit, walk = vehicle === 'voet';
+    const u = Math.sin(theta), v = Math.cos(theta);
+    if (first) {
+      const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26 }[vehicle];
+      const seat = vehicle === 'golfkar' ? -.31 : ['auto', 'taxi'].includes(vehicle) ? -.39 : 0;
+      camera.position.set(x + seat * Math.cos(yaw), y + eye, z - seat * Math.sin(yaw));
+      const grade = world.height(x - u, z - v) - world.height(x, z);
+      camera.lookAt(camera.position.x - u, y + eye + grade - Math.tan(.13 + pitch), camera.position.z - v);
+      distance = 0;
+      return first;
+    }
+    const narrow = camera.aspect < .8;
+    const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1);
+    const angle = .285 + pitch;
+    anchor.set(x, y + (walk ? 1.24 : 1), z);
+    desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
+    if (distance && camera.position.distanceToSquared(desired) < 225) {
+      desired.lerp(camera.position, Math.exp(-dt * 10));
+    }
+    desired.sub(anchor);
+    const length = desired.length();
+    desired.normalize();
+    // Controleer ook ná demping, anders snijdt de camera bij bochten door een hoek.
+    distance = length;
+    for (let s = .14; s <= length + .14; s += .14) {
+      const a = x + desired.x * s, b = z + desired.z * s;
+      if (anchor.y + desired.y * s < world.height(a, b) + .35 || space.wall(a, b, .24)) {
+        distance = Math.max(.04, s - .15);
+        break;
+      }
+    }
+    camera.position.copy(anchor).addScaledVector(desired, distance);
+    anchor.y += (narrow ? .078 : .12) * distance;
+    camera.lookAt(anchor);
+    return first;
+  };
+}
