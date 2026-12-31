@@ -109,8 +109,11 @@ for (const mobile of [false, true]) {
     assert.match(await notify(page), /komt per post|llega por correo/);
     const fined = await money();
     assert.deepEqual([fined.fines, fined.warnings, fined.cash], [1, 0, base.cash - 180000]);
-    assert.equal((await panel()).visible, false);
+    const mailed = await panel();
+    assert.ok(mailed.visible && mailed.text.includes('Multa: $180.000 · sin casco · llega por correo'), mailed.text);
     await shot('multa');
+    await paper();
+    assert.equal((await panel()).visible, false);
 
     // 2. Pasa otra vez y se detiene: panel en español, papeles, la primera vez una advertencia.
     await page.evaluate(() => (quyca.ctx.police.state().cooldown = 0));
@@ -257,6 +260,30 @@ for (const mobile of [false, true]) {
     const info = await page.evaluate(() => quyca.info);
     if (mobile) assert.ok(info.calls <= 120 && info.triangles <= 710385, JSON.stringify(info));
     await shot('puesto');
+    // El puesto es una sola malla: como mucho dos llamadas más, y nada más allá de 150 m.
+    const post = await page.evaluate(() => {
+      const { ctx, step } = quyca, cp = ctx.police.checkpoint, mesh = ctx.scene.getObjectByName('police:stand');
+      const near = mesh.visible;
+      ctx.bus.emit('teleport', { x: 1792, z: -4550, yaw: 0 });
+      for (let i = 0; i < 120; i++) step(1 / 60);
+      const far = Math.hypot(ctx.camera.position.x - cp.x, ctx.camera.position.z - cp.z);
+      return { near, far, hidden: !mesh.visible };
+    });
+    assert.ok(post.near && post.far > 150 && post.hidden, JSON.stringify(post));
+    // Foto de cerca: conos, barrera y agente desde quien llega.
+    await page.evaluate(() => {
+      const { ctx, step } = quyca, cp = ctx.police.checkpoint;
+      ctx.police.state().cooldown = 60;
+      ctx.bus.emit('vehicle', { vehicle: 'voet' });
+      // Desde el asfalto, mirando un poco a la izquierda del agente para que el jugador no lo tape.
+      const x = cp.x + Math.sin(cp.yaw) * 6, z = cp.z + Math.cos(cp.yaw) * 6;
+      const narrow = innerWidth < innerHeight;
+      const yaw = Math.atan2(x - cp.officer.x, z - cp.officer.z) + (narrow ? 0.14 : 0.24);
+      ctx.bus.emit('teleport', { x, z, yaw });
+      for (let i = 0; i < 120; i++) step(1 / 60);
+    });
+    await page.waitForTimeout(600);
+    await shot('control');
     assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
     console.log({ mobile, info, base: base.cash, fined: fined.cash, twice: twice.cash, clinic: clinic.cash });
   } finally {

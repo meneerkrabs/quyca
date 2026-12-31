@@ -3,9 +3,10 @@
 import { people } from '../models/people.js';
 import { checkpoint, createControl, step, settle, signal, verdict, shoulder, RADIUS, FINE } from '../police/model.js';
 import { panel } from '../police/panel.js';
+import { stand } from '../police/stand.js';
 
-const LOOK = 7, // camisa azul con panel claro y pantalón largo oscuro, sin gorra
-  UNIFORM = 0x1b3a6b;
+const LOOK = 13, // con gorra (del color de la camisa) y pantalón azul oscuro
+  UNIFORM = 0x14264f;
 const money = (n) => '$' + n.toLocaleString('es-CO');
 
 export function create(ctx) {
@@ -14,6 +15,8 @@ export function create(ctx) {
   const cp = checkpoint(world);
   // De pie en el hombrillo derecho; si está ocupado, el izquierdo y después más cerca de la vía.
   cp.officer = spot(cp, space);
+  const right = (cp.officer.x - cp.x) * Math.cos(cp.yaw) - (cp.officer.z - cp.z) * Math.sin(cp.yaw);
+  const show = stand(ctx, cp.officer, cp.yaw, Math.sign(right), space.ground);
   const ui = panel(ctx);
   const ctl = createControl();
   let crowd;
@@ -21,7 +24,7 @@ export function create(ctx) {
     crowd = v;
   });
   const pose = () => ({ x: p.x, z: p.z, speed: p.speed, vehicle: p.vehicle, mode: p.mode, busy: p.busy });
-  const buenos = () => (clock.hours < 12 ? 'Buenas días' : clock.hours < 19 ? 'Buenas tardes' : 'Buenas noches');
+  const buenos = () => (clock.hours < 12 ? 'Buenos días' : clock.hours < 19 ? 'Buenas tardes' : 'Buenas noches');
   const fine = (mail) =>
     bus.emit('police', {
       kind: 'fine',
@@ -47,10 +50,11 @@ export function create(ctx) {
     else if (event === 'greet') ui.open(buenos() + '. Todo en orden. Buen viaje.', null, null, () => settle(ctl));
     else if (event === 'escape') {
       fine(true);
-      ui.close();
+      ui.notice(`Multa: ${money(FINE)} · sin casco · llega por correo`);
     } else if (event === 'end') ui.close();
   }
   function draw(dt) {
+    show(ctx.camera);
     if (!crowd) return;
     const d = Math.hypot(p.x - cp.x, p.z - cp.z);
     // Mira al tráfico que viene; con alguien cerca, a esa persona.

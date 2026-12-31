@@ -50,7 +50,18 @@ export function panel(ctx) {
       show.textContent = action ?? show.textContent;
       show.onaction = onAction ?? null;
       done.hidden = !!action;
+      done.textContent = 'Continuar';
       after = onDone ?? null;
+      card.hidden = false;
+    },
+    // Aviso sin agente delante (la multa por correo): solo se cierra.
+    notice(text) {
+      officer.textContent = '';
+      result.textContent = text;
+      show.hidden = true;
+      done.hidden = false;
+      done.textContent = 'Cerrar';
+      after = null;
       card.hidden = false;
     },
     result(text) {

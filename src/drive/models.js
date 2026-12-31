@@ -11,6 +11,8 @@ export function models(ctx) {
   const { scene, player: p, clock } = ctx;
   const fleet = vehicles(ctx, 1), root = new T.Group();
   scene.add(root);
+  // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
+  const body = new T.Object3D(), back = new T.Quaternion(), side = new T.Vector3(1, 0, 0);
   let avatar, lean = 0;
   people(ctx, 1).then(value => { avatar = value; });
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
@@ -37,13 +39,21 @@ export function models(ctx) {
       lean += ((falling ? 1 : 0) - lean) * Math.min(1, dt * 6);
       align(car);
       if (bike) root.rotation.z -= clamp(car.speed ** 2 * Math.tan(car.steer) / 16, -.54, .54);
-      root.rotation.z += 1.38 * lean;
-      if (falling) root.position.y += .22 * lean;
-      if (!walk && !first) {
-        avatar?.add({ x: -seat.x, y: seat.y - HIP[seat.clip], z: -seat.z, yaw: Math.PI, look: PLAYER,
-          helmet: bike && !!ctx.helmet, clip: falling ? 'fall' : seat.clip, parent: root });
+      if (falling) {
+        body.position.set(.35, .14 * lean, 0).applyQuaternion(root.quaternion).add(root.position);
+        body.quaternion.copy(root.quaternion).multiply(back.setFromAxisAngle(side, Math.PI / 2 * lean));
+        root.translateX(-.6 * lean);
+        root.position.y += .22 * lean;
       }
-      fleet.add({ kind, player: true, x: car.x, y: car.y, z: car.z, yaw: car.yaw + Math.PI,
+      root.rotation.z += 1.38 * lean;
+      if (!walk && !first) {
+        const helmet = bike && !!ctx.helmet;
+        avatar?.add(falling
+          ? { x: 0, y: 0, z: 0, yaw: Math.PI, look: PLAYER, helmet, clip: 'idle', lying: true, parent: body }
+          : { x: -seat.x, y: seat.y - HIP[seat.clip], z: -seat.z, yaw: Math.PI, look: PLAYER, helmet,
+            clip: seat.clip, parent: root });
+      }
+      fleet.add({ kind, player: true, x: root.position.x, y: root.position.y, z: root.position.z, yaw: car.yaw + Math.PI,
         pitch: -root.rotation.x, roll: -root.rotation.z, speed: car.speed, steer: car.steer,
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
