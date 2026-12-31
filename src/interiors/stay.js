@@ -6,9 +6,9 @@ export const hotels = [
     color:'#ad4a30',price:32000,unit:'A',welcome:'Celia: ¿Le sirvo un tintico?'},
   {id:'n3556689221',nombre:'El Viajero Hostel',tipo:'hostal',puerta:[1911.3,-4533.1,2.61],
     color:'#007262',price:18000,unit:'B7',welcome:'Te tocó la cama de abajo.'},
-  {id:'n3332313438',nombre:'Bahía Sardina',tipo:'hotel',puerta:[2060.1,-5057.7,2.983],
+  {id:'n3332313438',nombre:'Bahía Sardina',tipo:'hotel',puerta:[2054.2,-5059.08,2.983],
     color:'#17436a',price:65000,unit:'305',welcome:'Su habitación queda al fondo del pasillo.'},
-].map(h => ({...h,ancho:7,fondo:6,caja:[0,-3.8,2.6],clientes:[],estantes:[]}));
+].map(h => ({...h,lodging:true,ancho:7,fondo:6,caja:[0,-3.8,2.6],clientes:[],estantes:[]}));
 
 export const expired = (stay,c) => stay && (c.day > stay.until || (c.day === stay.until && c.hours >= 11));
 export const validStay = (stay,h,c) => stay?.hotel === h.id && stay.unit === h.unit && !expired(stay,c);

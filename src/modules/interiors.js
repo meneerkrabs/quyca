@@ -75,7 +75,7 @@ export function create(ctx) {
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(68,1,.045,32);
     const light = new T.DirectionalLight(0xfff4de,1.65);
     light.position.set(3,6,4);
-    scene.add(shop.tipo ? lodging(shop,privateRoom) : room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
+    scene.add(shop.lodging ? lodging(shop,privateRoom) : room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
     const visit = active = { shop,scene,camera,privateRoom,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
     if (!privateRoom) people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
       if (active === visit) visit.crowd = crowd;
@@ -156,7 +156,7 @@ export function create(ctx) {
   }
   function display(shop,basket) {
     const {inventory} = ctx;
-    const text = shop.tipo ? summary(shop) : shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
+    const text = shop.lodging ? summary(shop) : shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
       '\n'+(openAt(shop,clock) ? t('Spelprijzen','Precios de juego') : t('Gesloten · uitgang vrij','Cerrado · salida libre'));
     if (info.textContent !== text) info.textContent = text;
     const option = target();
@@ -164,7 +164,7 @@ export function create(ctx) {
     const suffix = coarse.matches ? '' : ' · F / X';
     const title = option ? option.label+suffix : '';
     if (act.textContent !== title) act.textContent = title;
-    if (shop.tipo) {
+    if (shop.lodging) {
       use.hidden = true;
       back.hidden = !(hasKey(shop) && desk());
       back.textContent = t('Uitchecken','Entregar llave')+(suffix?' · E / Y':'');
@@ -181,7 +181,7 @@ export function create(ctx) {
   function target() {
     const {shop,x,z,basket} = active;
     if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
-    if (shop.tipo) {
+    if (shop.lodging) {
       if (active.privateRoom && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:t('Slapen tot 07:00','Dormir hasta las 07:00')};
       if (desk()) return {desk:true,label:hasKey(shop) ? t('Naar bed','Ir a la cama')+' · '+shop.unit :
         t('Inchecken','Registrarse')+' · '+money(shop.price)};
@@ -231,7 +231,7 @@ export function create(ctx) {
   }
   function secondary() {
     if (!active || ctx.paused || ctx.netOpen) return;
-    if (active.shop.tipo) {
+    if (active.shop.lodging) {
       if (desk() && hasKey(active.shop)) checkoutStay();
       return;
     }

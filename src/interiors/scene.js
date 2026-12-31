@@ -53,7 +53,7 @@ export function facade(shop,space) {
     box(.39*side,1.16,.28,.72,2.34,.04,'#336374');
     box(.13*side,1.12,.34,.045,.53,.07,'#ffcc62');
     box(1.79*side,1.32,.26,1.59,1.8,.08,'#335664');
-    if (shop.tipo) {
+    if (shop.lodging) {
       for (let j=0;j<6;j++) box(1.79*side,.62+j*.275,.32,1.6,.09,.08,shop.color);
       continue;
     }
