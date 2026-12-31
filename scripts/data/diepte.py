@@ -61,7 +61,7 @@ packed = (np.clip(np.rint(depth),1,63).astype('uint8') | (habitat.astype('uint8'
 (out/'diepte.bin').write_bytes(b'QW1\0'+packed.tobytes())
 (out/'diepte.json').write_text(json.dumps({
     'doel':'Speldiepte, geen navigatiekaart. Not for navigation.',
-    'indeling':'QW1 + nulbyte, daarna 768x1024 vanaf NW (-6144,-8192), cel 16 m. Lage 6 bits meters, hoge 2 onbekend/zand/zeegras/rif.',
+    'licentie': 'ODbL 1.0 (kust), CC BY 4.0 (rif), publiek domein (NOAA, USGS)', 'indeling':'QW1 + nulbyte, daarna 768x1024 vanaf NW (-6144,-8192), cel 16 m. Lage 6 bits meters, hoge 2 onbekend/zand/zeegras/rif.',
     'kust':'© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright',
     'rif':'Allen Coral Atlas (CC BY 4.0), https://allencoralatlas.org/ (benthos en geomorfologie gerasterd en gemodelleerd)',
     'tiles':'AWS Terrain Tiles, Mapzen/Tilezen z8 https://github.com/tilezen/joerd/blob/master/docs/attribution.md',

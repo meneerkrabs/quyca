@@ -724,7 +724,7 @@ export function create(ctx) {
       if (e.repeat) return;
       if (e.code === 'Escape') toggle();
       else if (e.code === 'KeyM') screen ? close() : map();
-      else if (e.code === 'KeyF' && !screen) action();
+      else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -747,7 +747,7 @@ export function create(ctx) {
         el.value = +el.value + (edge(14) ? -1 : 1);
         el.oninput();
       }
-    } else if (edge(2)) action();
+    } else if (edge(2) && !ctx.player.busy) action();
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');

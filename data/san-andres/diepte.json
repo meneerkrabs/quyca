@@ -4,5 +4,6 @@
   "kust": "© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright",
   "rif": "Allen Coral Atlas (CC BY 4.0), https://allencoralatlas.org/ (benthos en geomorfologie gerasterd en gemodelleerd)",
   "tiles": "AWS Terrain Tiles, Mapzen/Tilezen z8 https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
-  "bron": "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. DOC/NOAA/NESDIS/NCEI > National Centers for Environmental Information, NESDIS, NOAA, U.S. Department of Commerce. GMTED2010 and SRTM data courtesy of the U.S. Geological Survey. U.S. government material not subject to copyright protection in the United States."
+  "bron": "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. DOC/NOAA/NESDIS/NCEI > National Centers for Environmental Information, NESDIS, NOAA, U.S. Department of Commerce. GMTED2010 and SRTM data courtesy of the U.S. Geological Survey. U.S. government material not subject to copyright protection in the United States.",
+  "licentie": "ODbL 1.0 (kust), CC BY 4.0 (rif), publiek domein (NOAA, USGS)"
 }

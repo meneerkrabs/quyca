@@ -18,6 +18,7 @@ Elk bestand in `src/modules/` exporteert `create(ctx)` en geeft `{ update(dt)?, 
 | `buildings` | eigen meshes, gevels, verlichte ramen | clock |
 | `nature` | licht, lucht, mist, zee, bomen, `clock.rate`, `weather` | player |
 | `drive` | `player`, `input`, `camera`, invoer van toetsen, touch en gamepad | dynamic, weather, world |
+| `water` | zwemmen, duiken, boot, vissen; `player` zolang `player.busy` gelijk is aan `'water'` | sea, world |
 | `life` | `dynamic`: verkeer, mensen, dieren | player, peers, clock, net.host |
 | `net` | `peers`, `net` | player, clock, weather |
 | `game` | opdrachten, geld, bezit, hud, minimap, radio | alles |
@@ -37,6 +38,10 @@ Elk bestand in `src/modules/` exporteert `create(ctx)` en geeft `{ update(dt)?, 
 | `lang` | context | `'nl'` of `'es'` |
 
 Voertuigen: `golfkar`, `scooter`, `motor`, `auto`, `taxi`, `voet`.
+
+`ctx.trunks` (boomstammen), `ctx.sea` (golfhoogte en bodem) en `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) komen uit natuur, terrein en leven. `ctx.paused` zet rijden, leven en water stil zolang je alleen speelt. Bus-events `earn`, `buy` en `found` gaan van water naar spel.
+
+Toetsen: F actie, E in en uit, C zicht, R terug naar de weg, M kaart, B zee, Esc menu.
 
 ## Hud
 

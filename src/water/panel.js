@@ -13,7 +13,8 @@ export function panel(ctx, control) {
  .water-pitch{left:auto;right:9px;transform:none;bottom:40%;flex-direction:column}.water-pitch button{min-width:45px}
  .water-stick{position:absolute;left:10px;bottom:40%;border-radius:50%;width:82px;height:82px;pointer-events:auto;touch-action:none;background:radial-gradient(circle,#b6fff6aa 12%,#03273a80 14%,#073645aa);border:1px solid #b6fff67d}
  .water-panel img{width:110px;border-radius:8px}.water-panel button:only-child{padding-inline:16px}
- @media(max-width:720px){.water-panel{font-size:11px}.water-actions:not(.water-book){max-width:67vw}.water-panel button,.water-panel select{padding:7px 9px}.water-meter{max-width:70vw}}
+ @media(max-width:720px){.water-panel{font-size:11px}.water-actions:not(.water-book){max-width:67vw}.water-panel button,.water-panel select{padding:7px 9px}.water-meter{max-width:60vw;left:12px;transform:none;top:148px}}
+ @media(pointer:coarse){.water-stick,#water-up,#water-down{display:none}.water-actions:not(.water-book){bottom:186px;max-width:94vw}.water-panel .water-pitch{bottom:46%}}
  `;
   const actions = document.createElement('div'),
     meter = document.createElement('div'),
@@ -113,7 +114,7 @@ export function panel(ctx, control) {
   }
   addEventListener('keydown', (e) => {
     if (e.repeat || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-    if (e.code === 'KeyM' && buttons[0]?.id === 'water-menu') trigger();
+    if (e.code === 'KeyB' && buttons[0]?.id === 'water-menu') trigger();
     if (e.code === 'Enter' && index >= 0) {
       e.preventDefault();
       trigger();

@@ -7,7 +7,7 @@ export function create(ctx) {
   const draw = view(ctx), blocked = new Set(), t = ctx.t;
   let session, state = 'solo', prev = '', refresh = 0;
   const root = document.createElement('div'); root.className = 'net-panel'; ctx.hud.append(root);
-  root.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);text-align:center;z-index:20;pointer-events:auto';
+  root.style.cssText = 'position:fixed;' + (innerWidth < 720 ? 'top:182px;right:10px;' : 'top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);') + 'text-align:center;z-index:20;pointer-events:auto';
   const labels = [];
   function add(parent, type, nl, es) {
     const e = document.createElement(type); parent.append(e);

@@ -338,6 +338,7 @@ export function create(ctx) {
         /* Alleen deze sessie. */
       }
     if (kind === 'lion') task('lion');
+    bus.emit('found', { id: 'foto-' + kind, kind: 'onderwater', name: labels()[kind] });
     message(t('Foto bewaard: ', 'Foto guardada: ') + labels()[kind]);
   }
   function task(key) {
@@ -372,7 +373,7 @@ export function create(ctx) {
   function display() {
     ui.reset();
     if (!mode && !open) {
-      button('menu', t('Zee · M', 'Mar · M'), async () => {
+      button('menu', matchMedia('(pointer: coarse)').matches ? t('Zee', 'Mar') : t('Zee · B', 'Mar · B'), async () => {
         if (player.busy) return;
         audio();
         try {
@@ -560,7 +561,7 @@ export function create(ctx) {
       const gas =
         control.gas || pad.gas || input.throttle - input.brake || Number(!!keys.KeyW) - Number(!!keys.KeyS);
       const axis =
-        Number(!!(control.down || keys.KeyF || pad.down)) - Number(!!(control.up || keys.KeyR || pad.up));
+        Number(!!(control.down || keys.KeyF || input.down || pad.down)) - Number(!!(control.up || keys.KeyR || input.up || pad.up));
       if (sailing && arrival) {
         const delta = Math.min(arrival, dt * Math.min(12, arrival + 1));
         arrival -= delta;
