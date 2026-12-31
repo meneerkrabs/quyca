@@ -1,9 +1,14 @@
-// Eén geometrie voor alle carrosserieën, wielen en bestuurders.
-const shapes = { auto:[1.8,4.1], taxi:[1.8,4.2], golfkar:[1.4,2.5], motor:[.55,2], scooter:[.5,1.6] };
-export function view({THREE:T,scene,peers}) {
-  const labels = new Map(), part = new T.Object3D(), color = new T.Color();
-  const boxes = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 19*10);
-  boxes.count = 0; boxes.frustumCulled = false; scene.add(boxes);
+import { people } from '../models/people.js';
+import { vehicles } from '../models/vehicles.js';
+
+// Hoogte van de heup boven de oorsprong van een zittend mens.
+const HIP = { ride:.53, drive:.47 };
+export function view(ctx) {
+  const {THREE:T,scene,peers,clock} = ctx;
+  const labels = new Map(), fleet = vehicles(ctx,19);
+  let crowd, last = performance.now();
+  people(ctx,19).then(value => { crowd = value; });
+  const color = new T.Color();
   function tag(name, tint) {
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 96;
@@ -20,36 +25,25 @@ export function view({THREE:T,scene,peers}) {
     for (const [id,s] of labels) if (!peers.has(id)) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }
-    let n = 0;
     for (const [id,p] of peers) {
       if (!labels.has(id)) {
         p.color = `hsl(${Array.from(id).reduce((v,c) => (v*31+c.charCodeAt(0))%360,0)},82%,62%)`;
-        const s = tag(p.name,p.color); s.userData.tint = p.color; labels.set(id,s);
+        const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
       }
       const s = labels.get(id); p.color = s.userData.tint;
       s.position.set(p.x,p.y+2.65,p.z);
-      const box = (x,y,z,w,h,d,c) => {
-        part.rotation.y = p.yaw; part.scale.set(w,h,d);
-        part.position.set(p.x,p.y+y,p.z); part.translateX(x); part.translateZ(z); part.updateMatrix();
-        boxes.setMatrixAt(n,part.matrix); boxes.setColorAt(n++,color.set(c));
-      };
-      const size = p.mode === 'voet' ? null : shapes[p.vehicle];
-      if (size) {
-        const [w,d] = size;
-        box(0,.58,0,w,.56,d,p.color);
-        for (const side of [-1,1]) {
-          for (const x of w < 1 ? [0] : [-w/2,w/2]) box(x,.28,side*d*.32,.2,.55,.52,0x202632);
-          box(side*w*.34,.61,-d/2,.16,.13,.06,0xfffada);
-        }
-        if (w > 1) {
-          box(0,1.21,.1,w*.88,.72,d*.58,0x23465a);
-          box(0,1.63,.1,w*.94,.12,d*.62,p.vehicle === 'taxi' ? 0xffc800 : p.color);
-          continue;
-        }
-      } else for (const x of [-.13,.13]) box(x,.4,0,.2,.8,.25,0x233753);
-      box(0,1.14,0,.52,.78,.34,p.color); box(0,1.72,0,.36,.38,.36,0xb47853);
+      const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
+      if (p.mode === 'voertuig') {
+        const seat = fleet.seats(p.vehicle)[0], bike = seat.clip === 'ride';
+        const u = Math.sin(yaw), v = Math.cos(yaw);
+        fleet.add({id,kind:p.vehicle,x:p.x,y:p.y,z:p.z,yaw,speed:p.speed,
+          paint:color.set(p.color).getHex(),night:clock.hours >= 18 || clock.hours < 6});
+        crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
+          yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
+      } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
+        clip:speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
     }
-    boxes.count = n;
-    if (n) { boxes.instanceMatrix.needsUpdate = true; boxes.instanceColor.needsUpdate = true; }
+    const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;
+    crowd?.flush(dt); fleet.flush(dt);
   };
 }
