@@ -303,5 +303,18 @@ export function place(world, trunks = [], lamps = []) {
       beside('fence', -3.84);
     }
   }
+  // Paradas del bus de la vía circunvalar: un poste con letrero junto a la vía, mirando a la calzada.
+  const ring = world.roads.find((r) => /Circunvalar/i.test(r.name || ''));
+  for (const s of world.stops ?? []) {
+    if (!ring) break;
+    let best;
+    for (let i = 1; i < ring.line.length; i++) {
+      const [ax, az] = ring.line[i - 1], [bx, bz] = ring.line[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.z - az) * dz) / l2));
+      const px = ax + t * dx, pz = az + t * dz, d = Math.hypot(s.x - px, s.z - pz);
+      if (d < 16 && (!best || d < best.d)) best = { d, px, pz };
+    }
+    if (best) add('signparada', s.x, s.z, Math.atan2(best.px - s.x, best.pz - s.z));
+  }
   return items;
 }

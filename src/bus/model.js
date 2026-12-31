@@ -2,8 +2,8 @@ import { specs } from '../models/vehicles/body.js';
 
 // Interior del bus en metros, en el marco del modelo: +Z hacia el frente, -X a la derecha.
 export const FLOOR = 0.55,
-  STAND_EYE = 2.17,
-  SIT_EYE = 1.75,
+  STAND_EYE = 2.25,
+  SIT_EYE = 2.0,
   HIP = 0.47;
 // La fila derecha junto a la puerta se omite: ahí se entra.
 export const SEATS = specs.bus.seats.filter((s, i) => i > 0 && !(s.x < 0 && s.z === 1.48));

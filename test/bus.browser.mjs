@@ -9,6 +9,18 @@ for (const mobile of [false, true]) {
     const key = (type, code) => page.evaluate(({ type, code }) => dispatchEvent(new KeyboardEvent(type, { code })), { type, code });
     const tick = (n) => page.evaluate((n) => { for (let i = 0; i < n; i++) quyca.step(1 / 60); }, n);
     const pose = () => page.evaluate(() => ({ ...quyca.ctx.player }));
+    // Een echte render vóór elke captura, met de speler naar de bus gedraaid zodat de camera de bus toont.
+    const shot = (name) =>
+      page.evaluate(() => {
+        const { ctx, step, modules } = quyca;
+        if (modules.bus.riding) step(3);
+        else {
+          const bus = [...ctx.dynamic.values()].find((a) => a.kind === 'bus');
+          if (bus) ctx.player.yaw = Math.atan2(-(bus.x - ctx.player.x), -(bus.z - ctx.player.z));
+          for (let i = 0; i < 40; i++) step(1 / 60);
+        }
+        ctx.renderer.render(ctx.scene, ctx.camera);
+      }, ) && page.waitForTimeout(100).then(() => page.screenshot({ path: `dist/schermen/bus-${mobile ? 'mobiel' : 'desktop'}-${name}.png` }));
     // Espera a que el bus pare en una parada y pon al jugador junto a la puerta.
     const ready = await page.evaluate(() => {
       const { ctx, step, modules } = quyca;
@@ -30,7 +42,7 @@ for (const mobile of [false, true]) {
     assert.ok(!ready.fail, JSON.stringify(ready));
     assert.ok(ready.canBoard, 'se puede subir junto a la puerta con las puertas abiertas');
     await tick(2);
-    await page.screenshot({ path: `dist/schermen/bus-${mobile ? 'mobiel' : 'desktop'}-parada.png` });
+    await shot('parada');
     // Sube con F, como en el juego.
     await key('keydown', 'KeyF');
     await key('keyup', 'KeyF');
@@ -57,8 +69,7 @@ for (const mobile of [false, true]) {
     const seated = await page.evaluate(() => quyca.modules.bus.state());
     assert.ok(seated.seat, 'sentado en un asiento');
     assert.ok(seated.seat.x > 0 && Math.abs(seated.local.z - seated.seat.z) < 1e-6);
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `dist/schermen/bus-${mobile ? 'mobiel' : 'desktop'}-sentado.png` });
+    await shot('sentado');
     // Mientras el bus arranca, E no deja bajar.
     const first = await page.evaluate(() => {
       const { ctx, step } = quyca;
@@ -97,8 +108,7 @@ for (const mobile of [false, true]) {
     });
     console.log('parada siguiente', arrived);
     assert.ok(arrived.n < 24000, 'el bus volvió a parar');
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `dist/schermen/bus-${mobile ? 'mobiel' : 'desktop'}-parada-siguiente.png` });
+    await shot('parada-siguiente');
     await key('keydown', 'KeyE');
     await key('keyup', 'KeyE');
     await tick(3);
@@ -108,8 +118,7 @@ for (const mobile of [false, true]) {
     const bus = await page.evaluate((id) => { const b = quyca.ctx.dynamic.get(id); return { x: b.x, z: b.z }; }, seated.id);
     assert.ok(Math.hypot(p.x - bus.x, p.z - bus.z) < 6, 'baja junto al bus');
     assert.ok(await page.evaluate(() => !quyca.modules.bus.riding));
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `dist/schermen/bus-${mobile ? 'mobiel' : 'desktop'}-bajado.png` });
+    await shot('bajado');
     assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
   } finally { await close(); }
 }

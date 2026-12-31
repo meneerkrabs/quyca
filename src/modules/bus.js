@@ -15,14 +15,15 @@ import {
 } from '../bus/model.js';
 
 const css = `
-.bus-ride{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:#073442e6;color:#f5faf8;border:1px solid #ffffff30;border-radius:18px;padding:5px 6px 5px 14px;font:600 14px/1.3 system-ui;max-width:min(92vw,480px);pointer-events:auto;z-index:6}
+.bus-ride{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:#073442e6;color:#f5faf8;border:1px solid #ffffff30;border-radius:18px;padding:5px 6px 5px 14px;font:600 14px/1.3 system-ui;max-width:min(94vw,520px);pointer-events:auto;z-index:6}
 .bus-ride.on{display:flex}
-.bus-ride span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.bus-ride button{cursor:pointer;color:#082e39;background:#ffce7a;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;font:inherit;white-space:nowrap}
+.bus-ride span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+.bus-ride button{flex:none;cursor:pointer;color:#082e39;background:#ffce7a;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;font:inherit;white-space:nowrap}
 .bus-ride button[hidden]{display:none}
 `;
 export function create(ctx) {
-  const { world, player: p, camera, bus, t, input } = ctx;
+  const { world, player: p, camera, bus, t, input } = ctx,
+    touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
@@ -42,8 +43,11 @@ export function create(ctx) {
     moving: t('De bus rijdt nog. Wacht tot de volgende halte.', 'El bus sigue en marcha. Espera la próxima parada.'),
     next: t('Volgende halte', 'Próxima parada'),
     doors: t('Deuren open', 'Puertas abiertas'),
-    on: t('Je bent in de bus van de ringweg. Loop door het gangpad, F om te gaan zitten, E om uit te stappen.',
-      'Estás en el bus de la vía circunvalar. Camina por el pasillo, F para sentarte, E para bajar.'),
+    on: touch
+      ? t('Je zit in de bus van de ringweg. Loop door het gangpad en tik op Ga zitten of Bajar.',
+          'Estás en el bus de la vía circunvalar. Camina por el pasillo y toca Sentarse o Bajar.')
+      : t('Je zit in de bus van de ringweg. Loop door het gangpad, F om te gaan zitten, E om uit te stappen.',
+          'Estás en el bus de la vía circunvalar. Camina por el pasillo, F para sentarte, E para bajar.'),
     off: (name) => (name ? t(`Je stapt uit bij ${name}`, `Bajas en ${name}`) : t('Je stapt uit de bus', 'Bajas del bus')),
     lost: t('De bus is weg. Je staat weer op de weg.', 'El bus se fue. Estás de nuevo en la vía.'),
     estimated: t(' (geschat)', ' (estimada)'),
@@ -82,7 +86,7 @@ export function create(ctx) {
   function board() {
     const c = atDoor();
     if (!c) return false;
-    ride = { id: 'life:v' + c.id, local: { x: DOOR.x + 0.55, z: DOOR.z }, seat: null, face: Math.PI / 2, orbit: 0, pitch: 0, speed: 0 };
+    ride = { id: 'life:v' + c.id, local: { x: DOOR.x + 0.55, z: DOOR.z }, seat: null, face: Math.PI / 2, orbit: 0, pitch: -0.06, speed: 0 };
     Object.assign(p, { busy: 'bus', mode: 'bus', vehicle: 'bus', speed: 0 });
     panel.classList.add('on');
     notify(words().on);
@@ -131,6 +135,7 @@ export function create(ctx) {
     ride.seat = s;
     ride.local = { x: s.x, z: s.z };
     ride.face = 0;
+    ride.pitch = -0.1;
   }
   // F (sentarse o pararse) y E (bajar) llegan por ctx.input: teclado, botones táctiles y mando.
   sit.onclick = toggleSeat;
@@ -191,6 +196,7 @@ export function create(ctx) {
     label.textContent = open ? w.doors : next ? `${w.next}: ${stop(next.stop)} · ${Math.round(next.d)} m` : '';
     sit.textContent = ride.seat ? w.stand : w.sit;
     sit.hidden = !ride.seat && !nearestSeat(ride.local);
+    leave.textContent = w.leave;
     leave.hidden = !open;
     sit.title = 'F';
     leave.title = 'E';
