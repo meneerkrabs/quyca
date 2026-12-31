@@ -116,6 +116,7 @@ export function create(ctx) {
   bus.on('interiors:morning',save);
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
+    get stay() { return s.stay; },
     get items() { return s.found; },
     get cash() { return s.cash; },
     change(apply, reason) {
@@ -785,6 +786,12 @@ export function create(ctx) {
         'F: acción · Esc: volver · M: mapa. Las tareas, los personajes y los puestos de venta son ficticios.',
       ),
     );
+    const lodging = ctx.interiors?.returnPoint(s.returnTo);
+    if (lodging && !p.busy && !p.passenger)
+      button(t('Terug · ', 'Volver · ')+lodging.nombre, () => {
+        close();
+        ctx.interiors.resume(lodging);
+      });
     if (s.home)
       button(t('Terug naar huis', 'Volver a casa'), () => {
         close();
@@ -1029,11 +1036,9 @@ export function create(ctx) {
     get balance() {
       return s.cash;
     },
+    get state() { return ctx.test ? s : undefined; },
     ...(ctx.test
       ? {
-          get state() {
-            return s;
-          },
           target,
           action,
           menu,

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { products } from './rules.js';
 
 // Cada lote comparte geometría y material. Los carteles usan letras del sistema.
-function workshop(root) {
+export function workshop(root) {
   const boxes = [], rounds = [];
   const box = (...args) => boxes.push(args);
   const round = (...args) => rounds.push(args);
@@ -53,6 +53,10 @@ export function facade(shop,space) {
     box(.39*side,1.16,.28,.72,2.34,.04,'#336374');
     box(.13*side,1.12,.34,.045,.53,.07,'#ffcc62');
     box(1.79*side,1.32,.26,1.59,1.8,.08,'#335664');
+    if (shop.tipo) {
+      for (let j=0;j<6;j++) box(1.79*side,.62+j*.275,.32,1.6,.09,.08,shop.color);
+      continue;
+    }
     for (let j=0;j<3;j++) {
       box(1.79*side,.55+j*.5,.32,1.6,.055,.07,'#ffe3ae');
       for (let k=0;k<6;k++) box(1.79*side-.59+.235*k,.73+j*.5,.32,.18,.29,.05,

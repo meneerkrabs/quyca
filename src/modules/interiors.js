@@ -1,8 +1,11 @@
+import { hotels, book, expired, validStay } from '../interiors/stay.js';
+import { lodging } from '../interiors/lodging.js';
 import { rest } from '../interiors/rest.js';
 import { people } from '../models/people.js';
 import { shops, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
 import { facade, room, dispose } from '../interiors/scene.js';
 
+const places = [...shops,...hotels];
 const money = n => '$' + n.toLocaleString('es-CO');
 const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
 
@@ -13,7 +16,7 @@ export function create(ctx) {
   const visitors = new Map();
   const coarse = matchMedia('(pointer:coarse)');
   let active, lastSent = 0, release = false;
-  for (const shop of shops) ctx.scene.add(facade(shop,drive.space));
+  for (const shop of places) ctx.scene.add(facade(shop,drive.space));
 
   const style = document.createElement('style');
   style.textContent = `
@@ -27,7 +30,7 @@ export function create(ctx) {
     .interiors-info{top:14px;left:14px;white-space:pre-line;border-left:4px solid #ffd361;max-width:48vw}
     .interiors-act{bottom:138px;left:50%;transform:translateX(-50%);background:#ffd361;color:#11373c;width:max-content;max-width:90vw}
     .interiors-use,.interiors-back{left:14px;top:108px;background:#136855}
-    .interiors-back{background:#613a33}
+    .interiors-back{background:#613a33;top:136px}
     #hud:has(.game-panel:not([hidden]),.net-panel>div:not([hidden])) .interiors-hud{display:none}
     @media(pointer:coarse){.interiors-act{bottom:154px}.interiors-info{font-size:12px}}
   `;
@@ -49,7 +52,7 @@ export function create(ctx) {
   const notify = text => bus.emit('notify',{text});
   function near() {
     if (player.busy || player.mode !== 'voet' || ctx.paused || ctx.netOpen) return;
-    return shops.find(({puerta:[x,z,yaw]}) => distance(player,x,z)<2.35 &&
+    return places.find(({puerta:[x,z,yaw]}) => distance(player,x,z)<2.35 &&
       (player.x-x)*Math.sin(yaw)+(player.z-z)*Math.cos(yaw)>0);
   }
   function label() {
@@ -61,12 +64,20 @@ export function create(ctx) {
     const shop = near();
     if (!shop) return;
     if (!openAt(shop,clock)) return notify(label());
+    show(shop,false);
+  }
+  function show(shop,privateRoom) {
+    if (active) {
+      dispose(active.scene);
+      active.scene.clear();
+    }
+    if (privateRoom) ctx.net.send('interior',null);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(68,1,.045,32);
     const light = new T.DirectionalLight(0xfff4de,1.65);
     light.position.set(3,6,4);
-    scene.add(room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
-    const visit = active = { shop,scene,camera,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
-    people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
+    scene.add(shop.tipo ? lodging(shop,privateRoom) : room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
+    const visit = active = { shop,scene,camera,privateRoom,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
+    if (!privateRoom) people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
       if (active === visit) visit.crowd = crowd;
       else dispose(scene);
     });
@@ -81,6 +92,11 @@ export function create(ctx) {
     frame(0);
   }
   function exit() {
+    if (active.privateRoom) {
+      show(active.shop,false);
+      release = true;
+      return;
+    }
     const {scene,shop} = active;
     const [x,z,yaw] = shop.puerta;
     active = null;
@@ -99,7 +115,7 @@ export function create(ctx) {
     if (type !== 'interior' || !ctx.peers.has(from)) return;
     if (!data) return visitors.delete(from);
     const [id,x,z,yaw] = Array.isArray(data) ? data : [];
-    const shop = shops.find(s => s.id === id);
+    const shop = places.find(s => s.id === id);
     if (!shop || ![x,z,yaw].every(Number.isFinite) || Math.abs(yaw)>7 || !clear(shop,x,z)) return;
     visitors.set(from,{shop,x,z,yaw,time:performance.now()});
   });
@@ -112,7 +128,7 @@ export function create(ctx) {
     }
     camera.position.set(x,1.58,z);
     camera.rotation.set(pitch,yaw,0,'YXZ');
-    if (ctx.peers.size && performance.now()-lastSent >= 110) {
+    if (!active.privateRoom && ctx.peers.size && performance.now()-lastSent >= 110) {
       lastSent = performance.now();
       ctx.net.send('interior',[shop.id,x,z,yaw]);
     }
@@ -128,9 +144,19 @@ export function create(ctx) {
     }
     display(shop,basket);
   }
+  function hasKey(shop) { return validStay(ctx.inventory.stay,shop,clock); }
+  function deadline(day) { return t('Dag ','Día ')+day+' · 11:00'; }
+  function desk() { return !active.privateRoom && Math.abs(active.x)<1.45 && active.z< -2; }
+  function summary(shop) {
+    const key = hasKey(shop);
+    const unit = shop.tipo==='hostal'?t('Bed','Cama'):t('Kamer','Habitación');
+    return shop.nombre+' · '+money(ctx.inventory.cash)+'\n'+
+      (key ? t('Sleutel','Llave')+' · '+unit+' '+shop.unit : t('Spelprijs','Precio de juego')+' '+money(shop.price))+
+      '\n'+t('Tot ','Hasta ')+deadline(key?ctx.inventory.stay.until:clock.day+1);
+  }
   function display(shop,basket) {
     const {inventory} = ctx;
-    const text = shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
+    const text = shop.tipo ? summary(shop) : shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
       '\n'+(openAt(shop,clock) ? t('Spelprijzen','Precios de juego') : t('Gesloten · uitgang vrij','Cerrado · salida libre'));
     if (info.textContent !== text) info.textContent = text;
     const option = target();
@@ -138,6 +164,12 @@ export function create(ctx) {
     const suffix = coarse.matches ? '' : ' · F / X';
     const title = option ? option.label+suffix : '';
     if (act.textContent !== title) act.textContent = title;
+    if (shop.tipo) {
+      use.hidden = true;
+      back.hidden = !(hasKey(shop) && desk());
+      back.textContent = t('Uitchecken','Entregar llave')+(suffix?' · E / Y':'');
+      return;
+    }
     back.hidden = !basket.length;
     use.hidden = !!basket.length || !item();
     const key = suffix ? ' · E / Y' : '';
@@ -148,7 +180,13 @@ export function create(ctx) {
   }
   function target() {
     const {shop,x,z,basket} = active;
-    if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:t('Naar buiten','Salir')};
+    if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
+    if (shop.tipo) {
+      if (active.privateRoom && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:t('Slapen tot 07:00','Dormir hasta las 07:00')};
+      if (desk()) return {desk:true,label:hasKey(shop) ? t('Naar bed','Ir a la cama')+' · '+shop.unit :
+        t('Inchecken','Registrarse')+' · '+money(shop.price)};
+      return;
+    }
     const [u,v,width] = shop.caja;
     if (Math.abs(x-u)<width/2+.16 && Math.abs(z-v)<1.8)
       return {pay:true,label:basket.length ? t('Betalen','Pagar')+' · '+money(total(basket)) : t('Leeg mandje','Canasta vacía')};
@@ -165,7 +203,20 @@ export function create(ctx) {
     if (!option) return;
     if (option.exit) return exit();
     const {inventory} = ctx;
-    const {basket,token} = active;
+    const {basket,token,shop} = active;
+    if (option.sleep) {
+      if (hasKey(shop) && !active.rested) {
+        active.rested = night.sleep(shop);
+      }
+      return;
+    }
+    if (option.desk) {
+      if (hasKey(shop)) return show(shop,true);
+      if (inventory.stay) return notify(t('Check eerst elders uit','Primero entrega la otra llave'));
+      if (inventory.cash<shop.price) return notify(t('Te weinig geld','Saldo insuficiente'));
+      if (inventory.change(s => book(s,shop,clock,crypto.randomUUID()),'Hospedaje')) notify(shop.welcome);
+      return;
+    }
     if (option.pay) {
       if (!basket.length) return;
       if (inventory.cash < total(basket)) return notify(t('Te weinig geld','Saldo insuficiente'));
@@ -180,10 +231,29 @@ export function create(ctx) {
   }
   function secondary() {
     if (!active || ctx.paused || ctx.netOpen) return;
+    if (active.shop.tipo) {
+      if (desk() && hasKey(active.shop)) checkoutStay();
+      return;
+    }
     if (active.basket.length) active.basket.pop();
     else if (item()) eat(item().id);
   }
+  function checkoutStay() {
+    if (ctx.inventory.change(s => { s.stay = null; return true; },'Salida'))
+      notify(t('Uitgecheckt','Salida registrada'));
+  }
+  function resume(shop) {
+    if (active || player.busy || player.passenger) return;
+    const [x,z,yaw] = shop.puerta;
+    bus.emit('vehicle',{vehicle:'voet'});
+    bus.emit('teleport',{x:x+1.65*Math.sin(yaw),z:z+1.65*Math.cos(yaw),yaw});
+    show(shop,hasKey(shop));
+  }
   function update(dt) {
+    if (expired(ctx.inventory?.stay,clock)) {
+      checkoutStay();
+      if (active?.privateRoom) exit();
+    }
     night.update();
     for (const [id,p] of visitors)
       if (!ctx.peers.has(id) || performance.now()-p.time>1800) visitors.delete(id);
@@ -200,6 +270,8 @@ export function create(ctx) {
       }
       return;
     }
+    if (release && input.brake) return;
+    release = false;
     const p = active;
     p.yaw = (p.yaw-input.steer*dt*2.3-input.lookX)%(2*Math.PI);
     p.pitch = Math.min(.6,Math.max(-1,p.pitch-input.lookY));
@@ -208,16 +280,17 @@ export function create(ctx) {
     if (Math.abs(x)<.83 && z>-.38) return exit();
     if (clear(p.shop,x,p.z)) p.x = x;
     if (clear(p.shop,p.x,z)) p.z = z;
+    if (p.z>=-2) p.rested = false;
     if (input.action) action();
     else if (input.enter) secondary();
     if (active) frame(dt);
   }
   function destination(place) {
-    const shop = shops.find(s => s.id === place.id);
+    const shop = places.find(s => s.id === place.id);
     if (!shop) return place;
     const [x,z] = shop.puerta;
     return { ...place,x,z,name:shop.nombre,door:true };
   }
-  return { update, sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+  return { update, resume, returnPoint:id => hotels.find(h => h.id === id), sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
     get visit() { return ctx.test ? active : undefined; } };
 }

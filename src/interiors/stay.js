@@ -4,7 +4,7 @@ import { pay } from '../game/state.js';
 export const hotels = [
   {id:'n4589816831',nombre:'Posada Miss Luz',tipo:'posada',puerta:[1266.2,-4018.45,-2.64],
     color:'#ad4a30',price:32000,unit:'A',welcome:'Celia: ¿Le sirvo un tintico?'},
-  {id:'n3556689221',nombre:'El Viajero Hostel',tipo:'hostal',puerta:[1912.4,-4527.2,1.038],
+  {id:'n3556689221',nombre:'El Viajero Hostel',tipo:'hostal',puerta:[1911.3,-4533.1,2.61],
     color:'#007262',price:18000,unit:'B7',welcome:'Te tocó la cama de abajo.'},
   {id:'n3332313438',nombre:'Bahía Sardina',tipo:'hotel',puerta:[2060.1,-5057.7,2.983],
     color:'#17436a',price:65000,unit:'305',welcome:'Su habitación queda al fondo del pasillo.'},
