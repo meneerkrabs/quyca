@@ -6,6 +6,13 @@ export async function setup() {
   const srv = await serve(), errors = [];
   async function player(name, hash = '') {
     const page = await (await browser.newContext()).newPage();
+    await page.addInitScript(() => {
+      window.rtc = [];
+      const Native = RTCPeerConnection;
+      window.RTCPeerConnection = class extends Native {
+        constructor(...a) { super(...a); this.kinds = []; this.addEventListener('icecandidate', e => { if (e.candidate?.type) this.kinds.push(e.candidate.type + '/' + e.candidate.protocol); }); rtc.push(this); }
+      };
+    });
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
     await page.goto(`${srv.url}p2p/?test&net=1${hash}`);
     await page.getByText('Samen spelen').click();
