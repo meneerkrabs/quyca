@@ -5,6 +5,8 @@ import {
   FLOOR,
   HIP,
   SIT_EYE,
+  SEAT_LOOK,
+  SEAT_LEAN,
   STAND_EYE,
   heading,
   nearestSeat,
@@ -19,6 +21,7 @@ const css = `
 .bus-ride span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
 .bus-ride button{flex:none;cursor:pointer;color:#082e39;background:#ffce7a;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;font:inherit;white-space:nowrap}
 .bus-ride button[hidden]{display:none}
+#hud:has(.bus-ride.on) .game-toast:not(:has(output:empty)){top:calc(env(safe-area-inset-top) + 118px)}
 `;
 // Une cajas de colores en una sola geometría (posiciones, normales y color por vértice).
 function merged(boxes) {
@@ -94,8 +97,9 @@ export function create(ctx) {
       { x: 0, y: 0.56, z: 0, w: 1.98, h: 0.02, d: 6.6, color: 0x4b5057 },
       { x: 0, y: 0.575, z: -1.2, w: 0.66, h: 0.01, d: 4.4, color: 0x7b828a },
       { x: -0.33, y: 0.575, z: 1.5, w: 1.36, h: 0.01, d: 1.0, color: 0x7b828a },
-      { x: 0.36, y: 1.55, z: 2.0, w: 0.03, h: 0.5, d: 1.3, color: 0xd8d1c2 },
-      { x: 0.36, y: 2.3, z: 2.0, w: 0.03, h: 0.5, d: 1.3, color: 0xd8d1c2 },
+      // Mamparo bajo junto al conductor, con pasamanos: no tapa la vista hacia el frente.
+      { x: 0.36, y: 0.87, z: 2.0, w: 0.03, h: 0.6, d: 1.3, color: 0x246483 },
+      { x: 0.36, y: 1.19, z: 2.0, w: 0.035, h: 0.035, d: 1.3, color: 0xc8ccd1 },
       { x: -0.44, y: 1.55, z: 1.05, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
       { x: -0.44, y: 1.55, z: -1.6, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
       { x: 0.44, y: 1.55, z: 0.95, w: 0.035, h: 2.0, d: 0.035, color: 0xc8ccd1 },
@@ -180,6 +184,7 @@ export function create(ctx) {
     if (ride.seat) {
       ride.local = { x: Math.sign(ride.seat.x) * 0.2, z: ride.seat.z };
       ride.seat = null;
+      ride.orbit = 0;
       return;
     }
     const s = nearestSeat(ride.local);
@@ -187,7 +192,9 @@ export function create(ctx) {
     ride.seat = s;
     ride.local = { x: s.x, z: s.z };
     ride.face = 0;
-    ride.pitch = -0.1;
+    // La vista empieza hacia la ventanilla de su lado; se puede girar libremente.
+    ride.orbit = Math.sign(s.x) * SEAT_LOOK;
+    ride.pitch = -0.06;
     notify(words().seated);
   }
   // F (sentarse o pararse) y E (bajar) llegan por ctx.input: teclado, botones táctiles y mando.
@@ -229,7 +236,7 @@ export function create(ctx) {
     const base = world.height(c.x, c.z) + 0.15;
     const pose = toWorld(c, ride.local, ride.face);
     Object.assign(p, pose, { y: base + (ride.seat ? ride.seat.y - HIP : FLOOR), speed: ride.speed });
-    const eye = toWorld(c, ride.local);
+    const eye = toWorld(c, ride.seat ? { x: ride.local.x + Math.sign(ride.seat.x) * SEAT_LEAN, z: ride.local.z } : ride.local);
     camera.position.set(eye.x, base + (ride.seat ? SIT_EYE : STAND_EYE), eye.z);
     const look = heading(yaw);
     camera.lookAt(
