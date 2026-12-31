@@ -129,3 +129,27 @@ test('entrada despejada y salida en tierra aunque no haya vía libre',()=>{
   drive.toggle();
   assert.equal(p.mode,'voet'); assert.ok(drive.space.dry(p));
 });
+
+test('reenvía la confirmación perdida sin volver a subir', t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const {a,h,b,queue,drivers,deliver,flush}=sala();
+  a.take(a.cars[0]);
+  while (!drivers.length && queue.length) deliver(queue.shift());
+  queue.length=0;
+  now=1500; a.walk(.05); flush();
+  assert.deepEqual(drivers,['A']);
+  for (const c of [h,b]) assert.deepEqual(c.cars.map(o=>o.id),[2]);
+});
+test('oferta perdida: la reserva caduca y no sirve el mensaje atrasado', t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const {a,h,b,queue,drivers,deliver,flush}=sala();
+  a.take(a.cars[0]);
+  while(queue.length && queue[0].type!=='drive:offer') deliver(queue.shift());
+  const late=queue.shift();
+  assert.ok(late && h.cars[0].reserved);
+  now=8000;
+  for (const c of [a,h,b]) c.walk(.05);
+  assert.ok(!h.cars[0].reserved);
+  b.take(b.cars[0]); deliver(late); flush();
+  assert.deepEqual(drivers,['B']);
+});

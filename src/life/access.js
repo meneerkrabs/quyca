@@ -28,6 +28,7 @@ const same = (a,b) => a && a.host===b.host && a.to===b.to && a.id===b.id && a.to
 export function access(ctx, cars, remove) {
   const { net, bus, player, dynamic, peers } = ctx;
   const drivers = [], holds = new Map(), done = new Map(), last = new Map();
+  const receipts = new Map();
   const host = () => net.host ? net.id : net.hostId;
   let pending, leader = host(), serial = crypto.getRandomValues(new Uint32Array(1))[0];
   function release(d) {
@@ -49,7 +50,10 @@ export function access(ctx, cars, remove) {
   function confirm(d) {
     finish(d);
     if (net.host) net.send('drive:done',d);
-    else net.send('drive:confirm',d);
+    else {
+      receipts.set(d.id,{data:d,next:performance.now()+750,until:performance.now()+5500});
+      net.send('drive:confirm',d);
+    }
   }
   function board(d) {
     if (!same(pending?.data,d)) return;
@@ -88,10 +92,11 @@ export function access(ctx, cars, remove) {
       else net.send('drive:deny',d);
       return;
     }
-    const data = {...d,x:c.x,z:c.z,yaw:Math.atan2(-c.dx,-c.dz),vehicle:model(c),
+    const data = {id:c.id,host:net.id,to:from,token:d.token,taxi:d.taxi,x:c.x,z:c.z,yaw:Math.atan2(-c.dx,-c.dz),vehicle:model(c),
       report:!d.taxi && witness(c,dynamic.values(),ctx.drive.space.wall)};
     const h = hold(c,data);
     h.wait = new Set([...peers.keys()].filter(id=>peers.get(id).extended!==false));
+    if (from!==net.id) h.wait.add(from);
     if (h.wait.size) net.send('drive:hold',data);
     offer(h);
   }
@@ -108,6 +113,11 @@ export function access(ctx, cars, remove) {
           (h && !same(h.data,d)) || (d.to===net.id && !same(pending?.data,d))) return;
       if (!h) hold(c,d);
       net.send('drive:ready',d);
+      return;
+    }
+    if (same(done.get(d.id),d)) {
+      if (type==='drive:done' && from===host()) receipts.delete(d.id);
+      if (type==='drive:confirm' && from===d.to && net.host) net.send('drive:done',done.get(d.id));
       return;
     }
     if (!same(h?.data,d)) return;
@@ -133,6 +143,13 @@ export function access(ctx, cars, remove) {
     if (leader !== host()) {
       leader = host();
       for (const d of done.values()) if (d.to===net.id) net.send('drive:confirm',d);
+    }
+    for (const [id,r] of receipts) {
+      if (now>=r.until || net.host) receipts.delete(id);
+      else if (now>=r.next) {
+        r.next=now+750;
+        net.send('drive:confirm',r.data);
+      }
     }
     if (pending && (now>=pending.until || pending.data.host!==leader)) {
       net.send('drive:cancel',pending.data);
