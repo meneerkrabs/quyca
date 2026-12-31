@@ -26,8 +26,6 @@ export function view(ctx) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }
     for (const [id,p] of peers) {
-      // Quien juega fútbol lo dibuja el módulo de fútbol, con la camiseta de su equipo; su nombre no flota.
-      if (p.mode === 'futbol') { const old = labels.get(id); if (old) old.visible = false; continue; }
       if (!labels.has(id)) {
         p.color = `hsl(${Array.from(id).reduce((v,c) => (v*31+c.charCodeAt(0))%360,0)},82%,62%)`;
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
@@ -37,6 +35,9 @@ export function view(ctx) {
       if (!s.visible) continue;
       s.position.set(p.x,p.y+2.65,p.z);
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
+      // Quien juega fútbol lo dibuja esta vista con la camiseta de su equipo y el paso que presta el
+      // módulo (peerStep): así un espectador también lo ve y nadie queda dibujado dos veces.
+      const step = p.mode === 'futbol' ? ctx.futbol?.peerStep(id) : null;
       if (p.mode === 'voertuig') {
         const seat = fleet.seats(p.vehicle)[0], bike = seat.clip === 'ride';
         const u = Math.sin(yaw), v = Math.cos(yaw);
@@ -44,8 +45,8 @@ export function view(ctx) {
           paint:color.set(p.color).getHex(),night:clock.hours >= 18 || clock.hours < 6});
         crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
           yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
-      } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
-        clip:p.mode === 'buszit' ? 'sit' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
+      } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:step?.shirt ?? p.color,speed,
+        clip:p.mode === 'buszit' ? 'sit' : step?.clip ?? (speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle')});
     }
     const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;
     crowd?.flush(dt); fleet.flush(dt);

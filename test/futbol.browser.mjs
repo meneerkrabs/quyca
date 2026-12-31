@@ -180,7 +180,8 @@ for (const mobile of [false, true]) {
     assert.deepEqual(s.score, [0, 0]);
     assert.equal(s.phase, 'kickoff');
     assert.equal(await page.evaluate(() => quyca.ctx.paused), false);
-    // Con otra persona conectada: ocupa un puesto, recibe el estado y la vista de red no la dibuja dos veces.
+    // Con otra persona conectada: ocupa un puesto, recibe el estado y la vista de red la dibuja
+    // una sola vez, con la camiseta de su equipo.
     const net = await page.evaluate((spot) => {
       const { ctx, modules } = quyca, f = modules.futbol, sent = [];
       f.step(1 / 60, 150);
@@ -188,6 +189,7 @@ for (const mobile of [false, true]) {
       ctx.peers.set('luz', { x: spot.x + spot.ux * 3 + spot.vx * 3, y: 1.2, z: spot.z + spot.uz * 3 + spot.vz * 3, yaw: 0, speed: 0, mode: 'futbol', vehicle: 'voet', name: 'Luz', color: '#7fd' });
       const sprites = ctx.scene.children.filter((o) => o.isSprite).length;
       f.step(1 / 60, 30);
+      const step = f.peerStep('luz');
       modules.net.draw();
       const after = f.state();
       const matches = sent.filter(([type]) => type === 'futbol:match');
@@ -207,13 +209,16 @@ for (const mobile of [false, true]) {
       const mine = sent.filter(([type]) => type === 'futbol:kick');
       ctx.net.hostId = undefined;
       ctx.peers.delete('luz');
-      return { after, matches, still, kicked, follower, sprites, spritesAfter: ctx.scene.children.filter((o) => o.isSprite).length, mine, valid: true };
+      return { after, matches, still, kicked, follower, sprites, spritesAfter: ctx.scene.children.filter((o) => o.isSprite).length, mine, step, nadie: f.peerStep('nadie') };
     }, spot);
     assert.deepEqual(net.after.humans, ['ik', 'luz'], 'Luz ocupa el segundo puesto');
     assert.equal(net.after.players[1][0], 'luz');
     assert.ok(net.matches.length > 0 && net.matches.every(([, d]) => valid(['m', 'futbol:match', d]) && d.ph === 'play' && d.b.length === 6), `estado del partido por la red: ${net.matches.length} mensajes`);
     assert.ok(Math.hypot(net.kicked.u - net.still.u, net.kicked.v - net.still.v) > 0.01 || Math.hypot(net.kicked.vu, net.kicked.vv) > 1, 'el toque de Luz mueve el balón');
-    assert.equal(net.sprites, net.spritesAfter, 'la vista de red no dibuja a quien juega fútbol');
+    // La vista de red dibuja a Luz (su etiqueta) y le presta la camiseta de Azul y su paso.
+    assert.equal(net.spritesAfter, net.sprites + 1, 'la vista de red dibuja a quien juega fútbol');
+    assert.deepEqual(net.step, { shirt: '#2e6fd6', clip: net.after.players[1][5] > 5 ? 'run' : net.after.players[1][5] > 0.3 ? 'walk' : 'idle' }, `peerStep presta camiseta y paso: ${JSON.stringify(net.step)}`);
+    assert.equal(net.nadie, null);
     assert.equal(net.follower.leader, false);
     assert.deepEqual(net.follower.score, [0, 2]);
     assert.ok(Math.abs(net.follower.time - 77.5) < 0.3 && net.follower.ball.u > 4, `esta pantalla sigue el estado recibido (${JSON.stringify(net.follower.ball)})`);

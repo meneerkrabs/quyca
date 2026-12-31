@@ -401,7 +401,9 @@ export function create(ctx) {
     };
     if (playing) {
       const celebrating = match.phase === 'goal';
+      // Las demás personas en la cancha las dibuja la vista de red (peerStep presta camiseta y paso).
       for (const q of match.players) {
+        if (q.human && q.human !== myId()) continue;
         const at = toWorld(spot, q.u, q.v);
         crowd.add({ id: 'futbol:' + q.index, x: at.x, y: height(q.u, q.v), z: at.z, yaw: facingYaw(q.facing), look: q.human ? hash(q.human) : LOOK[q.index % LOOK.length], shirt: q.role === 'keeper' ? KEEPER_SHIRT[q.team] : SHIRT[q.team], clip: celebrating && match.lastScore === q.team ? 'wave' : q.clip, speed: q.speed, phase: q.index });
       }
@@ -474,6 +476,14 @@ export function create(ctx) {
     start,
     stop,
     spot,
+    // Para la vista de red: la camiseta del equipo de quien juega y su paso durante el partido.
+    peerStep(id) {
+      const i = [...new Set(humans())].sort().indexOf(id);
+      if (i < 0) return null;
+      const q = match.slotOf(id);
+      const celebrating = playing && match.phase === 'goal';
+      return { shirt: SHIRT[q?.team ?? i % 2], clip: q ? (celebrating && match.lastScore === q.team ? 'wave' : q.clip) : undefined };
+    },
     get playing() {
       return playing;
     },
