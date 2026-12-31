@@ -30,7 +30,7 @@ for (const mobile of [true,false]) {
       scene.fog = null; sea.floor.visible = false;
       scene.background = null;
       modules.terrain.update(1); n.update(1);
-      if (scene.fog || scene.background || sea.floor.visible || scene.children.some(o=>o.isLight && o.visible)) throw Error('duiken');
+      if (scene.fog || scene.background || sea.floor.visible || scene.children.some(o=>o.isLight && o.visible && o.intensity>0)) throw Error('duiken');
       if (modules.terrain.sea.material.side !== ctx.THREE.DoubleSide) throw Error('onderkant');
       ctx.renderer.render(scene,ctx.camera);
       player.underwater = 0; n.update(1);

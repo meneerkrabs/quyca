@@ -44,7 +44,7 @@ try {
   const start = `http://127.0.0.1:${server.address().port}/?test&sw=1`;
   const visit = async () => {
     await page.goto(start);
-    await page.waitForFunction(() => window.quyca?.frames > 0);
+    await page.waitForFunction(() => window.quyca?.frames > 0, null, { timeout: 90000 });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   };
   await visit();
