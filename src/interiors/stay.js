@@ -14,6 +14,6 @@ export const expired = (stay,c) => stay && (c.day > stay.until || (c.day === sta
 export const validStay = (stay,h,c) => stay?.hotel === h.id && stay.unit === h.unit && !expired(stay,c);
 export function book(s,h,c,id) {
   if (s.stay || !pay(s,'reserva:'+id,-h.price)) return false;
-  s.stay = {id,hotel:h.id,unit:h.unit,until:c.day+1};
+  s.stay = {id,hotel:h.id,unit:h.unit,until:c.day+1,marked:true};
   return true;
 }

@@ -109,7 +109,20 @@ for (const mobile of [false,true]) {
       if (h===hotels.at(-1)) {
         await page.evaluate(()=>{quyca.ctx.clock.hours=10+59/60;quyca.step(.01);});
         assert.ok((await state()).stay);
-        await page.evaluate(()=>{quyca.ctx.clock.hours=11;quyca.step(.01);quyca.ctx.clock.hours=9;quyca.step(.01);});
+        if (mobile) await page.evaluate(()=>{quyca.ctx.clock.hours=11;quyca.step(.01);quyca.ctx.clock.hours=9;quyca.step(.01);});
+        else await page.evaluate(()=>{
+          Storage.prototype.setItem = () => {throw Error('Cuota');};
+          quyca.ctx.clock.hours=11; quyca.step(.01);
+          quyca.ctx.clock.hours=9; quyca.step(.01);
+        });
+        assert.equal((await state()).stay,null,'No se reactiva la llave al atrasar el reloj');
+        await page.reload();
+        await page.waitForFunction(()=>window.quyca?.frames>2);
+        await setup();
+        assert.equal((await state()).stay,null,'La partida anterior no restaura la llave');
+        await page.evaluate(()=>quyca.modules.game.menu());
+        await page.getByText('Volver · '+h.nombre,{exact:true}).click();
+        assert.equal(await page.evaluate(()=>quyca.ctx.interiors.visit.privateRoom),false);
       } else await key('KeyE');
       assert.equal((await state()).stay,null);
       await key('KeyS',21);

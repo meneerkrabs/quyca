@@ -253,7 +253,7 @@ export function create(ctx) {
   }
   function update(dt) {
     if (expired(ctx.inventory?.stay,clock)) {
-      checkoutStay();
+      if (ctx.inventory.expireStay()) notify(t('Uitgecheckt','Salida registrada'));
       if (active?.privateRoom) exit();
     }
     night.update();

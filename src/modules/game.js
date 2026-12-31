@@ -73,6 +73,8 @@ export function create(ctx) {
     toast = 5;
   }
   bus.on('notify', (e) => notify(e.text));
+  // Borrar la llave no requiere espacio libre, incluso si ya no cabe la partida.
+  const roomKey = stay => key+'.stay.'+stay.id;
   function save() {
     s.hours = clock.hours;
     s.day = clock.day;
@@ -86,6 +88,12 @@ export function create(ctx) {
   try {
     const raw = localStorage.getItem(key);
     if (raw) s = restore(JSON.parse(raw));
+    if (s.stay?.marked && !localStorage.getItem(roomKey(s.stay))) s.stay = null;
+    if (s.stay && !s.stay.marked) {
+      localStorage.setItem(roomKey(s.stay),'1');
+      s.stay.marked = true;
+      localStorage.setItem(key,JSON.stringify(s));
+    }
   } catch {
     notify(t('Ongeldig spelbestand', 'Partida no válida'));
   }
@@ -117,14 +125,30 @@ export function create(ctx) {
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
     get stay() { return s.stay; },
+    expireStay() {
+      const stay = s.stay;
+      s.stay = null;
+      try { localStorage.removeItem(roomKey(stay)); } catch { /* Intentar guardar sin la reserva. */ }
+      return save();
+    },
     get items() { return s.found; },
     get cash() { return s.cash; },
     change(apply, reason) {
       const previous = s;
       const next = { ...s, ledger: s.ledger.slice(), found: s.found.slice() };
       if (!apply(next)) return false;
+      const booked = next.stay && !previous.stay;
+      if (booked) {
+        try { localStorage.setItem(roomKey(next.stay),'1'); }
+        catch { notify(t('Opslaan mislukt', 'No se pudo guardar')); return false; }
+      }
       s = next;
-      if (!save()) { s = previous; return false; }
+      if (!save()) {
+        s = previous;
+        if (booked) localStorage.removeItem(roomKey(next.stay));
+        return false;
+      }
+      if (previous.stay && !next.stay) localStorage.removeItem(roomKey(previous.stay));
       const amount = s.cash - previous.cash;
       if (amount) bus.emit('money', { amount, balance: s.cash, reason });
       return true;
@@ -724,6 +748,7 @@ export function create(ctx) {
     file(t('Spel vervangen uit bestand', 'Reemplazar partida desde archivo'), '.json', async (f) => {
       if (f.size > 3000000) throw Error();
       const data = restore(JSON.parse(await f.text()));
+      if (data.stay) localStorage.setItem(roomKey(data.stay),'1');
       localStorage.setItem(key, JSON.stringify(data));
       s = data;
       clock.hours = s.hours;
