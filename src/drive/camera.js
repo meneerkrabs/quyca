@@ -1,16 +1,20 @@
 import { clamp } from './physics.js';
 
+// Hoeveel de camera moet stijgen om over dit voertuig heen te kijken; over mensen en tweewielers kijkt hij al heen.
+const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
+
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
   function blocked(x, z, u, v, reach) {
+    let most = 0;
     for (const o of dynamic?.values() ?? []) {
-      if (o.r < .3) continue;
+      if (!(rise[o.kind] > most)) continue;
       const a = (o.x - x) * u + (o.z - z) * v, b = (o.x - x) * v - (o.z - z) * u;
-      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) return true;
+      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) most = rise[o.kind];
     }
-    return false;
+    return most;
   }
   return dt => {
     if (input.zoom) {
@@ -51,7 +55,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1) * Math.exp(zoom);
     // Ver weg kijkt de camera over de daken heen, dus dan tellen muren niet mee.
     const high = clamp((zoom - .35) / 1.1, 0, 1);
-    lift += ((!high && blocked(x, z, u, v, reach) ? .42 : 0) - lift) * (1 - Math.exp(-dt * 4));
+    lift += ((high ? 0 : blocked(x, z, u, v, reach)) - lift) * (1 - Math.exp(-dt * 4));
     const angle = Math.min(1.3, .285 + pitch + lift + .62 * high);
     anchor.set(x, y + (walk ? 1.24 : 1), z);
     desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
