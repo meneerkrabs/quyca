@@ -30,6 +30,8 @@ for (const quality of ['laag','hoog']) {
         camera.position.set(x,h,z); camera.lookAt(x+dx,h+.025,z+dz);
         renderer.render(scene,camera);
         let bytes = 0, textures = 0;
+        // Reken met het type als de kopie in de browser al is vrijgegeven.
+        const size = a => a.array?.byteLength ?? a.count*a.itemSize*(a.normalized ? 1 : 4);
         const seen = new Set();
         scene.traverse(o => {
           const map = o.material?.map;
@@ -40,8 +42,8 @@ for (const quality of ['laag','hoog']) {
           bytes += o.instanceMatrix?.array.byteLength || 0;
           const g = o.geometry;
           if (!g || seen.has(g)) return;
-          seen.add(g); bytes += g.index?.array.byteLength || 0;
-          for (const a of Object.values(g.attributes)) bytes += a.array.byteLength;
+          seen.add(g); bytes += g.index ? size(g.index) : 0;
+          for (const a of Object.values(g.attributes)) bytes += size(a);
         });
         return { bytes,textures,...game.info, errors:game.errors, count:modules.buildings.heights.length,
           crossings:modules.roads.estimatedCrossings?.length, lamps:modules.roads.lamps?.count, image:renderer.domElement.toDataURL('image/jpeg',.91).split(',')[1] };

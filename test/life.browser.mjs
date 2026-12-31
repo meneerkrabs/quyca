@@ -27,12 +27,12 @@ try {
       if(crab) camera.position.set(a.x+a.dz*4,y+1.4,a.z-a.dx*4);
       camera.lookAt(a.x,y+(crab?.12:.9),a.z);
       renderer.render(scene,camera);
-      const meshes=scene.children.filter(o=>o.name.startsWith('life:'));
+      const meshes=scene.children.filter(o=>/^(life|people|vehicles|animals)/.test(o.name) && o.visible && o.count);
       return {errors,calls:meshes.length,triangles:meshes.reduce((n,o)=>n+o.count*(o.geometry.index?.count??o.geometry.attributes.position.count)/3,0)};
     },{name,x,z});
     console.log(name,result);
     assert.deepEqual(result.errors,[]);
-    assert.ok(result.calls===3 && result.triangles>0 && result.triangles<=120000);
+    assert.ok(result.calls>0 && result.calls<=45 && result.triangles>0 && result.triangles<=120000);
     await page.screenshot({path:`dist/schermen/life-${name}.png`});
   }
   assert.deepEqual(errors,[]);

@@ -68,7 +68,8 @@ for (const mobile of [true,false]) {
         return {...window.quyca.info, errors:[...window.quyca.errors,...logs], wet:ctx.weather.wet};
       },[view,h]);
       console.log(view,info);
-      if (mobile) assert.ok(info.calls<=35 && info.triangles<=200000);
+      // De hele wereld is zichtbaar, dus geldt het budget van het hele spel.
+      if (mobile) assert.ok(info.calls<=120 && info.triangles<=600000);
       if (view==='bui') assert.ok(info.wet>0.8);
       assert.deepEqual([...errors,...info.errors],[]);
       await page.screenshot({path:`${dir}/${mobile?'laag':'hoog'}-${view}.png`});

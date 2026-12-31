@@ -67,3 +67,21 @@ for (const mobile of [false, true]) {
     console.log({ mobile, start, end });
   } finally { await close(); }
 }
+{
+  // Scrollen zoomt uit en weer in, zonder de pagina of het menu te raken.
+  const { page, errors, close } = await open();
+  try {
+    const away = () => page.evaluate(() => { for (let i = 0; i < 90; i++) quyca.step(1 / 60); const { camera: c, player: p } = quyca.ctx; return Math.hypot(c.position.x - p.x, c.position.y - p.y, c.position.z - p.z); });
+    const near = await away();
+    await page.mouse.move(640, 300);
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 120);
+    const far = await away();
+    assert.ok(far > near * 8, `${near} ${far}`);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'dist/schermen/drive-uitgezoomd.png' });
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -120);
+    assert.ok(await away() < near + .5);
+    assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
+    console.log({ near, far });
+  } finally { await close(); }
+}

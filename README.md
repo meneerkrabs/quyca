@@ -30,6 +30,7 @@ Alleen eigen code en data die we mogen verspreiden, met bronvermelding. `npm run
 
 | Bestand | Bron | Licentie |
 |---|---|---|
+| `data/modellen/mensen.bin` | Quaternius via Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); bewerkt met `scripts/data/mensen.mjs` | CC0 1.0 |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), verdiepingen van IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |

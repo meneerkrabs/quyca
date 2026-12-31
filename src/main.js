@@ -5,6 +5,7 @@ import * as terrain from './modules/terrain.js';
 import * as roads from './modules/roads.js';
 import * as buildings from './modules/buildings.js';
 import * as nature from './modules/nature.js';
+import * as props from './modules/props.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
 import * as water from './modules/water.js';
@@ -31,7 +32,7 @@ try {
 
   // Volgorde telt: rijden zet de speler, daarna volgen wereld, verkeer, netwerk en spel.
   const running = [], errors = [];
-  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, drive, life, water, net, game })) {
+  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, props, drive, life, water, net, game })) {
     status.textContent = `${ctx.t('Laden', 'Cargando')}: ${name}`;
     try {
       const made = await m.create(ctx);
@@ -40,6 +41,18 @@ try {
       if (name === 'life') ctx.life = made;
     } catch (e) { errors.push(`${name}: ${e.message}`); console.error(name, e); }
   }
+  // Gebouwen en wegen veranderen niet meer: na het uploaden is de kopie in de browser overbodig.
+  const drop = function () { this.array = null; };
+  ctx.scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.userData.static) return;
+    o.geometry.computeBoundingSphere();
+    for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(drop);
+  });
+  // Zonder die kopie kan een verloren WebGL-context niet worden hersteld; de voortgang is bewaard.
+  gl.domElement.addEventListener('webglcontextlost', () => {
+    const again = () => { if (!document.hidden) location.reload(); };
+    document.addEventListener('visibilitychange', again); again();
+  });
   let last = performance.now(), frames = 0;
   const step = (dt) => {
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.

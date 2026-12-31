@@ -83,7 +83,16 @@ function touch({ hud, t, bus, player }, held, taps) {
 export function controls(ctx) {
   const held = new Set(), taps = new Set(), pointers = new Map();
   const pad = touch(ctx, held, taps), canvas = ctx.renderer.domElement;
-  let mx = 0, my = 0, previous = [];
+  let mx = 0, my = 0, zoom = 0, previous = [];
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+  };
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    // Een trackpad stuurt veel kleine stapjes, een muiswiel weinig grote.
+    zoom += clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? .01 : .0022);
+  }, { passive: false });
   addEventListener('keydown', e => {
     if (e.target.matches?.('input,textarea,select,[contenteditable]') || e.metaKey || e.altKey) return;
     if (!e.repeat) taps.add(e.code);
@@ -98,6 +107,12 @@ export function controls(ctx) {
   canvas.addEventListener('pointermove', e => {
     const last = pointers.get(e.pointerId);
     if (!last) return;
+    if (pointers.size === 2) {
+      const before = spread();
+      pointers.set(e.pointerId, e);
+      zoom += Math.log(before / spread());
+      return;
+    }
     mx += (e.clientX - last.clientX) * .006;
     my += (e.clientY - last.clientY) * .005;
     pointers.set(e.pointerId, e);
@@ -118,10 +133,10 @@ export function controls(ctx) {
       up: held.has('Space') || !!button(0), down: !!key('ControlLeft', 'ControlRight', 'KeyQ') || !!button(1),
       action: taps.has('KeyF') || edge(2), enter: taps.has('KeyE') || edge(3),
       horn: held.has('KeyH') || !!button(5), reset: taps.has('KeyR') || edge(10),
-      camera: taps.has('KeyC') || edge(11), lookX: mx + axis(2) * dt * 3, lookY: my + axis(3) * dt * 2,
+      camera: taps.has('KeyC') || edge(11), lookX: mx + axis(2) * dt * 3, lookY: my + axis(3) * dt * 2, zoom,
     });
     previous = Array.from({ length: 12 }, (_, i) => button(i) > .5);
-    mx = my = 0;
+    mx = my = zoom = 0;
     taps.clear();
   };
 }

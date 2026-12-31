@@ -2,69 +2,16 @@ import * as T from 'three';
 import { mesh, sculpt, dispose } from './shapes.js';
 import { clamp } from './model.js';
 const { sin, cos } = Math;
+import { marine } from '../models/animals/sea.js';
 function creature(kind) {
-  const [body, fin, length, height, width] = {
-    parrot: [0x12cbb7, 0xff6077, 0.43, 0.21, 0.12],
-    angel: [0x15439b, 0xffcf29, 0.31, 0.29, 0.095],
-    barracuda: [0xabdfef, 0x375c74, 0.76, 0.09, 0.1],
-    ray: [0x5c7578, 0x789691, 0.53, 0.08, 0.83],
-    turtle: [0x557633, 0x97a843, 0.53, 0.22, 0.4],
-    shark: [0x867e73, 0x635e59, 1.23, 0.22, 0.27],
-    eel: [0x70983d, 0xd6e772, 0.63, 0.12, 0.09],
-    lion: [0xcc4022, 0xffc089, 0.27, 0.14, 0.12],
-    school: [0xf7ca34, 0xff8928, 0.21, 0.095, 0.068],
-  }[kind];
+  if (kind !== 'school') return marine(kind).rotateY(Math.PI / 2);
   return sculpt((add) => {
-    add('r', body, 0, 0, 0, length, height, width);
-    if (kind === 'turtle') {
-      add('r', fin, 0.57, 0.01, 0, 0.17, 0.115, 0.115);
-      for (let i = -1; i <= 1; i++) add('r', 0x958438, 0.23 * i, 0.18 - 0.04 * Math.abs(i), 0, 0.13, 0.045, 0.15);
-    } else if (kind === 'ray' || kind === 'eel')
-      add('s', body, -length * 1.55, 0, 0, 0.04, length * 1.6, 0.04, 1.57);
-    else {
-      add('o', fin, -length * 1.12, 0, 0, length * 0.32, height * 1.12, 0.037);
-      add('s', fin, -0.05, height, 0, length * 0.23, height, 0.04, 0.42);
+    add('r', 0xf7ca34, 0, 0, 0, 0.21, 0.095, 0.068);
+    add('o', 0xff8928, -0.23, 0, 0, 0.07, 0.11, 0.037);
+    for (const s of [-1, 1]) {
+      add('o', 0xff8928, 0, 0, s * 0.062, 0.06, 0.02, 0.06, 0, s * 0.35);
+      add('o', 0x07192c, 0.13, 0.018, s * 0.046, 0.018, 0.018, 0.018);
     }
-    for (const side of [-1, 1]) {
-      add(
-        'o',
-        fin,
-        length * 0.16,
-        0,
-        width * side,
-        length * 0.29,
-        0.038,
-        width * 0.88,
-        0,
-        side * 0.35,
-        side * 0.5,
-      );
-      add(
-        'o',
-        0x07192c,
-        length * (kind === 'turtle' ? 1.21 : 0.63),
-        height * 0.19,
-        width * side * (kind === 'turtle' ? 0.22 : 0.62),
-        0.026,
-        0.026,
-        0.026,
-      );
-    }
-    if (['angel', 'parrot', 'lion', 'barracuda'].includes(kind))
-      for (let i = -2; i <= 2; i++) {
-        add(
-          'o',
-          i % 2 ? fin : 0xfffbc7,
-          i * length * 0.22,
-          0,
-          0,
-          length * 0.063,
-          height * (1 - Math.abs(i) * 0.08),
-          width * 1.02,
-          0.12,
-        );
-        if (kind === 'lion') add('s', fin, i * 0.07, 0.15, 0, 0.022, 0.35, 0.022, -i * 0.4);
-      }
   });
 }
 function hulk() {
@@ -284,7 +231,30 @@ export function reef(ctx, site, sea, origin, night) {
     'ray',
   ].entries()) {
     const n = k === 0 ? 44 : k < 3 ? 4 : k === 4 && type === 'grass' ? 5 : 1;
-    const m = new T.InstancedMesh(creature(kind), new T.MeshLambertMaterial({ vertexColors: true }), n);
+    const m = new T.InstancedMesh(
+      creature(kind),
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
+      n,
+    );
+    if (k)
+      m.material.onBeforeCompile = (shader) => {
+        shader.uniforms.tide = wave;
+        shader.vertexShader =
+          'uniform float tide; attribute float part;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+        float stroke = tide*4.+instanceMatrix[3].x*.27;
+        if (part==6.) transformed.y+=abs(position.z)*.39*sin(stroke-abs(position.z));
+        else transformed.z+=sin(stroke+position.x*6.)*max(.0,-position.x)*.18;`,
+          );
+      };
+    for (let i = 0; i < n; i++) {
+      m.setColorAt(
+        i,
+        new T.Color().setRGB(0.93 + 0.07 * cos(i * 3), 0.95 + 0.05 * sin(i), 0.92 + 0.08 * sin(i * 2)),
+      );
+    }
     m.frustumCulled = false;
     root.add(m);
     for (let i = 0; i < n; i++)

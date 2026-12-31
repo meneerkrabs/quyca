@@ -23,6 +23,7 @@ export function create({ world, scene, player, quality, clock }) {
   for (const b of blocks.values()) {
     b.near = new T.Mesh(makeBlock(b.items,true,atlas.add),close);
     b.far = new T.Mesh(makeBlock(b.items,false),far);
+    b.near.userData.static = b.far.userData.static = true;
     scene.add(b.near,b.far);
   }
   scene.add(atlas.mesh());
