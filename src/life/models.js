@@ -2,7 +2,10 @@
 const ink=0x232132, glass=0x32637b, cream=0xffefd0, gold=0xffac15;
 const shirts=[0xf44b44,0x10b5ad,0xffad22,0x436bd7], skin=[0x89482d,0xc57b4e,0x673522,0xe8a679];
 const sides=[-1,1];
-export function models({THREE:T,scene,world}) {
+import { vehicles } from '../models/vehicles.js';
+export function models(ctx) {
+  const {THREE:T,scene,world,clock}=ctx;
+  const fleet=vehicles(ctx,ctx.quality==='laag'?15:40);
   const mat=new T.MeshLambertMaterial(), root=new T.Object3D(), piece=new T.Object3D(), color=new T.Color();
   const batches=[];
   function batch(geometry,n) {
@@ -38,13 +41,13 @@ export function models({THREE:T,scene,world}) {
   }
   const offset=new T.Matrix4(), frame=new T.Matrix4();
   function drawCar(c,t) {
-    const bike=c.r<.6, bus=c.kind==='bus', cart=c.kind==='golfkar';
-    const paint=c.kind==='taxi'?gold:bus?0x09a992:shirts[c.id%4];
+    const kind=c.kind==='auto'?['auto','suv','auto','pickup'][c.id%4]:c.kind;
+    const bike=c.r<.6, seats=fleet.seats(kind);
+    const hours=clock?.hours??12;
+    fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
+      speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
+      paint:kind==='bus'?0x09a992:shirts[c.id%4]});
     if(bike) {
-      for(const s of sides) wheel(ink,0,.3,s*.64,.18,.59,.59);
-      box(paint,0,.55,0,.44,.46,1.23); box(ink,0,.84,-.31,.44,.17,1.16);
-      box(paint,0,.92,.58,.38,.67,.19,-.19); gem(cream,0,1.15,.74,.28,.24,.17);
-      box(ink,0,1.17,.48,.82,.07,.09);
       if(c.armHelmet) {
         gem(cream,.39,1.16,.31,.43,.42,.43);
         box(glass,.4,1.17,.49,.32,.13,.08);
@@ -57,25 +60,15 @@ export function models({THREE:T,scene,world}) {
           gem(s>0?gold:0x70ab36,-.38,1.04,.22+s*.08,.19,.21,.18);
         }
       }
-      frame.copy(root.matrix);
-      for(let seat=0;seat<=c.passengers;seat++) {
-        root.matrix.multiplyMatrices(frame,offset.makeTranslation(0,seat?.015:-.05,.05-seat*.415));
-        human(c,t,true,seat);
-      }
-      return;
     }
-    const w=c.r*2,d=(c.end+c.r)*2,h=bus?1.65:cart?.63:.93;
-    for(const s of sides) for(const j of sides) wheel(ink,s*(w/2-.08),.33,j*d*.32,.24,.66,.66);
-    box(paint,0,h/2+.32,0,w,h,d);
-    if(cart) {
-      for(const s of sides) for(const j of sides) box(ink,s*.64,1.46,j*.94,.06,1.2,.06);
-      box(ink,0,1.17,-.62,1.2,.57,.16); human(c,t,true);
-    } else box(glass,0,h+.61,-.08,w*.9,.63,d*(bus?.94:.62));
-    box(cart?cream:paint,0,cart?2.07:h+.97,-.08,w*.96,.11,d*(bus?.97:cart?.94:.61));
-    if(c.kind==='taxi') box(cream,0,2.03,0,.55,.21,.24);
-    for(const s of sides) {
-      box(cream,s*w*.32,.78,d/2,.32,.19,.04); box(0xf02822,s*w*.32,.78,-d/2,.32,.19,.04);
-      if(!cart) for(let j=bus?-3:0;j<=(bus?3:0);j++) box(ink,s*w*.45,h+.6,j*.83,.06,.65,.09);
+    frame.copy(root.matrix);
+    for(let seat=0;seat<=(bike?c.passengers??0:0);seat++) {
+      const {x,y,z}=seats[seat];
+      if(kind==='auto'||kind==='taxi'||kind==='pickup'||kind==='suv') {
+        offset.makeScale(1,.91,1).setPosition(x,y-1.05*.91,z);
+      } else offset.makeTranslation(x,y-1.05,z);
+      root.matrix.multiplyMatrices(frame,offset);
+      human(c,t,true,seat);
     }
   }
   function animal(a,t) {
@@ -118,7 +111,7 @@ export function models({THREE:T,scene,world}) {
       const y=a.air?14+6*Math.sin(t*.17):a.water?.06:world.height(a.x,a.z)+lift;
       root.position.set(a.x,y+(a.jump?.58*Math.sin(a.jump*Math.PI/.55):0),a.z);
       root.rotation.set(0,Math.atan2(a.dx,a.dz),0); root.updateMatrix();
-      if(!a.air && !a.water && !a.jump) {
+      if(!car && !a.air && !a.water && !a.jump) {
         const r=a.r;
         gem(0x5f5148,0,.002,0,2*r,.024,car?2*(r+a.end):1.6*r);
       }
@@ -130,6 +123,7 @@ export function models({THREE:T,scene,world}) {
       else if(a.kind==='mens') human(a,t);
       else animal(a,t);
     }
+    fleet.flush(dt);
     for(const b of batches) if(b.count) { b.instanceMatrix.needsUpdate=true; b.instanceColor.needsUpdate=true; }
   };
 }
