@@ -54,7 +54,8 @@ export function create(ctx) {
       color: v.kind.endsWith('marina') ? '#f88aff' : v.kind.endsWith('fishing') ? '#bdff50' : '#64faff',
     }));
   water.push({ ...spots[2], color: '#bdff50' });
-  const draw = atlas(ctx, [...sites, ...world.places.filter((v) => v.kind === 'amenity=restaurant')]);
+  const places = world.places.map((v) => ctx.interiors?.destination(v) ?? v);
+  const draw = atlas(ctx, [...sites, ...places.filter((v) => v.kind === 'amenity=restaurant' || v.door)]);
   let s = fresh(),
     focus = null,
     screen = null,
@@ -76,6 +77,7 @@ export function create(ctx) {
     s.day = clock.day;
     try {
       localStorage.setItem(key, JSON.stringify(s));
+      return true;
     } catch {
       notify(t('Opslaan mislukt', 'No se pudo guardar'));
     }
@@ -110,6 +112,21 @@ export function create(ctx) {
       ),
     );
   addEventListener('pagehide', save);
+  // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
+  ctx.inventory = {
+    get items() { return s.found; },
+    get cash() { return s.cash; },
+    change(apply, reason) {
+      const previous = s;
+      const next = { ...s, ledger: s.ledger.slice(), found: s.found.slice() };
+      if (!apply(next)) return false;
+      s = next;
+      if (!save()) { s = previous; return false; }
+      const amount = s.cash - previous.cash;
+      if (amount) bus.emit('money', { amount, balance: s.cash, reason });
+      return true;
+    },
+  };
   function book(id, amount, reason) {
     if (!pay(s, id, amount)) return false;
     save();
@@ -442,7 +459,12 @@ export function create(ctx) {
         element(panel, 'img').src = s.photos[id];
       }
     }
-    for (const f of s.found) text(f.name + ' · ' + f.kind);
+    for (const f of s.found) {
+      if (f.id.startsWith('mercado:')) button(t('Gebruik', 'Usar') + ' · ' + f.name, () => {
+        if (ctx.interiors.eat(f.id)) album();
+      });
+      else text(f.name + ' · ' + f.kind);
+    }
     if (s.photos.animal) element(panel, 'img').src = s.photos.animal;
     button(t('Dier fotograferen', 'Fotografiar fauna'), () => {
       const a = typeof ctx.life?.near === 'function' ? ctx.life.near(p.x, p.z, 40) : ctx.life?.near;
@@ -589,7 +611,7 @@ export function create(ctx) {
     input.ariaLabel = input.placeholder = t('Naam van een plek', 'Nombre de un lugar');
     input.oninput = () => {
       results.replaceChildren();
-      for (const v of [...sites, ...world.places]
+      for (const v of [...sites, ...places]
         .filter((v) => v.name?.toLowerCase().includes(input.value.toLowerCase()))
         .slice(0, 20))
         element(results, 'button', v.name, () => go(v));
@@ -773,6 +795,7 @@ export function create(ctx) {
 
   function action() {
     if (ctx.busride?.canBoard()) return ctx.busride.board();
+    if (ctx.interiors?.near()) return ctx.interiors.enter();
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -956,7 +979,8 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
-      if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
+      if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
+      else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(
           [shop, home, stall].includes(v)
             ? t('Kopen', 'Comprar')
