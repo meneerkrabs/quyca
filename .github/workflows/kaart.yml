@@ -1,0 +1,51 @@
+name: kaart
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kaart-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python scripts/data/proef.py download
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: dem, path: dist/proef/bron, retention-days: 1, if-no-files-found: error }
+  tegel:
+    needs: bron
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        id: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.13' }
+      - run: >-
+          python -m pip install --only-binary=:all: numpy==2.3.5 rasterio==1.4.4 shapely==2.1.2 pillow==12.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dem, path: dist/proef/bron }
+      - run: python scripts/data/san-andres.py dist/proef/bron dist/tegel --area providencia --tile ${{ matrix.id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tegel-${{ matrix.id }}
+          path: dist/tegel
+          retention-days: 3
+          if-no-files-found: error
+  naden:
+    needs: tegel
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'tegel-*', path: dist/proef }
+      - run: python scripts/data/proef.py check

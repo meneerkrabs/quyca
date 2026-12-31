@@ -7,6 +7,7 @@ import * as buildings from './modules/buildings.js';
 import * as nature from './modules/nature.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
+import * as water from './modules/water.js';
 import * as net from './modules/net.js';
 import * as game from './modules/game.js';
 
@@ -25,15 +26,22 @@ try {
 
   // Volgorde telt: rijden zet de speler, daarna volgen wereld, verkeer, netwerk en spel.
   const running = [], errors = [];
-  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, drive, life, net, game })) {
+  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, drive, life, water, net, game })) {
     status.textContent = `${ctx.t('Laden', 'Cargando')}: ${name}`;
-    try { running.push([name, await m.create(ctx)]); } catch (e) { errors.push(`${name}: ${e.message}`); console.error(name, e); }
+    try {
+      const made = await m.create(ctx);
+      running.push([name, made]);
+      if (name === 'nature') ctx.trunks = made.trunks;
+      if (name === 'life') ctx.life = made;
+    } catch (e) { errors.push(`${name}: ${e.message}`); console.error(name, e); }
   }
   let last = performance.now(), frames = 0;
   const step = (dt) => {
+    // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
+    const paused = ctx.paused && !ctx.peers.size;
     ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
     if (ctx.clock.hours >= 24) { ctx.clock.hours -= 24; ctx.clock.day++; }
-    for (const [name, m] of running) try { m?.update?.(dt); } catch (e) { if (errors.length < 20) { errors.push(`${name}: ${e.message}`); console.error(name, e); } }
+    for (const [name, m] of running) if (!paused || !['drive', 'life', 'water'].includes(name)) try { m?.update?.(dt); } catch (e) { if (errors.length < 20) { errors.push(`${name}: ${e.message}`); console.error(name, e); } }
   };
   gl.setAnimationLoop((t) => { const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)); last = t; step(dt); gl.render(ctx.scene, ctx.camera); frames++; });
   status.remove();

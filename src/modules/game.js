@@ -1,2 +1,845 @@
-// Tijdelijk leeg.
-export function create() { return {}; }
+import { fresh, restore, pay, instalment, price, deposit } from '../game/state.js';
+import { distance, atlas } from '../game/map.js';
+import { sound } from '../game/audio.js';
+import { ui, element } from '../game/ui.js';
+
+export function create(ctx) {
+  const { world, player: p, t, bus, clock } = ctx;
+  const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
+  const u = ui(ctx),
+    audio = sound(ctx),
+    panel = u.panel;
+  const money = (n) => '$' + n.toLocaleString('es-CO');
+  const place = (id) => world.places.find((v) => v.id === id);
+  const named = (x, z, nl, es) => ({
+    x,
+    z,
+    get name() {
+      return t(nl, es);
+    },
+  });
+  const airport = {
+    ...place('w25984942'),
+    x: 1409,
+    z: -5097,
+    get name() {
+      return t('ADZ · Vertrekhal', 'ADZ · Salidas');
+    },
+  };
+  const hotel = place('n3332313438'),
+    kitchen = place('n3230550452');
+  const shop = named(1792, -4550, 'Garage Bries', 'Taller Brisa'),
+    home = named(1100, -4180, 'Studio Palma', 'Apartaestudio Palma');
+  const stall = named(2000, -4940, 'Kraam Nube', 'Puesto Nube'),
+    cross = named(-1510, 2140, 'Krabben bij West View', 'Cangrejos en West View');
+  const spots = [
+    place('n313845738'),
+    place('n3166634771'),
+    place('w243996700'),
+    { ...place('w1343867719'), name: "Morgan's Cave" },
+    { ...place('w169875625'), name: 'First Baptist Church' },
+    named(2058, -5051, 'Uitzicht op Johnny Cay', 'Vista a Johnny Cay'),
+  ];
+  const facts = [
+    [
+      'Golven persen lucht en water door een opening in de rots.',
+      'Las olas expulsan aire y agua por una abertura en la roca.',
+    ],
+    ['Aan de westkust stap je vanaf de rotsen het water in.', 'En la costa oeste se entra al agua desde las rocas.'],
+    ['Hier vormt de rotskust een natuurlijk zwemgebied.', 'Aquí la costa rocosa forma una zona de baño natural.'],
+    ['De piratenschat is een lokale legende.', 'El tesoro pirata es una leyenda local.'],
+    [
+      'Deze baptistenkerk op La Loma hoort bij de geschiedenis van de Raizal.',
+      'Esta iglesia bautista en La Loma es parte de la historia raizal.',
+    ],
+    [
+      'Het eilandje ligt ten noorden van Spratt Bight. Kijk vanaf de kust.',
+      'El cayo queda al norte de Spratt Bight. Mira desde la costa.',
+    ],
+  ];
+  const sites = [shop, home, stall, cross, airport, ...spots];
+  const water = world.places
+    .filter((v) => /^(sport=scuba_diving|leisure=marina|leisure=fishing|sport=fishing)$/.test(v.kind))
+    .map((v) => ({
+      ...v,
+      color: v.kind.endsWith('marina') ? '#f88aff' : v.kind.endsWith('fishing') ? '#bdff50' : '#64faff',
+    }));
+  water.push({ ...spots[2], color: '#bdff50' });
+  const draw = atlas(ctx, [...sites, ...world.places.filter((v) => v.kind === 'amenity=restaurant')]);
+  let s = fresh(),
+    focus = null,
+    screen = null,
+    toast = 0,
+    refresh = 0,
+    checkpoint = 0,
+    waterOn = false,
+    shift = 6,
+    crabTime = 0,
+    shared = null,
+    rate = clock.rate;
+  function notify(text) {
+    u.notice.textContent = text;
+    toast = 5;
+  }
+  bus.on('notify', (e) => notify(e.text));
+  function save() {
+    s.hours = clock.hours;
+    s.day = clock.day;
+    try {
+      localStorage.setItem(key, JSON.stringify(s));
+    } catch {
+      notify(t('Opslaan mislukt', 'No se pudo guardar'));
+    }
+  }
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) s = restore(JSON.parse(raw));
+  } catch {
+    notify(t('Ongeldig spelbestand', 'Partida no válida'));
+  }
+  clock.day = s.day;
+  clock.hours = s.hours;
+  const vehicle = () => bus.emit('vehicle', { vehicle: s.ride });
+  vehicle();
+  addEventListener('pagehide', save);
+  function book(id, amount, reason) {
+    if (!pay(s, id, amount)) return false;
+    save();
+    bus.emit('money', { amount, balance: s.cash, reason });
+    notify(reason + ' · ' + money(amount));
+    return true;
+  }
+  for (const type of ['earn', 'buy'])
+    bus.on(type, ({ id, amount, reason, done } = {}) => {
+      const valid =
+        typeof id === 'string' &&
+        id.length > 0 &&
+        id.length <= 120 &&
+        Number.isSafeInteger(amount) &&
+        amount > 0 &&
+        amount <= 10000000;
+      const token = 'local:' + id;
+      const ok =
+        valid &&
+        book(
+          token,
+          type === 'buy' ? -amount : amount,
+          String(reason ?? (type === 'buy' ? t('Aankoop', 'Compra') : t('Inkomsten', 'Ingreso'))),
+        );
+      if (!ok) {
+        if (valid && !s.ledger.includes(token)) {
+          s.ledger.push(token);
+          save();
+        }
+        notify(t('Geen boeking: controleer saldo en nummer', 'Sin movimiento: revisa saldo y número'));
+      }
+      if (typeof done === 'function') done(ok);
+    });
+  bus.on('found', (f) => {
+    if (
+      !f ||
+      !['id', 'kind', 'name'].every((k) => typeof f[k] === 'string' && f[k].length <= 120) ||
+      s.found.some((v) => v.id === f.id)
+    )
+      return;
+    s.found.push({ id: f.id, kind: f.kind, name: f.name });
+    save();
+    notify(t('Spotboek', 'Bitácora') + ' · ' + f.name);
+  });
+  bus.on('hit', () => {
+    if (s.job) {
+      s.job.hits++;
+      save();
+    }
+    if (crabTime > 0) {
+      crabTime = 0;
+      notify(t('Waarschuw opnieuw', 'Vuelve a avisar'));
+    }
+  });
+  const near = (v) => distance(p, v) < 75;
+  const jobName = (j) =>
+    j.kind === 'taxi' ? 'Taxi' : j.sunday ? 'Rondón' : t('Vis met kokosrijst', 'Pescado con arroz de coco');
+  function legs(j) {
+    return j.kind === 'meal' ? [kitchen, spots[4]] : s.story ? [spots[4], hotel] : [hotel, airport];
+  }
+  function next() {
+    return !s.count
+      ? hotel
+      : s.ride === 'golfkar' && s.cash >= price
+        ? shop
+        : s.cash >= deposit && !s.home
+          ? home
+          : s.count % 2
+            ? kitchen
+            : s.story
+              ? spots[4]
+              : hotel;
+  }
+  const target = () => focus || (s.job ? legs(s.job)[+s.job.loaded] : next());
+  function start(kind) {
+    if (s.job) return;
+    s.job = { kind, loaded: false, hits: 0, time: 0, sunday: clock.day % 7 === 1 };
+    save();
+    go(null);
+  }
+  bus.on('net:msg', (msg) => {
+    if (msg?.type !== 'game:route' || !['taxi', 'meal'].includes(msg.data?.kind)) return;
+    shared = msg.data.kind;
+    notify(t('Uitnodiging bij Werk', 'Invitación en Trabajo'));
+  });
+  function work() {
+    const j = s.job;
+    if (!j) {
+      text(
+        t(
+          'Startronde: taxi naar ADZ, tweewieler, lunch naar La Loma en taxi terug. Spelbonus inbegrepen.',
+          'Inicio: taxi a ADZ, moto, almuerzo a La Loma y taxi de vuelta. Incluye bonificación de juego.',
+        ),
+      );
+      text(
+        t(
+          'Gehuurde golfkar of te voet. Neem een rit aan en tik op je opdracht bij elke halte.',
+          'En carrito alquilado o a pie. Acepta un viaje y toca la tarea en cada parada.',
+        ),
+      );
+      for (const kind of ['taxi', 'meal'])
+        button(
+          (kind === 'taxi' ? 'Taxi' : t('Maaltijd', 'Comida')) +
+            ' · ' +
+            legs({ kind })
+              .map((v) => v.name)
+              .join(' → '),
+          () => start(kind),
+        );
+      if (shared)
+        button(
+          t('Samen starten', 'Empezar juntos') + ' · ' + (shared === 'taxi' ? 'Taxi' : t('Maaltijd', 'Comida')),
+          () => start(shared),
+        );
+      return;
+    }
+    const v = legs(j)[+j.loaded];
+    text(
+      jobName(j) +
+        ' · ' +
+        legs(j)
+          .map((v) => v.name)
+          .join(' → '),
+    );
+    text(
+      t('Rustig rijden en op tijd zijn levert fooi op.', 'Conduce con cuidado y llega a tiempo para ganar propina.') +
+        '\n' +
+        t('Botsingen', 'Choques') +
+        ': ' +
+        j.hits,
+    );
+    button(t('Volg rit', 'Seguir viaje'), () => go(null));
+    button(t('Deel opdracht', 'Compartir tarea'), () => {
+      ctx.net.send('game:route', { kind: j.kind });
+      close();
+    });
+    if (near(v)) button(j.loaded ? t('Afleveren', 'Entregar') : t('Ophalen', 'Recoger'), complete);
+  }
+  function complete() {
+    const j = s.job;
+    if (!j || !near(legs(j)[+j.loaded])) return;
+    if (!j.loaded) {
+      j.loaded = true;
+      save();
+      close();
+      if (!s.story && j.kind === 'taxi')
+        notify(
+          t(
+            'Lina James: Ik monteer geluid. Naar de vertrekhal, graag!',
+            'Lina James: Soy técnica de sonido. ¡A salidas, por favor!',
+          ),
+        );
+      return;
+    }
+    const first = !s.story && j.kind === 'taxi';
+    const tip = Math.max(0, 200000 - j.hits * 50000 - (j.time > 600 ? 80000 : 0) - (s.energy < 20 ? 20000 : 0));
+    const wage = s.count === 0 ? 3200000 : 3000000;
+    const id = 'job' + s.count;
+    if (s.ledger.includes(id)) return;
+    s.count++;
+    s.job = null;
+    focus = null;
+    if (first) s.story = 1;
+    book(id, wage + tip, t('Rit voltooid', 'Viaje terminado'));
+    show(t('Afrekening', 'Liquidación'));
+    text(
+      t('Spelloon', 'Pago del juego') +
+        ' ' +
+        money(wage) +
+        ' · ' +
+        t('Fooi', 'Propina') +
+        ' ' +
+        money(tip) +
+        ' · ' +
+        Math.floor(j.time) +
+        ' s',
+    );
+    if (first) button(t('Praat met Lina James', 'Hablar con Lina James'), story);
+    button(t('Verder', 'Continuar'), close);
+  }
+  function close() {
+    screen = null;
+    u.overlay.hidden = true;
+    if (ctx.net.host) clock.rate = rate;
+    ctx.paused = false;
+    refresh = 0;
+  }
+  function show(title) {
+    if (!screen) {
+      rate = clock.rate;
+      for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'])
+        dispatchEvent(new KeyboardEvent('keyup', { code }));
+    }
+    screen = title;
+    ctx.paused = true;
+    if (ctx.net.host && !ctx.peers.size) clock.rate = 0;
+    u.overlay.hidden = false;
+    panel.replaceChildren();
+    panel.scrollTop = 0;
+    button('×', close).ariaLabel = t('Sluiten', 'Cerrar');
+    element(panel, 'h2', title);
+    panel.focus();
+  }
+  function go(v) {
+    focus = v;
+    close();
+  }
+  function button(label, fn) {
+    return element(panel, 'button', label, fn);
+  }
+  function text(label) {
+    return element(panel, 'p', label);
+  }
+  function file(label, accept, fn) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = async () => {
+      try {
+        if (input.files[0]) await fn(input.files[0]);
+      } catch {
+        close();
+        notify(t('Bestand niet bruikbaar', 'Archivo no válido'));
+      }
+    };
+    button(label, () => input.click());
+  }
+
+  function story() {
+    show(t('01 · De bagageband', '01 · La cinta de equipaje'));
+    text(t('Fictie · Lina James, geluidsmonteur · ADZ', 'Ficción · Lina James, técnica de sonido · ADZ'));
+    if (!s.story) {
+      text(t('Neem de taxiopdracht aan.', 'Acepta el viaje en taxi.'));
+      work();
+      return;
+    }
+    if (s.story < 4 && !near(airport)) {
+      button(airport.name, () => go(airport));
+      return;
+    }
+    if (s.story === 1) {
+      text(t('“Hoor je dat? Schuif de drie pieken op elkaar.”', '«¿Lo oyes? Superpón los tres picos».'));
+      const wave = element(panel, 'canvas');
+      wave.width = 600;
+      wave.height = 180;
+      const range = element(panel, 'input');
+      range.type = 'range';
+      range.min = -10;
+      range.max = 10;
+      range.value = shift;
+      range.ariaLabel = t('Veiling verschuiven', 'Desplazar subasta');
+      const ad = t('Advertentie: Morgans goud', 'Anuncio: El oro de Morgan'),
+        auction = t('Veilingfragment', 'Fragmento de subasta');
+      button('▶ ' + ad, () => audio.belt(0));
+      button('▶ ' + auction, () => audio.belt(shift));
+      button(t('Trillen', 'Vibrar'), () => {
+        if (!ctx.test) navigator.vibrate?.([70, 250, 70, 450, 70, 900 + 40 * shift, 70, 250, 70, 450, 70]);
+      });
+      const check = button(t('Vergelijk', 'Comparar'), () => {
+        if (shift === 0) {
+          s.story = 2;
+          save();
+          story();
+        }
+      });
+      function paint() {
+        shift = +range.value;
+        check.disabled = shift !== 0;
+        const c = wave.getContext('2d');
+        c.fillStyle = '#03151f';
+        c.fillRect(0, 0, 600, 180);
+        for (const [offset, color] of [
+          [0, '#81f3ce'],
+          [shift, '#ffb24b'],
+        ]) {
+          c.fillStyle = color;
+          for (let i = 0; i < 50; i++) {
+            const h = [12, 20, 33].includes(i - offset) ? 75 : 4 + Math.sin(i * 21) * 3;
+            c.fillRect(i * 12 + 1, 90 - h, offset ? 6 : 9, 2 * h);
+          }
+        }
+      }
+      range.oninput = () => {
+        paint();
+        if (!ctx.test) navigator.vibrate?.(shift ? 10 : [70, 250, 70, 450, 70]);
+      };
+      paint();
+    } else if (s.story === 2) {
+      text(
+        t(
+          'Lina: “Dezelfde bagageband. Dat verraadt montage, geen diefstal.”\nVrachtbrief SJ-17 · ADZ → BOG',
+          'Lina: «La misma cinta. Es una pista de edición, no de robo».\nGuía aérea SJ-17 · ADZ → BOG',
+        ),
+      );
+      button(t('Bewaar dossier SJ-17', 'Guardar expediente SJ-17'), () => {
+        s.story = 3;
+        save();
+        story();
+      });
+    } else if (s.story === 3) {
+      text(t('Dossier SJ-17 · Waar gaat de vracht heen? BOG', 'Expediente SJ-17 · ¿Adónde va la carga? BOG'));
+      button('Cartagena · CTG', () => text(t('Controleer de code.', 'Revisa el código.')));
+      button('Bogotá · El Dorado', () => {
+        s.story = 4;
+        save();
+        story();
+      });
+    } else
+      text(
+        t(
+          'Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado\nWordt vervolgd',
+          'Expediente SJ-17 guardado\nBillete ADZ → BOG · Bogotá El Dorado\nContinuará',
+        ),
+      );
+  }
+  function album() {
+    show(t('Spotboek', 'Bitácora'));
+    for (const [i, v] of spots.entries()) {
+      const id = 'spot' + i;
+      button((s.photos[id] ? '✓ ' : '') + v.name, () => go(v));
+      if (s.photos[id]) {
+        text(t(...facts[i]));
+        element(panel, 'img').src = s.photos[id];
+      }
+    }
+    for (const f of s.found) text(f.name + ' · ' + f.kind);
+    if (s.photos.animal) element(panel, 'img').src = s.photos.animal;
+    button(t('Dier fotograferen', 'Fotografiar fauna'), () => {
+      const a = typeof ctx.life?.near === 'function' ? ctx.life.near(p.x, p.z, 40) : ctx.life?.near;
+      const species = {
+        krab: 'cangrejo',
+        leguaan: 'iguana',
+        hond: 'perro',
+        kat: 'gato',
+        kip: 'gallina',
+        fregatvogel: 'fragata',
+        pelikaan: 'pelícano',
+        rog: 'raya',
+        rifvis: 'pez de arrecife',
+      };
+      const animal = Array.isArray(a) ? a.find((v) => Object.hasOwn(species, v.kind) || v.kind === 'animal') : a;
+      if (animal) {
+        photo('animal');
+        bus.emit('found', {
+          id: 'life:' + String(animal.id ?? animal.kind ?? animal),
+          kind: t('Dier', 'Fauna'),
+          name: String(animal.name ?? t(animal.kind, species[animal.kind] ?? animal.kind) ?? animal),
+        });
+      } else text(t('Geen dier in de buurt', 'No hay fauna cerca'));
+    });
+  }
+  function photo(id) {
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = Math.round(320 / ctx.camera.aspect);
+    ctx.renderer.render(ctx.scene, ctx.camera);
+    c.getContext('2d').drawImage(ctx.renderer.domElement, 0, 0, c.width, c.height);
+    s.photos[id] = c.toDataURL('image/jpeg', 0.7);
+    save();
+    album();
+  }
+  function visit(v) {
+    if (!near(v)) return go(v);
+    if (v === airport) return story();
+    show(v.name);
+    const i = spots.indexOf(v);
+    if (i >= 0) {
+      text(t(...facts[i]));
+      button(t('Foto maken', 'Tomar foto'), () => photo('spot' + i));
+      return;
+    }
+    if (v === cross) {
+      text(
+        s.crabs
+          ? t('Veilig overgestoken', 'Cruce seguro')
+          : t(
+              'Waarschuw het verkeer en wacht hier acht seconden stil.',
+              'Avisa al tráfico y espera aquí ocho segundos sin moverte.',
+            ),
+      );
+      if (!s.crabs)
+        button(t('Verkeer waarschuwen', 'Avisar al tráfico'), () => {
+          ctx.life?.startCrabs?.();
+          bus.emit('crabs:warning', { x: v.x, z: v.z });
+          crabTime = 8;
+          go(v);
+        });
+      return;
+    }
+    text(t('Fictief verkooppunt · spelprijzen', 'Punto de venta ficticio · precios de juego'));
+    function buy(label, cost, apply) {
+      const b = button(label + ' · ' + money(cost), () => {
+        if (s.cash < cost) return;
+        apply();
+        book('buy' + s.ledger.length, -cost, label);
+        go(null);
+      });
+      b.disabled = s.cash < cost;
+    }
+    if (v === shop) {
+      if (s.ride === 'golfkar')
+        for (const ride of ['scooter', 'motor'])
+          buy(
+            ride === 'motor' ? t('Motor 125 tweedehands', 'Moto 125 usada') : t('Scooter tweedehands', 'Escúter usado'),
+            price,
+            () => {
+              s.ride = ride;
+              vehicle();
+            },
+          );
+      else
+        button(t('Eigen voertuig ophalen', 'Recoger vehículo propio'), () => {
+          vehicle();
+          close();
+        });
+    } else if (v === stall) {
+      const food = [
+        [t('Krab-empanada', 'Empanada de cangrejo'), 9000, 20],
+        [t('Kokoswater', 'Agua de coco'), 5000, 12],
+        [t('Vis met kokosrijst', 'Pescado con arroz de coco'), 40000, 50],
+      ];
+      if (clock.day % 7 === 1) food.push([t('Zondag · Rondón', 'Domingo · Rondón'), 55000, 65]);
+      for (const [label, cost, energy] of food)
+        buy(label + ' +' + energy, cost, () => (s.energy = Math.min(100, s.energy + energy)));
+    } else if (!s.home) {
+      text(
+        t(
+          '24 m² · hypotheek 114.000.000 zonder rente. Elke 10 actieve minuten 47.500 als je genoeg hebt.',
+          '24 m² · hipoteca de 114.000.000 sin intereses. Cada 10 minutos activos pagas 47.500 si tienes saldo.',
+        ),
+      );
+      buy(t('Aanbetaling', 'Cuota inicial'), deposit, () => {
+        s.home = true;
+        s.debt = 114000000;
+        s.seconds = 0;
+      });
+    } else {
+      text(t('Schuld', 'Deuda') + ' ' + money(s.debt) + ' · ' + t('Kluis', 'Caja fuerte') + ' ' + money(s.stash));
+      button(t('Slaap tot 07:00', 'Dormir hasta las 07:00'), () => {
+        if (clock.hours >= 7) clock.day++;
+        clock.hours = 7;
+        s.energy = 100;
+        save();
+        close();
+      });
+      buy(t('In kluis', 'Guardar'), 10000, () => (s.stash += 10000));
+      if (s.stash)
+        button(t('Kluis legen', 'Vaciar caja'), () => {
+          const amount = s.stash;
+          s.stash = 0;
+          book('safe' + s.ledger.length, amount, v.name);
+          close();
+        });
+      if (s.debt) buy(t('Extra aflossen', 'Abonar'), 47500, () => (s.debt -= 47500));
+    }
+  }
+  function map() {
+    show(t('Kaart · San Andrés', 'Mapa · San Andrés'));
+    const c = element(panel, 'canvas');
+    c.className = 'game-map';
+    c.width = 600;
+    c.height = 1000;
+    draw(
+      c,
+      target(),
+      true,
+      waterOn ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))] : [],
+    );
+    button(t('Volg werk', 'Seguir trabajo'), () => go(null));
+    button(t('Waterlaag', 'Capa marina') + (waterOn ? ' ✓' : ''), () => {
+      waterOn = !waterOn;
+      map();
+    });
+    if (waterOn)
+      text(
+        t('Cyaan: duiken · Roze: havens · Groen: vissen (spel)', 'Cian: buceo · Rosa: marinas · Verde: pesca (juego)'),
+      );
+    for (const v of sites) button(v.name, () => go(v));
+  }
+  function settings() {
+    show(t('Instellingen', 'Ajustes'));
+    button(t('Taal: Nederlands', 'Idioma: español'), () => {
+      ctx.setLang(t('es', 'nl'));
+      settings();
+    });
+    button(t('Kwaliteit: ', 'Calidad: ') + (ctx.quality === 'hoog' ? t('hoog', 'alta') : t('laag', 'baja')), () => {
+      const url = new URL(location.href);
+      url.searchParams.set('kwaliteit', ctx.quality === 'hoog' ? 'laag' : 'hoog');
+      url.searchParams.set('taal', ctx.lang);
+      save();
+      location.assign(url);
+    });
+    button(t('Tijd', 'Tiempo') + ' ×' + rate, () => {
+      rate = rate === 24 ? 1 : rate === 1 ? 60 : 24;
+      settings();
+    }).disabled = !ctx.net.host;
+    button(t('Geluid', 'Sonido') + ': ' + (audio.enabled ? t('aan', 'sí') : t('uit', 'no')), () => {
+      audio.toggle();
+      settings();
+    });
+    button(t('Exporteren', 'Exportar'), () => {
+      save();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
+      link.download = 'quyca.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    });
+    file(t('Spel vervangen uit bestand', 'Reemplazar partida desde archivo'), '.json', async (f) => {
+      if (f.size > 3000000) throw Error();
+      const data = restore(JSON.parse(await f.text()));
+      localStorage.setItem(key, JSON.stringify(data));
+      s = data;
+      clock.hours = s.hours;
+      clock.day = s.day;
+      location.reload();
+    });
+  }
+  function radio() {
+    show('Radio');
+    button(t('Eilandradio', 'Radio isleña'), () => audio.island());
+    file(t('Eigen MP3', 'Mi MP3'), 'audio/mpeg', (f) => audio.file(f));
+    button(t('Stop', 'Parar'), audio.stop);
+    if (!ctx.test) {
+      text(t('Zenders · externe websites', 'Emisoras · sitios externos'));
+      for (const [name, site] of [
+        ['Radio UNAL Bogotá', 'https://radio.unal.edu.co/'],
+        ['Alerta Paisa', 'https://www.alerta.com.co/alerta-paisa'],
+      ])
+        button(name, () => window.open(site, '_blank', 'noopener,noreferrer'));
+    }
+  }
+  function menu() {
+    show(t('Pauze', 'Pausa'));
+    text(
+      t('San Andrés · dag ', 'San Andrés · día ') +
+        clock.day +
+        ' · ' +
+        (s.ride === 'golfkar'
+          ? t('Golfkar (huur)', 'Carrito alquilado')
+          : s.ride === 'motor'
+            ? t('Motor', 'Moto')
+            : t('Scooter', 'Escúter')) +
+        ' · ' +
+        s.count +
+        ' ' +
+        t('ritten', 'viajes'),
+    );
+    button(t('Werk', 'Trabajo'), () => {
+      show(t('Werk', 'Trabajo'));
+      work();
+    });
+    button(t('Kaart', 'Mapa') + ' · M', map);
+    button(t('Spotboek', 'Bitácora'), album);
+    button(t('Krabben', 'Cangrejos'), () => visit(cross));
+    button(t('De bagageband', 'La cinta de equipaje'), story);
+    for (const v of [shop, home, stall]) button(v.name, () => visit(v));
+    button('Radio', radio);
+    button(t('Instellingen', 'Ajustes'), settings);
+    text(
+      t(
+        'F: actie · Esc: terug · M: kaart. Alle opdrachten, personages en verkooppunten zijn fictief.',
+        'F: acción · Esc: volver · M: mapa. Las tareas, los personajes y los puestos de venta son ficticios.',
+      ),
+    );
+    if (s.home)
+      button(t('Terug naar huis', 'Volver a casa'), () => {
+        close();
+        bus.emit('teleport', { x: home.x, z: home.z, yaw: 0 });
+      });
+    button(t('Verder', 'Continuar'), close);
+  }
+
+  function action() {
+    const v = target();
+    if (focus && !near(v)) {
+      map();
+      return;
+    }
+    if ((focus || (!s.job && [shop, home].includes(v))) && sites.includes(v)) return visit(v);
+    if (s.job && near(v)) return complete();
+    show(t('Werk', 'Trabajo'));
+    work();
+  }
+  u.task.onclick = action;
+  u.map.onclick = map;
+  u.menu.onclick = menu;
+  function toggle() {
+    screen ? close() : menu();
+  }
+  function move(step) {
+    const buttons = [...panel.querySelectorAll('button:enabled,input')];
+    const i = buttons.indexOf(document.activeElement);
+    buttons[(i + step + buttons.length) % buttons.length]?.focus();
+  }
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (screen && e.code === 'Tab') {
+        e.preventDefault();
+        move(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (
+        screen &&
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'Space'].includes(e.code) &&
+        e.target.tagName !== 'BUTTON'
+      ) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (screen && e.code.startsWith('Arrow')) {
+        e.stopImmediatePropagation();
+        if (['ArrowUp', 'ArrowDown'].includes(e.code)) {
+          e.preventDefault();
+          move(e.code === 'ArrowUp' ? -1 : 1);
+        }
+        return;
+      }
+      if (e.repeat) return;
+      if (e.code === 'Escape') toggle();
+      else if (e.code === 'KeyM') screen ? close() : map();
+      else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+  let held = [];
+  function pad() {
+    const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
+    const edge = (i) => buttons[i]?.pressed && !held[i];
+    if (edge(9)) toggle();
+    else if (edge(8)) screen ? close() : map();
+    else if (screen) {
+      if (edge(1)) close();
+      else if (edge(12) || edge(13)) move(edge(12) ? -1 : 1);
+      else if (edge(0) && document.activeElement.tagName === 'BUTTON' && panel.contains(document.activeElement))
+        document.activeElement.click();
+      else if ((edge(14) || edge(15)) && document.activeElement.type === 'range') {
+        const el = document.activeElement;
+        el.value = +el.value + (edge(14) ? -1 : 1);
+        el.oninput();
+      }
+    } else if (edge(2) && !ctx.player.busy) action();
+    held = buttons.map((b) => b.pressed);
+  }
+  const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  function update(dt) {
+    pad();
+    if (screen) return;
+    if (s.job) s.job.time += dt;
+    if (s.home) {
+      s.seconds += dt;
+      while (s.seconds >= 600) {
+        s.seconds -= 600;
+        const old = s.cash;
+        instalment(s);
+        if (old !== s.cash)
+          bus.emit('money', { amount: s.cash - old, balance: s.cash, reason: t('Hypotheek', 'Hipoteca') });
+        save();
+      }
+    }
+    s.energy = Math.max(0, s.energy - dt * 0.045);
+    if (crabTime > 0) {
+      if (!near(cross) || Math.abs(p.speed) > 0.5) crabTime = 8;
+      else if ((crabTime -= dt) <= 0) {
+        s.crabs = true;
+        save();
+        focus = null;
+        notify(t('Krabben veilig!', '¡Cangrejos a salvo!'));
+      }
+    }
+    if ((checkpoint += dt) > 10) {
+      save();
+      checkpoint = 0;
+    }
+    if ((toast -= dt) <= 0) u.notice.textContent = '';
+    if ((refresh -= dt) > 0) return;
+    refresh = 0.15;
+    const v = target(),
+      route = draw(u.mini, v),
+      aim = route.find((n) => distance(p, n) > 32) ?? v;
+    const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + p.yaw;
+    const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8];
+    const meters = Math.round(distance(p, v));
+    u.menu.textContent = '☰ ' + t('Menu', 'Menú');
+    u.map.ariaLabel = t('Kaart', 'Mapa');
+    u.stats.textContent =
+      money(s.cash) +
+      ' COP  ·  ' +
+      two(clock.hours) +
+      ':' +
+      two((clock.hours % 1) * 60) +
+      '\n' +
+      Math.round(Math.abs(p.speed) * 3.6) +
+      ' km/h   ·   ⚡ ' +
+      Math.round(s.energy) +
+      '%';
+    const j = s.job;
+    const title = focus
+      ? t('Op weg', 'En ruta')
+      : j
+        ? jobName(j) + ' · ' + (j.loaded ? '2/2' : '1/2') + ' · ' + Math.floor(j.time) + ' s'
+        : v === shop
+          ? t('Koop een tweewieler', 'Compra una moto')
+          : v === home
+            ? t('Koop je studio', 'Compra tu vivienda')
+            : t('Kies werk', 'Elige trabajo');
+    u.task.textContent =
+      (crabTime > 0 ? t('Blijf staan ', 'No te muevas ') + Math.ceil(crabTime) + ' s' : title) +
+      '\n' +
+      arrow +
+      ' ' +
+      meters +
+      ' m · ' +
+      v.name +
+      (matchMedia('(pointer: coarse)').matches ? '\n' : '\nF · ') +
+      (near(v) ? t('Actie', 'Acción') : t('Details', 'Detalles'));
+  }
+  update(0);
+  return {
+    update,
+    get balance() {
+      return s.cash;
+    },
+    ...(ctx.test
+      ? {
+          get state() {
+            return s;
+          },
+          target,
+          action,
+          menu,
+          story,
+          map,
+        }
+      : {}),
+  };
+}

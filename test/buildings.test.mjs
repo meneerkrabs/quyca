@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pairs } from '../src/world.js';
+import { describeBuildings } from '../src/buildings/style.js';
+
+const buildings = JSON.parse(readFileSync('data/san-andres/gebouwen.json')).gebouwen
+  .map(([levels, ...points], id) => ({ id, levels, ring: pairs(points) }));
+test('alle contouren, bekende etages en reproduceerbare schattingen', () => {
+  const world = { buildings, places: [], height: (x, z) => x / 5 - z / 4 };
+  const styles = describeBuildings(world);
+  assert.equal(styles.length, 20924);
+  assert.deepEqual(styles.map(s => s.levels), describeBuildings(world).map(s => s.levels));
+  for (const { id, levels, ring } of buildings) {
+    const s = styles[id];
+    assert.ok(levels ? s.levels === levels : [1, 2].includes(s.levels));
+    if (s.area < 12) assert.equal(s.kind, 'shed');
+    for (const point of ring) assert.ok(s.base < world.height(...point) && s.floor >= world.height(...point));
+  }
+});
+test('bord bij contour, niet het dichtstbijzijnde middelpunt', () => {
+  const place = { name: 'Test', kind: 'tourism=hotel', x: 39, z: 2 };
+  const styles = describeBuildings({ height: () => 0, places: [place], buildings: [
+    { id: 0, levels: 0, ring: [[0,0],[40,0],[40,10],[0,10]] },
+    { id: 1, levels: 1, ring: [[41,0],[46,0],[46,5],[41,5]] },
+  ] });
+  assert.equal(styles[0].kind, 'hotel');
+  assert.deepEqual(styles[0].signs, [place.name]);
+});
+
+import { makeBlock } from '../src/buildings/block.js';
+test('nabij meer geometrie, geen ongeldige coördinaten', () => {
+  const styles = describeBuildings({ buildings: buildings.slice(0,500), height: () => 1, places: [] });
+  const near = makeBlock(styles, true), far = makeBlock(styles, false);
+  assert.ok(near.index.count > far.index.count);
+  assert.ok(near.attributes.uv.array.every(n => Math.abs(n) < 256));
+  for (const g of [near, far]) for (const a of Object.values(g.attributes)) assert.ok(a.array.every(Number.isFinite));
+});
+
+import { smoothLine, drape } from '../src/roads/geometry.js';
+test('vloeiende bocht, vaste knopen en exacte terreinvlakken', () => {
+  const line = [[0,0],[10,0],[10,10],[20,10]];
+  const curve = smoothLine(line,new Set(['10,10']));
+  assert.ok(curve.length > line.length);
+  assert.ok(curve.some(p => p[0] === 10 && p[1] === 10));
+  const tiles = [];
+  drape([[27,1],[36,1],[36,8],[27,8]],32,p => tiles.push(p));
+  assert.ok(tiles.length >= 3);
+  for (const tile of tiles) for (const f of [(x,z)=>x,(x,z)=>z,(x,z)=>x+z]) {
+    const values = tile.map(p=>f(...p));
+    assert.ok(Math.floor((Math.max(...values)-1e-6)/32) <= Math.floor((Math.min(...values)+1e-6)/32));
+  }
+});
+
+import { streetFronts } from '../src/buildings/block.js';
+test('kleine overlap met rijbaan: achtergevel en brondata blijven vast', () => {
+  const ring = [[-5,2], [5,2], [5,12], [-5,12]];
+  const styles = describeBuildings({ buildings:[{id:0,levels:1,ring}], places:[], height:()=>0 });
+  streetFronts(styles,[{ width:6.5,line:[[-12,0],[12,0]] }]);
+  assert.ok(styles[0].outline[0][1] > 3.25);
+  assert.deepEqual(styles[0].outline[2],[5,12]);
+  assert.equal(ring[0][1],2);
+});
+test('ook interne toppen en knikken van het hoogteraster liggen onder de vloer', () => {
+  const ring = [[-21,-24],[45,-24],[45,56],[-21,56]];
+  const height = (x,z) => Math.max(0,10-Math.abs(x)-Math.abs(z));
+  const [s] = describeBuildings({ buildings:[{ id:0, ring, levels:1 }], places:[], height, STEP:32 });
+  assert.ok(s.floor > 10);
+});

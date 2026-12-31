@@ -8,7 +8,9 @@
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/serve.mjs 8080",
     "guard": "node scripts/guard.mjs",
-    "test": "node --test test/*.test.mjs",
+    "pretest": "npm run build",
+    "test:duur": "node scripts/duur.mjs",
+    "test": "node --test test/*.test.mjs scripts/*.test.mjs",
     "test:smoke": "node test/smoke.mjs",
     "test:p2p": "node test/p2p.mjs"
   },

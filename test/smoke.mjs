@@ -1,13 +1,61 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { open } from './browser.mjs';
+
+const bundle = await readFile('dist/main.js');
+async function report(line) {
+  console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, line + '\n');
+}
+await report(`main.js: ${bundle.length} bytes (${gzipSync(bundle).length} gzip)\n`);
+await report('|profiel|plek|laden ms|step ms|calls|driehoeken|JS MB|\n|---|---|---:|---:|---:|---:|---:|');
 await mkdir('dist/schermen', { recursive: true });
 for (const mobile of [false, true]) {
-  const { page, errors, close } = await open({ mobile });
+  const profile = mobile ? 'mobiel' : 'desktop';
+  if (process.argv[2] && process.argv[2] !== profile) continue;
+  const { page, errors, close, loadMs } = await open({ mobile });
   try {
-    const r = await page.evaluate(() => { const { ctx, step, errors, info } = window.quyca, a = { ...ctx.player }; dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' })); for (let i = 0; i < 180; i++) step(1 / 60); dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp' })); const b = ctx.player; return { d: Math.hypot(b.x - a.x, b.z - a.z), y: b.y, errors, info, buildings: ctx.world.buildings.length }; });
-    console.log(mobile ? 'mobiel' : 'desktop', JSON.stringify(r));
-    await page.waitForTimeout(500); await page.screenshot({ path: `dist/schermen/${mobile ? 'mobiel' : 'desktop'}.png`, timeout: 60000 });
-    assert.deepEqual([...errors, ...r.errors], []); assert.ok(r.d > 5, `reed maar ${r.d} m`); assert.ok(Number.isFinite(r.y)); assert.ok(r.buildings > 15000);
+    const result = await page.evaluate(() => {
+      const { ctx, step, errors } = window.quyca;
+      ctx.renderer.setAnimationLoop(null);
+      const { x, z } = ctx.player;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }));
+      for (let i = 0; i < 180; i++) step(1 / 60);
+      dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp' }));
+      const d = Math.hypot(ctx.player.x - x, ctx.player.z - z);
+      ctx.renderer.render(ctx.scene, ctx.camera);
+      return { d, y: ctx.player.y, errors, quality: ctx.quality, buildings: ctx.world.buildings.length };
+    });
+    await page.screenshot({ path: `dist/schermen/${profile}.png`, timeout: 60000 });
+    assert.equal(result.quality, mobile ? 'laag' : 'hoog');
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.d > 5 && Number.isFinite(result.y) && result.buildings > 15000, JSON.stringify(result));
+    for (const [x, z] of [[2021.1, -4943.1], [1670.5, -5081.8], [1623.3, -4112.8]]) {
+      const m = await page.evaluate(({ x, z }) => {
+        const q = window.quyca, { ctx, step } = q;
+        const pose = { x, z, yaw: 0 };
+        Object.assign(ctx.player, pose, { speed: 0 });
+        ctx.bus.emit('teleport', pose);
+        step(1 / 60);
+        const start = performance.now();
+        for (let i = 0; i < 240; i++) step(1 / 60);
+        const ms = (performance.now() - start) / 240;
+        ctx.renderer.render(ctx.scene, ctx.camera);
+        return { ...q.info, ms, errors: q.errors, bytes: performance.memory.usedJSHeapSize,
+          offset: Math.hypot(x - ctx.player.x, z - ctx.player.z) };
+      }, { x, z });
+      await report(`|${profile} (${result.quality})|${x}, ${z}|${loadMs}|${m.ms.toFixed(4)}|${m.calls}|${m.triangles}|${(m.bytes / 1e6).toFixed(1)}|`);
+      assert.deepEqual([...errors, ...m.errors], []);
+      assert.ok(m.offset < 5 && m.calls > 0 && m.triangles > 0 && Number.isFinite(m.ms));
+      if (mobile) {
+        assert.ok(m.calls <= 120 && m.bytes <= 250e6, 'mobiel budget');
+        if (m.triangles > 600000) {
+          console.warn(`::warning::Mobiel boven 600000 driehoeken: ${m.triangles}`);
+          // Bestaande ongechunkte wereld: blokkeer ook de kleinste verdere stijging.
+          assert.ok(m.triangles <= 710385 && !process.env.STRICT_BUDGET, 'driehoekenbudget');
+        }
+      }
+    }
   } finally { await close(); }
 }
