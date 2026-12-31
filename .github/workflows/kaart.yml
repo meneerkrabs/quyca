@@ -1,8 +1,6 @@
 name: kaart
 on:
   workflow_dispatch:
-  push:
-    branches: [ci]
 permissions:
   contents: read
 concurrency:

@@ -1,8 +1,6 @@
 name: duo
 on:
   workflow_dispatch:
-  push:
-    branches: [ci]
 permissions:
   contents: read
 concurrency:
@@ -14,12 +12,14 @@ jobs:
     timeout-minutes: 3
     outputs:
       klaar: ${{ steps.check.outputs.klaar }}
+      code: ${{ steps.check.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - id: check
         run: |
           if [[ -f test/net-duo.mjs ]]; then
+            echo "code=$(openssl rand -hex 16)" >> "$GITHUB_OUTPUT"
             echo 'klaar=ja' >> "$GITHUB_OUTPUT"
           else
             echo 'Overgeslagen: test/net-duo.mjs ontbreekt.' >> "$GITHUB_STEP_SUMMARY"
@@ -42,5 +42,5 @@ jobs:
       - run: npm run build
       - env:
           ROLE: ${{ matrix.role }}
-          CODE: quyca-${{ github.run_id }}-${{ github.run_attempt }}
-        run: node test/net-duo.mjs "$ROLE" "$CODE"
+          NET_CODE: ${{ needs.beschikbaar.outputs.code }}
+        run: node test/net-duo.mjs "$ROLE"

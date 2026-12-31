@@ -101,9 +101,11 @@ tree = s.STRtree(shapes)
 main = coast[0].union(s.union_all(coast)); s.prepare(main)
 strips = s.union_all([s.LineString(np.array(r['p']).reshape(-1, 2)).buffer(r['w'] / 2) for r in roads if r['k'] in ('runway', 'taxiway')])
 rows, dropped = [], 0
+# Het historische Google-venster is kleiner dan de OSM-selectie.
+bw, bs, be, bn = (-81.76, 12.45, -81.6, 12.62) if args.area == 'san-andres' else bounds
 for r in csv.reader(gzip.open(os.path.join(src, 'google.csv.gz'), 'rt')):  # lat, lon, m2, zekerheid, wkt, pluscode
     y, x = float(r[0]), float(r[1])
-    if float(r[3]) < .7 or not (west < x < east and south < y < north): continue
+    if float(r[3]) < .7 or not (bw < x < be and bs < y < bn): continue
     g = s.from_wkt(r[4])
     if g.geom_type == 'MultiPolygon': g = max(g.geoms, key=lambda q: q.area)
     if not main.contains(g.centroid): dropped += 1; continue

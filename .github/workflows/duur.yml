@@ -1,8 +1,6 @@
 name: duur
 on:
   workflow_dispatch:
-  push:
-    branches: [ci]
   schedule:
     - cron: '23 7 * * *'
 permissions:
