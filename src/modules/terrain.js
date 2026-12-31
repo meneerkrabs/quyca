@@ -15,7 +15,7 @@ export async function create(ctx) {
   const sea = new T.Mesh(wave.g,mat);
   sea.name = 'zee'; sea.frustumCulled = false;
   scene.add(land,floor,sea);
-  ctx.sea = {height:wave.height,bed:makeBed(world,coast),floor,sunlight,shine};
+  ctx.sea = {height:wave.height,focus:wave.focus,bed:makeBed(world,coast),floor,sunlight,shine};
   wave.update(0);
   return {land,sea,floor,seaHeight:wave.height,update:wave.update};
 }

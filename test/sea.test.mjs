@@ -25,3 +25,17 @@ for (const quality of ['laag', 'hoog']) test(`Malla fija y fases periódicas: ${
   assert.equal(pos.version, version);
   assert.deepEqual(pos.array, data);
 });
+
+test('La malla local no cambia de altura al mover la cámara o cambiar de perfil', () => {
+  const camera = { position: { x: 3210, z: -4567 } };
+  const sample = quality => {
+    const wave = waves({ quality, camera, weather: { wind: 20 } });
+    wave.update(17);
+    const h = () => wave.height(3210.7, -4567.25);
+    const initial = h();
+    wave.focus(3219, -4576);
+    assert.ok(Math.abs(h() - initial) < 1e-12);
+    return initial;
+  };
+  assert.equal(sample('laag'), sample('hoog'));
+});
