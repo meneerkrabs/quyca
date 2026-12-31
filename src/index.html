@@ -3,10 +3,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quyca: San Andrés</title>
-<link rel="stylesheet" href="./style.css">
+<meta name="theme-color" content="#073442">
+<meta name="bouw" content="./bouw.js">
+<link rel="icon" href="./ico.svg">
+<link rel="manifest" href="./app.webmanifest">
+<!-- preload -->
+<link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href="./data/modellen/mensen.bin">
+<style>
+body{margin:0;background:#073442;color:white;font:16px system-ui}
+#bronnen{position:fixed;bottom:0}
+#laden{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#073442;gap:14px;z-index:40}
+#laden img{width:min(90vw,480px);height:min(48vw,215px,45vh);object-fit:cover;object-position:bottom;border-radius:28px}
+#laden strong{font-size:24px}progress{accent-color:#83f4dc}
+#laden.klein{inset:auto 0 8% 0;background:transparent;text-shadow:0 1px 4px black;pointer-events:none;gap:4px}
+#laden.klein :is(strong,img){display:none}
+</style>
+<link rel="stylesheet" href="./style.css" media="print" onload="this.media='all'">
 <div id="wereld"></div>
 <div id="hud"></div>
-<p id="laden">Laden…</p>
+<section id="laden" role="status"><img src="./eiland.webp" alt=""><strong>Quyca · San Andrés</strong><span>San Andrés</span><progress max="12" value="0"></progress></section>
 <details id="bronnen">
 <summary>Bronnen</summary>
 <ul>

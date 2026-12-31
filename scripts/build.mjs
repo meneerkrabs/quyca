@@ -1,6 +1,64 @@
 import { build } from 'esbuild';
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { transform } from '../src/compact.js';
+const hash = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/p2p', { recursive: true });
-await build({ entryPoints: { main: 'src/main.js', 'p2p/main': 'src/p2p/main.js' }, bundle: true, format: 'esm', target: 'es2022', minify: true, legalComments: 'linked', outdir: 'dist' });
-await Promise.all([cp('src/index.html', 'dist/index.html'), cp('src/style.css', 'dist/style.css'), cp('src/p2p/index.html', 'dist/p2p/index.html'), cp('data', 'dist/data', { recursive: true })]);
+const options = {
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  minify: true,
+  legalComments: 'linked',
+  outdir: 'dist',
+};
+const {
+  metafile: { outputs },
+} = await build({
+  ...options,
+  entryPoints: { main: 'src/main.js', bouw: 'src/buildings/worker.js' },
+  splitting: true,
+  metafile: true,
+  entryNames: '[name]-[hash]',
+  chunkNames: 'deel-[hash]',
+});
+await build({ ...options, entryPoints: { 'p2p/main': 'src/p2p/main.js' } });
+await cp('src/p2p/index.html', 'dist/p2p/index.html');
+await cp('data', 'dist/data', { recursive: true });
+for (const file of ['ico.svg', 'app.webmanifest', '404.html']) await cp('src/' + file, 'dist/' + file);
+const files = Object.keys(outputs)
+  .filter((k) => k.endsWith('.js'))
+  .map((k) => k.slice(5));
+const main = files.find((k) => k.startsWith('main-')),
+  worker = files.find((k) => k.startsWith('bouw-'));
+const icon = await readFile('src/ico.svg');
+let html = (await readFile('src/index.html', 'utf8')).replace(
+  './ico.svg',
+  'data:image/svg+xml;base64,' + icon.toString('base64'),
+);
+const preload = new Set();
+function dependencies(path) {
+  if (preload.has(path)) return;
+  preload.add(path);
+  for (const entry of outputs[path].imports) if (entry.kind === 'import-statement') dependencies(entry.path);
+}
+dependencies('dist/' + main);
+const links = [...preload].map((k) => `<link rel="modulepreload" href="./${k.slice(5)}">`);
+for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eiland.webp']) {
+  const source = ['style.css', 'eiland.webp'].includes(file);
+  let bytes = await readFile((source ? 'src/' : 'data/san-andres/') + file);
+  if (file.endsWith('.json')) bytes = JSON.stringify(transform(JSON.parse(bytes), true));
+  const path = file.replace('.', `-${hash(bytes)}.`);
+  files.push(path);
+  await writeFile('dist/' + path, bytes);
+  if (source) html = html.replace('./' + file, './' + path);
+  else links.push(`<link rel="preload" as="fetch" crossorigin="anonymous" data-file="${file}" href="./${path}">`);
+}
+html = html
+  .replace('./main.js', './' + main)
+  .replace('./bouw.js', './' + worker)
+  .replace('<!-- preload -->', links.join('\n'));
+await writeFile('dist/index.html', html);
+const sw = (await readFile('src/sw.js', 'utf8')).replace('ASSETS', JSON.stringify(files));
+await writeFile('dist/sw.js', sw.replace('VERSION', hash(html + sw)));

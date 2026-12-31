@@ -92,7 +92,8 @@ function roads(world) {
 export function makeSpace(world, dynamic, trunks = []) {
   const stems = grid(), walls = grid(), land = coastline(world), route = roads(world);
   for (const b of world.buildings) walls.add(b, b.ring, 1.2);
-  for (const t of trunks) stems.add(t, [[t.x, t.z]], t.r + 1.2);
+  function addTrees(trees) { for (const t of trees) stems.add(t, [[t.x, t.z]], t.r + 1.2); }
+  addTrees(trunks);
   // Los van muren, zodat de camera niet op elke palm inzoomt.
   function stem(x, z, r) {
     for (const t of stems.at(x, z)) {
@@ -180,5 +181,5 @@ export function makeSpace(world, dynamic, trunks = []) {
     }
     if (start) return nearest(p);
   }
-  return { move, free, wall, nearest, contact, ...route };
+  return { addTrees, move, free, wall, nearest, contact, ...route };
 }

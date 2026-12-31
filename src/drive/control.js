@@ -105,5 +105,5 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { update, space, get parked() { return parked; } };
+  return { update, toggle, space, get parked() { return parked; } };
 }

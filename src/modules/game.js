@@ -1,3 +1,4 @@
+import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
 import { sound } from '../game/audio.js';
@@ -100,7 +101,14 @@ export function create(ctx) {
   clock.day = s.day;
   clock.hours = s.hours;
   const vehicle = () => bus.emit('vehicle', { vehicle: s.ride });
-  vehicle();
+  if (!ctx.spot && p.vehicle !== s.ride) vehicle();
+  if (ctx.spot?.invalid)
+    notify(
+      t(
+        'Daar kun je niet starten. Je staat op de dichtstbijzijnde weg.',
+        'No puedes empezar allí. Estás en la vía más cercana.',
+      ),
+    );
   addEventListener('pagehide', save);
   function book(id, amount, reason) {
     if (!pay(s, id, amount)) return false;
@@ -282,15 +290,20 @@ export function create(ctx) {
     if (first) button(t('Praat met Lina James', 'Hablar con Lina James'), story);
     button(t('Verder', 'Continuar'), close);
   }
+  let returnFocus;
   function close() {
     screen = null;
     u.overlay.hidden = true;
+    returnFocus?.focus();
+    returnFocus = null;
     if (ctx.net.host) clock.rate = rate;
     ctx.paused = false;
     refresh = 0;
   }
   function show(title) {
     if (!screen) {
+      returnFocus = document.activeElement;
+      u.notice.textContent = '';
       rate = clock.rate;
       for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'])
         dispatchEvent(new KeyboardEvent('keyup', { code }));
@@ -303,6 +316,7 @@ export function create(ctx) {
     panel.scrollTop = 0;
     button('×', close).ariaLabel = t('Sluiten', 'Cerrar');
     element(panel, 'h2', title);
+    panel.ariaLabel = title;
     panel.focus();
   }
   function go(v) {
@@ -558,6 +572,32 @@ export function create(ctx) {
       if (s.debt) buy(t('Extra aflossen', 'Abonar'), 47500, () => (s.debt -= 47500));
     }
   }
+  const shareLabel = () => t('Deel deze plek', 'Compartir este lugar');
+  async function share(at) {
+    const url = spotURL(at);
+    try {
+      if (navigator.share) return await navigator.share({ url });
+      await navigator.clipboard.writeText(url);
+      notify(t('Link gekopieerd', 'Enlace copiado'));
+    } catch (e) {
+      if (e.name !== 'AbortError') prompt(shareLabel(), url);
+    }
+  }
+  function search() {
+    show(t('Zoeken', 'Buscar'));
+    const input = element(panel, 'input'),
+      results = element(panel, 'div');
+    input.ariaLabel = input.placeholder = t('Naam van een plek', 'Nombre de un lugar');
+    input.oninput = () => {
+      results.replaceChildren();
+      for (const v of [...sites, ...world.places]
+        .filter((v) => v.name?.toLowerCase().includes(input.value.toLowerCase()))
+        .slice(0, 20))
+        element(results, 'button', v.name, () => go(v));
+    };
+    input.oninput();
+    input.focus();
+  }
   function map() {
     show(t('Kaart · San Andrés', 'Mapa · San Andrés'));
     const c = element(panel, 'canvas');
@@ -570,6 +610,25 @@ export function create(ctx) {
       true,
       waterOn ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))] : [],
     );
+    let selected = p;
+    const pick = button(shareLabel(), () => share(selected));
+    c.style.cursor = 'crosshair';
+    c.onclick = (e) => {
+      const rect = c.getBoundingClientRect(),
+        k = 14500 / rect.height;
+      selected = {
+        x: 400 + (e.clientX - rect.left - rect.width / 2) * k,
+        z: (e.clientY - rect.top - rect.height / 2) * k,
+        yaw: 0,
+        mode: 'voet',
+        name: t('Kaartpunt', 'Punto'),
+      };
+      draw(c, selected, true, waterOn ? water : []);
+      pick.title = spotURL(selected);
+      route.hidden = false;
+    };
+    const route = button(t('Naar kaartpunt', 'Ir al punto'), () => go(selected));
+    route.hidden = true;
     button(t('Volg werk', 'Seguir trabajo'), () => go(null));
     button(t('Waterlaag', 'Capa marina') + (waterOn ? ' ✓' : ''), () => {
       waterOn = !waterOn;
@@ -655,6 +714,12 @@ export function create(ctx) {
       work();
     });
     button(t('Kaart', 'Mapa') + ' · M', map);
+    button(shareLabel(), () => share(p));
+    if (!p.busy)
+      button(t('Zee · B', 'Mar · B'), () => {
+        close();
+        ctx.openSea();
+      }).className = 'game-sea';
     button(t('Spotboek', 'Bitácora'), album);
     button(t('Krabben', 'Cangrejos'), () => visit(cross));
     button(t('De bagageband', 'La cinta de equipaje'), story);
@@ -686,20 +751,54 @@ export function create(ctx) {
     show(t('Werk', 'Trabajo'));
     work();
   }
-  u.task.onclick = action;
+  let zoom = 1;
+  const districts = world.places.filter(
+    (v) => v.name && /^place=(neighbourhood|suburb|village|locality|town|city)$/.test(v.kind),
+  );
+  u.search.onclick = search;
+  u.zoom.onclick = () => {
+    zoom = Math.min(4, zoom * 2);
+  };
+  u.out.onclick = () => {
+    zoom = Math.max(0.25, zoom / 2);
+  };
+  u.expand.onclick = map;
+  u.ride.onclick = ctx.drive.toggle;
+  u.net.onclick = () => ctx.openNet();
+  u.task.onclick = () => {
+    if (s.job && !focus) {
+      show(jobName(s.job));
+      work();
+    } else action();
+  };
+  bus.on('exit', () => {
+    refresh = 0;
+  });
+  bus.on('enter', () => {
+    refresh = 0;
+  });
   u.map.onclick = map;
   u.menu.onclick = menu;
   function toggle() {
     screen ? close() : menu();
   }
   function move(step) {
-    const buttons = [...panel.querySelectorAll('button:enabled,input')];
+    const buttons = [...panel.querySelectorAll('button:enabled,input')].filter((e) => !e.hidden);
     const i = buttons.indexOf(document.activeElement);
     buttons[(i + step + buttons.length) % buttons.length]?.focus();
   }
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.netOpen) {
+        if (e.code === 'Escape') ctx.openNet();
+        return;
+      }
+      if (e.code === 'Escape' && document.querySelector('#water-close')) {
+        document.querySelector('#water-close').click();
+        return;
+      }
+      if (e.target.tagName === 'INPUT' && !['Escape', 'Tab'].includes(e.code) && e.target.type !== 'range') return;
       if (screen && e.code === 'Tab') {
         e.preventDefault();
         move(e.shiftKey ? -1 : 1);
@@ -753,7 +852,9 @@ export function create(ctx) {
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
     pad();
+    if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;
+    if (!s.job && !focus && !crabTime) ctx.trackSpot();
     if (s.job) s.job.time += dt;
     if (s.home) {
       s.seconds += dt;
@@ -780,28 +881,66 @@ export function create(ctx) {
       save();
       checkpoint = 0;
     }
-    if ((toast -= dt) <= 0) u.notice.textContent = '';
+
     if ((refresh -= dt) > 0) return;
     refresh = 0.15;
     const v = target(),
-      route = draw(u.mini, v),
+      route = draw(u.mini, v, false, [], zoom),
       aim = route.find((n) => distance(p, n) > 32) ?? v;
     const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + p.yaw;
     const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8];
     const meters = Math.round(distance(p, v));
-    u.menu.textContent = '☰ ' + t('Menu', 'Menú');
+    const walking = p.mode === 'voet',
+      parked = ctx.drive.parked;
+    const canEnter = walking && parked && distance(p, parked) <= 4 && ctx.drive.space.free(parked);
+    u.root.classList.toggle('game-wet', !!p.busy);
+    u.ride.querySelector('path').setAttribute('d', walking ? u.paths.foot : u.paths.car);
+    u.ride.ariaLabel = u.ride.title = walking ? t('Instappen · E', 'Subir · E') : t('Uitstappen · E', 'Bajar · E');
+    u.ride.disabled = !!p.busy;
+    const road = ctx.drive.space.at(p.x, p.z);
+    const district = districts.reduce((a, b) => (!a || distance(p, b) < distance(p, a) ? b : a), null);
+    u.street.textContent = road?.name || 'San Andrés';
+    u.district.textContent = district?.name === u.street.textContent ? '' : district?.name || 'San Andrés';
     u.map.ariaLabel = t('Kaart', 'Mapa');
     u.stats.textContent =
       money(s.cash) +
-      ' COP  ·  ' +
+      ' · ' +
       two(clock.hours) +
       ':' +
       two((clock.hours % 1) * 60) +
-      '\n' +
-      Math.round(Math.abs(p.speed) * 3.6) +
-      ' km/h   ·   ⚡ ' +
-      Math.round(s.energy) +
-      '%';
+      (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
+    u.speed.textContent = p.mode === 'voertuig' ? String(Math.round(Math.abs(p.speed) * 3.6)) : '';
+    const coast = () =>
+      [
+        [45, 0],
+        [-45, 0],
+        [0, 45],
+        [0, -45],
+      ].some(([x, z]) => !world.onLand(p.x + x, p.z + z));
+    const hint = (label, key, fn) => {
+      u.context.hidden = false;
+      u.context.textContent = label + (matchMedia('(pointer: coarse)').matches ? '' : ' · ' + key);
+      u.context.onclick = fn;
+    };
+    u.context.hidden = true;
+    if (!p.busy) {
+      if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
+        hint(
+          [shop, home, stall].includes(v)
+            ? t('Kopen', 'Comprar')
+            : s.job
+              ? s.job.loaded
+                ? t('Afleveren', 'Entregar')
+                : t('Ophalen', 'Recoger')
+              : spots.includes(v)
+                ? t('Foto maken', 'Tomar foto')
+                : t('Praten', 'Hablar'),
+          'F',
+          action,
+        );
+      else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
+      else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
+    }
     const j = s.job;
     const title = focus
       ? t('Op weg', 'En ruta')
@@ -812,16 +951,14 @@ export function create(ctx) {
           : v === home
             ? t('Koop je studio', 'Compra tu vivienda')
             : t('Kies werk', 'Elige trabajo');
+    const range = meters < 1000 ? meters + ' m' : (meters / 1000).toFixed(1).replace('.', ',') + ' km';
     u.task.textContent =
       (crabTime > 0 ? t('Blijf staan ', 'No te muevas ') + Math.ceil(crabTime) + ' s' : title) +
-      '\n' +
+      ' · ' +
       arrow +
       ' ' +
-      meters +
-      ' m · ' +
-      v.name +
-      (matchMedia('(pointer: coarse)').matches ? '\n' : '\nF · ') +
-      (near(v) ? t('Actie', 'Acción') : t('Details', 'Detalles'));
+      range;
+    u.task.title = v.name + ' · F';
   }
   update(0);
   return {

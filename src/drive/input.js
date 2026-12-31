@@ -40,6 +40,8 @@ function touch({ hud, t, bus, player }, held, taps) {
     return b;
   }
   const wheel = button(pad, 'steer', '', '');
+  const labelWheel = () => { wheel.ariaLabel = t('Sturen','Girar'); };
+  bus.on('lang',labelWheel); labelWheel();
   const knob = document.createElement('i');
   wheel.append('‹', knob, '›');
   const turn = x => {

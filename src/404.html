@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Quyca · San Andrés</title>
+<script>
+const route = location.pathname.match(/^(\/(?:quyca\/)?)san-andres\/([^/]+)\/?$/);
+if (route) {
+  const url=new URL(location.href);
+  url.pathname=route[1];
+  url.searchParams.set('plek',route[2].replace(/%2c/ig,','));
+  location.replace(url.href.replace('%2C',','));
+}
+</script>
+<a href="./">Quyca</a>
