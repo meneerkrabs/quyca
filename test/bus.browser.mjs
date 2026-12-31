@@ -81,6 +81,21 @@ for (const mobile of [false, true]) {
     assert.ok(seated.seat, 'sentado en un asiento');
     assert.ok(seated.seat.x > 0 && Math.abs(seated.local.z - seated.seat.z) < 1e-6);
     await shot('sentado');
+    // La vista empieza hacia la ventanilla de su lado, no hacia la nuca del conductor.
+    const view = await page.evaluate(() => {
+      const { ctx, modules } = quyca,
+        s = modules.bus.state(),
+        b = ctx.dynamic.get(s.id),
+        e = ctx.camera.matrixWorld.elements,
+        n = Math.hypot(e[8], e[10]);
+      return { side: (-e[8] * b.dz + e[10] * b.dx) / n, front: (-e[8] * b.dx - e[10] * b.dz) / n, seat: Math.sign(s.seat.x) };
+    });
+    assert.ok(view.side * view.seat > 0.7 && view.front > 0.3, 'mira por la ventanilla ' + JSON.stringify(view));
+    const gap = await page.evaluate(() => {
+      const a = document.querySelector('.bus-ride').getBoundingClientRect(), b = document.querySelector('.game-toast').getBoundingClientRect();
+      return b.height ? b.top - a.bottom : null;
+    });
+    assert.ok(gap === null || gap >= 4, `aviso separado del panel del bus: ${gap}`);
     // Mientras el bus arranca, E no deja bajar.
     const first = await page.evaluate(() => {
       const { ctx, step } = quyca;

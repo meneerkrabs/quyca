@@ -4,6 +4,9 @@ import { specs } from '../models/vehicles/body.js';
 export const FLOOR = 0.55,
   STAND_EYE = 2.25,
   SIT_EYE = 2.0,
+  // Sentado: giro inicial hacia la ventanilla (radianes) y cabeza un poco hacia ella (metros).
+  SEAT_LOOK = 1.0,
+  SEAT_LEAN = 0.14,
   HIP = 0.47;
 // La fila derecha junto a la puerta se omite: ahí se entra.
 export const SEATS = specs.bus.seats.filter((s, i) => i > 0 && !(s.x < 0 && s.z === 1.48));
