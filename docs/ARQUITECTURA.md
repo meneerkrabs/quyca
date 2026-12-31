@@ -21,6 +21,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `drive` | `player`, `input`, `camera`, entrada de teclado, táctil y mando | dynamic, weather, world |
 | `water` | nadar, bucear, lancha, pescar; `player` mientras `player.busy` sea `'water'` | sea, world |
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
+| `baile` | local de baile ficticio en Spratt Bight, juego de ritmo, `player` y cámara mientras `player.busy` sea `'baile'`; `ctx.baile` (`near`, `open`, `start`, `stop`) | drive.space, peers, net |
 | `net` | `peers`, `net` | player, clock, weather |
 | `game` | misiones, dinero, propiedades, hud, minimapa, radio | todo |
 
@@ -35,14 +36,17 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `notify` | todos | `{ text, kind }`: game muestra un aviso |
 | `money` | game | `{ amount, balance, reason }` |
 | `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
+| `dance:ask`, `dance:yes`, `dance:no`, `dance:start`, `dance:stop` | baile, por `net:msg` | invitación a bailar (`kind`, `to`, `group`), respuesta, ritmo con el que alguien baila y parada |
 | `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
 | `lang` | context | `'nl'` o `'es'` |
 
 Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie).
 
-`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) vienen de nature, terrain y life. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) vienen de nature, terrain y life.
 
-Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú.
+Baile: `Rincón del Son` es un bar ficticio en la playa de Spratt Bight (`src/baile/floor.js`, modelos propios). A pie, cerca de la tarima, F abre el menú: cinco ritmos (cumbia 96, salsa 180, champeta 130, reggae 76, vallenato 120 BPM), solo, en pareja o en grupo, y calibración del retraso. La partida es local (`src/baile/model.js`): cuatro carriles con D F J K, botones táctiles o los cuatro botones de la cara del mando, ventanas de 50, 100 y 160 ms, pulso visible en la línea y en las luces de la tarima, puntaje sobre el propio reloj con el retraso guardado en `localStorage`. La música es propia y sintetizada con WebAudio (`src/baile/music.js`), sin grabaciones; sin sonido se juega igual. En pareja o en grupo solo se baila después de un sí, por mensaje entre jugadores o con uno de los tres personajes ficticios del local, y Esc o `Parar` corta al instante. Los pasos son ciclos propios horneados en `data/modellen/mensen.bin` (`scripts/data/mensen.mjs`, dos tiempos por ciclo, `tempo` en ciclos por segundo); quien baila viaja como `mode: 'baile'` y lo dibuja el módulo de baile, no la vista de red. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+
+Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. Bailando: D F J K o botones táctiles, Esc para.
 
 ## Hud
 
@@ -70,8 +74,8 @@ Los modelos compartidos están en `src/models/` y sus archivos en `data/modellen
 
 En cada frame: registrar todo con `add` y después llamar una vez a `flush`. Solo instancing, con el modelo completo de cerca y uno sencillo de lejos. En el `yaw` de esta biblioteca, 0 mira hacia `+Z`.
 
-Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga.
+Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga. `mensen.bin` (495 KB con los cinco bailes) es la mayor parte.
 
 ## Pruebas
 
-`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`.
+`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el mar, la red y el baile se cargan por adelantado (`modules.net.draw()` dibuja a los demás jugadores; `modules.baile.state()` e `hit(lane)` permiten jugar una ronda sin esperar).

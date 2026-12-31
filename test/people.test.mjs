@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { people, PLAYER, LINA } from '../src/models/people.js';
+import { people, PLAYER, LINA, dances } from '../src/models/people.js';
 
 test('personen zonder netwerk, afstand en lege volgende frame', async () => {
   const scene = new THREE.Scene();
@@ -21,18 +21,24 @@ test('mensen.bin: cliprijen, beide detailniveaus, botten en indexgrenzen', () =>
   const data = gunzipSync(file),
     size = data.readUInt32LE(0);
   const { frames, count, models } = JSON.parse(data.toString('utf8', 4, 4 + size));
-  assert.equal(count, models.length * 8 * frames * 31 * 12);
+  const CLIPS = 8 + dances.length;
+  assert.equal(count, models.length * CLIPS * frames * 31 * 12);
   let cursor = 4 + size + (size % 2);
   const row = 31 * 12 * 2;
+  const pose = (model, clip, frame) => data.subarray(cursor + ((model * CLIPS + clip) * frames + frame) * row, cursor + ((model * CLIPS + clip) * frames + frame + 1) * row);
   for (let model = 0; model < models.length; model++) {
     const clips = new Set();
-    for (let clip = 0; clip < 8; clip++) {
-      const start = cursor + (model * 8 + clip) * frames * row;
-      const first = data.subarray(start, start + row);
+    for (let clip = 0; clip < CLIPS; clip++) {
+      const first = pose(model, clip, 0);
       clips.add(first.toString('hex'));
-      assert.ok(!first.equals(data.subarray(start + row * 6, start + row * 7)));
+      assert.ok(!first.equals(pose(model, clip, 6)));
     }
-    assert.equal(clips.size, 8);
+    assert.equal(clips.size, CLIPS);
+    // Los bailes se apoyan en la caminada pero cambian brazos y torso.
+    for (const [d, name] of dances.entries()) {
+      assert.notEqual(pose(model, 8 + d, 3).toString('hex'), pose(model, 1, 3).toString('hex'), name);
+      assert.notEqual(pose(model, 8 + d, 3).toString('hex'), pose(model, 8 + ((d + 1) % dances.length), 3).toString('hex'), name);
+    }
   }
   cursor += count * 2;
   for (const { levels } of models) {

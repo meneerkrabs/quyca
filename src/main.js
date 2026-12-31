@@ -114,7 +114,17 @@ try {
   ctx.scene.add(daylight);
   ctx.scene.background = new THREE.Color(0x90d2ef);
   let ready = false,
-    interactive = false;
+    interactive = false,
+    ballroom = null;
+  // El local de baile se carga cuando el jugador se acerca a Spratt Bight.
+  const loadDance = () =>
+    (ballroom ??= import('./modules/baile.js')
+      .then((m) => start('baile', m))
+      .then((m) => (ctx.baile = m))
+      .catch((e) => {
+        ballroom = null;
+        throw e;
+      }));
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
@@ -126,7 +136,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'baile'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -140,6 +150,10 @@ try {
     if (test && !ready) return;
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
+    if (!ballroom && t - (loadDance.at ?? 0) > 1500) {
+      loadDance.at = t;
+      if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
+    }
     step(dt);
     gl.render(ctx.scene, ctx.camera);
     if (!interactive) {
@@ -207,6 +221,7 @@ try {
   if (test) {
     await loadSea();
     await loadNet();
+    await loadDance();
   }
   await nextFrame();
   await start('game', game);

@@ -11,6 +11,7 @@ export function create(ctx) {
     audio = sound(ctx),
     panel = u.panel;
   const money = (n) => '$' + n.toLocaleString('es-CO');
+  ctx.soundOn = () => audio.enabled;
   const place = (id) => world.places.find((v) => v.id === id);
   const named = (x, z, name) => ({ x, z, name });
   const airport = { ...place('w25984942'), x: 1409, z: -5097, name: 'ADZ · Salidas' };
@@ -741,6 +742,7 @@ export function create(ctx) {
   }
 
   function action() {
+    if (ctx.baile?.near()) return ctx.baile.open();
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -794,6 +796,8 @@ export function create(ctx) {
         if (e.code === 'Escape') ctx.openNet();
         return;
       }
+      // Bailando, Esc deja de bailar; el módulo de baile se encarga.
+      if (ctx.player.busy === 'baile') return;
       if (e.code === 'Escape' && document.querySelector('#water-close')) {
         document.querySelector('#water-close').click();
         return;
@@ -938,6 +942,7 @@ export function create(ctx) {
           'F',
           action,
         );
+      else if (ctx.baile?.near()) hint(t('Dansen', 'Bailar'), 'F', ctx.baile.open);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }

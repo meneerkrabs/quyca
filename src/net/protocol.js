@@ -56,7 +56,7 @@ export function valid(a) {
   const [kind, x, y, z] = a;
   switch (kind) {
     case 'p': return a.length === 7 && !!readPose(x) && range(y,-80,80) && vehicles.includes(z) &&
-      ['voet','voertuig'].includes(a[4]) && goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
+      ['voet','voertuig','baile'].includes(a[4]) && (a[4] === 'baile' ? z === 'voet' : true) && goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
     case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
       bounded(y) && JSON.stringify(a).length <= 2048;
     case 'w': return a.length === 4 && tuple(x,3) && range(x[0],0,24) && Number.isInteger(x[1]) &&

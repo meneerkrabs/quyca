@@ -28,6 +28,8 @@ done
 python scripts/data/proef.py check
 ```
 
+Los modelos de personas se regeneran con `node scripts/data/mensen.mjs` (descarga los cuatro GLB de Poly Pizza; el resultado descomprimido es idéntico byte a byte entre ejecuciones) e incluyen los ciclos de baile propios.
+
 `kaart.yml` hace manualmente un solo GET del [archivo abierto Copernicus GLO-30](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N13_00_W082_00_DEM/Copernicus_DSM_COG_10_N13_00_W082_00_DEM.tif), verifica la suma de comprobación fija y lo comparte mediante el artefacto `dem` (un día). Las cuatro tareas paralelas leen cada una una ventana del ráster. Los artefactos `tegel-0` a `tegel-3` (NO, NE, SO, SE; tres días) contienen hoogte.bin y metadatos con fuente y condiciones de uso. La tarea final compara los bordes compartidos y comprueba la altura máxima. Solo altura; no pretende ser un mundo jugable.
 
 Sin `--tile`, el convertidor crea todas las capas a partir de fuentes locales. `python scripts/data/san-andres.py CARPETA_ORIGEN CARPETA_DESTINO` sigue siendo San Andrés. `--area providencia` necesita, además de osm.json y google.csv.gz compartidos, 13.tif, prbenthic.geojson y los archivos del IGAC para el municipio 88564. En la comparación local, los cinco archivos de San Andrés fueron idénticos byte a byte.

@@ -12,6 +12,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Empezar un misterio que lleva a Bogotá.
+- Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos colombianos y música propia.
 - Jugar con otras personas mediante un enlace de invitación.
 
 ## Cómo funciona
@@ -46,7 +47,7 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 
 | Archivo | Fuente | Licencia |
 |---|---|---|
-| `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
+| `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs`, que también hornea los cinco ciclos de baile propios | CC0 1.0 |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
