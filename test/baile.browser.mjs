@@ -9,6 +9,21 @@ for (const mobile of [false, true]) {
   const { page, errors, close } = await open({ query: 'test&net=1&kwaliteit=laag', mobile });
   try {
     const tag = mobile ? 'mobiel' : 'desktop';
+    const encuadre = async () => {
+      const vista = await page.evaluate(() => {
+        const { ctx: { camera, player, drive }, modules: { baile } } = quyca;
+        const { x, z } = baile.spot;
+        const altura = drive.space.ground(x, z) + 0.14;
+        const proyectar = y => (1 - camera.position.clone().set(player.x, altura + y, player.z).project(camera).y) * innerHeight / 2;
+        return {
+          cabeza: proyectar(1.9), pies: proyectar(0), barra: document.querySelector('.baile-info').getBoundingClientRect().bottom,
+          notas: document.querySelector('.baile-lanes').getBoundingClientRect().top,
+          arena: drive.space.ground(x, z + 2.1) - altura,
+          aviso: !!document.querySelector('.game-toast').offsetHeight,
+        };
+      });
+      assert.ok(vista.cabeza > vista.barra && vista.pies < vista.notas + 28 && vista.arena <= 0 && !vista.aviso, JSON.stringify(vista));
+    };
     const state = () => page.evaluate(() => quyca.modules.baile.state());
     const click = (text, index) =>
       page.evaluate(
@@ -61,6 +76,7 @@ for (const mobile of [false, true]) {
     assert.ok(await page.evaluate(() => document.querySelector('.baile-stage').classList.contains('on') && document.querySelector('.drive-pad') && getComputedStyle(document.querySelector('.drive-pad')).visibility === 'hidden'));
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
+    await encuadre();
     // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
     for (let i = 0; i < 3; i++) {
       // El reloj de la ronda lo adelanta la prueba hasta veinte milisegundos antes de la nota.
@@ -106,6 +122,7 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => quyca.modules.baile.state()?.partner?.npc === 'Carolina', null, { timeout: 5000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `dist/schermen/baile-${tag}-pareja.png` });
+    await encuadre();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
@@ -185,6 +202,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual((await state()).group, ['luz'], 'un sí de otro ritmo no entra al corro');
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
+    await encuadre();
     // Presupuesto del teléfono con el corro lleno.
     if (mobile) {
       const m = await page.evaluate(() => {

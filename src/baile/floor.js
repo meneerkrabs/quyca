@@ -8,12 +8,21 @@ const SEED = { x: 2149, z: -5206 };
 // Un punto seco y libre en la playa, cerca del centro de Spratt Bight.
 export function findSpot(ctx) {
   const { space } = ctx.drive;
+  // La tarima es horizontal: no basta con comprobar la altura en su centro.
+  const plano = (x, z) => {
+    const y = space.ground(x, z);
+    for (let i = -5; i <= 5; i++) for (let j = -4; j <= 4; j++) {
+      const delta = space.ground(x + i, z + j) - y;
+      if (delta > 0.13 || delta < -0.25) return false;
+    }
+    return true;
+  };
   for (let r = 0; r <= 260; r += 12)
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
       const x = SEED.x + Math.cos(a) * r,
         z = SEED.z + Math.sin(a) * r,
         pose = { x, z, yaw: 0, vehicle: 'voet' };
-      if (space.shore(x, z) === 0 && space.ground(x, z) > 1.2 && space.free(pose) && !space.wall(x, z, 9)) return { x, z };
+      if (space.shore(x, z) === 0 && space.ground(x, z) > 1.2 && space.free(pose) && !space.wall(x, z, 9) && plano(x, z)) return { x, z };
     }
   return { ...SEED };
 }

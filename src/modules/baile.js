@@ -24,7 +24,7 @@ const css = `
 .baile-info b{color:#ffce7a;flex:none;font-variant-numeric:tabular-nums}
 .baile-stop{pointer-events:auto;flex:none;background:#742e35d9;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;color:#fff;font:700 15px/1.3 system-ui;cursor:pointer}
 #hud:has(.baile-stage.on) :is(.drive-pad,.game-context),#hud:has(.baile-panel:not([hidden])) :is(.drive-pad,.game-context){visibility:hidden}
-body:has(.baile-stage.on) #bronnen{display:none}
+body:has(.baile-stage.on) :is(#bronnen,.game-toast){display:none}
 `;
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 },
   PAD = [2, 3, 0, 1],
@@ -479,7 +479,7 @@ export function create(ctx) {
       }
       stop();
       open();
-      notify(saved ? w().calibrated(ms) : w().unreliable);
+      text(saved ? w().calibrated(ms) : w().unreliable);
     };
   }
   function results() {
@@ -624,10 +624,10 @@ export function create(ctx) {
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
       grupo = mode.how === 'grupo',
-      dist = grupo ? (portrait ? 6.5 : 7.3) : portrait ? 4.6 : 3.8;
+      dist = grupo ? (portrait ? 6.5 : 7.3) : portrait ? 5 : 4.8;
     // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + (grupo && !portrait ? -0.15 : 0.1) * halfH,
+      lookY = base + (grupo ? -0.05 : 0.14) * halfH,
       me = position(mode.how, mode.partner);
     let toward = me,
       side = 0,
@@ -650,7 +650,7 @@ export function create(ctx) {
     } else if (grupo) {
       // Vista algo elevada del corro, mirando al centro.
       toward = spot;
-      rise = portrait ? 2.4 : 3.2;
+      rise = portrait ? 2.5 : 3.4;
     }
     camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + rise + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);
