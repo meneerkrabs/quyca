@@ -36,7 +36,9 @@ for (const mobile of [false, true]) {
     await page.screenshot({ path: `dist/schermen/strand-rijden-${name}.png` });
     const stalled = await go(900, 'voet');
     assert.equal(stalled.mode, 'voet');
-    assert.ok(stalled.y < -.3 && stalled.shore > 2);
+    const car = await page.evaluate(() => { const c = quyca.ctx.drive.parked; return { x: c.x, y: c.y, z: c.z, wet: c.wet }; });
+    assert.ok(car.y < -.4 && car.wet, JSON.stringify(car));
+    assert.ok(stalled.shore > 2 && Math.hypot(car.x - stalled.x, car.z - stalled.z) > 1, 'speler staat naast het voertuig in zee');
     await go(30);
     await page.waitForTimeout(150);
     await page.screenshot({ path: `dist/schermen/strand-staan-${name}.png` });
