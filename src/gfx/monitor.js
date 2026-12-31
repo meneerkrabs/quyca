@@ -1,4 +1,4 @@
-import { controller, stats, storageKey } from '../gfx.js';
+import { controller, hitches, stats, storageKey } from '../gfx.js';
 
 // Una sola consulta pendiente. Nunca esperar por la GPU ni usar un intervalo disjunto.
 function timer(gl) {
@@ -36,7 +36,7 @@ export function monitor(ctx, pref, mobile, visible) {
   const name = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) || '?';
   const query = timer(gl);
   let mode = pref.mode, last, refreshed = 0, warmup = 8;
-  const samples = [], gpu = [];
+  const samples = [], gpu = [], counts = hitches();
   let saved = false;
   function remember() {
     if (!ctx.test && !pref.fixed) {
@@ -128,10 +128,10 @@ export function monitor(ctx, pref, mobile, visible) {
     ctx.draw();
     query.end();
     if (warmup) warmup--;
-    else if (dt > 0 && dt <= 150) {
+    else if (counts(dt)) {
       samples.push(dt);
       if (samples.length > 120) samples.shift();
-      if (ms > 0 && ms <= 150) gpu.push(ms);
+      if (ms > 0 && ms <= 2000) gpu.push(ms);
       if (gpu.length > 30) gpu.shift();
       if (!ctx.test && mode === 'auto' && !ctx.paused) {
         control.sample(dt,ms);

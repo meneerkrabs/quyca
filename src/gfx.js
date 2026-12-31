@@ -26,12 +26,23 @@ export function stats(samples) {
   return { median: (at(.5) + (a[Math.floor(a.length / 2)] ?? 0)) / 2, p95: at(.95), fps: a.length ? 1000 * a.length / a.reduce((x,y) => x+y) : 0 };
 }
 
+// Un tirón aislado (carga, otra app) no cuenta. Varios cuadros lentos seguidos sí: es un equipo muy lento.
+export function hitches() {
+  let late = 0;
+  return dt => {
+    if (!(dt > 0 && dt <= 2000)) return false;
+    late = dt > 150 ? late + 1 : 0;
+    return !late || late > 3;
+  };
+}
+
 // Ventanas de tiempo, no de número de cuadros. Una pausa no cuenta como carga continua.
 export function controller(gfx, mobile, dpr, change = () => {}) {
   let recovery = 8400, sinceRaise = Infinity;
   // A 30 fps estables y sin tiempo de GPU: bajar un momento para saber si es ahorro o falta de potencia.
   let probe = null, proven = false, quiet = 0, steady = 0;
   let frames = [], gpu = [], elapsed = 0, slow = 0, fast = 0, stable = 0, lock = 0;
+  const counts = hitches();
   const ceiling = () => Math.max(gfx.minRatio, Math.min(dpr, gfx.pixelRatio));
   gfx.ratio = ceiling();
   function reset() {
@@ -79,9 +90,9 @@ export function controller(gfx, mobile, dpr, change = () => {}) {
     return true;
   }
   function sample(dt, ms) {
-    if (!(dt > 0 && dt <= 150)) return;
+    if (!counts(dt)) return;
     frames.push(dt);
-    if (ms > 0 && ms <= 150) gpu.push(ms);
+    if (ms > 0 && ms <= 2000) gpu.push(ms);
     elapsed += dt;
     if (elapsed < 1200) return;
     const { median, p95 } = stats(frames), cost = stats(gpu).median;

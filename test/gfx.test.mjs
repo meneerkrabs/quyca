@@ -15,6 +15,16 @@ test('preferencias locales, URL y perfiles de prueba', () => {
   assert.equal(pick('kwaliteit=hoog').level, 'escritorio');
   assert.equal(pick('nivel=constructor', {mode:'bad'}).level, 'medio');
 });
+test('un equipo por debajo de 7 fps también baja; un tirón aislado no', () => {
+  const slow = makeGfx('medio'), a = controller(slow, true, 2);
+  for (let i = 0; i < 200; i++) a.sample(300);
+  assert.equal(slow.level, 'basico');
+  assert.equal(slow.ratio, slow.minRatio);
+  const fine = makeGfx('medio'), b = controller(fine, true, 2);
+  for (let i = 0; i < 3000; i++) b.sample(i % 50 ? 16.7 : 400);
+  assert.equal(fine.level, 'medio');
+  assert.equal(fine.ratio, 1.25);
+});
 test('30 fps sin tiempo de GPU: distingue ahorro de energía de una GPU lenta', () => {
   const run = (cost, seconds) => {
     const gfx = makeGfx('medio'), control = controller(gfx, true, 2);
