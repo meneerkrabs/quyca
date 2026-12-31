@@ -60,6 +60,8 @@ function finish() {
 }
 
 export function vehicles(ctx, max) {
+  // Un anfitrión puede enviar hasta 40 vehículos aunque el cliente genere solo 15.
+  if (ctx.gfx && max === 15) max = 40;
   const batches = new Map(),
     material = finish(),
     pose = new T.Object3D(),
@@ -96,7 +98,8 @@ export function vehicles(ctx, max) {
     pose.rotation.set(pitch, yaw, roll, 'YXZ');
     pose.updateMatrix();
     const distance = v.player || !ctx.camera ? 0 : pose.position.distanceTo(ctx.camera.position);
-    const mesh = batch(kind, distance < 30 ? 0 : distance < 90 ? 1 : 2);
+    const crowd = ctx.gfx?.crowd ?? 1;
+    const mesh = batch(kind, distance < 30 * crowd ? 0 : distance < 90 * crowd ? 1 : 2);
     const id = v.id ?? count,
       prev = history.get(id);
     const slot = mesh.userData.next ?? 0;

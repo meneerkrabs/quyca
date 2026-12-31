@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { blocks } from './land.js';
 
 function texture(bytes, width, height) {
   const map = new T.DataTexture(bytes,width,height);
@@ -12,7 +13,9 @@ function texture(bytes, width, height) {
 // R,G,B: lineaire landkleur. A: getekende afstand tot de kust, in stappen van 2 m.
 export function coastline(world) {
   const width = 1536, height = 3584;
-  const canvas = new OffscreenCanvas(width,height), g = canvas.getContext('2d');
+  const canvas = new OffscreenCanvas(width,height),
+    // Altijd zonder GPU tekenen: anders verschilt de strandhoogte per videokaart, en dus per speler.
+    g = canvas.getContext('2d',{willReadFrequently:true});
   g.setTransform(0.25,0,0,0.25,width/2,height/2);
   function paint(ring,color) {
     g.fillStyle = color;
@@ -51,7 +54,7 @@ export function coastline(world) {
 
 export async function benthos(world) {
   const img = await createImageBitmap(await (await fetch(world.base+'rif.png')).blob(), {colorSpaceConversion:'none'});
-  const {width,height} = img, g = new OffscreenCanvas(width,height).getContext('2d');
+  const {width,height} = img, g = new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true});
   g.drawImage(img,0,0); img.close();
   const data = g.getImageData(0,0,width,height).data;
   const palette = [0x06396e,0x5de7dc,0x087e9a,0x159e85,0x11668b,0x31c5c6,0x358f92].map(n=>new T.Color(n));
@@ -97,28 +100,7 @@ export function makeBed(world, coast) {
   };
 }
 
-export function landMesh(world, coast) {
-  const pos = [], index = [], vertices = new Map();
-  function point(x,z) {
-    const key = x*32768+z;
-    if (vertices.has(key)) return vertices.get(key);
-    const i = pos.length/3, y = beach(world,coast,x,z);
-    pos.push(x,y,z); vertices.set(key,i);
-    return i;
-  }
-  for (let x=-2400; x<3072-32; x+=32) for (let z=-6880; z<6720; z+=32) {
-    const d = coast.distance(x+16,z+16);
-    if (d < -42) continue;
-    const step = Math.abs(d)<31 ? 8 : 32;
-    for (let a=x; a<x+32; a+=step) for (let b=z; b<z+32; b+=step) {
-      if (step===8 && coast.distance(a+4,b+4)<-14) continue;
-      const i=point(a,b), j=point(a+step,b), k=point(a,b+step), l=point(a+step,b+step);
-      index.push(i,k,j,j,k,l);
-    }
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(pos,3));
-  geometry.setIndex(index); geometry.computeVertexNormals();
+export function landMesh(world, coast, gfx) {
   const mat = new T.MeshLambertMaterial();
   mat.onBeforeCompile = shader => {
     shader.uniforms.shore = {value:coast.map};
@@ -137,7 +119,5 @@ export function landMesh(world, coast) {
       float fleck=grain(p*16.)-.5;
       diffuseColor.rgb=base*(.74+.19*grain(p*.028)+.18*n+detail*.28*fleck)*mix(.6,1.,smoothstep(0.,1.15,place.y));`);
   };
-  const land = new T.Mesh(geometry,mat);
-  land.name = 'land'; land.receiveShadow = true;
-  return land;
+  return blocks(coast.distance, (x,z) => beach(world,coast,x,z), mat, gfx);
 }

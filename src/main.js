@@ -1,3 +1,6 @@
+import { initial, storageKey } from './gfx.js';
+import { renderer } from './gfx/depth.js';
+import { monitor } from './gfx/monitor.js';
 import * as THREE from 'three';
 import { loadWorld } from './world.js';
 import { makeContext } from './context.js';
@@ -24,8 +27,13 @@ try {
   );
   const world = await loadWorld(undefined, assets, () => bar.value++);
   const mobile = matchMedia('(pointer: coarse)').matches;
+  let saved;
+  if (!test) try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  const pref = initial(q, mobile, saved);
   const ctx = makeContext(world, {
-    quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'),
+    // El perfil de simulación no sigue al nivel gráfico. Conservar las pruebas históricas.
+    quality: test && ['laag','hoog'].includes(q.get('kwaliteit')) ? q.get('kwaliteit') : mobile ? 'laag' : 'hoog',
+    level: pref.level,
     lang: document.documentElement.lang,
     test,
   });
@@ -41,11 +49,8 @@ try {
   name();
   // Geef de focus terug, anders klapt de spatiebalk de lijst open tijdens het rijden.
   sources.addEventListener('toggle', () => label.blur());
-  const gl = (ctx.renderer = new THREE.WebGLRenderer({
-    antialias: ctx.quality === 'hoog',
-    logarithmicDepthBuffer: true,
-  }));
-  gl.setPixelRatio(Math.min(devicePixelRatio, ctx.quality === 'hoog' ? 2 : 1.25));
+  const gl = renderer(ctx, q.get('diepte'));
+  const render = monitor(ctx, pref, mobile, q.get('medir') === '1');
   document.querySelector('#wereld').append(gl.domElement);
   const fit = () => {
     ctx.camera.aspect = innerWidth / innerHeight;
@@ -93,6 +98,9 @@ try {
     modules[name] = made;
     running.push([name, made]);
     if (name === 'nature') {
+      const shadows = () => made.setShadows(ctx.gfx.shadows);
+      ctx.bus.on('gfx', shadows);
+      shadows();
       ctx.trunks = made.trunks;
       ctx.drive.space.addTrees(ctx.trunks);
     }
@@ -145,6 +153,14 @@ try {
             console.error(name, e);
           }
         }
+    if (ctx.player.busy === 'water') {
+      const far = ctx.player.underwater > 0 ? 150 : ctx.gfx.depth === 'gewoon' ? 16000 : 30000;
+      if (ctx.camera.near !== .08 || ctx.camera.far !== far) {
+        ctx.camera.near = .08;
+        ctx.camera.far = far;
+        ctx.camera.updateProjectionMatrix();
+      }
+    }
   };
   gl.setAnimationLoop((t) => {
     if (test && !ready) return;
@@ -155,7 +171,8 @@ try {
       if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
     }
     step(dt);
-    gl.render(ctx.scene, ctx.camera);
+    if (ready) render(t);
+    else ctx.draw();
     if (!interactive) {
       interactive = true;
       performance.mark('rijden');

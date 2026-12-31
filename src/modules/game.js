@@ -647,12 +647,13 @@ export function create(ctx) {
       ctx.setLang(t('es', 'nl'));
       settings();
     });
-    button(t('Kwaliteit: ', 'Calidad: ') + (ctx.quality === 'hoog' ? t('hoog', 'alta') : t('laag', 'baja')), () => {
-      const url = new URL(location.href);
-      url.searchParams.set('kwaliteit', ctx.quality === 'hoog' ? 'laag' : 'hoog');
-      url.searchParams.set('taal', ctx.lang);
-      save();
-      location.assign(url);
+    button(t('Kwaliteit: ', 'Calidad: ') + ctx.graphics.label(), () => {
+      ctx.graphics.next();
+      settings();
+    });
+    button(t('Prestaties meten', 'Medir rendimiento'), () => {
+      close();
+      ctx.graphics.show();
     });
     button(t('Tijd', 'Tiempo') + ' ×' + rate, () => {
       rate = rate === 24 ? 1 : rate === 1 ? 60 : 24;
