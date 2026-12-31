@@ -61,6 +61,24 @@ for (const mobile of [false,true]) {
       return [riding,ctx.player.mode];
     });
     assert.deepEqual(early,[true,'voet']);
+    const station = async () => page.evaluate(() => {
+      const {ctx,modules}=quyca;
+      ctx.renderer.setAnimationLoop(null);
+      if (ctx.player.mode !== 'voet') ctx.drive.toggle();
+      ctx.bus.emit('teleport',{x:1792,z:-4550});
+      modules.game.menu();
+      [...document.querySelectorAll('button')].find(b=>/Verhuur|Alquiler/.test(b.textContent))?.click();
+      return modules.game.balance;
+    });
+    const balance = await station();
+    await shot('alquiler');
+    await page.locator('.game-rent').first().click({timeout:3000});
+    assert.equal(await page.evaluate(()=>quyca.ctx.player.vehicle),'suv');
+    await page.reload();
+    await page.waitForFunction(()=>window.quyca?.frames>2);
+    assert.equal(await station(),balance-18000);
+    await page.locator('.game-return').click({timeout:3000});
+    assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem('quyca.test.game')).rental,quyca.ctx.drive.parked.vehicle]),['','golfkar']);
     assert.deepEqual(errors,[]);
   } finally { await close(); }
 }

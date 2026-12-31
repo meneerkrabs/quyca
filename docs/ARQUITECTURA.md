@@ -61,6 +61,8 @@ A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca e
 
 Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Una transacción al subir; `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
 
+Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
+
 ## Interiores
 
 `src/interiors/san-andres/tiendas.json` contiene los puntos de © OpenStreetMap contributors (ODbL 1.0) y la configuración ficticia de juego (MIT). Se importa con esbuild para no pedir archivos al entrar. `puerta` es `[x, z, yaw]` sobre la fachada, orientada hacia la calle. En la planta local se entra por `(0, 0)` hacia `-z`. Cada estante es `[x, z, ancho, ...productos]` y reparte el frente en partes iguales. El catálogo define `[nombre, pesos de juego, energía, forma, color]`. El ciclo ficticio de festivos se repite cada 30 días de juego. Los cierres comprobados se anotan en `correcciones-tiendas.json` con `id`, `fuente` y `fecha`.

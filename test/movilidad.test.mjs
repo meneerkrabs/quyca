@@ -46,3 +46,12 @@ test('solo un peatón cercano con línea de visión puede informar', () => {
   for (const c of [{type:9},{type:1,speed:3},{type:1,x:8}])
     assert.ok(!access.available({...p,speed:0,...c},{...p,mode:'voet'}));
 });
+import { fresh, restore } from '../src/game/state.js';
+
+test('el alquiler no sustituye la moto y admite partidas anteriores', () => {
+  const old = fresh();
+  delete old.rental;
+  assert.equal(restore(old).rental,'');
+  assert.equal(restore({...old,ride:'motor',rental:'pickup'}).rental,'pickup');
+  assert.throws(()=>restore({...old,rental:'bus'}));
+});

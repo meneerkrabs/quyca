@@ -1,8 +1,8 @@
 import { network, distance } from './map.js';
-import { pay } from './state.js';
+import { pay, rentals } from './state.js';
 import { available, model } from '../life/access.js';
 
-export function mobility(ctx, {show, close, button, text, money, destinations}) {
+export function mobility(ctx, {show, close, button, text, money, go, shop, state, destinations}) {
   const { player:p, t, drive } = ctx;
   let plan;
   function taxi(car) {
@@ -35,7 +35,43 @@ export function mobility(ctx, {show, close, button, text, money, destinations}) 
     }
     if (!count) text(t('Loop naar een doorgaande weg','Acércate a una vía principal'));
   }
+  function rental() {
+    if (distance(p,shop) > 38) return go(shop);
+    show('Taller Brisa · '+t('Verhuur','Alquiler'));
+    const current = state().rental;
+    if (current) {
+      text(t('Gehuurd: ','Alquilado: ')+label(current));
+      button(t('Terugbrengen','Devolver'), () => {
+        if (distance(p,shop) > 38 || !ctx.inventory.change(s => { s.rental = ''; return true; })) return;
+        if (drive.source === 'rental') drive.toggle();
+        close();
+      }).classList.add('game-return');
+    }
+    if (p.mode !== 'voet') return text(t('Stap eerst uit','Baja primero'));
+    text(t('Spelprijzen. Haal hier na uitstappen je huurauto weer op.',
+      'Precios del juego. Al bajar puedes recogerlo aquí de nuevo.'));
+    for (const [vehicle,cost] of Object.entries(rentals)) {
+      if (current && current !== vehicle) continue;
+      const b = button(label(vehicle)+' · '+(current ? t('Ophalen','Recoger') : money(cost)), () => {
+        if (p.mode !== 'voet' || p.busy || distance(p,shop)>38 || state().rental !== current) return;
+        const pos = drive.space.nearest({...p,vehicle});
+        if (!pos || (!current && !ctx.inventory.change(s => {
+          s.rental = vehicle;
+          return pay(s,'rental:'+s.ledger.length,-cost);
+        },t('Huur','Alquiler')))) return;
+        close();
+        drive.start('rental',{...pos,vehicle});
+      });
+      b.classList.add('game-rent');
+      b.disabled = !current && cost > state().cash;
+    }
+  }
+  function label(vehicle) {
+    return vehicle === 'golfkar-lang' ? t('Lange golfkar','Carrito largo') :
+      vehicle === 'auto' ? t('Auto','Carro') : vehicle === 'pickup' ? 'Pickup' : 'SUV';
+  }
   function menu() {
+    if (!p.busy) button(t('Verhuur','Alquiler')+' · Taller Brisa', rental);
     if (!p.busy && p.mode === 'voet') button('Taxi · '+t('Aanhouden','Pedir'), () => taxi());
   }
   function nearby() {

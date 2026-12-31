@@ -795,7 +795,7 @@ export function create(ctx) {
     button(t('Verder', 'Continuar'), close);
   }
 
-  const rides = mobility(ctx, {show, close, button, text, money, destinations:[airport, shop, stall, ...spots]});
+  const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
   function action() {
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
