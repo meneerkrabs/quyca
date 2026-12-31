@@ -1,16 +1,10 @@
 // Twee losse browserprofielen vinden elkaar via openbare relays en wisselen posities uit.
-import http from 'node:http';
-import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
+import { serve } from '../scripts/serve.mjs';
 
-const srv = http.createServer(async (q, r) => {
-  const f = q.url.startsWith('/main.js') ? 'main.js' : 'index.html';
-  r.setHeader('content-type', f.endsWith('js') ? 'text/javascript' : 'text/html');
-  r.end(await readFile(new URL(`../dist/${f}`, import.meta.url)));
-}).listen(0);
-await new Promise((ok) => srv.once('listening', ok));
-const url = `http://localhost:${srv.address().port}/#wereld=${randomUUID()}&sleutel=${randomUUID()}`;
+const srv = await serve();
+const url = `${srv.url}p2p/#wereld=${randomUUID()}&sleutel=${randomUUID()}`;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-mock-keychain'] });
 let code = 0;
 try {

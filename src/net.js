@@ -1,7 +1,7 @@
 import { joinRoom } from 'trystero';
 import { packPose, readPose, cellOf } from './pose.js';
 
-const APP = 'meneerkrabs/chyquy/v0';
+const APP = 'meneerkrabs/quyca/v0';
 
 // Verbindt spelers rechtstreeks via WebRTC. Openbare relays zorgen alleen voor de kennismaking.
 export function join({ world, password, x = 0, z = 0, onPose, onLeave, onError }) {

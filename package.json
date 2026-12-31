@@ -1,16 +1,19 @@
 {
-  "name": "chyquy",
+  "name": "quyca",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=esm --minify --outfile=dist/main.js && cp src/index.html dist/",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && node scripts/serve.mjs 8080",
     "guard": "node scripts/guard.mjs",
-    "test": "node --test test/unit.test.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:smoke": "node test/smoke.mjs",
     "test:p2p": "node test/p2p.mjs"
   },
   "dependencies": {
+    "three": "0.188.0",
     "trystero": "0.27.1"
   },
   "devDependencies": {

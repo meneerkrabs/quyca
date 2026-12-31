@@ -1,8 +1,8 @@
-# Chyquy
+# Quyca
 
-Een open wereld van Colombia in de browser, zonder eigen spelserver. *Chyquy* is Muysccubun voor priester.
+Een open wereld van Colombia in de browser, zonder eigen spelserver. *Quyca* is Muysccubun voor wereld, land en volk.
 
-**Status:** eerste proef. Alleen de rechtstreekse verbinding tussen spelers bestaat al; er is nog geen spelwereld.
+**Status:** vroege proef op San Andrés. Zie [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md).
 
 ## Hoe het werkt
 
@@ -17,9 +17,22 @@ Een open wereld van Colombia in de browser, zonder eigen spelserver. *Chyquy* is
 npm ci
 npm test
 npm run build
-npm run test:p2p   # vereist Google Chrome en internet
+npm start           # http://127.0.0.1:8080
+npm run test:smoke
+npm run test:p2p   # beide browsertests vereisen Google Chrome en internet
 ```
 
 ## Regels voor deze repo
 
 Alleen eigen code en data die we mogen verspreiden, met bronvermelding. `npm run guard` controleert dat bij elke push.
+
+## Bronnen
+
+| Bestand | Bron | Licentie |
+|---|---|---|
+| `data/san-andres/osm.json`, `grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
+| `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), verdiepingen van IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
+| `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 en © Airbus Defence and Space GmbH 2014-2018, geleverd onder COPERNICUS door de Europese Unie en ESA | Copernicus-voorwaarden |
+| `data/san-andres/rif.png` | © Allen Coral Atlas Partnership en Arizona State University | CC BY 4.0 |
+
+De data is bijgesneden, vereenvoudigd en omgerekend met `scripts/data/san-andres.py`. De code valt onder de MIT-licentie.
