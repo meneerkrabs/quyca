@@ -20,6 +20,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `props` | mallas propias, añade objetos sólidos a `ctx.trunks` | world, nature |
 | `drive` | `player`, `input`, `camera`, entrada de teclado, táctil y mando | dynamic, weather, world |
 | `water` | nadar, bucear, lancha, pescar; `player` mientras `player.busy` sea `'water'` | sea, world |
+| `bus` | pasajero del bus: `player` y cámara mientras `player.busy` sea `'bus'`; `ctx.busride` (`canBoard`, `board`, `alight`) | life, drive.space, input |
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
 | `net` | `peers`, `net` | player, clock, weather |
 | `game` | misiones, dinero, propiedades, hud, minimapa, radio | todo |
@@ -39,11 +40,13 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `lang` | context | `'nl'` o `'es'` |
 | `gfx` | main | `ctx.gfx` después de un cambio de nivel |
 
-Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie).
+Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie), `bus` (solo como pasajero; `player.mode` es `'bus'` de pie o `'buszit'` sentado).
 
-`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) vienen de nature, terrain y life. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`, `next(bus)` para la parada siguiente) vienen de nature, terrain y life.
 
-Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú.
+Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+
+Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
 
 ## Hud
 
@@ -79,4 +82,4 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 
 ## Pruebas
 
-`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`.
+`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).

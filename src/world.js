@@ -36,6 +36,7 @@ export async function loadWorld(base = './data/san-andres/', assets={}, progress
     places: osm.plekken.map((p) => ({ id: p.id, kind: p.k, name: p.n, x: p.x, z: p.z })),
     areas: osm.vlakken.map((a) => ({ kind: a.k, name: a.n, ring: pairs(a.p) })),
     trees: pairs(osm.bomen),
+    stops: (osm.paradas ?? []).map((s) => ({ id: s.id, kind: s.k, name: s.n, x: s.x, z: s.z })),
     buildings: geb.gebouwen.map((b, id) => ({ id, levels: b[0], ring: pairs(b.slice(1)) })),
     credits: [osm.bron, geb.bron, 'Copernicus DEM GLO-30', 'Allen Coral Atlas (CC BY 4.0)'],
   };
