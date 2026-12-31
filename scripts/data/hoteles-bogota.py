@@ -28,7 +28,7 @@ for punto in geo['features']:
     # La geometría está en EPSG:3857; las columnas ya son grados geográficos.
     hoteles.append([rnt, nombre, round(p['LATITUD'], 5), round(p['LONGITUD'], 5),
                     p['LOCALIDAD'], p['SECCATASTR']])
-resultado = dict(autor='Instituto Distrital de Turismo de Bogotá', fuente=fuente,
+resultado = dict(bron=fuente, licentie='CC BY-SA 4.0', autor='Instituto Distrital de Turismo de Bogotá', fuente=fuente,
                  fecha='2025-12-11', licencia='CC BY-SA 4.0', originales=len(geo['features']),
                  campos=['rnt', 'nombre', 'latitud aproximada', 'longitud aproximada', 'localidad', 'sector'],
                  hoteles=hoteles)
