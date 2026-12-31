@@ -46,6 +46,10 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 
 ## Fuentes
 
+[Licencia de Copernicus GLO-30, artículo 6](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf). Relieve de San Andrés (data/san-andres/hoogte.bin), sin aval oficial: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+La ODbL de OpenStreetMap se aplica a los vectores y la costa, no al relieve.
+
 | Archivo | Fuente | Licencia |
 |---|---|---|
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
