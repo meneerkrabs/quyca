@@ -8,7 +8,7 @@ const HIP = { ride: .53, drive: .47 };
 const nose = { scooter: .7, motor: .75, golfkar: 1.3, auto: 2.05, taxi: 2.05 };
 
 export function models(ctx) {
-  const { scene, player: p, clock, world } = ctx;
+  const { scene, player: p, clock } = ctx;
   const fleet = vehicles(ctx, 1), root = new T.Group();
   scene.add(root);
   let avatar;
@@ -18,7 +18,7 @@ export function models(ctx) {
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     root.position.set(x, y, z);
-    const slope = (a, b) => Math.atan((world.height(x + a, z + b) - world.height(x - a, z - b)) / 2);
+    const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
   return (dt, parked, first) => {

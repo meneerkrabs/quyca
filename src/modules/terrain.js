@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { coastline, benthos, landMesh, noise } from '../nature/coast.js';
+import { coastline, benthos, landMesh, makeBed, noise } from '../nature/coast.js';
 
 // Een fijn net rond de kijker, met naar buiten toe steeds grotere vakken.
 // Ook de boot gebruikt de echte driehoeken, niet een tweede sinusbenadering.
@@ -85,7 +85,7 @@ export async function create(ctx) {
   const sea = new T.Mesh(wave.g,mat);
   sea.name = 'zee'; sea.frustumCulled = false;
   scene.add(land,floor,sea);
-  ctx.sea = {height:wave.height,floor,sunlight,shine};
+  ctx.sea = {height:wave.height,bed:makeBed(world,coast),floor,sunlight,shine};
   function update(dt) { time.value+=dt; wave.update(time.value); }
   update(0);
   return {land,sea,floor,seaHeight:wave.height,update};

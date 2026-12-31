@@ -74,14 +74,35 @@ float grain(vec2 p) {
 }
 `;
 
+// Het DEM stopt boven water. Alleen buiten de kust loopt het zand de zee in.
+const beach = (world, coast, x, z) =>
+  T.MathUtils.lerp(world.height(x,z),-1.5,T.MathUtils.smoothstep(-coast.distance(x,z),2,12));
+
+// Hoogte van het getekende strand: dezelfde vakken van 8 m en dezelfde driehoeken als landMesh.
+export function makeBed(world, coast) {
+  const cache = new Map();
+  function corner(x,z) {
+    const key = x*32768+z;
+    if (!cache.has(key)) {
+      if (cache.size>4000) cache.clear();
+      cache.set(key,beach(world,coast,x,z));
+    }
+    return cache.get(key);
+  }
+  return (x,z) => {
+    if (Math.abs(coast.distance(x,z))>20) return world.height(x,z);
+    const i=Math.floor(x/8)*8, j=Math.floor(z/8)*8, a=(x-i)/8, b=(z-j)/8;
+    return a+b<1 ? corner(i,j)*(1-a-b)+corner(i+8,j)*a+corner(i,j+8)*b :
+      corner(i+8,j+8)*(a+b-1)+corner(i+8,j)*(1-b)+corner(i,j+8)*(1-a);
+  };
+}
+
 export function landMesh(world, coast) {
   const pos = [], index = [], vertices = new Map();
   function point(x,z) {
     const key = x*32768+z;
     if (vertices.has(key)) return vertices.get(key);
-    const i = pos.length/3, d = coast.distance(x,z);
-    // Het DEM stopt boven water. Alleen buiten de kust loopt het zand de zee in.
-    const y = T.MathUtils.lerp(world.height(x,z),-1.5,T.MathUtils.smoothstep(-d,2,12));
+    const i = pos.length/3, y = beach(world,coast,x,z);
     pos.push(x,y,z); vertices.set(key,i);
     return i;
   }

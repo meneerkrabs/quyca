@@ -1,10 +1,13 @@
 import { step, DT, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
-export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t }) {
-  const space = makeSpace(world, dynamic, trunks);
-  let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0;
-  const height = (x, z) => world.height(x, z) + (space.at(x, z) ? .13 : .015);
+// Dieper dan dit loopt er water in de motor.
+const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55 };
+
+export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t, sea }) {
+  const space = makeSpace(world, dynamic, trunks, sea?.bed);
+  let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0, soaked = 0;
+  const height = (x, z) => space.ground(x, z) + (space.at(x, z) ? .13 : .015);
   function place(pos) {
     if (!pos || p.busy) return;
     Object.assign(p, pos, { speed: 0, steer: 0 });
@@ -25,11 +28,34 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
       return;
     }
   }
+  function drown() {
+    const vehicle = p.vehicle;
+    parked = { ...p, speed: 0, steer: 0, wet: true };
+    const side = profiles[vehicle].radius + .78;
+    const beside = [-side, side, 0].map(d => ({ x: p.x + Math.cos(p.yaw) * d, z: p.z - Math.sin(p.yaw) * d,
+      yaw: p.yaw, vehicle: 'voet' })).find(space.free);
+    Object.assign(p, beside, { vehicle: 'voet', mode: 'voet', speed: 0, steer: 0 });
+    p.y = height(p.x, p.z);
+    soaked = 8;
+    bus.emit('exit', { vehicle });
+    bus.emit('notify', { kind: 'info', text: t('De motor is verzopen. Je voertuig wordt naar de weg gesleept.',
+      'El motor se ahogó. Remolcan tu vehículo hasta la vía.') });
+  }
+  function tow(dt) {
+    if (!(soaked > 0) || (soaked -= dt) > 0 || !parked) return;
+    const pos = space.nearest(parked);
+    parked.wet = false;
+    if (pos) Object.assign(parked, pos, { y: height(pos.x, pos.z) });
+  }
   function toggle() {
     if (p.busy) return;
     if (p.mode !== 'voet') return exit();
     if (!parked || Math.hypot(parked.x - p.x, parked.z - p.z) > 4) {
       bus.emit('notify', { kind: 'info', text: t('Loop naar je voertuig', 'Acércate a tu vehículo') });
+      return;
+    }
+    if (parked.wet) {
+      bus.emit('notify', { kind: 'info', text: t('De motor is nog nat', 'El motor sigue mojado') });
       return;
     }
     if (!space.free(parked)) return;
@@ -46,22 +72,24 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     }
     parked = null;
     place({ vehicle, mode: 'voertuig' });
-    if (!space.free(p)) reset();
+    if (!space.dry(p)) reset();
   });
   bus.on('teleport', ({ x, z, yaw = p.yaw }) => {
     if (p.busy || ![x, z, yaw].every(Number.isFinite)) return;
     if (p.mode === 'voet') p.vehicle = 'voet';
     const dest = { x, z, yaw, vehicle: p.vehicle };
-    place(space.free(dest) ? dest : space.nearest(dest));
+    place(space.dry(dest) ? dest : space.nearest(dest));
   });
   function tick() {
     cooldown -= DT;
     const { x, z, yaw } = p;
     const u = Math.sin(yaw), v = Math.cos(yaw);
-    const grade = (world.height(x - u, z - v) - world.height(x + u, z + v)) / 2;
+    const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
     const { dx, dz } = step(p, rebound > 0 ? {} : input, { grade, surface, wet: weather.wet });
     rebound -= DT;
+    const wet = Math.max(0, -space.ground(x, z));
+    if (wet) p.speed *= Math.exp(-DT * wet * (p.mode === 'voet' ? .8 : 2.6));
     if (p.yaw !== yaw && !space.free(p)) p.yaw = yaw;
     const hit = space.move(p, dx, dz);
     if (hit?.kind === 'sea') {
@@ -80,9 +108,12 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
         bus.emit('hit', { kind: hit.kind, id: hit.id, speed });
       }
     }
-    if (!p.busy) p.y = height(p.x, p.z);
+    if (p.busy) return;
+    p.y = height(p.x, p.z);
+    if (p.mode !== 'voet' && -space.ground(p.x, p.z) > stall[p.vehicle]) drown();
   }
   function update(dt) {
+    tow(dt);
     if (p.busy) { suspended = true; return; }
     if (suspended) {
       if (p.mode === 'voet') p.vehicle = 'voet';

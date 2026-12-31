@@ -892,7 +892,7 @@ export function create(ctx) {
     const meters = Math.round(distance(p, v));
     const walking = p.mode === 'voet',
       parked = ctx.drive.parked;
-    const canEnter = walking && parked && distance(p, parked) <= 4 && ctx.drive.space.free(parked);
+    const canEnter = walking && parked && !parked.wet && distance(p, parked) <= 4 && ctx.drive.space.free(parked);
     u.root.classList.toggle('game-wet', !!p.busy);
     u.ride.querySelector('path').setAttribute('d', walking ? u.paths.foot : u.paths.car);
     u.ride.ariaLabel = u.ride.title = walking ? t('Instappen · E', 'Subir · E') : t('Uitstappen · E', 'Bajar · E');

@@ -42,7 +42,7 @@ Voertuigen: `golfkar`, `scooter`, `motor`, `auto`, `taxi`, `voet`.
 
 `ctx.trunks` (boomstammen), `ctx.sea` (golfhoogte en bodem) en `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) komen uit natuur, terrein en leven. `ctx.paused` zet rijden, leven en water stil zolang je alleen speelt. Bus-events `earn`, `buy` en `found` gaan van water naar spel.
 
-Zoomen: scrollen of knijpen met twee vingers. Toetsen: F actie, E in en uit, C zicht, R terug naar de weg, M kaart, B zee, Esc menu.
+Zee: `ctx.drive.space.shore(x, z)` geeft meters uit de kust en `ground(x, z)` de zichtbare grond, ook onder water. Voertuigen slaan af als het te diep wordt; te voet volgt `water:enter`. Zoomen: scrollen of knijpen met twee vingers. Toetsen: F actie, E in en uit, C zicht, R terug naar de weg, M kaart, B zee, Esc menu.
 
 ## Hud
 

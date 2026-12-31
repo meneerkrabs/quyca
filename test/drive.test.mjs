@@ -191,3 +191,25 @@ test('wie klem zit krijgt één tip en geen herhaling', () => {
   for (let i = 0; i < 600; i++) { ctx.player.speed = 0; drive.update(1 / 60); }
   assert.equal(tips, 1);
 });
+
+test('je rijdt het ondiepe water in, de motor slaat af en lopend ga je zwemmen', () => {
+  const events = [];
+  const ring = [[-400, 0], [400, 0], [400, 400], [-400, 400]];
+  const ctx = makeContext({ ...world, buildings: [], land: [ring], height: () => 1,
+    onLand: (x, z) => z > 0 && z < 400 && Math.abs(x) < 400,
+    roads: [{ kind: 'trunk', width: 6, line: [[0, 60], [0, 40], [0, 25], [0, 10]] }] });
+  const emit = ctx.bus.emit.bind(ctx.bus);
+  ctx.bus.emit = (type, e) => { events.push(type); return emit(type, e); };
+  const drive = controller(ctx), p = ctx.player;
+  Object.assign(p, { x: 0, z: 5, yaw: 0, speed: 0, vehicle: 'golfkar', mode: 'voertuig' });
+  ctx.input.throttle = 1;
+  for (let i = 0; i < 600 && p.mode === 'voertuig'; i++) drive.update(1 / 60);
+  assert.equal(p.mode, 'voet');
+  assert.ok(p.z < -2 && p.z > -8 && p.y < -.3, JSON.stringify(p));
+  assert.ok(events.includes('exit') && !events.includes('water:enter'));
+  assert.ok(drive.parked.z < 0);
+  for (let i = 0; i < 900; i++) drive.update(1 / 60);
+  assert.ok(events.includes('water:enter'));
+  assert.ok(p.z >= -12.1);
+  assert.ok(drive.parked.z > 0, 'voertuig staat weer op de weg');
+});

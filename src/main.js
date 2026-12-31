@@ -187,6 +187,13 @@ try {
       failed();
     }
   };
+  // Wie de zee in loopt gaat vanzelf zwemmen; de zee laadt dan pas.
+  let retry = 0;
+  ctx.bus.on('water:enter', () => {
+    if (water || performance.now() < retry) return;
+    retry = performance.now() + 5000;
+    loadSea().catch(failed);
+  });
   ctx.openNet = async () => {
     try {
       (await loadNet()).toggle?.();
