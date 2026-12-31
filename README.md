@@ -1,43 +1,58 @@
 # Quyca
 
-Een open wereld van Colombia in de browser, zonder eigen spelserver. *Quyca* is Muysccubun voor wereld, land en volk.
+Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quyca* significa mundo, tierra y pueblo en muysccubun, la lengua muisca.
 
-**Status:** vroege proef op San Andrés. Zie [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md).
+**Juega en [quyca.world](https://quyca.world/).**
 
-## Hoe het werkt
+**Estado:** prueba temprana en San Andrés. Las ideas y los próximos pasos están en los [issues](https://github.com/meneerkrabs/quyca/issues).
 
-- Spelers verbinden rechtstreeks met elkaar via WebRTC ([Trystero](https://github.com/dmotz/trystero), MIT). Openbare relays zorgen alleen voor de kennismaking.
-- De wereld is verdeeld in cellen, zodat je alleen verbindt met spelers in de buurt.
-- Posities van anderen worden gecontroleerd voordat het spel ze gebruikt.
-- Spelers zien elkaars IP-adres. Speel dus met mensen die je vertrouwt.
+## Qué se puede hacer
 
-## Draaien
+- Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
+- Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
+- Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
+- Empezar un misterio que lleva a Bogotá.
+- Jugar con otras personas mediante un enlace de invitación.
+
+## Cómo funciona
+
+- Los jugadores se conectan directamente entre sí por WebRTC ([Trystero](https://github.com/dmotz/trystero), MIT). Los relés públicos solo sirven para que se encuentren.
+- Cada mundo admite hasta 20 jugadores. Uno de ellos coordina la hora, el clima y el tráfico; si se va, otro toma su lugar.
+- El juego revisa los datos de los demás antes de usarlos.
+- Los jugadores pueden ver sus direcciones IP. Juega con gente de confianza.
+- Algunas redes bloquean la conexión directa.
+
+## Idioma
+
+Todo lo que está escrito dentro del mundo, como letreros, menús y señales, está en español. La interfaz y los subtítulos pueden estar en varios idiomas; por ahora, español y neerlandés.
+
+## Ejecutar
 
 ```sh
 npm ci
 npm test
-npm run build
 npm start           # http://127.0.0.1:8080
-npm run test:smoke
-npm run test:p2p   # alleen P2P vereist internet; beide vereisen Google Chrome
+npm run test:smoke  # requiere Google Chrome
+npm run test:p2p    # requiere Google Chrome e internet
 ```
 
-## Regels voor deze repo
+La documentación técnica está en neerlandés: [arquitectura](docs/ARCHITECTUUR.md) y [CI y construcción del mapa](docs/CI.md).
 
-Alleen eigen code en data die we mogen verspreiden, met bronvermelding. `npm run guard` controleert dat bij elke push.
+## Reglas de este repositorio
 
-## Bronnen
+Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm run guard` lo revisa en la CI.
 
-| Bestand | Bron | Licentie |
+## Fuentes
+
+| Archivo | Fuente | Licencia |
 |---|---|---|
-| `data/modellen/mensen.bin` | Quaternius via Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); bewerkt met `scripts/data/mensen.mjs` | CC0 1.0 |
+| `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
-| `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), verdiepingen van IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
-| `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 en © Airbus Defence and Space GmbH 2014-2018, geleverd onder COPERNICUS door de Europese Unie en ESA | Copernicus-voorwaarden |
-| `data/san-andres/rif.png` | © Allen Coral Atlas Partnership en Arizona State University | CC BY 4.0 |
-| `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) en GMTED2010/SRTM (USGS) via AWS Terrain Tiles; bewerkt tot speldiepte, geen navigatiekaart | ODbL 1.0, CC BY 4.0, publiek domein |
-| `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) en GMTED2010/SRTM (USGS) via AWS Terrain Tiles; bewerkt tot speldiepte, geen navigatiekaart | ODbL 1.0, CC BY 4.0, publiek domein |
+| `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
+| `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | Condiciones de Copernicus |
+| `data/san-andres/rif.png` | © Allen Coral Atlas Partnership y Arizona State University | CC BY 4.0 |
+| `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
+| `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
 
-De data is bijgesneden, vereenvoudigd en omgerekend met `scripts/data/san-andres.py` en `scripts/data/diepte.py`. De code valt onder de MIT-licentie.
-Zie [CI en kaartbouw](docs/CI.md) voor budgetten, duurproeven en de proef op Providencia.
+Los datos se recortaron, simplificaron y convirtieron con `scripts/data/san-andres.py` y `scripts/data/diepte.py`. El tiempo actual viene de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). El código tiene licencia MIT.
