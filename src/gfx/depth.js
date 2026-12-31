@@ -11,7 +11,20 @@ export function renderer(ctx, requested) {
     logarithmicDepthBuffer: log, reversedDepthBuffer: reverse });
   ctx.gfx.depth = reverse ? 'omgekeerd' : log ? 'log' : 'gewoon';
   ctx.renderer = gl;
-  ctx.draw = () => gl.render(ctx.scene, ctx.camera);
+  // Preparar la variante económica una vez, con el destino correcto (también
+  // D32F) y los lotes de terreno ya creados. Incluir los modelos no visibles
+  // para que bajar de nivel no tenga que enlazar los programas de toda la isla.
+  let prepare = ctx.gfx.shadows && ctx.quality === 'hoog';
+  function drawScene(complete) {
+    gl.render(ctx.scene, ctx.camera);
+    if (!prepare || !complete) return;
+    const sun = ctx.scene.children.find(o => o.isDirectionalLight && o.castShadow);
+    if (!sun) return;
+    prepare = false;
+    sun.castShadow = false;
+    try { gl.compile(ctx.scene, ctx.camera); } finally { sun.castShadow = true; }
+  }
+  ctx.draw = drawScene;
   if (!reverse) return gl;
 
   const target = new T.WebGLRenderTarget(1, 1, {
@@ -23,11 +36,11 @@ export function renderer(ctx, requested) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   camera.position.z = 1;
   gl.info.autoReset = false;
-  ctx.draw = () => {
+  ctx.draw = complete => {
     gl.info.reset();
     target.setSize(canvas.width, canvas.height);
     gl.setRenderTarget(target);
-    gl.render(ctx.scene, ctx.camera);
+    drawScene(complete);
     gl.setRenderTarget(null);
     gl.render(quad, camera);
   };

@@ -23,8 +23,12 @@ const presets = {
 const cycle = ['clear', 'clear', 'cloudy', 'storm', 'cloudy', 'clear', 'fog', 'clear', 'cloudy'];
 const url = 'https://api.open-meteo.com/v1/forecast?latitude=12.54&longitude=-81.715&wind_speed_unit=ms&timeformat=unixtime&current=weather_code,cloud_cover,precipitation,wind_speed_10m,wind_direction_10m';
 
-export function climate({ clock, weather, net, test }) {
+export function climate({ clock, weather, net, test, bus }) {
   let mode = 'fast', source = test ? 'cycle' : 'live', next = 0, data, seconds = 0, sync = 0, following = false;
+  // Al despertar no volver a la hora civil, tampoco al heredar la sesión.
+  bus?.on('interiors:morning', () => {
+    if (mode === 'real') { mode = 'fast'; if (net.host) clock.rate = 24; }
+  });
   weather.fog = 0;
   function local(now) {
     const date = new Date(now - 5 * 3600000);
