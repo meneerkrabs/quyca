@@ -1,3 +1,5 @@
+import { bosque, precalcular } from './bosque.mjs';
+import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -18,7 +20,15 @@ const {
   metafile: { outputs },
 } = await build({
   ...options,
-  entryPoints: { main: 'src/main.js', bouw: 'src/buildings/worker.js' },
+  entryPoints: { main: 'src/main.js', bouw: 'src/buildings/worker.js', calles: 'src/calles.worker.js' },
+  plugins: [precalcular, {
+    name: 'calles',
+    setup(build) {
+      build.onResolve({ filter: /props\/place\.js$/ }, ({ importer }) => {
+        if (importer.endsWith('/modules/props.js')) return { path: resolve('src/carga.js') };
+      });
+    },
+  }],
   splitting: true,
   metafile: true,
   entryNames: '[name]-[hash]',
@@ -44,6 +54,10 @@ let html = (await readFile('src/index.html', 'utf8')).replace(
   './ico.svg',
   'data:image/svg+xml;base64,' + icon.toString('base64'),
 );
+const plants = await bosque();
+const forest = `bosque-${hash(plants)}.bin`;
+files.push(forest);
+await writeFile('dist/' + forest, plants);
 const preload = new Set();
 function dependencies(path) {
   if (preload.has(path)) return;
@@ -52,6 +66,8 @@ function dependencies(path) {
 }
 dependencies('dist/' + main);
 const links = [...preload].map((k) => `<link rel="modulepreload" href="./${k.slice(5)}">`);
+links.push(`<meta name="calles" content="./${files.find((f) => f.startsWith('calles-'))}">`,
+  `<meta name="bosque" content="./${forest}">`);
 for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eiland.webp']) {
   const source = ['style.css', 'eiland.webp'].includes(file);
   let bytes = await readFile((source ? 'src/' : 'data/san-andres/') + file);
@@ -64,6 +80,8 @@ for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eil
 }
 html = html
   .replace('/* locale */', locale)
+  // El arrecife sí bloquea la conducción. El modelo humano se pide al iniciar el vehículo.
+  .replace('./data/modellen/mensen.bin', './data/san-andres/rif.png')
   .replace('./main.js', './' + main)
   .replace('./bouw.js', './' + worker)
   .replace('<!-- preload -->', links.join('\n'));
