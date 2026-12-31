@@ -1,4 +1,6 @@
 import { Group } from 'three';
+import { bunks } from './dormitory.js';
+import { dorm } from './stay.js';
 import { workshop } from './scene.js';
 
 export function lodging(h, privateRoom) {
@@ -69,7 +71,7 @@ export function lodging(h, privateRoom) {
       box(.78,1.39,-3.85,.68,.42,.08,'#28323b');
       box(.78,1.18,-3.85,.09,.22,.08,wood);
       round(-.94,1.15,-3.7,.25,.17,.25,accent);
-      sign(hostel?'Playa · Spratt Bight →':'Desayuno hasta las 9:30',0,2.18,-5.72,2.22,.33,linen,dark);
+      sign(h===dorm?'Dormitorio · Solo adultos':hostel?'Playa · Spratt Bight →':'Desayuno hasta las 9:30',0,2.18,-5.72,2.22,.33,linen,dark);
     }
     if(hostel) lockers(); else plant(2.29,-4.3);
     if(posada || hostel) {
@@ -86,13 +88,19 @@ export function lodging(h, privateRoom) {
       for(const side of [-1,1]) round(x+side*w*.23,y+.36,-5.17,w*.45,.24,.47,linen);
     };
     if(hostel) {
-      for(const x of [0,-2.12]) {
+      for(const x of (h===dorm?bunks.map(([x])=>x):[0,-2.12])) {
         for(const y of [.32,1.61]) bed(x,y,1.21);
         for(const s of [-1,1]) for(const z of [-5.49,-3.25]) box(x+s*.6,1.11,z,.09,2.22,.09,wood);
         for(let j=0;j<6;j++) box(x+.4,.19+j*.28,-3.14,.41,.055,.07,wood);
         box(x+.19,.88,-3.14,.06,1.76,.07,wood);
       }
-      lockers();
+      if(h!==dorm) lockers();
+      else for(const [x,letter,c] of bunks) {
+        for(const y of [.32,1.61]) {
+          sign(letter+(y<1?'1':'2'),x-.25,y,-3.19,.47,.21,c);
+          box(x,y+.35,-4.13,1.18,.06,.62,c);
+        }
+      }
     } else {
       box(0,.73,-5.59,2.52,1.46,.16,wood);
       if (!posada) {

@@ -120,13 +120,18 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     }
   }
   room.getSelf().then(({userId}) => {
-    if (!closed) { self = net.id = userId; net.send = (type,data) => send(['m',type,data]); elect(now()); }
+    if (!closed) {
+      self = net.id = userId;
+      net.send = (type,data) => send(['m',type,data]);
+      net.direct = (id,type,data) => links.has(id) && send(['m',type,data],[id]);
+      elect(now());
+    }
   }).catch(() => { if (!closed) status('offline'); });
   return {
     update,
     block(id) { blocked.add(id); remove(id); },
     async leave() {
-      closed = true; delete net.morning; links.clear(); ctx.peers.clear();
+      closed = true; delete net.direct; delete net.morning; links.clear(); ctx.peers.clear();
       net.send = () => false; self = net.id = 'ik'; elect(now());
       await room.leave();
     },
