@@ -1,8 +1,10 @@
+import { people } from '../models/people.js';
 // Modellen in meters, lokale neus naar +Z. Eén instanced buffer per grondvorm.
 const ink=0x232132, glass=0x32637b, cream=0xffefd0, gold=0xffac15;
 const shirts=[0xf44b44,0x10b5ad,0xffad22,0x436bd7], skin=[0x89482d,0xc57b4e,0x673522,0xe8a679];
 const sides=[-1,1];
-export function models({THREE:T,scene,world}) {
+export function models(ctx) {
+  const {THREE:T,scene,world}=ctx;
   const mat=new T.MeshLambertMaterial(), root=new T.Object3D(), piece=new T.Object3D(), color=new T.Color();
   const batches=[];
   function batch(geometry,n) {
@@ -17,24 +19,18 @@ export function models({THREE:T,scene,world}) {
   }
   const box=batch(new T.BoxGeometry(),4096), gem=batch(new T.IcosahedronGeometry(.5),2048);
   const wheel=batch(new T.CylinderGeometry(.5,.5,1,8).rotateZ(Math.PI/2),256);
+  let crowd;
+  people(ctx,192).then(value=>{crowd=value;});
   function human(a,t,ride=false,seat=0) {
-    const i=a.variant??(a.id+seat)%4, sit=a.sit||ride, y=ride?1.05:sit?.45:.99;
-    const swing=ride?0:Math.sin(t*7)*Math.min(1,Math.hypot(a.vx,a.vz));
-    if(a.sit && !a.home.beach) box(0x906042,0,.18,0,.48,.35,.43);
-    box(shirts[i],0,y+.22,0,.4,.56,.26);
-    gem(skin[i],0,y+.68,.02,.39,.46,.38);
-    const helmet=ride && a.helmet && seat===0;
-    gem(helmet?cream:ink,0,y+.8,-.02,helmet?.49:.4,helmet?.45:.28,helmet?.5:.41);
-    if(helmet) box(glass,0,y+.71,.19,.35,.15,.09);
-    else if(ride) for(const s of sides) gem(ink,.076*s,y+.69,.177,.035,.05,.035);
-    for(const s of sides) {
-      const wave=s===1 && a.wave, rot=wave?2.55+.38*Math.sin(9*t):0;
-      box(skin[i],s*.255+.3*Math.sin(rot),y+.39-.29*Math.cos(rot)+(ride?.19:0),ride?.25:-s*swing*.12,.12,.59,.13,ride?-1.23:s*swing*.45,rot);
-      const leg=s*(ride && a.helmet!==undefined?.265:.115);
-      box(ink,leg,y-(sit?.07:.48),sit?.22:s*swing*.16,.17,sit?.48:.9,.19,sit?-1.45:-s*swing*.37);
-      if(sit) box(ink,leg,y-.25,.36,.16,.4,.16);
-      box(cream,leg,sit?y-.4:.08,sit?.395:s*swing*.32+.04,.18,.12,.27);
-    }
+    if(!crowd) return;
+    const e=root.matrix.elements, speed=Math.hypot(a.vx||0,a.vz||0);
+    const bike=ride && a.r<.6, falling=a.fall>0;
+    if(a.sit) box(a.home.beach?0x268b99:0x906042,0,.18,0,.48,.35,.43);
+    const look=(parseInt(String(a.id).replace(/\D/g,''),10)||0)+seat*7+12;
+    crowd.add({id:ride?`r${a.id}:${seat}`:a.id,beach:a.home?.beach,look:a.home?.beach?(look&~3)+(look%2):look,
+      x:e[12], y:falling?world.height(a.x,a.z)+.16:e[13]+(ride?(bike?.52:.58):0), z:e[14], yaw:Math.atan2(a.dx,a.dz),
+      helmet:bike && a.helmet && seat===0,phase:a.phase,speed,
+      clip:falling?'fall':ride?(bike?'ride':'drive'):a.sit?'sit':a.wave?'wave':speed>2.4?'run':speed>.03?'walk':'idle'});
   }
   const offset=new T.Matrix4(), frame=new T.Matrix4();
   function drawCar(c,t) {
@@ -130,6 +126,7 @@ export function models({THREE:T,scene,world}) {
       else if(a.kind==='mens') human(a,t);
       else animal(a,t);
     }
+    crowd?.flush(dt);
     for(const b of batches) if(b.count) { b.instanceMatrix.needsUpdate=true; b.instanceColor.needsUpdate=true; }
   };
 }

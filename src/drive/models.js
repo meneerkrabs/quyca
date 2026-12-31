@@ -1,3 +1,4 @@
+import { people, PLAYER } from '../models/people.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, profiles } from './physics.js';
@@ -25,31 +26,10 @@ function parts(parent, material) {
     },
   };
 }
-function person(parent, material, walk, bike) {
-  const group = new T.Group();
+function person(parent) {
+  const group=new T.Group();
   parent.add(group);
-  const body = parts(group, material), box = body.box;
-  box(shirt, 0, .28, 0, .43, .53, .26);
-  box(skin, 0, .71, -.02, .26, .31, .26);
-  box(bike ? cream : rubber, 0, .85, 0, .31, .17, .31);
-  box(bike ? glass : rubber, 0, .75, -.156, .29, .075, .03);
-  const legs = [];
-  for (const s of [-1, 1]) {
-    box(skin, s * .24, walk ? .18 : .38, walk ? 0 : -.23, .1, .52, .12, walk ? 0 : 1.34);
-    box(shirt, s * .24, .43, -.04, .14, .19, .19);
-    const leg = parts(group, material);
-    if (walk) {
-      leg.box(seat, 0, -.37, 0, .17, .77, .19);
-      leg.box(cream, 0, -.79, -.05, .18, .12, .28);
-    } else {
-      leg.box(seat, 0, .02, -.18, .16, .17, .46);
-      leg.box(seat, 0, -.16, -.35, .15, .4, .16);
-      leg.box(rubber, 0, -.38, -.39, .16, .1, .26);
-    }
-    legs.push(leg.finish(s * (bike ? .21 : .11)));
-  }
-  body.finish();
-  return { group, legs };
+  return {group};
 }
 
 function vehicle(type, material, luminous) {
@@ -72,7 +52,7 @@ function vehicle(type, material, luminous) {
       wheels.push({ axle, wheel: tyre.finish(), front: end === -1 });
     }
   }
-  const driver = person(root, material, false, bike);
+  const driver = person(root);
   driver.group.position.set(cart ? -.31 : bike ? 0 : -.39, cart ? .69 : bike ? .79 : .56, bike ? .08 : .13);
   const handle = parts(root, material);
   let steering;
@@ -151,14 +131,15 @@ function vehicle(type, material, luminous) {
   return { root, driver, wheels, radius, bike, nose, steering };
 }
 
-export function models({ scene, player: p, clock, world }) {
+export function models(ctx) {
+  const {scene, player:p, clock, world}=ctx;
   const material = new T.MeshLambertMaterial({ vertexColors: true });
   const luminous = new T.MeshLambertMaterial({ vertexColors: true });
   const fleet = new Map();
-  const walker = person(scene, material, true, false);
-  walker.group.visible = false;
+  let avatar;
+  people(ctx,1).then(value=>{avatar=value;});
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
-  let current, stride = 0;
+  let current;
   function align(obj, pos) {
     const { x, y, z, yaw } = pos, u = Math.sin(yaw), v = Math.cos(yaw);
     obj.position.set(x, y, z);
@@ -167,14 +148,12 @@ export function models({ scene, player: p, clock, world }) {
   }
   return (dt, parked, first) => {
     const walk = p.mode === 'voet', car = walk ? parked : p;
-    walker.group.visible = walk && !first;
-    if (walk) {
-      walker.group.position.set(p.x, p.y + .85, p.z);
-      walker.group.rotation.y = p.yaw;
-      stride += dt * p.speed * 4;
-      walker.legs[0].rotation.x = Math.sin(stride) * Math.min(.7, Math.abs(p.speed) * .24);
-      walker.legs[1].rotation.x = -walker.legs[0].rotation.x;
+    if (walk && !first) {
+      const speed=Math.abs(p.speed);
+      avatar?.add({x:p.x,y:p.y,z:p.z,yaw:p.yaw+Math.PI,speed:p.speed,look:PLAYER,
+        clip:speed>2.6?'run':speed>.03?'walk':'idle'});
     }
+    if(walk || first) avatar?.flush(dt);
     if (current) current.root.visible = false;
     if (!car) return;
     const type = car.vehicle;
@@ -188,9 +167,15 @@ export function models({ scene, player: p, clock, world }) {
     if (bike) steering.rotation.y = -car.steer;
     else steering.rotation.z = -car.steer * 3;
     root.visible = true;
-    driver.group.visible = !first && !walk;
+
     align(root, car);
     if (bike) root.rotation.z -= clamp(car.speed ** 2 * Math.tan(car.steer) / 16, -.54, .54);
+    if(!walk && !first && avatar) {
+      const seat=driver.group.position;
+      avatar.add({x:seat.x,y:seat.y-.47,z:seat.z,yaw:Math.PI,look:PLAYER,helmet:bike,
+        clip:bike?'ride':'drive',parent:root});
+      avatar.flush(dt);
+    }
     for (const { axle, wheel, front } of wheels) {
       if (front) axle.rotation.y = -car.steer;
       wheel.rotation.x -= dt * car.speed / radius;
