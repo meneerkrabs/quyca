@@ -24,6 +24,7 @@ const css = `
 .baile-info b{color:#ffce7a;flex:none;font-variant-numeric:tabular-nums}
 .baile-stop{pointer-events:auto;flex:none;background:#742e35d9;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;color:#fff;font:700 15px/1.3 system-ui;cursor:pointer}
 #hud:has(.baile-stage.on) :is(.drive-pad,.game-context),#hud:has(.baile-panel:not([hidden])) :is(.drive-pad,.game-context){visibility:hidden}
+body:has(.baile-stage.on) #bronnen{display:none}
 `;
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 },
   PAD = [2, 3, 0, 1],
@@ -275,9 +276,13 @@ export function create(ctx) {
   // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
   // en grupo, un corro alrededor del centro.
   const PARTNER = { x: spot.x - 0.8, z: spot.z + 0.1 };
-  // Sitios del corro en grupo, en grados: la jugadora a la derecha (de perfil ante la cámara)
-  // y las tres personas del local repartidas detrás.
-  const CIRCLE = [90, 200, 270, 340];
+  // Sitios del corro en grupo, en grados: en el ordenador la jugadora a la derecha (de perfil ante
+  // la cámara) y las tres personas del local detrás; en el teléfono, vertical, la jugadora al fondo
+  // mirando a la cámara y las demás delante y a los lados.
+  const CIRCLE = [90, 200, 270, 340],
+    CIRCLE_PHONE = [180, 60, 300, 0];
+  const circle = () => (ctx.camera.aspect < 0.8 ? CIRCLE_PHONE : CIRCLE),
+    ringR = () => (ctx.camera.aspect < 0.8 ? 1.4 : 1.9);
   const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   const gameYaw = (libraryYaw) => Math.atan2(-Math.sin(libraryYaw), -Math.cos(libraryYaw));
   function position(how, partner) {
@@ -295,8 +300,8 @@ export function create(ctx) {
     // En grupo con otras personas conectadas, cada cual ocupa un sitio distinto del corro.
     const id = ctx.net.id ?? 'ik';
     const shared = [...ctx.peers.values()].some((o) => o.mode === 'baile'),
-      angle = shared ? ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180 : (CIRCLE[0] * Math.PI) / 180,
-      R = ctx.camera.aspect < 0.8 ? 1.5 : 1.9;
+      angle = shared ? ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180 : (circle()[0] * Math.PI) / 180,
+      R = ringR();
     const x = spot.x + Math.sin(angle) * R, z = spot.z + Math.cos(angle) * R;
     return { x, z, yaw: gameYaw(facing({ x, z }, spot)), face: facing({ x, z }, spot) };
   }
@@ -498,14 +503,15 @@ export function create(ctx) {
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
       grupo = mode.how === 'grupo',
-      dist = grupo ? (portrait ? 5.6 : 4.2) : portrait ? 4.0 : mode.how === 'pareja' ? 3.4 : 3.2;
+      dist = grupo ? (portrait ? 5.2 : 4.2) : portrait ? 4.6 : mode.how === 'pareja' ? 3.8 : 3.8;
     // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + (grupo ? 0.22 : 0.08) * 2 * halfH,
+      lookY = base + 0.1 * halfH,
       me = position(mode.how, mode.partner);
     let toward = me,
       side = 0,
-      depth = dist;
+      depth = dist,
+      rise = 0.55;
     if (mode.how === 'pareja') {
       const other = mode.npc ? PARTNER : (ctx.peers.get(mode.partner.peer) ?? spot),
         ax = other.x - me.x,
@@ -518,8 +524,12 @@ export function create(ctx) {
         sign = pz >= 0 ? 1 : -1;
       side = px * sign * depth;
       depth = pz * sign * depth;
+    } else if (grupo) {
+      // Vista algo elevada del corro, mirando al centro.
+      toward = spot;
+      rise = 1.7;
     }
-    camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + 0.55 + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
+    camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + rise + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);
     if (crowd) {
       const tempo = mode.bpm / 120,
@@ -527,9 +537,9 @@ export function create(ctx) {
       crowd.add({ id: 'baile', x: p.x, y: base, z: p.z, yaw: p.face ?? Math.PI, look: PLAYER, clip, tempo, phase: 0 });
       if (mode.npc) crowd.add({ id: 'baile:' + mode.npc.name, x: PARTNER.x, y: base, z: PARTNER.z, yaw: facing(PARTNER, spot), look: mode.npc.look, clip, tempo });
       else if (grupo) {
-        const R = portrait ? 1.5 : 1.9;
+        const R = ringR();
         GUESTS.forEach((g, i) => {
-          const a = (CIRCLE[i + 1] * Math.PI) / 180, x = spot.x + Math.sin(a) * R, z = spot.z + Math.cos(a) * R;
+          const a = (circle()[i + 1] * Math.PI) / 180, x = spot.x + Math.sin(a) * R, z = spot.z + Math.cos(a) * R;
           crowd.add({ id: 'baile:' + g.name, x, y: base, z, yaw: facing({ x, z }, spot), look: g.look, clip, tempo });
         });
       } else for (const g of GUESTS) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip: 'idle' });

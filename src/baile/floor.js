@@ -100,7 +100,7 @@ export function venue(ctx, spot) {
   roof.rotation.x = Math.PI / 2;
   roof.position.y = 3.12;
   group.add(roof);
-  const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.075, 8, 6), glow, 36);
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.095, 8, 6), glow, 36);
   bulbs.name = 'baile:lamps';
   const o = new T.Object3D(),
     tint = new T.Color(),
@@ -137,7 +137,7 @@ export function venue(ctx, spot) {
   map.colorSpace = T.SRGBColorSpace;
   const sign = add(new T.PlaneGeometry(3.2, 0.8), new T.MeshBasicMaterial({ map, side: T.DoubleSide }), 0, 3.6, -3.8);
   sign.name = 'baile:sign';
-  const dim = new T.Color(0x8c8c8c),
+  const dim = new T.Color(0xb8b8b8),
     lit = new T.Color(0xffffff);
   return {
     group,
