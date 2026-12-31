@@ -124,6 +124,7 @@ export function create(ctx) {
     pending = null,
     dialog = null,
     lastFocus = null,
+    savedRate = null,
     offset = 0,
     party = null,
     beatShown = -1,
@@ -151,11 +152,17 @@ export function create(ctx) {
   const dancing = () => mode !== null;
 
   function show(build) {
-    if (panel.hidden) lastFocus = document.activeElement;
+    if (panel.hidden) {
+      lastFocus = document.activeElement;
+      if (ctx.net.host && !ctx.peers.size) {
+        savedRate = ctx.clock.rate;
+        ctx.clock.rate = 0;
+      }
+    }
     panel.hidden = false;
     card.replaceChildren();
     ctx.paused = true;
-    if (ctx.net.host && !ctx.peers.size) ctx.clock.rate = 0;
+
     build();
     card.focus();
   }
@@ -163,6 +170,8 @@ export function create(ctx) {
     panel.hidden = true;
     dialog = null;
     ctx.paused = false;
+    if (savedRate !== null && ctx.net.host) ctx.clock.rate = savedRate;
+    savedRate = null;
     lastFocus?.focus?.();
     lastFocus = null;
   }
@@ -258,18 +267,20 @@ export function create(ctx) {
       if (d.to && d.to !== ctx.net.id) return;
       if (p.busy || Math.hypot(p.x - spot.x, p.z - spot.z) > 25) return ctx.net.send('dance:no', { to: msg.from, id: d.id });
       const name = ctx.peers.get(msg.from)?.name ?? '?';
-      dialog = msg.from;
+      if (ctx.paused || !ctx.peers.has(msg.from) || !d.id || !Object.hasOwn(RHYTHMS, d.kind)) return;
+      dialog = { from: msg.from, id: d.id, until: performance.now() + 15000 };
       show(() => {
         heading(NAME);
         text(w().invite(name, RHYTHMS[d.kind]?.name ?? d.kind));
         button(w().yes, () => {
-          const from = dialog;
+          if (!dialog || expired(dialog)) return;
+          const { from } = dialog;
           dialog = null;
-          peerDance.set(from, d.kind);
+
           ctx.net.send('dance:yes', { kind: d.kind, to: from, group: !!d.group, id: d.id });
           if (d.group) return start(d.kind, 'grupo');
           // En pareja no arranca hasta que la otra persona confirma esta invitación.
-          accepted = { from, kind: d.kind, id: d.id, at: performance.now() };
+          accepted = { from, kind: d.kind, id: d.id, until: performance.now() + 5000 };
           show(() => {
             heading(NAME);
             text(w().waiting(name));
@@ -286,13 +297,14 @@ export function create(ctx) {
           hide();
         });
       });
-    } else if (msg.type === 'dance:start' && accepted && d.to === ctx.net.id && d.id === accepted.id && d.kind === accepted.kind) {
+    } else if (msg.type === 'dance:start' && accepted && accepted.from === msg.from && !expired(accepted) && d.to === ctx.net.id && d.id === accepted.id && d.kind === accepted.kind) {
       // Confirmación de mi sí: ahora sí bailamos.
       const { from, kind } = accepted;
+      peerDance.set(from, kind);
       accepted = null;
       hide();
       start(kind, 'pareja', { peer: from, follower: true });
-    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && accepts(d) && d.id === pending.id && d.kind === pending.kind && performance.now() - pending.at < 15000) {
+    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && ctx.peers.has(msg.from) && accepts(d) && d.id === pending.id && d.kind === pending.kind && performance.now() - pending.at < 15000) {
       // Solo un sí a mi invitación abierta: mismo identificador, mismo ritmo, dirigido a mí y en
       // plazo. Confirmo con dance:start a esa persona y ella arranca al recibirlo.
       const id = pending.id;
@@ -308,7 +320,7 @@ export function create(ctx) {
       notify(w().declined(ctx.peers.get(msg.from)?.name ?? '?'));
       pending = null;
       hide();
-    } else if (msg.type === 'dance:start' && RHYTHMS[d.kind]) peerDance.set(msg.from, d.kind);
+    } else if (msg.type === 'dance:start' && !d.to && Object.hasOwn(RHYTHMS, d.kind)) peerDance.set(msg.from, d.kind);
     else if (msg.type === 'dance:stop') {
       // Si era mi pareja se acaba para las dos; del corro sale quien para.
       peerDance.delete(msg.from);
@@ -557,16 +569,17 @@ export function create(ctx) {
       c.globalAlpha = 1;
     }
   }
+  const expired = wait => performance.now() >= wait.until || !ctx.peers.has(wait.from);
   function update(dt) {
     place.update(camera);
     // Una invitación sin respuesta se cierra a los quince segundos o cuando la otra persona se va;
     // un sí mío sin confirmación, a los cinco.
-    if (pending && (performance.now() - pending.at > 15000 || !ctx.peers.has(pending.who))) {
+    if (pending && (performance.now() - pending.at >= 15000 || !ctx.peers.has(pending.who))) {
       pending = null;
       hide();
       notify(w().noAnswer);
     }
-    if (accepted && (performance.now() - accepted.at > 5000 || !ctx.peers.has(accepted.from))) {
+    if ((dialog && expired(dialog)) || (accepted && expired(accepted))) {
       accepted = null;
       hide();
       notify(w().noAnswer);

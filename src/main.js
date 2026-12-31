@@ -153,7 +153,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'baile'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
