@@ -1,0 +1,46 @@
+name: duo
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci]
+permissions:
+  contents: read
+concurrency:
+  group: duo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  beschikbaar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      klaar: ${{ steps.check.outputs.klaar }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: check
+        run: |
+          if [[ -f test/net-duo.mjs ]]; then
+            echo 'klaar=ja' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Overgeslagen: test/net-duo.mjs ontbreekt.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+  peer:
+    needs: beschikbaar
+    if: needs.beschikbaar.outputs.klaar == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [a, b]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - env:
+          ROLE: ${{ matrix.role }}
+          CODE: quyca-${{ github.run_id }}-${{ github.run_attempt }}
+        run: node test/net-duo.mjs "$ROLE" "$CODE"

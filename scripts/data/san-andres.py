@@ -4,25 +4,71 @@ Gebruik: python san-andres.py BRONMAP UITMAP
 BRONMAP bevat osm.json, google.csv.gz, g3_88001_*.geojson, g12_88001_*.geojson, 12.tif en sabenthic.geojson.
 Coordinaten: meters vanaf (-81,715; 12,54), x naar het oosten, z naar het zuiden.
 """
-import csv, glob, gzip, json, os, re, sys
+import argparse, csv, glob, gzip, json, os, time
+from pathlib import Path
 import numpy as np, rasterio, shapely as s
 from PIL import Image
 from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 from shapely.ops import polygonize
 
-src, out = sys.argv[1:3]
+AREAS = {
+    # lon, lat, meter/graad, DEM, gemeente, rif, OSM-grenzen
+    'san-andres': (-81.715, 12.54, 108680, '12.tif', '88001', 'sa', (-180, -90, -81.6, 12.7)),
+    'providencia': (-81.37, 13.355, 108330, '13.tif', '88564', 'pr', (-81.43, 13.29, -81.3, 13.43)),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('src')
+parser.add_argument('out')
+parser.add_argument('--area', choices=AREAS, default='san-andres')
+parser.add_argument('--tile', type=int, choices=range(4), help='alleen hoogte, NW NE ZW ZO')
+args = parser.parse_args()
+src, out = args.src, args.out
 os.makedirs(out, exist_ok=True)
-LON, LAT, KX, KZ = -81.715, 12.54, 108680, -110630
+LON, LAT, KX, tif, code, reef, bounds = AREAS[args.area]
+KZ = -110630
+west, south, east, north = bounds
 xy = lambda a: np.round((np.array(a)[:, :2] - [LON, LAT]) * [KX, KZ], 1)
 read = lambda f: json.load(open(os.path.join(src, f)))
 flat = lambda a: [int(v) if float(v).is_integer() else float(v) for v in np.asarray(a).ravel()]
 def save(name, obj):
     json.dump(obj, open(os.path.join(out, name), 'w'), separators=(',', ':'), ensure_ascii=False)
 
-osm = [(i, t, a) for i, _, t, a in read('osm.json') if i[0] != 'r' and a and a[0][0] < -81.6 and a[0][1] < 12.7]
+# Deel de randpunten: aangrenzende tegels hebben identieke monsters.
+start = time.perf_counter()
+tile = args.tile
+nx, nz = (384, 512) if tile is None else (192, 256)
+x0 = -6144 + ((tile or 0) % 2) * nx * 32
+z0 = -8192 + ((tile or 0) // 2) * nz * 32
+gx, gz = np.meshgrid(x0 + np.arange(nx+1)*32, z0 + np.arange(nz+1)*32)
+with rasterio.open(os.path.join(src, tif)) as dem:
+    c, r = (~dem.transform) * (LON + gx / KX, LAT + gz / KZ)
+    c, r = c - .5, r - .5; ci, ri = np.floor(c).astype(int), np.floor(r).astype(int); u, v = c - ci, r - ri
+    if ci.min() < 0 or ri.min() < 0 or ci.max()+1 >= dem.width or ri.max()+1 >= dem.height:
+        raise ValueError('DEM dekt tegel niet')
+    window = rasterio.windows.Window(ci.min(), ri.min(), np.ptp(ci)+2, np.ptp(ri)+2)
+    z = dem.read(1, window=window, masked=True)
+    if np.ma.is_masked(z) or not np.isfinite(z).all():
+        raise ValueError('ontbrekende hoogte')
+    z = z.data
+    ci, ri = ci-ci.min(), ri-ri.min()
+    h = z[ri, ci] * (1 - u) * (1 - v) + z[ri, ci + 1] * u * (1 - v) + z[ri + 1, ci] * (1 - u) * v + z[ri + 1, ci + 1] * u * v
+if h.max() > 3276.7:
+    raise ValueError('int16 in decimeters ontoereikend')
+path = Path(out) / 'hoogte.bin'
+np.rint(np.maximum(h, 1) * 10).astype('<i2').tofile(path)
+if tile is not None:
+    save('hoogte.json', dict(gebied=args.area, tegel=tile, oorsprong=[LON,LAT], schaal=[KX,KZ],
+        x0=x0, z0=z0, stap=32, nx=nx+1, nz=nz+1, formaat='int16 LE dm, minimaal 1 m',
+        bestand=path.name, bytes=path.stat().st_size,
+        bron='Copernicus DEM GLO-30, © DLR e.V. 2010-2014 en © Airbus Defence and Space GmbH 2014-2018, geleverd onder COPERNICUS door de Europese Unie en ESA; bewerkt',
+        licentie='https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'))
+    print(dict(tegel=tile, seconden=time.perf_counter()-start, bytes=path.stat().st_size, max_m=float(h.max())))
+    raise SystemExit
+
+osm = [(i, t, a) for i, _, t, a in read('osm.json') if i[0] != 'r' and a and west < a[0][0] < east and south < a[0][1] < north]
 ways = [(i, t, a) for i, t, a in osm if i[0] == 'w' and len(a) > 1]
-coast = sorted((g for g in polygonize([s.LineString(a) for _, t, a in ways if t.get('natural') == 'coastline']) if g.centroid.x < -81.6), key=lambda g: -g.area)
+coast = sorted((g for g in polygonize([s.LineString(a) for _, t, a in ways if t.get('natural') == 'coastline']) if g.centroid.x < east), key=lambda g: -g.area)
 closed = lambda a: len(a) > 3 and a[0] == a[-1]
 
 # OSM-laag (ODbL)
@@ -49,7 +95,7 @@ land = [flat(xy(g.exterior.coords[:-1])) for g in coast]
 save('osm.json', {'licentie': 'ODbL 1.0', 'bron': '© OpenStreetMap contributors', 'land': land, 'wegen': roads, 'plekken': pois, 'vlakken': areas, 'bomen': trees})
 
 # Gebouwen: Google-contouren, verdiepingen uit IGAC waar die ruimtelijk past
-igac = [f for p in ('g3', 'g12') for q in sorted(glob.glob(os.path.join(src, p + '_88001_*.geojson'))) for f in json.load(open(q))['features'] if f.get('geometry')]
+igac = [f for p in ('g3', 'g12') for q in sorted(glob.glob(os.path.join(src, p + f'_{code}_*.geojson'))) for f in json.load(open(q))['features'] if f.get('geometry')]
 shapes = [s.geometry.shape(f['geometry']) for f in igac]
 tree = s.STRtree(shapes)
 main = coast[0].union(s.union_all(coast)); s.prepare(main)
@@ -57,7 +103,7 @@ strips = s.union_all([s.LineString(np.array(r['p']).reshape(-1, 2)).buffer(r['w'
 rows, dropped = [], 0
 for r in csv.reader(gzip.open(os.path.join(src, 'google.csv.gz'), 'rt')):  # lat, lon, m2, zekerheid, wkt, pluscode
     y, x = float(r[0]), float(r[1])
-    if float(r[3]) < .7 or not (-81.76 < x < -81.6 and 12.45 < y < 12.62): continue
+    if float(r[3]) < .7 or not (west < x < east and south < y < north): continue
     g = s.from_wkt(r[4])
     if g.geom_type == 'MultiPolygon': g = max(g.geoms, key=lambda q: q.area)
     if not main.contains(g.centroid): dropped += 1; continue
@@ -67,18 +113,10 @@ for r in csv.reader(gzip.open(os.path.join(src, 'google.csv.gz'), 'rt')):  # lat
     rows.append([lv if lv <= 12 else 0, *flat(p.exterior.coords[:-1])])
 save('gebouwen.json', {'licentie': 'CC BY-SA 4.0', 'bron': 'Google Open Buildings v3 (CC BY 4.0), verdiepingen IGAC november 2026 (CC BY-SA 4.0)', 'uitleg': '[verdiepingen of 0 = onbekend, x1, z1, x2, z2, ...]', 'gebouwen': rows})
 
-# Hoogte: Copernicus GLO-30, 385 x 513 punten, stap 32 m, int16 in decimeters
-dem = rasterio.open(os.path.join(src, '12.tif')); z = dem.read(1)
-gx, gz = np.meshgrid(np.arange(-6144, 6145, 32), np.arange(-8192, 8193, 32))
-c, r = (~dem.transform) * (LON + gx / KX, LAT + gz / KZ)
-c, r = c - .5, r - .5; ci, ri = np.floor(c).astype(int), np.floor(r).astype(int); u, v = c - ci, r - ri
-h = z[ri, ci] * (1 - u) * (1 - v) + z[ri, ci + 1] * u * (1 - v) + z[ri + 1, ci] * (1 - u) * v + z[ri + 1, ci + 1] * u * v
-np.rint(np.maximum(h, 1) * 10).astype('<i2').tofile(os.path.join(out, 'hoogte.bin'))
-
 def raster(items, w, hh, step):
     return rasterize(items, out_shape=(hh, w), transform=from_bounds(LON - w * step / 2 / KX, LAT + hh * step / 2 / KZ, LON + w * step / 2 / KX, LAT - hh * step / 2 / KZ, w, hh), dtype='uint8')
 beach = [(s.Polygon(a), 2) for _, t, a in ways if t.get('natural') == 'beach' and closed(a)]
 Image.fromarray(raster([(g, 1) for g in coast] + beach, 3072, 4096, 4)).save(os.path.join(out, 'grond.png'), optimize=True)
 CL = {'Sand': 1, 'Coral/Algae': 2, 'Seagrass': 3, 'Rock': 4, 'Rubble': 5, 'Microalgal Mats': 6}
-Image.fromarray(raster([(f['geometry'], CL.get(f['properties']['class_name'], 1)) for f in read('sabenthic.geojson')['features']], 2400, 2400, 10)).save(os.path.join(out, 'rif.png'), optimize=True)
+Image.fromarray(raster([(f['geometry'], CL.get(f['properties']['class_name'], 1)) for f in read(reef + 'benthic.geojson')['features']], 2400, 2400, 10)).save(os.path.join(out, 'rif.png'), optimize=True)
 print(dict(wegen=len(roads), plekken=len(pois), vlakken=len(areas), bomen=len(trees) // 2, land=len(land), gebouwen=len(rows), metVerdiepingen=sum(q[0] > 0 for q in rows), overgeslagen=dropped))

@@ -1,10 +1,26 @@
 import { chromium } from 'playwright-core';
 import { serve } from '../scripts/serve.mjs';
-// Opent het gebouwde spel in Chrome en geeft pagina, fouten en opruimen terug.
+
 export async function open({ query = 'test', mobile = false } = {}) {
-  const s = await serve(), b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--use-mock-keychain'] });
-  const c = await b.newContext(mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
-  const page = await c.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${s.url}?${query}`); await page.waitForFunction(() => window.quyca?.frames > 2, null, { timeout: 120000 });
-  return { page, errors, close: async () => { await b.close(); s.close(); } };
+  const s = await serve(0, '/quyca/');
+  let browser;
+  const close = async () => { s.close(); await browser?.close(); };
+  try {
+    browser = await chromium.launch({ channel: 'chrome', args: [
+      '--enable-unsafe-swiftshader', '--use-mock-keychain', '--enable-precise-memory-info',
+    ] });
+    const page = await browser.newPage(mobile
+      ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+      : { viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('requestfailed', req => errors.push(`${req.url()}: ${req.failure()?.errorText}`));
+    page.on('response', res => { if (res.status() >= 400) errors.push(`${res.url()}: ${res.status()}`); });
+    const start = performance.now();
+    await page.goto(`${s.url}?${query}`);
+    await page.waitForFunction(() => window.quyca?.frames > 2 || document.querySelector('#laden')?.textContent.includes('mislukt'), null, { timeout: 90000 });
+    const loadMs = Math.round(performance.now() - start);
+    if (!await page.evaluate(() => !!window.quyca)) throw Error(`Laden mislukt: ${errors}`);
+    return { page, errors, close, loadMs };
+  } catch (e) { await close(); throw e; }
 }
