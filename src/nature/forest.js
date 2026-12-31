@@ -132,7 +132,7 @@ function model(kind, near) {
   return g;
 }
 
-export function forest({world, scene, player, quality}, wind) {
+export function forest({world, scene, player, quality, gfx}, wind) {
   const high = quality === 'hoog', plants = plantList(world), grid = index();
   for (const p of plants) grid.add([[p.x,p.z]],0,p);
   const material = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide });
@@ -153,12 +153,14 @@ export function forest({world, scene, player, quality}, wind) {
     batches.set(kind+near,mesh);
   }
   const dummy = new T.Object3D(), tint = new T.Color(), nearby = [];
-  let x = Infinity, z = Infinity;
+  let x = Infinity, z = Infinity, view;
   function update() {
-    if (Math.hypot(player.x-x,player.z-z)<8) return;
+    if (view === gfx?.view && Math.hypot(player.x-x,player.z-z)<8) return;
+    view = gfx?.view;
     x = player.x; z = player.z;
     nearby.length = 0;
-    const reach = high ? 810 : 540;
+    const scale = (view ?? 1) / (high ? 1.25 : 1);
+    const reach = (high ? 810 : 540) * scale;
     for (let a=cell(x-reach); a<=cell(x+reach); a++) for (let b=cell(z-reach); b<=cell(z+reach); b++) {
       for (const p of grid.at(a*64,b*64)) {
         p.d = Math.hypot(p.x-x,p.z-z);
@@ -171,7 +173,7 @@ export function forest({world, scene, player, quality}, wind) {
     for (const p of nearby) {
       let mesh = batches.get(p.kind+true);
       const cost = mesh.geometry.attributes.position.count/3;
-      if (p.d > (high ? 150 : 75) || cost > detail) mesh = batches.get(p.kind+false);
+      if (p.d > (high ? 150 : 75) * scale || cost > detail) mesh = batches.get(p.kind+false);
       else detail -= cost;
       budget -= mesh.geometry.attributes.position.count/3;
       if (budget < 0) break;
