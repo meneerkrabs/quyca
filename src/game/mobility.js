@@ -19,9 +19,12 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
       const fare = 3000+500*Math.ceil(meters/500);
       const board = () => {
         if (p.busy || p.mode !== 'voet' || distance(path[0],p) > 30) return;
-        const ok = ctx.inventory.change(s => pay(s,'taxi:'+s.ledger.length,-fare),'Taxi');
-        if (ok && drive.taxi(path)) destination = dest;
-        else ctx.bus.emit('notify',{text:t('Betaling mislukt','No se pudo pagar')});
+        const charge = () => ctx.inventory.change(s => pay(s,'taxi:'+s.ledger.length,-fare),'Taxi');
+        if (drive.taxi(path,car,charge)) {
+          destination = dest;
+          return true;
+        }
+        ctx.bus.emit('notify',{text:t('Betaling mislukt','No se pudo pagar')});
       };
       const b = button(dest.name+' · '+money(fare), () => {
         if (used) return;

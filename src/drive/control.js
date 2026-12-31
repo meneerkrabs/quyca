@@ -23,8 +23,10 @@ export function controller(ctx) {
   place(space.nearest(p, true));
   // El vehículo propio sigue estacionado mientras se usa uno temporal.
   let source = null, route;
-  function start(kind, {x,z,yaw,vehicle}) {
+  function start(kind, {x,z,yaw,vehicle}, pay) {
     if (source || p.busy || p.mode !== 'voet' || !Object.hasOwn(profiles,vehicle) || vehicle === 'voet') return false;
+    // Última condición síncrona: no hay operaciones que puedan rechazar el viaje después del cobro.
+    if (pay && !pay()) return false;
     source = kind;
     place({x,z,yaw,vehicle,mode:'voertuig'});
     bus.emit('enter', {vehicle});
@@ -43,14 +45,23 @@ export function controller(ctx) {
       const d = side * (profiles[p.vehicle].radius + .78);
       const x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d;
       const pos = { x, z, yaw: p.yaw, vehicle: 'voet', mode: 'voet' };
-      if (!space.free(pos)) continue;
+      if (!(source ? space.dry(pos) : space.free(pos))) continue;
       leave(pos);
       return;
     }
-    if (source) leave({ ...space.nearest({...p,vehicle:'voet'}), vehicle:'voet', mode:'voet' });
+    if (!source) return;
+    const foot = {yaw:p.yaw,vehicle:'voet',mode:'voet'};
+    for (let r=2; r<=16; r+=2) for (let i=0; i<12; i++) {
+      const pos = {...foot,x:p.x+r*Math.cos(i*Math.PI/6),z:p.z+r*Math.sin(i*Math.PI/6)};
+      if (space.dry(pos)) return leave(pos);
+    }
+    const safe = space.nearest({...p,vehicle:'voet'});
+    if (safe) leave({...foot,...safe});
   }
-  function taxi(path) {
-    if (!start('taxi',{...path[0],yaw:p.yaw,vehicle:'taxi'})) return false;
+  function taxi(path, car, pay) {
+    if (path.length < 2) return false;
+    const pos = {...path[0],yaw:Math.atan2(path[0].x-path[1].x,path[0].z-path[1].z),vehicle:'taxi'};
+    if (!space.dry(pos,car) || !start('taxi',pos,pay)) return false;
     route = path.slice().reverse();
     p.passenger = true;
     return true;
@@ -75,7 +86,7 @@ export function controller(ctx) {
     bus.emit('notify',{text:'¡Llegamos! Gracias por viajar conmigo.'});
   }
   function drown() {
-    if (source) return leave({ ...space.nearest({...p,vehicle:'voet'}), vehicle:'voet', mode:'voet' });
+    if (source) return exit();
     const vehicle = p.vehicle;
     parked = { ...p, speed: 0, steer: 0, wet: true };
     const side = profiles[vehicle].radius + .78;

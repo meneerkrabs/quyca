@@ -20,3 +20,37 @@ for (const lost of ['accept','end']) test('vence el préstamo sin ride:'+lost+' 
   ride.update();
   assert.equal(ctx.lent,false);
 });
+
+import { controller } from '../src/drive/control.js';
+import { mobility } from '../src/game/mobility.js';
+
+function calle() {
+  const player={x:0,z:0,yaw:0,mode:'voet',vehicle:'voet'};
+  const ctx={player,world:{roads:[{line:[[0,0],[50,0]],width:6}],buildings:[],areas:[],height:()=>1,onLand:x=>x>=0},
+    dynamic:new Map(),bus:{on(){},emit(){}},t:(nl,es)=>es,peers:new Map(),net:{}};
+  ctx.drive=controller(ctx);
+  return ctx;
+}
+test('el taxi no cobra si no se puede subir',()=>{
+  const ctx=calle(), buttons={};
+  let charges=0;
+  ctx.inventory={cash:10000,change(){charges++;return true;}};
+  ctx.drive.taxi=()=>false;
+  const m=mobility(ctx,{show(){},text(){},close(){},money:String,destinations:[{x:50,z:0,name:'Sur'}],
+    button(k,f){buttons[k.split(' ')[0]]=f;return {dataset:{},classList:{add(){}}};}});
+  m.menu(); buttons.Taxi(); buttons.Sur();
+  assert.equal(charges,0);
+});
+test('entrada despejada y salida en tierra aunque no haya vía libre',()=>{
+  const {drive,player:p,dynamic}=calle();
+  const path=[{x:0,z:0},{x:50,z:0}];
+  dynamic.set('muro',{x:0,z:0,r:3});
+  assert.equal(drive.taxi(path),false);
+  dynamic.clear();
+  assert.equal(drive.taxi(path),false); // La parte trasera quedaría en el agua.
+  path[0].x=2;
+  assert.ok(drive.taxi(path));
+  dynamic.set('muro',{x:0,z:0,r:3});
+  drive.toggle();
+  assert.equal(p.mode,'voet'); assert.ok(drive.space.dry(p));
+});
