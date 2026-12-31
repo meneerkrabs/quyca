@@ -1,8 +1,8 @@
 import { step, DT, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
-export function controller({ world, dynamic, player: p, bus, input, weather, t }) {
-  const space = makeSpace(world, dynamic);
+export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t }) {
+  const space = makeSpace(world, dynamic, trunks);
   let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false;
   const height = (x, z) => world.height(x, z) + (space.at(x, z) ? .13 : .015);
   function place(pos) {

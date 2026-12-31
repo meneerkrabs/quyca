@@ -11,7 +11,7 @@ const css = `
 .drive-pad .drive-brake,.drive-pad .drive-gas{height:82px;width:16vw;max-width:80px;padding:0}
 .drive-pad .drive-brake{background:#742e35c9}
 .drive-extra{display:flex;position:absolute;bottom:92px;right:0;gap:6px}
-.drive-extra button{font-size:13px;padding:0 9px}
+.drive-extra button{font-size:12px;padding:0 7px}
 .drive-extra [data-water]{background:#005087d9}
 `;
 
@@ -57,12 +57,12 @@ function touch({ hud, t, bus }, held, taps) {
   const up = button(extra, 'up', '↑', '↑', 'Space');
   const down = button(extra, 'down', '↓', '↓', 'KeyQ');
   up.dataset.water = down.dataset.water = '';
-  button(extra, 'action', 'F', 'F', 'KeyF');
-  button(extra, 'enter', 'E', 'E', 'KeyE');
-  button(extra, 'camera', 'C', 'C', 'KeyC');
-  button(extra, 'reset', 'R', 'R', 'KeyR');
+  button(extra, 'action', 'Doe', 'Usar', 'KeyF');
+  button(extra, 'enter', 'In/uit', 'Subir', 'KeyE');
+  button(extra, 'camera', 'Zicht', 'Vista', 'KeyC');
+  button(extra, 'reset', 'Weg', 'Vía', 'KeyR');
   const shift = button(extra, 'shift', 'Ren', 'Corre', 'ShiftLeft');
-  const hand = button(extra, 'hand', 'P', 'P', 'Space');
+  const hand = button(extra, 'hand', 'Slip', 'Mano', 'Space');
   return mode => {
     const water = mode === 'duik' || mode === 'zwem';
     const onFoot = water || mode === 'voet';
@@ -115,10 +115,10 @@ export function controls(ctx) {
       run: !!key('ShiftLeft', 'ShiftRight') || !!button(4),
       up: held.has('Space') || !!button(0), down: !!key('ControlLeft', 'ControlRight', 'KeyQ') || !!button(1),
       action: taps.has('KeyF') || edge(2), enter: taps.has('KeyE') || edge(3),
-      horn: held.has('KeyH') || !!button(5), reset: taps.has('KeyR') || edge(8),
-      camera: taps.has('KeyC') || edge(9), lookX: mx + axis(2) * dt * 3, lookY: my + axis(3) * dt * 2,
+      horn: held.has('KeyH') || !!button(5), reset: taps.has('KeyR') || edge(10),
+      camera: taps.has('KeyC') || edge(11), lookX: mx + axis(2) * dt * 3, lookY: my + axis(3) * dt * 2,
     });
-    previous = Array.from({ length: 10 }, (_, i) => button(i) > .5);
+    previous = Array.from({ length: 12 }, (_, i) => button(i) > .5);
     mx = my = 0;
     taps.clear();
   };

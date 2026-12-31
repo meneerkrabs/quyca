@@ -89,9 +89,17 @@ function roads(world) {
   return { at, surface, segments };
 }
 
-export function makeSpace(world, dynamic) {
-  const walls = grid(), land = coastline(world), route = roads(world);
+export function makeSpace(world, dynamic, trunks = []) {
+  const stems = grid(), walls = grid(), land = coastline(world), route = roads(world);
   for (const b of world.buildings) walls.add(b, b.ring, 1.2);
+  for (const t of trunks) stems.add(t, [[t.x, t.z]], t.r + 1.2);
+  // Los van muren, zodat de camera niet op elke palm inzoomt.
+  function stem(x, z, r) {
+    for (const t of stems.at(x, z)) {
+      const dx = x - t.x, dz = z - t.z;
+      if (dx * dx + dz * dz < (r + t.r) ** 2) return { kind: 'tree', id: 'tree', dx, dz };
+    }
+  }
   function wall(x, z, r) {
     for (const { ring, id } of walls.at(x, z)) {
       let near, a = ring.at(-1);
@@ -108,7 +116,7 @@ export function makeSpace(world, dynamic) {
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
       const a = x + i * u * span, b = z + i * v * span;
-      const hit = wall(a, b, radius);
+      const hit = wall(a, b, radius) ?? stem(a, b, radius);
       if (hit) return hit;
       if (!land(a, b)) {
         const road = route.at(a, b);

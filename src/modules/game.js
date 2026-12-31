@@ -297,7 +297,7 @@ export function create(ctx) {
     }
     screen = title;
     ctx.paused = true;
-    if (ctx.net.host) clock.rate = 0;
+    if (ctx.net.host && !ctx.peers.size) clock.rate = 0;
     u.overlay.hidden = false;
     panel.replaceChildren();
     panel.scrollTop = 0;
@@ -820,7 +820,7 @@ export function create(ctx) {
       meters +
       ' m · ' +
       v.name +
-      '\nF · ' +
+      (matchMedia('(pointer: coarse)').matches ? '\n' : '\nF · ') +
       (near(v) ? t('Actie', 'Acción') : t('Details', 'Detalles'));
   }
   update(0);

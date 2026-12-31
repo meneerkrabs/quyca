@@ -1,8 +1,17 @@
 import { clamp } from './physics.js';
 
-export function follow({ THREE, camera, player: p, input, world }, space) {
+export function follow({ THREE, camera, player: p, input, world, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
-  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0;
+  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0;
+  // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
+  function blocked(x, z, u, v, reach) {
+    for (const o of dynamic?.values() ?? []) {
+      if (o.r < .3) continue;
+      const a = (o.x - x) * u + (o.z - z) * v, b = (o.x - x) * v - (o.z - z) * u;
+      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) return true;
+    }
+    return false;
+  }
   return dt => {
     if (camera.near !== .08) {
       camera.near = .08;
@@ -31,7 +40,8 @@ export function follow({ THREE, camera, player: p, input, world }, space) {
     }
     const narrow = camera.aspect < .8;
     const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1);
-    const angle = .285 + pitch;
+    lift += ((blocked(x, z, u, v, reach) ? .42 : 0) - lift) * (1 - Math.exp(-dt * 4));
+    const angle = Math.min(1.3, .285 + pitch + lift);
     anchor.set(x, y + (walk ? 1.24 : 1), z);
     desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
     if (distance && camera.position.distanceToSquared(desired) < 225) {

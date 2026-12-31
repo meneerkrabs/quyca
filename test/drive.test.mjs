@@ -168,3 +168,12 @@ test('start op rechterstrook van Circunvalar, vrije uitloop en wegdek', () => {
   assert.ok(land.some(r => inside(p.x, p.z, r)));
   assert.equal(space.move(p, -32 * Math.sin(p.yaw), -32 * Math.cos(p.yaw)), undefined);
 });
+
+test('een boomstam houdt het voertuig tegen', () => {
+  const world = { roads: [], areas: [], buildings: [], height: () => 1, onLand: () => true };
+  const space = makeSpace(world, new Map(), [{ x: 0, z: -10, r: .3 }]);
+  const p = { x: 0, z: 0, yaw: 0, vehicle: 'golfkar' };
+  assert.equal(space.move(p, 0, -20)?.kind, 'tree');
+  assert.ok(p.z > -10);
+  assert.ok(!space.wall(0, -10, .5));
+});

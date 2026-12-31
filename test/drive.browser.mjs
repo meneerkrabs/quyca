@@ -38,7 +38,7 @@ for (const mobile of [false, true]) {
     }
     await page.evaluate(({ x, z, yaw }) => {
       quyca.ctx.bus.emit('teleport', { x, z, yaw });
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [{ axes: [.4, 0, 0, 0], buttons: { 7: { value: 1 } } }] });
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [{ axes: [.4, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 7, value: +(i === 7) })) }] });
     }, start);
     await tick(60);
     assert.ok((await pose()).yaw < start.yaw);

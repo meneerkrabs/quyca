@@ -25,9 +25,6 @@ for (const mobile of [false, true]) {
       if (!g?.state) throw Error(JSON.stringify(errors));
       const s = g.state,
         b = ctx.bus;
-      // De tijdelijke drive-module negeert de bus. Alleen voor deze test de ontbrekende ontvangers aanvullen.
-      b.on('teleport', ({ x, z, yaw }) => Object.assign(ctx.player, { x, z, yaw, speed: 0 }));
-      b.on('vehicle', ({ vehicle }) => (ctx.player.vehicle = vehicle));
       const travel = (seconds = 0) => {
         b.emit('teleport', { x: g.target().x, z: g.target().z, yaw: 0 });
         step(seconds);
@@ -139,7 +136,7 @@ for (const mobile of [false, true]) {
       check(document.body.innerText.includes('buceo'));
       click('×');
       const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [{ buttons }] });
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [{ axes: [0, 0, 0, 0], buttons }] });
       buttons[9].pressed = true;
       step(0.01);
       check(ctx.paused);
