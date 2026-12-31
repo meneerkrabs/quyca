@@ -64,7 +64,7 @@ export function facade(shop,space) {
     }
   }
   box(0,2.53,.48,5.75,.14,.87,shop.color);
-  sign(shop.nombre,0,2.98,.24,5.6,.72,shop.color);
+  sign(shop.nombre,0,2.98,.24,shop.lodging?4.35:5.6,.72,shop.color);
   sign('ENTRADA',0,2.05,.32,1.42,.28,'#fff2c2','#153144');
   return finish();
 }

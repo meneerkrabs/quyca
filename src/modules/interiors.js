@@ -51,12 +51,13 @@ export function create(ctx) {
   const eat = id => ctx.inventory.change(s => consume(s,id),'Consumo');
   const notify = text => bus.emit('notify',{text});
   function near() {
-    if (player.busy || player.mode !== 'voet' || ctx.paused || ctx.netOpen) return;
+    if (player.busy || player.passenger || player.mode !== 'voet' || ctx.paused || ctx.netOpen) return;
     return places.find(({puerta:[x,z,yaw]}) => distance(player,x,z)<2.35 &&
       (player.x-x)*Math.sin(yaw)+(player.z-z)*Math.cos(yaw)>0);
   }
   function label() {
     const shop = near();
+    if (!shop) return '';
     return openAt(shop,clock) ? t('Naar binnen','Entrar')+' · '+shop.nombre :
       t('Gesloten','Cerrado')+' · '+hours(shop,clock).join(':00 - ')+':00';
   }
@@ -134,7 +135,8 @@ export function create(ctx) {
     }
     if (crowd) {
       const [u,v] = shop.caja;
-      crowd.add({x:u,y:0,z:v-1,look:4,id:'caja'});
+      const look = shop.tipo==='hostal'?8:shop.tipo==='hotel'?12:4;
+      crowd.add({x:u,y:0,z:v-1,look,id:'caja'});
       shop.clientes.forEach(([x,z,yaw],i) => crowd.add({x,y:0,z,yaw,look:i+6,id:'fila'+i}));
       for (const [id,p] of visitors) if (p.shop === shop && distance(p,x,z)>.42) {
         const look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0);
@@ -182,7 +184,7 @@ export function create(ctx) {
     const {shop,x,z,basket} = active;
     if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
     if (shop.lodging) {
-      if (active.privateRoom && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:t('Slapen tot 07:00','Dormir hasta las 07:00')};
+      if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:t('Slapen tot 07:00','Dormir hasta las 07:00')};
       if (desk()) return {desk:true,label:hasKey(shop) ? t('Naar bed','Ir a la cama')+' · '+shop.unit :
         t('Inchecken','Registrarse')+' · '+money(shop.price)};
       return;

@@ -95,6 +95,10 @@ export function lodging(h, privateRoom) {
       lockers();
     } else {
       box(0,.73,-5.59,2.52,1.46,.16,wood);
+      if (!posada) {
+        for (let j=0;j<9;j++) box((j-4)*.27,1.24,-5.47,.25,1.25,.14,dark);
+        box(0,1.92,-5.47,2.47,.055,.14,accent);
+      }
       bed(0,.34,2.25);
       for(const side of [-1,1]) {
         const x=side*1.66;
@@ -103,6 +107,7 @@ export function lodging(h, privateRoom) {
         round(x,1.18,-5,.49,.48,.49,linen);
       }
       plant(-2.75,-4.65);
+      if (!posada) plant(2.75,-4.65);
       if(posada) {
         box(2.41,2.14,-3.75,1.9,.025,.035,wood);
         for(let k=0;k<3;k++) box(1.88+k*.53,1.69,-3.75,.44,.91,.04,[dark,accent,'#24a69e'][k]);

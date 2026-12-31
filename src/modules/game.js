@@ -801,7 +801,9 @@ export function create(ctx) {
   }
 
   const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
+  const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   function action() {
+    if (hotelJob()) return complete();
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
     if (ctx.busride?.canBoard()) return ctx.busride.board();
@@ -991,6 +993,7 @@ export function create(ctx) {
     u.context.hidden = true;
     if (!p.busy) {
       if (p.passenger) hint(t('Uitstappen','Bajar'), 'E', ctx.drive.toggle);
+      else if (hotelJob()) hint(s.job.loaded ? t('Afleveren','Entregar') : t('Ophalen','Recoger'), 'F', action);
       else if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
       else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(

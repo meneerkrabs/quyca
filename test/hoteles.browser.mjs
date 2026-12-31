@@ -122,6 +122,13 @@ for (const mobile of [false,true]) {
       }
       assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     }
+    await page.evaluate(()=>{
+      const {game} = quyca.modules;
+      game.state.job = {kind:'taxi',loaded:false,sunday:false,hits:0,time:0};
+      game.action();
+    });
+    assert.ok((await state()).job.loaded,'Recoger a Lina en la puerta sin reservar');
+    assert.equal((await state()).stay,null);
     assert.deepEqual(errors,[]);
   } finally {await close();}
 }
