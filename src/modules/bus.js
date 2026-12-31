@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { people, PLAYER } from '../models/people.js';
 import {
   RECTS,
   DOOR,
@@ -80,10 +79,8 @@ export function create(ctx) {
     estimated: t(' (geschat)', ' (estimada)'),
   });
   let ride = null,
-    avatar,
     still = new Map(),
     lastPose = null;
-  const root = new T.Object3D();
   // Interior del bus: techo claro, paneles bajo las ventanas, suelo con pasillo, barandillas,
   // mamparo del conductor y la puerta abierta. Una sola malla de colores planos.
   const interior = new T.Mesh(
@@ -112,7 +109,6 @@ export function create(ctx) {
   interior.name = 'bus:interior';
   ctx.scene.add(interior);
   const stop = (s) => (s.name || stopName(s, world.places) || 'Parada') + (s.estimated ? words().estimated : '');
-  people(ctx, 1).then((v) => (avatar = v));
   const actor = () => ride && ctx.dynamic.get(ride.id);
   const doors = (c) => (ctx.net.host ? c.dwell > 0 : (still.get(c.id) ?? 0) > 1);
   function countStill(dt) {
@@ -241,14 +237,9 @@ export function create(ctx) {
       camera.position.y + Math.sin(ride.pitch),
       camera.position.z + look.z * Math.cos(ride.pitch),
     );
-    root.position.set(c.x, base, c.z);
-    root.rotation.set(0, Math.atan2(c.dx, c.dz), 0);
-    root.updateMatrix();
-    interior.position.copy(root.position);
-    interior.rotation.copy(root.rotation);
-    avatar?.add({ id: 'bus', x: ride.local.x, y: ride.seat ? ride.seat.y - HIP : FLOOR, z: ride.local.z, yaw: ride.face,
-      look: PLAYER, speed: ride.speed, parent: root, clip: ride.seat ? 'sit' : moving ? 'walk' : 'idle' });
-    avatar?.flush(dt);
+    // En primera persona no se dibuja el propio cuerpo: la cámara está en la cabeza.
+    interior.position.set(c.x, base, c.z);
+    interior.rotation.set(0, Math.atan2(c.dx, c.dz), 0);
     const open = doors(c);
     const next = ctx.life?.next?.(c);
     const w = words();
