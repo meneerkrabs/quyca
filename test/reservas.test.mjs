@@ -147,8 +147,10 @@ test('oferta perdida: la reserva caduca y no sirve el mensaje atrasado', t=>{
   while(queue.length && queue[0].type!=='drive:offer') deliver(queue.shift());
   const late=queue.shift();
   assert.ok(late && h.cars[0].reserved);
-  now=8000;
+  // Quien pidió cancela a los 4 s, antes de que venza la reserva del anfitrión.
+  now=4100;
   for (const c of [a,h,b]) c.walk(.05);
+  flush();
   assert.ok(!h.cars[0].reserved);
   b.take(b.cars[0]); deliver(late); flush();
   assert.deepEqual(drivers,['B']);
@@ -175,4 +177,49 @@ test('taxi de calle: saldo insuficiente, reintento y doble clic en la tarifa',()
   request();
   assert.equal(ctx.drive.source,'taxi'); assert.equal(cars.length,0);
   assert.deepEqual(account,{cash:6500,ledger:['taxi:0']});
+});
+
+for (const relevo of [false,true]) test('confirmación después del plazo: nadie recibe el mismo vehículo '+(relevo?'tras el relevo':'del mismo anfitrión'),t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const {a,h,b,queue,drivers,deliver,elect,flush}=sala();
+  a.take(a.cars[0]);
+  while (!drivers.length && queue.length) deliver(queue.shift());
+  assert.deepEqual(drivers,['A']);
+  const late=queue.splice(0);
+  if (relevo) { elect(); queue.length=0; }
+  const host=relevo?b:h;
+  now=7000; host.walk(.05); b.walk(.05);
+  assert.deepEqual(host.cars.map(c=>c.id),[2]);
+  if (b.cars[0].id===1) b.take(b.cars[0]);
+  for (const msg of late) deliver(msg);
+  flush();
+  assert.deepEqual(drivers,['A']);
+  for (const c of [a,host,b]) assert.deepEqual(c.cars.map(o=>o.id),[2]);
+});
+test('una reserva sin oferta vuelve al tráfico',t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const {a,h,queue,deliver}=sala();
+  a.take(a.cars[0]); deliver(queue.shift()); queue.length=0;
+  assert.ok(h.cars[0].reserved);
+  now=7000; h.walk(.05);
+  assert.equal(h.cars.length,2);
+  assert.equal(h.cars[0].reserved,false);
+});
+test('un préstamo vencido durante una caída termina al levantarse',t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const player={mode:'voet',vehicle:'voet',x:1,z:0,speed:0,fall:0}, events={}, buttons={};
+  const drive={source:null,start(kind){drive.source=kind;player.mode='voertuig';return true;},
+    toggle(){if(player.fall>0)return;drive.source=null;player.mode='voet';events.exit({source:'loan'});}};
+  const ctx={player,drive,t:(nl,es)=>es,peers:new Map([['B',{x:1,z:0,speed:0,mode:'voertuig',vehicle:'scooter',name:'Luz'}]]),
+    net:{id:'A',send:()=>true},bus:{on(k,f){events[k]=f;}}};
+  let token; ctx.net.send=(type,d)=>{if(type==='ride:request')token=d.token;return true;};
+  const ride=sharing(ctx,{show(){},close(){},button(k,f){buttons[k]=f;return {classList:{add(){}}};}});
+  ride.menu(); buttons['Pedir prestado · Luz']();
+  events['net:msg']({from:'B',type:'ride:accept',data:{to:'A',kind:'loan',vehicle:'scooter',token}});
+  assert.equal(drive.source,'loan');
+  player.fall=2.5; now=5000; ride.update();
+  assert.equal(drive.source,'loan');
+  player.fall=0; ride.update();
+  assert.equal(drive.source,null);
+  assert.equal(player.mode,'voet');
 });

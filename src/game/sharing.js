@@ -3,7 +3,7 @@ import { distance } from './map.js';
 // Acuerdo bilateral. No depende de quién simule el tráfico de la sala.
 export function sharing(ctx, {button,close,show}) {
   const {net,bus,peers,player:p,drive,t} = ctx;
-  let pending, active, serial = crypto.getRandomValues(new Uint32Array(1))[0];
+  let pending, active, leaving, serial = crypto.getRandomValues(new Uint32Array(1))[0];
   const near = o => o && distance(p,o) < 6 && Math.abs(o.speed) < 1 && Math.abs(p.speed) < 1 && !p.busy;
   const label = kind => kind === 'loan' ? t('Lenen','Pedir prestado') : t('Meerijden','Viajar de pasajero');
   function menu() {
@@ -28,7 +28,12 @@ export function sharing(ctx, {button,close,show}) {
     if (notify) net.send('ride:end',{to,token});
     ctx.lent = false;
     ctx.driver = null;
-    if (!owner && drive.source === kind) drive.toggle();
+    if (!owner) { leaving = kind; leave(); }
+  }
+  // Durante una caída no se puede bajar: termina al levantarse, antes de volver a conducir.
+  function leave() {
+    if (leaving && drive.source === leaving) drive.toggle();
+    if (drive.source !== leaving) leaving = null;
   }
   bus.on('exit', ({source}) => {
     if (active && (active.owner ? active.kind === 'guest' : source === active.kind)) end();
@@ -77,6 +82,7 @@ export function sharing(ctx, {button,close,show}) {
   });
   function update() {
     const now = performance.now();
+    if (leaving) leave();
     if (pending && now >= pending.until) pending = null;
     if (!active) return;
     const {to,kind,vehicle,token,owner,until,next} = active;

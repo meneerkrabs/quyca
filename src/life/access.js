@@ -156,8 +156,12 @@ export function access(ctx, cars, remove) {
       release(pending.data);
       pending=null;
     }
-    for (const {data,until} of holds.values()) {
-      if (now>=until || (net.host && data.to!==net.id && !peers.has(data.to))) release(data);
+    for (const {data,until,offered} of holds.values()) {
+      // Los demás esperan 3 s más la decisión del anfitrión, por si toman el relevo.
+      if (now<until+(net.host ? 0 : 3000) && !(net.host && data.to!==net.id && !peers.has(data.to))) continue;
+      // Tras la oferta, o si reservó otro anfitrión, alguien pudo subir: se retira y nunca se entrega de nuevo.
+      if (net.host && (offered || data.host!==net.id)) { finish(data); net.send('drive:done',data); }
+      else release(data);
     }
     for (let i = drivers.length-1; i >= 0; i--) {
       const a = drivers[i];
