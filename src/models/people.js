@@ -285,6 +285,8 @@ export async function people(ctx, max) {
         d = c ? (p.x - c.x) ** 2 + (p.z - c.z) ** 2 : 0;
       // La cámara puede alejarse más de 220 m. La zona protegida sigue al jugador.
       const near = ctx.player && (p.x-ctx.player.x)**2 + (p.z-ctx.player.z)**2 <= 65**2;
+      // Quien queda dentro de la cámara (cámaras de escena, por ejemplo) no se dibuja.
+      if (c && d < 0.9 ** 2) return;
       const reach = 220 * (ctx.gfx?.crowd ?? 1);
       if (!near && d >= reach ** 2) return;
       if (queue.length < max) queue.push({ p, d, near });

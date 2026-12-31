@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { people, PLAYER, dances } from '../models/people.js';
-import { RHYTHMS, Game, round, calibrate, verdictWord, LANES } from '../baile/model.js';
+import { RHYTHMS, Game, round, calibrate as measure, verdictWord, LANES } from '../baile/model.js';
 import { band } from '../baile/music.js';
 import { NAME, findSpot, venue } from '../baile/floor.js';
 
@@ -275,6 +275,9 @@ export function create(ctx) {
   // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
   // en grupo, un corro alrededor del centro.
   const PARTNER = { x: spot.x - 0.8, z: spot.z + 0.1 };
+  // Sitios del corro en grupo, en grados: la jugadora a la derecha (de perfil ante la cámara)
+  // y las tres personas del local repartidas detrás.
+  const CIRCLE = [90, 200, 270, 340];
   const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   const gameYaw = (libraryYaw) => Math.atan2(-Math.sin(libraryYaw), -Math.cos(libraryYaw));
   function position(how, partner) {
@@ -289,9 +292,12 @@ export function create(ctx) {
       const face = facing(spot, PARTNER);
       return { x: spot.x, z: spot.z, yaw: gameYaw(face), face };
     }
+    // En grupo con otras personas conectadas, cada cual ocupa un sitio distinto del corro.
     const id = ctx.net.id ?? 'ik';
-    const angle = ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180;
-    const x = spot.x + Math.sin(angle) * 1.9, z = spot.z + Math.cos(angle) * 1.9;
+    const shared = [...ctx.peers.values()].some((o) => o.mode === 'baile'),
+      angle = shared ? ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180 : (CIRCLE[0] * Math.PI) / 180,
+      R = ctx.camera.aspect < 0.8 ? 1.5 : 1.9;
+    const x = spot.x + Math.sin(angle) * R, z = spot.z + Math.cos(angle) * R;
     return { x, z, yaw: gameYaw(facing({ x, z }, spot)), face: facing({ x, z }, spot) };
   }
   function start(kind, how, partner = {}) {
@@ -359,7 +365,7 @@ export function create(ctx) {
     const t0 = performance.now() / 1000 + LEAD;
     mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null, face: 0, title: w().tap };
     stopButton.onclick = () => {
-      const ms = Math.round(calibrate(mode.taps, mode.beats) * 1000);
+      const ms = Math.round(measure(mode.taps, mode.beats) * 1000);
       if (mode.taps.length >= 4) {
         offset = Math.max(-0.25, Math.min(0.25, ms / 1000));
         saveOffset();
@@ -491,24 +497,39 @@ export function create(ctx) {
     place.pulse(phase);
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
-      dist = portrait ? 4.6 : mode.how === 'grupo' ? 4.6 : 3.2;
-    // Cámara a la altura del público, encuadre con el bailarín encima del tablero de notas.
+      grupo = mode.how === 'grupo',
+      dist = grupo ? (portrait ? 5.6 : 4.2) : portrait ? 4.0 : mode.how === 'pareja' ? 3.4 : 3.2;
+    // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + 1.63 - 0.42 * halfH;
-    const me = position(mode.how, mode.partner);
-    const toward = mode.how === 'pareja' && !mode.partner.follower ? { x: (spot.x + PARTNER.x) / 2, z: (spot.z + PARTNER.z) / 2 } : mode.how === 'grupo' ? spot : me;
-    const side = mode.how === 'pareja' ? 1.3 : 0;
-    camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.05, lookY + 0.55 + 0.03 * Math.max(0, 1 - phase), toward.z + dist);
+      lookY = base + (grupo ? 0.22 : 0.08) * 2 * halfH,
+      me = position(mode.how, mode.partner);
+    let toward = me,
+      side = 0,
+      depth = dist;
+    if (mode.how === 'pareja') {
+      const other = mode.npc ? PARTNER : (ctx.peers.get(mode.partner.peer) ?? spot),
+        ax = other.x - me.x,
+        az = other.z - me.z,
+        l = Math.hypot(ax, az) || 1;
+      toward = { x: (me.x + other.x) / 2, z: (me.z + other.z) / 2 };
+      // La cámara se pone a un lado del eje de la pareja, para ver a las dos de perfil.
+      const px = -az / l,
+        pz = ax / l,
+        sign = pz >= 0 ? 1 : -1;
+      side = px * sign * depth;
+      depth = pz * sign * depth;
+    }
+    camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + 0.55 + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);
     if (crowd) {
       const tempo = mode.bpm / 120,
         clip = mode.kind;
       crowd.add({ id: 'baile', x: p.x, y: base, z: p.z, yaw: p.face ?? Math.PI, look: PLAYER, clip, tempo, phase: 0 });
       if (mode.npc) crowd.add({ id: 'baile:' + mode.npc.name, x: PARTNER.x, y: base, z: PARTNER.z, yaw: facing(PARTNER, spot), look: mode.npc.look, clip, tempo });
-      else if (mode.how === 'grupo') {
-        const taken = Math.atan2(me.x - spot.x, me.z - spot.z);
+      else if (grupo) {
+        const R = portrait ? 1.5 : 1.9;
         GUESTS.forEach((g, i) => {
-          const a = taken + ((i + 1) * 2 * Math.PI) / (GUESTS.length + 1), x = spot.x + Math.sin(a) * 1.9, z = spot.z + Math.cos(a) * 1.9;
+          const a = (CIRCLE[i + 1] * Math.PI) / 180, x = spot.x + Math.sin(a) * R, z = spot.z + Math.cos(a) * R;
           crowd.add({ id: 'baile:' + g.name, x, y: base, z, yaw: facing({ x, z }, spot), look: g.look, clip, tempo });
         });
       } else for (const g of GUESTS) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip: 'idle' });

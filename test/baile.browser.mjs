@@ -22,12 +22,13 @@ for (const mobile of [false, true]) {
       const { ctx, modules } = quyca;
       ctx.setLang('es');
       ctx.bus.emit('vehicle', { vehicle: 'voet' });
-      ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 16, yaw: Math.PI });
+      ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 16, yaw: 0 });
     });
     await page.waitForTimeout(700);
+    await page.evaluate(() => { const { ctx, step } = quyca; for (let i = 0; i < 30; i++) step(1 / 60); ctx.renderer.render(ctx.scene, ctx.camera); });
     await page.screenshot({ path: `dist/schermen/baile-${tag}-local.png` });
     assert.ok(await page.evaluate(() => !quyca.modules.baile.near()));
-    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 7, yaw: Math.PI }); });
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 7, yaw: 0 }); });
     await page.waitForTimeout(400);
     assert.ok(await page.evaluate(() => quyca.modules.baile.near()), 'cerca de la tarima, a pie');
     assert.equal(await page.evaluate(() => document.querySelector('.game-context').textContent), mobile ? 'Bailar' : 'Bailar · F');
@@ -51,7 +52,8 @@ for (const mobile of [false, true]) {
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(200);
     const offset = await page.evaluate(() => quyca.modules.baile.offset);
-    assert.ok(Math.abs(offset) < 0.08, 'retraso medido cerca de cero: ' + offset);
+    assert.ok(Math.abs(offset) < 0.08, `retraso medido ${offset}`);
+    assert.ok(!(await page.evaluate(() => document.querySelector('#hud').textContent)).includes('NaN'), 'el aviso del retraso medido es un número');
     assert.ok(await page.evaluate(() => !document.querySelector('.baile-panel').hidden));
     // Salsa en solitario con el teclado o la pantalla táctil.
     await click('Salsa');

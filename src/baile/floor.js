@@ -39,6 +39,23 @@ function planks() {
   return map;
 }
 
+// Toldo de listas: crema y coral, como los toldos de las playas.
+function awning() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#f1e4c8';
+  g.fillRect(0, 0, 256, 64);
+  g.fillStyle = '#d9604f';
+  for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 32, 64);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(1, 1);
+  return map;
+}
+
 export function venue(ctx, spot) {
   const { scene } = ctx,
     group = new T.Group(),
@@ -47,7 +64,7 @@ export function venue(ctx, spot) {
   group.position.set(spot.x, y, spot.z);
   scene.add(group);
   const wood = new T.MeshLambertMaterial({ color: 0xc09560, map: planks() }),
-    cloth = new T.MeshLambertMaterial({ color: 0xe9d8b4, side: T.DoubleSide }),
+    cloth = new T.MeshBasicMaterial({ map: awning(), side: T.DoubleSide }),
     dark = new T.MeshLambertMaterial({ color: 0x2b2f36 }),
     glow = new T.MeshBasicMaterial({ color: 0xffffff });
   const add = (geo, mat, x, yy, z) => {
@@ -120,7 +137,7 @@ export function venue(ctx, spot) {
   map.colorSpace = T.SRGBColorSpace;
   const sign = add(new T.PlaneGeometry(3.2, 0.8), new T.MeshBasicMaterial({ map, side: T.DoubleSide }), 0, 3.6, -3.8);
   sign.name = 'baile:sign';
-  const dim = new T.Color(0x4a4a4a),
+  const dim = new T.Color(0x8c8c8c),
     lit = new T.Color(0xffffff);
   return {
     group,
