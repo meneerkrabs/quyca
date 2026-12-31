@@ -82,7 +82,8 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     // Reken ook met de laatste (maximaal één seconde oude) stilstandsmelding.
     if (t-lastTick > 3200) start = Math.max(Date.now(), start+1);
     lastTick = t;
-    const targets = [], p = ctx.player;
+    // El pasajero comparte la carrocería del conductor. Los clientes antiguos ya conocen buszit.
+    const targets = [], p = ctx.driver ? {...ctx.player,vehicle:'bus',mode:'buszit'} : ctx.player;
     for (const [id, link] of links) {
       if (t-link.seen > 4500) ctx.peers.delete(id);
       else if (link.q.length) ctx.peers.set(id, sample(link.q, t));

@@ -1,9 +1,11 @@
+import { sharing } from './sharing.js';
 import { network, distance } from './map.js';
 import { pay, rentals } from './state.js';
 import { available, model } from '../life/access.js';
 
 export function mobility(ctx, {show, close, button, text, money, go, shop, state, destinations}) {
   const { player:p, t, drive } = ctx;
+  const shared = sharing(ctx,{button,close,show});
   let plan;
   function taxi(car) {
     show('Taxi');
@@ -71,6 +73,7 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
       vehicle === 'auto' ? t('Auto','Carro') : vehicle === 'pickup' ? 'Pickup' : 'SUV';
   }
   function menu() {
+    shared.menu();
     if (!p.busy) button(t('Verhuur','Alquiler')+' · Taller Brisa', rental);
     if (!p.busy && p.mode === 'voet') button('Taxi · '+t('Aanhouden','Pedir'), () => taxi());
   }
@@ -88,5 +91,5 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
     button(t('Stelen','Robar'), () => { close(); ctx.life.take(car); });
     return true;
   }
-  return { nearby, open, menu };
+  return { nearby, open, menu, update:shared.update };
 }

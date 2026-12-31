@@ -911,6 +911,7 @@ export function create(ctx) {
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
+    rides.update();
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;

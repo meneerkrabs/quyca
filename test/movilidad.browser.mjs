@@ -79,6 +79,44 @@ for (const mobile of [false,true]) {
     assert.equal(await station(),balance-18000);
     await page.locator('.game-return').click({timeout:3000});
     assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem('quyca.test.game')).rental,quyca.ctx.drive.parked.vehicle]),['','golfkar']);
+    const shared = await page.evaluate(() => {
+      const {ctx,modules}=quyca, {net,drive,bus,peers,player:p}=ctx;
+      net.id='Ana';
+      let request;
+      net.send=(type,data)=>{ if (type==='ride:request') request=data; return true; };
+      const other = {...p,vehicle:'suv',mode:'voertuig',name:'Luis',speed:0};
+      peers.set('Luis',other);
+      const own=drive.parked, states=[];
+      for (const kind of ['guest','loan']) {
+        modules.game.menu();
+        document.querySelector('.game-'+kind)?.click();
+        const accept=from=>bus.emit('net:msg',{from,type:'ride:accept',data:{...request,to:'Ana'}});
+        accept('Otro'); states.push(drive.source);
+        accept('Luis'); states.push(drive.source);
+        if (kind==='guest') { other.x+=2; modules.drive.update(.1); states.push(p.x===other.x); }
+        drive.toggle(); states.push(p.mode,drive.parked===own);
+      }
+      return states;
+    });
+    assert.deepEqual(shared,[null,'guest',true,'voet',true,null,'loan','voet',true]);
+    const owner = await page.evaluate(() => {
+      const {ctx}=quyca, {drive,bus,peers,player:p}=ctx;
+      bus.emit('vehicle',{vehicle:'suv'});
+      peers.set('Luis',{...p,name:'Luis',mode:'voet',vehicle:'voet'});
+      const request = {from:'Luis',type:'ride:request',data:{to:'Ana',kind:'loan',token:42,vehicle:'suv'}};
+      bus.emit('net:msg',request);
+      const choose = re=>[...document.querySelectorAll('button')].find(b=>re.test(b.textContent))?.click();
+      choose(/Weigeren|Rechazar/);
+      const refused = p.mode;
+      bus.emit('net:msg',request);
+      choose(/Toestaan|Aceptar/);
+      drive.toggle();
+      const lent = [p.mode,!!drive.parked];
+      bus.emit('net:msg',{...request,type:'ride:end'});
+      return [refused,...lent,drive.parked?.vehicle];
+    });
+    assert.deepEqual(owner,['voertuig','voet',false,'suv']);
+    assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     assert.deepEqual(errors,[]);
   } finally { await close(); }
 }

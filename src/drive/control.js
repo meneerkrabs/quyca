@@ -97,6 +97,7 @@ export function controller(ctx) {
   function toggle() {
     if (p.busy || p.fall > 0) return;
     if (p.mode !== 'voet') return exit();
+    if (ctx.lent) return;
     if (!parked || Math.hypot(parked.x - p.x, parked.z - p.z) > 4) {
       bus.emit('notify', { kind: 'info', text: t('Loop naar je voertuig', 'Acércate a tu vehículo') });
       return;
@@ -112,7 +113,7 @@ export function controller(ctx) {
     bus.emit('enter', { vehicle });
   }
   bus.on('vehicle', ({ vehicle }) => {
-    if (p.busy || !Object.hasOwn(profiles, vehicle)) return;
+    if (ctx.lent || p.busy || !Object.hasOwn(profiles, vehicle)) return;
     if (vehicle === 'voet') {
       if (p.mode !== 'voet') exit();
       return;
@@ -195,6 +196,13 @@ export function controller(ctx) {
       rebound = 0;
     }
     if (input.enter) toggle();
+    if (source === 'guest') {
+      const other = ctx.peers.get(ctx.driver);
+      if (other?.mode !== 'voertuig' || other.vehicle !== p.vehicle) return exit();
+      const {x,y,z,yaw,speed} = other;
+      Object.assign(p,{x,y,z,yaw,speed});
+      return;
+    }
     if (route) return travel(dt);
     if (input.reset) reset();
     elapsed += dt;

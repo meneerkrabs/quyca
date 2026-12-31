@@ -63,6 +63,8 @@ Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `ga
 
 Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
 
+En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
+
 ## Interiores
 
 `src/interiors/san-andres/tiendas.json` contiene los puntos de © OpenStreetMap contributors (ODbL 1.0) y la configuración ficticia de juego (MIT). Se importa con esbuild para no pedir archivos al entrar. `puerta` es `[x, z, yaw]` sobre la fachada, orientada hacia la calle. En la planta local se entra por `(0, 0)` hacia `-z`. Cada estante es `[x, z, ancho, ...productos]` y reparte el frente en partes iguales. El catálogo define `[nombre, pesos de juego, energía, forma, color]`. El ciclo ficticio de festivos se repite cada 30 días de juego. Los cierres comprobados se anotan en `correcciones-tiendas.json` con `id`, `fuente` y `fecha`.

@@ -32,7 +32,7 @@ export function view(ctx) {
       }
       const s = labels.get(id); p.color = s.userData.tint;
       s.visible = !ctx.interiors?.visiting(id);
-      if (!s.visible) continue;
+      if (!s.visible || id === ctx.driver) continue;
       s.position.set(p.x,p.y+2.65,p.z);
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
       if (p.mode === 'voertuig') {
