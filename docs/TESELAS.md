@@ -172,12 +172,12 @@ Límites de GitHub que condicionan el diseño (documentación de GitHub, diciemb
 
 | Paso | M4 (medido) | Runner de Actions (medido en este PR) |
 |---|---:|---:|
-| recorrido completo del PBF | 92 a 104 s | 225 s |
-| instalar paquetes y bajar las fuentes (172 MB de DEM, 336 MB de PBF, 11 MB de Natural Earth) | | 31 s y 8 s |
-| codificación de una tesela de ciudad | 0,69 s | RUNNER_CIUDAD |
-| codificación de una tesela rural | 0,07 a 0,09 s | RUNNER_RURAL |
+| recorrido completo del PBF | 92 a 104 s | 225 a 240 s |
+| instalar paquetes y bajar las fuentes (172 MB de DEM, 336 MB de PBF, 11 MB de Natural Earth) | | 8 s y 48 s |
+| codificación de una tesela de ciudad | 0,69 s | 2,50 s |
+| codificación de una tesela de pueblo o de montaña | 0,07 a 0,09 s | 0,13 a 0,23 s |
 
-Con esos números: 16 recorridos de extractos (en conjunto, el recorrido entero, 225 s) más 9.301 teselas a RUNNER_WEIGHTED s por tesela dan RUNNER_TOTAL de cómputo; repartidos en 16 trabajos en paralelo, el más largo (una franja de los Andes con unas 1.300 teselas) tarda RUNNER_JOB. La descarga de las hojas DEM añade de 1 a 3 minutos por trabajo.
+Con esos números: el recorrido entero del PBF una vez (240 s, porque el paso 1 corta los extractos) más 9.301 teselas a 0,17 s por tesela dan unos 30 min de cómputo (1.548 s de codificación; 90 min si cada franja volviera a recorrer el PBF entero, por eso se corta). Repartidos en 16 trabajos en paralelo, el más largo, la franja de Bogotá con sus 109 teselas de ciudad y unas 700 rurales, tarda unos 10 min con la descarga de sus hojas DEM. Una construcción completa del país cabe en unos 10 a 15 min de reloj y 30 min de runners, gratis en un repositorio público.
 
 ## 9. Almacenamiento del mapa completo
 
