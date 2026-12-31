@@ -578,7 +578,7 @@ export function create(ctx) {
     },
     ...(ctx.test
       ? {
-          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: performance.now() / 1000 - mode.t0, next: mode.game.next(performance.now() / 1000 - mode.t0 + offset), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
+          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: performance.now() / 1000 - mode.t0, next: mode.game.next(performance.now() / 1000 - mode.t0 + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
           hit: strike,
         }
       : {}),

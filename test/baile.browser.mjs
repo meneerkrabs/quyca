@@ -41,13 +41,22 @@ for (const mobile of [false, true]) {
     await click('Calibrar');
     await page.waitForTimeout(300);
     assert.ok((await state())?.calibrating);
-    // Ocho pulsaciones con el pulso. Se espera a cada tiempo y se pulsa desde fuera: un intervalo
-    // dentro de la página pierde la ventana en una máquina lenta (CI).
-    for (let i = 0; i < 8; i++) {
-      await page.waitForFunction(() => { const s = quyca.modules.baile.state(); return s?.calibrating && s.now >= s.taps * 0.6 + 0.005; }, null, { timeout: 15000, polling: 5 });
-      await page.evaluate(() => quyca.modules.baile.hit(1));
-    }
-    assert.ok((await state())?.taps >= 8, 'ocho pulsaciones registradas');
+    // Ocho pulsaciones con el pulso, programadas dentro de la página contra el reloj del juego.
+    // Pulsar desde el conductor (esperar y evaluar) cuesta en CI más de 250 ms por pulsación y
+    // la calibración medía siempre el tope.
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const s0 = quyca.modules.baile.state(), t0 = performance.now() / 1000 - s0.now;
+          let i = 0;
+          const next = () => {
+            if (i >= 8) return done();
+            setTimeout(() => { quyca.modules.baile.hit(1); i++; next(); }, Math.max(0, t0 + i * 0.6 - performance.now() / 1000) * 1000);
+          };
+          next();
+        }),
+    );
+    assert.equal((await state())?.taps, 8, 'ocho pulsaciones registradas');
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(200);
     const offset = await page.evaluate(() => quyca.modules.baile.offset);
@@ -73,16 +82,29 @@ for (const mobile of [false, true]) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
       } else await page.keyboard.press(KEYS[note.next.lane]);
     }
-    await page.evaluate(() => {
-      const id = setInterval(() => {
-        const s = quyca.modules.baile.state();
-        if (!s) return clearInterval(id);
-        if (s.next && s.next.t - s.now <= 0.02 && s.next.t - s.now > -0.02) quyca.modules.baile.hit(s.next.lane);
-      }, 4);
-    });
-    await page.waitForFunction(() => quyca.modules.baile.state()?.count?.perfect + quyca.modules.baile.state()?.count?.good + quyca.modules.baile.state()?.count?.ok >= 20, null, { timeout: 30000 });
+    // Las demás notas las toca un acompañante dentro de la página: cada nota pendiente recibe su
+    // propio setTimeout contra el reloj del juego. Un intervalo corto que mire la ventana pierde
+    // notas en una máquina lenta (CI) y el puntaje baja del mínimo.
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa2.png` });
-    await page.waitForFunction(() => !quyca.modules.baile.state() && !document.querySelector('.baile-panel').hidden, null, { timeout: 40000 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const queued = new Set();
+          const timer = setInterval(() => {
+            const s = quyca.modules.baile.state();
+            // Termina cuando la ronda se acaba y sale el panel de resultados.
+            if (!s && !document.querySelector('.baile-panel').hidden) { clearInterval(timer); return resolve(); }
+            if (!s) return;
+            for (const n of s.pending) {
+              const key = n.t + ':' + n.lane;
+              if (queued.has(key)) continue;
+              queued.add(key);
+              setTimeout(() => quyca.modules.baile.hit(n.lane), Math.max(0, n.t - s.now) * 1000);
+            }
+          }, 100);
+        }),
+    );
+    await page.waitForTimeout(100);
     const summary = await page.evaluate(() => document.querySelector('.baile-panel').textContent);
     const pct = Number(summary.match(/(\d+)%/)?.[1]);
     assert.ok(pct >= 60 && pct <= 100, 'puntaje propio: ' + summary);
