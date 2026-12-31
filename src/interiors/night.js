@@ -3,7 +3,7 @@ import { nightId } from '../net/protocol.js';
 // La autoridad es la misma que publica el reloj del mundo. El plazo usa tiempo real.
 const morning = c => c.day + Number(c.hours >= 7);
 export function night({clock,net,peers,bus}, now = () => performance.now()) {
-  let poll, voted, requested = 0;
+  let poll, voted, requested = null;
   const send = data => net.send('night',data);
   function apply(day,id) {
     if (id) net.morning = {id,day,hours:7};
@@ -19,12 +19,14 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
     send({op:ok?'commit':'cancel',id});
     if (ok) apply(day,id);
   }
-  function start(from) {
+  function start(from,request) {
     const id = crypto.randomUUID(), day = morning(clock), members = [...peers.keys(),net.id];
     poll = {id,day,members,host:net.id,end:now()+30000,yes:new Set(from?[from]:[])};
-    send({op:'ask',id,day,members});
+    send({op:'ask',id,day,members,...(request ? {request} : {})});
   }
   function update() {
+    if (requested && (requested.host !== net.hostId || requested.day !== morning(clock) ||
+        requested.end <= now())) requested = null;
     if (!poll) return;
     if (poll.host !== net.hostId || net.host !== (poll.host === net.id)) { poll = null; return; }
     if (now() >= poll.end || poll.day !== morning(clock)) {
@@ -59,7 +61,11 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
     if (poll) return vote(true);
     if (net.host && !peers.size) return apply(morning(clock));
     if (net.host) start(net.id);
-    else { requested = now()+30000; send({op:'request',day:morning(clock)}); }
+    else {
+      const request = crypto.randomUUID(), day = morning(clock);
+      requested = {request,day,host:net.hostId,end:now()+30000};
+      send({op:'request',day,request});
+    }
   }
   function receive({from,type,data:d}) {
     if (type !== 'night' || !d || !peers.has(from)) return;
@@ -71,7 +77,8 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
         poll = null;
         return;
       }
-      if (!poll && d.op === 'request' && d.day === morning(clock)) start(null);
+      if (!poll && d.op === 'request' && d.day === morning(clock) &&
+          (d.request === undefined || nightId(d.request))) start(null,d.request);
       else if (poll && d.op === 'vote' && d.id === poll.id && typeof d.yes === 'boolean') {
         if (!d.yes) return finish(false);
         poll.yes.add(from);
@@ -81,8 +88,8 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
       if (d.op === 'ask' && nightId(d.id) && d.day === morning(clock) &&
           Array.isArray(d.members) && d.members.length <= 20 && d.members.every(x=>typeof x === 'string') && d.members.includes(net.id) && d.members.includes(from)) {
         const yes = new Set();
-        const accept = requested > now();
-        requested = 0;
+        const accept = requested && requested.request === d.request;
+        requested = null;
         voted = null;
         poll = {id:d.id,day:d.day,members:d.members,host:from,end:now()+30000,yes};
         if (accept) vote(true);

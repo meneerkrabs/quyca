@@ -99,3 +99,17 @@ test('El sucesor pierde la confirmación y recupera el amanecer de un testigo', 
   b.n.receive(c.out.at(-1));
   assert.equal(b.clock.day,3);
 });
+test('El consentimiento solo vale para la solicitud, el anfitrión y el amanecer originales', () => {
+  for (const caso of ['otra','anfitrión','día','misma']) {
+    const clock={day:2,hours:22}, peers=new Map([['a',{}],['c',{}]]), out=[];
+    const net={id:'b',host:false,hostId:'a',send:(type,data)=>out.push(data)};
+    const n=night({net,peers,clock});
+    n.request();
+    if (caso==='anfitrión') net.hostId='c';
+    if (caso==='día') clock.day++;
+    n.receive({type:'night',from:net.hostId,data:{op:'ask',id:'consulta',members:['a','b','c'],
+      day:clock.day+1,request:caso==='otra'?'otra':out[0].request}});
+    assert.equal(n.pending,caso!=='misma',caso);
+    assert.equal(out.length,caso==='misma'?2:1);
+  }
+});
