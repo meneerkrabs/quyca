@@ -38,9 +38,11 @@ test('las entradas a medio tiempo suenan en su sitio', () => {
 // cualquier ritmo llamaba métodos que no existen (`exponentialRampToValueAt`, `exponentialRampToValue`).
 test('la banda arranca en los cinco ritmos', () => {
   const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+  let ultimo;
   class Fake {
     constructor() {
       this.currentTime = 0;
+      ultimo = this;
       this.sampleRate = 8000;
       this.destination = {};
     }
@@ -69,8 +71,13 @@ test('la banda arranca en los cinco ritmos', () => {
     for (const kind of Object.keys(SCORES)) {
       assert.equal(b.start(kind, 120, 0), true, kind);
       assert.ok(b.playing, kind);
+      // El reloj de la ronda es el del audio: desde el arranque, negativo durante la entrada.
+      assert.equal(b.since(), 0, kind);
+      ultimo.currentTime = 1.5;
+      assert.equal(b.since(), 1.5, kind);
       b.stop();
       assert.ok(!b.playing, kind);
+      assert.equal(b.since(), null, kind);
     }
     assert.equal(b.start('no-existe', 120), false);
     assert.equal(band({ enabled: () => false }).start('cumbia', 96), false, 'sin sonido no arranca');

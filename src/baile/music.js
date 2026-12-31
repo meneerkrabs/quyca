@@ -168,5 +168,9 @@ export function band({ enabled = () => true } = {}) {
     get playing() {
       return !!ac;
     },
+    // Segundos desde el arranque de la ronda según el reloj del audio (negativo durante la entrada).
+    since() {
+      return ac ? ac.currentTime - startAt : null;
+    },
   };
 }

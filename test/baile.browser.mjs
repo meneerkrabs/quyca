@@ -73,6 +73,8 @@ for (const mobile of [false, true]) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
       } else await page.keyboard.press(KEYS[note.next.lane]);
     }
+    const tres = await state();
+    assert.equal(tres.count.perfect + tres.count.good + tres.count.ok, 3, 'tres notas con el teclado o el dedo, sin fallos');
     // Las demás notas las toca un acompañante dentro de la página contra el reloj de la prueba:
     // adelanta el reloj hasta cada nota y la toca. Nada depende de temporizadores reales, que en
     // una máquina lenta llegan tarde y dejan la nota marcada como fallo antes del golpe.
@@ -108,16 +110,25 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
     assert.ok(await page.evaluate(() => !document.querySelector('.baile-stage').classList.contains('on')));
-    // Invitación de otra persona: solo se baila después de un sí.
+    // Invitación de otra persona: solo se baila después de un sí, y arranca cuando la otra persona
+    // confirma esa invitación.
     await page.evaluate(() => {
       const { ctx, modules } = quyca;
       ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
-      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false } });
+      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false, id: 'inv1' } });
     });
     await page.waitForTimeout(200);
     assert.ok(await page.evaluate(() => /Luz te invita a bailar Cumbia/.test(document.querySelector('.baile-panel').textContent)));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitacion.png` });
     await click('Sí');
+    await page.waitForTimeout(150);
+    // Tras el sí todavía no baila: espera la confirmación, y la de otra invitación no vale.
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'tras el sí espera la confirmación');
+    assert.ok(await page.evaluate(() => /Esperando a Luz/.test(document.querySelector('.baile-panel').textContent)));
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'cumbia', to: 'ik', id: 'otra' } }));
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'una confirmación de otra invitación no arranca');
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'cumbia', to: 'ik', id: 'inv1' } }));
     await page.waitForFunction(() => !!quyca.modules.baile.state());
     assert.equal((await state()).how, 'pareja');
     await page.waitForTimeout(1200);
@@ -169,7 +180,13 @@ for (const mobile of [false, true]) {
         ctx.renderer.render(ctx.scene, ctx.camera);
         return { calls: ctx.renderer.info.render.calls, tris: ctx.renderer.info.render.triangles };
       });
-      assert.ok(m.calls <= 120 && m.tris <= 600000, `presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
+      await cdp.detach();
+      m.bytes = heap.usedSize + heap.backingStorageSize;
+      console.log(`presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
+      assert.ok(m.calls <= 120 && m.tris <= 600000 && m.bytes <= 250e6, `presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
     }
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(150);

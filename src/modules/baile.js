@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { people, PLAYER, dances } from '../models/people.js';
-import { RHYTHMS, Game, round, calibrate as measure, verdictWord, LANES } from '../baile/model.js';
+import { RHYTHMS, Game, round, calibrate as measure, spread, verdictWord, LANES } from '../baile/model.js';
 import { band } from '../baile/music.js';
 import { NAME, findSpot, venue } from '../baile/floor.js';
 
@@ -59,7 +59,7 @@ export function create(ctx) {
     group: t('Met de groep', 'En grupo'),
     back: t('Terug', 'Volver'),
     stop: t('Stoppen', 'Parar'),
-    calibrate: t('Vertraging meten', 'Calibrar retraso'),
+    calibrate: t('Vertraging meten', 'Calibrar el retraso'),
     delay: t('Vertraging', 'Retraso'),
     askWho: t('Wie vraag je?', '¿A quién invitas?'),
     nobody: t('Er is niemand in de buurt. Nodig iemand uit via Samen spelen.', 'No hay nadie cerca. Invita a alguien desde «Jugar juntos».'),
@@ -80,8 +80,9 @@ export function create(ctx) {
     exit: t('Stoppen', 'Salir'),
     result: (kind, pct) => t(`${kind}: ${pct}%`, `${kind}: ${pct}%`),
     resultText: (pct) => (pct >= 90 ? t('¡Eso es! Je hebt het ritme te pakken.', '¡Eso es! Tienes el ritmo en el cuerpo.') : pct >= 70 ? t('Goed gedanst. Nog een rondje?', 'Bien bailado. ¿Otra ronda?') : t('Blijf oefenen, de puls helpt.', 'Sigue practicando, el pulso te guía.')),
-    tap: t('Tik mee op de puls, acht keer.', 'Toca con el pulso, ocho veces.'),
+    tap: t('Tik mee op de puls, acht keer.', 'Da ocho toques al ritmo del pulso.'),
     calibrated: (ms) => t(`Gemeten vertraging: ${ms} ms`, `Retraso medido: ${ms} ms`),
+    unreliable: t('Meting niet betrouwbaar. Doe het nog eens.', 'No se pudo medir bien. Prueba otra vez.'),
     stopped: t('Je bent gestopt met dansen.', 'Dejaste de bailar.'),
   });
   const panel = document.createElement('div');
@@ -125,11 +126,16 @@ export function create(ctx) {
     lastFocus = null,
     offset = 0,
     party = null,
-    beatShown = -1;
+    beatShown = -1,
+    accepted = null,
+    drawn = false;
   // En modo test la prueba manda el reloj de la ronda (avanzar): ni el conductor ni un temporizador
   // lento de una máquina de CI cambian el puntaje. Fuera de la prueba vale el reloj real.
   let reloj = null;
   const ahora = () => reloj ?? performance.now() / 1000;
+  // El reloj de la ronda: el de la prueba si manda, el del audio si suena (así la música y las
+  // notas no se separan aunque el sonido arranque tarde) y si no el reloj real.
+  const nowOf = (m) => (reloj !== null ? reloj - m.t0 : m.audio ? music.since() : performance.now() / 1000 - m.t0);
   const peerDance = new Map(),
     peerKind = new Map();
   try {
@@ -224,10 +230,17 @@ export function create(ctx) {
       notify(w().nobody);
       return;
     }
-    ctx.net.send('dance:ask', { kind, to: who ?? null, group, spot: [Math.round(spot.x), Math.round(spot.z)] });
+    // Cada invitación lleva su identificador: un sí o un no solo valen para esa invitación.
+    const id = Math.random().toString(36).slice(2, 8);
+    if (!group) pending = { who, kind, at: performance.now(), id };
+    const sent = ctx.net.send('dance:ask', { kind, to: who ?? null, group, spot: [Math.round(spot.x), Math.round(spot.z)], id });
+    if (sent === false) {
+      pending = null;
+      notify(w().nobody);
+      return;
+    }
     if (group) return start(kind, 'grupo');
     const name = ctx.peers.get(who)?.name ?? '?';
-    pending = { who, kind, at: performance.now() };
     show(() => {
       heading(NAME);
       text(w().waiting(name));
@@ -243,7 +256,7 @@ export function create(ctx) {
     const d = msg.data ?? {};
     if (msg.type === 'dance:ask') {
       if (d.to && d.to !== ctx.net.id) return;
-      if (p.busy || Math.hypot(p.x - spot.x, p.z - spot.z) > 25) return ctx.net.send('dance:no', { to: msg.from });
+      if (p.busy || Math.hypot(p.x - spot.x, p.z - spot.z) > 25) return ctx.net.send('dance:no', { to: msg.from, id: d.id });
       const name = ctx.peers.get(msg.from)?.name ?? '?';
       dialog = msg.from;
       show(() => {
@@ -253,26 +266,45 @@ export function create(ctx) {
           const from = dialog;
           dialog = null;
           peerDance.set(from, d.kind);
-          ctx.net.send('dance:yes', { kind: d.kind, to: from, group: !!d.group });
-          start(d.kind, d.group ? 'grupo' : 'pareja', { peer: from, follower: !d.group });
+          ctx.net.send('dance:yes', { kind: d.kind, to: from, group: !!d.group, id: d.id });
+          if (d.group) return start(d.kind, 'grupo');
+          // En pareja no arranca hasta que la otra persona confirma esta invitación.
+          accepted = { from, kind: d.kind, id: d.id, at: performance.now() };
+          show(() => {
+            heading(NAME);
+            text(w().waiting(name));
+            button(w().cancel, () => {
+              accepted = null;
+              ctx.net.send('dance:no', { to: from, id: d.id });
+              hide();
+            });
+          });
         });
         button(w().no, () => {
-          ctx.net.send('dance:no', { to: msg.from });
+          ctx.net.send('dance:no', { to: msg.from, id: d.id });
           dialog = null;
           hide();
         });
       });
-    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && accepts(d) && d.kind === pending.kind && performance.now() - pending.at < 15000) {
-      // Solo un sí a mi invitación abierta: el mismo ritmo, dirigido a mí y dentro de plazo.
+    } else if (msg.type === 'dance:start' && accepted && d.to === ctx.net.id && d.id === accepted.id && d.kind === accepted.kind) {
+      // Confirmación de mi sí: ahora sí bailamos.
+      const { from, kind } = accepted;
+      accepted = null;
+      hide();
+      start(kind, 'pareja', { peer: from, follower: true });
+    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && accepts(d) && d.id === pending.id && d.kind === pending.kind && performance.now() - pending.at < 15000) {
+      // Solo un sí a mi invitación abierta: mismo identificador, mismo ritmo, dirigido a mí y en
+      // plazo. Confirmo con dance:start a esa persona y ella arranca al recibirlo.
+      const id = pending.id;
       pending = null;
       peerDance.set(msg.from, d.kind);
       hide();
-      start(d.kind, d.group ? 'grupo' : 'pareja', { peer: msg.from });
-    } else if (msg.type === 'dance:yes' && dancing() && mode.how === 'grupo' && accepts(d) && d.kind === mode.kind) {
-      // Al corro solo se suma quien acepta la invitación del ritmo que está sonando.
+      if (start(d.kind, 'pareja', { peer: msg.from })) ctx.net.send('dance:start', { kind: d.kind, to: msg.from, id });
+    } else if (msg.type === 'dance:yes' && dancing() && mode.how === 'grupo' && accepts(d) && d.group && d.kind === mode.kind && performance.now() - mode.at < 15000 && !mode.group.includes(msg.from)) {
+      // Al corro solo se suma quien acepta la invitación del ritmo que suena, y una sola vez.
       peerDance.set(msg.from, d.kind);
       mode.group.push(msg.from);
-    } else if (msg.type === 'dance:no' && pending && msg.from === pending.who) {
+    } else if (msg.type === 'dance:no' && pending && msg.from === pending.who && d.id === pending.id) {
       notify(w().declined(ctx.peers.get(msg.from)?.name ?? '?'));
       pending = null;
       hide();
@@ -280,6 +312,11 @@ export function create(ctx) {
     else if (msg.type === 'dance:stop') {
       // Si era mi pareja se acaba para las dos; del corro sale quien para.
       peerDance.delete(msg.from);
+      if (accepted?.from === msg.from) {
+        accepted = null;
+        hide();
+        notify(w().noAnswer);
+      }
       if (dancing() && mode.partner?.peer === msg.from) stop(w().left(ctx.peers.get(msg.from)?.name ?? mode.partner.name ?? '?'));
       else if (dancing()) mode.group = mode.group.filter((id) => id !== msg.from);
     }
@@ -320,6 +357,8 @@ export function create(ctx) {
   }
   function start(kind, how, partner = {}) {
     if (!RHYTHMS[kind]) return false;
+    // En modo test la ronda arranca con el reloj quieto: solo avanza cuando la prueba lo mande.
+    if (ctx.test) reloj = performance.now() / 1000;
     const r = round(kind),
       notes = r.notes.map((n) => ({ ...n, t: n.t + COUNT_IN * r.beat }));
     const pos = position(how, partner);
@@ -328,6 +367,8 @@ export function create(ctx) {
     if (partner.peer) partner.name = ctx.peers.get(partner.peer)?.name ?? '?';
     mode = {
       kind, how, partner, group: [], game: new Game(notes, offset), t0: ahora() + LEAD,
+      at: performance.now(),
+      audio: false,
       bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null, face: pos.face,
     };
     party = how === 'grupo' ? GUESTS : mode.npc ? [mode.npc] : null;
@@ -338,7 +379,7 @@ export function create(ctx) {
     infoTitle.textContent = mode.title;
     stopButton.textContent = w().stop;
     stopButton.onclick = () => stop(w().stopped);
-    music.start(kind, r.bpm, LEAD);
+    mode.audio = music.start(kind, r.bpm, LEAD);
     if (ctx.peers.size) ctx.net.send('dance:start', { kind });
     beatShown = -1;
     return true;
@@ -358,7 +399,7 @@ export function create(ctx) {
   // un tiempo exacto (la calibración); sin él vale el reloj de la ronda.
   function strike(lane, en) {
     if (!mode || mode.done) return;
-    const now = en ?? ahora() - mode.t0;
+    const now = en ?? nowOf(mode);
     mode.game.hit(lane, now);
     // La calibración mide el retraso real del dispositivo: sin sumar el retraso que ya estaba guardado.
     if (mode.calibrating) mode.taps.push(now);
@@ -379,6 +420,7 @@ export function create(ctx) {
     const beats = 8,
       beat = 0.6;
     hide();
+    if (ctx.test) reloj = performance.now() / 1000;
     Object.assign(p, { busy: 'baile', mode: 'baile', vehicle: 'voet', speed: 0, x: spot.x, z: spot.z, yaw: Math.PI });
     p.y = ctx.drive.space.ground(p.x, p.z);
     stage.classList.add('on');
@@ -389,17 +431,20 @@ export function create(ctx) {
     beatShown = -1;
     mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null, face: 0, title: w().tap };
     stopButton.onclick = () => {
-      const saved = mode.taps.length >= 4;
-      const ms = Math.round(measure(mode.taps, mode.beats) * 1000);
+      const med = measure(mode.taps, mode.beats),
+        ms = Math.round(med * 1000);
+      // Solo se guarda una medición hecha: al menos cuatro pulsaciones y todas cerca de la misma
+      // desviación. Si se tocó sin seguir el pulso, no se guarda y se avisa.
+      const saved = mode.taps.length >= 4 && spread(mode.taps, mode.beats, med) <= 0.12;
       if (saved) {
-        offset = Math.max(-0.25, Math.min(0.25, ms / 1000));
+        offset = Math.max(-0.25, Math.min(0.25, med));
         saveOffset();
       }
       mode = null;
       stage.classList.remove('on');
       Object.assign(p, { busy: false, mode: 'voet' });
       open();
-      if (saved) notify(w().calibrated(ms));
+      notify(saved ? w().calibrated(ms) : w().unreliable);
     };
   }
   function results() {
@@ -516,17 +561,30 @@ export function create(ctx) {
   }
   function update(dt) {
     place.update(camera);
-    // Una invitación sin respuesta se cierra a los quince segundos.
-    if (pending && performance.now() - pending.at > 15000) {
+    // Una invitación sin respuesta se cierra a los quince segundos o cuando la otra persona se va;
+    // un sí mío sin confirmación, a los cinco.
+    if (pending && (performance.now() - pending.at > 15000 || !ctx.peers.has(pending.who))) {
       pending = null;
       hide();
       notify(w().noAnswer);
     }
-    if (!mode) return;
+    if (accepted && (performance.now() - accepted.at > 5000 || !ctx.peers.has(accepted.from))) {
+      accepted = null;
+      hide();
+      notify(w().noAnswer);
+    }
+    if (!mode) {
+      // Sin ronda no queda nadie en la pista: un vaciado esconde la última pose dibujada.
+      if (drawn) {
+        crowd?.flush(0);
+        drawn = false;
+      }
+      return;
+    }
     // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
     if (mode.partner?.peer && !ctx.peers.has(mode.partner.peer)) return stop(w().left(mode.partner.name ?? '?'));
     if (mode.group.length) mode.group = mode.group.filter((id) => ctx.peers.has(id));
-    const now = ahora() - mode.t0;
+    const now = nowOf(mode);
     pad();
     const phase = (((now + offset) / mode.beat) % 1 + 1) % 1;
     place.pulse(phase);
@@ -573,12 +631,9 @@ export function create(ctx) {
           crowd.add({ id: 'baile:' + g.name, x, y: base, z, yaw: facing({ x, z }, spot), look: g.look, clip, tempo });
         });
       } else for (const g of GUESTS) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip: 'idle' });
-      for (const id of peerDance.keys()) {
-        const o = ctx.peers.get(id);
-        if (!o || o.mode !== 'baile') continue;
-        crowd.add({ id, x: o.x, y: o.y, z: o.z, yaw: o.yaw + Math.PI, look: Array.from(id).reduce((v, c) => (v * 33 + c.charCodeAt(0)) % 997, 0), shirt: o.color, clip: peerDance.get(id) ?? clip, tempo: (RHYTHMS[peerDance.get(id)]?.bpm ?? mode.bpm) / 120 });
-      }
+      // Las demás personas conectadas las dibuja la vista de red, también cuando bailan.
       crowd.flush(dt);
+      drawn = true;
     }
     if (mode.calibrating) return drawLanes(now);
     const g = mode.game;
@@ -610,7 +665,7 @@ export function create(ctx) {
     },
     ...(ctx.test
       ? {
-          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: ahora() - mode.t0, next: mode.game.next(ahora() - mode.t0 + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
+          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: nowOf(mode), next: mode.game.next(nowOf(mode) + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
           hit: strike,
           avanzar: (s) => {
             reloj = ahora() + s;

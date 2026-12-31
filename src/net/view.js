@@ -26,9 +26,8 @@ export function view(ctx) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }
     for (const [id,p] of peers) {
-      // Quien baila lo dibuja el módulo de baile mientras yo bailo, con el paso del ritmo; si yo
-      // no bailo, lo dibuja esta vista para que un espectador también lo vea.
-      if (p.mode === 'baile' && ctx.baile?.dancing) continue;
+      // Quien baila lo dibuja siempre esta vista, con el paso del ritmo si el módulo de baile lo
+      // conoce (peerStep): así un espectador también lo ve y nadie queda dibujado dos veces.
       if (!labels.has(id)) {
         p.color = `hsl(${Array.from(id).reduce((v,c) => (v*31+c.charCodeAt(0))%360,0)},82%,62%)`;
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
