@@ -23,7 +23,7 @@ function sections(line, fixed, runway) {
   return rows;
 }
 
-export function create({ scene, world, player, quality, clock, t }) {
+export function create({ scene, world, player, quality, gfx, clock, t }) {
   const foot = new Set(), estimatedCrossings = [];
   const nodes = new Map(), fixed = new Set(), blocks = new Map();
   const lamps = lighting(), material = pavement(), mesh = new T.Group();
@@ -137,9 +137,10 @@ export function create({ scene, world, player, quality, clock, t }) {
   }
   function update() {
     lamps.night.value = T.MathUtils.smoothstep(Math.abs(clock.hours-12),5.7,6.7);
+    const view = (gfx?.view ?? 1) / (quality === 'laag' ? 1 : 1.25);
     for (const b of blocks.values()) {
       const dx = Math.max(0,b.x-player.x,player.x-b.x-size), dz = Math.max(0,b.z-player.z,player.z-b.z-size);
-      const d = dx*dx+dz*dz;
+      const d = (dx*dx+dz*dz)/(view*view);
       b.road.visible = d < (quality === 'laag' ? 760 : 1900)**2;
       if (b.lights) b.lights.visible = d < (quality === 'laag' ? 270 : 650)**2;
     }

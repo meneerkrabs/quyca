@@ -1,6 +1,6 @@
 import { clamp } from './physics.js';
 
-export function follow({ THREE, camera, player: p, input, dynamic }, space) {
+export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
@@ -13,10 +13,6 @@ export function follow({ THREE, camera, player: p, input, dynamic }, space) {
     return false;
   }
   return dt => {
-    if (camera.near !== .08) {
-      camera.near = .08;
-      camera.updateProjectionMatrix();
-    }
     if (input.zoom) {
       // Uitzoomen vanuit de cabine brengt je weer naar buiten.
       if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
@@ -24,6 +20,13 @@ export function follow({ THREE, camera, player: p, input, dynamic }, space) {
     }
     zoom += (goal - zoom) * (1 - Math.exp(-dt * 9));
     if (input.camera) { first = !first; orbit = pitch = distance = 0; }
+    const normal = gfx?.depth === 'gewoon';
+    const near = normal && !first ? .4 : .08, far = normal ? 16000 : 30000;
+    if (camera.near !== near || camera.far !== far) {
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
     if (input.lookX || input.lookY) {
       orbit -= input.lookX;
       pitch = clamp(pitch + input.lookY, -.39, .88);

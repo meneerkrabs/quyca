@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeGfx } from './gfx.js';
 
 function makeBus() {
   const m = new Map();
@@ -9,12 +10,13 @@ function makeBus() {
 }
 
 // De gedeelde toestand. docs/ARQUITECTURA.md zegt wie welk deel mag schrijven.
-export function makeContext(world, { quality = 'hoog', lang = 'nl', test = false } = {}) {
+export function makeContext(world, { quality = 'hoog', level, lang = 'nl', test = false } = {}) {
   const spot = world.roads.find((r) => r.kind === 'trunk' && r.line.length > 3).line;
   return {
     THREE, world, quality, test, bus: makeBus(),
     scene: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(60, 1, 0.3, 30000),
+    gfx: makeGfx(level ?? (quality === 'laag' ? 'medio' : 'escritorio')), // alleen uiterlijk, zie src/gfx.js
     renderer: null,
     hud: typeof document === 'undefined' ? null : document.querySelector('#hud'),
     lang, t: (nl, es) => (ctxLang.value === 'es' ? es : nl), setLang(v) { ctxLang.value = this.lang = v; this.bus.emit('lang', v); },
