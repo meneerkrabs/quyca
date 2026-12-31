@@ -24,7 +24,9 @@ self.addEventListener('fetch', (event) => {
         const hit = await cache.match(req);
         if (hit) return hit;
         const response = await fetch(req);
-        if (response.ok) await cache.put(req, response.clone()).catch(() => {});
+        // Entregar la respuesta sin esperar a que se escriba en disco. respondWith
+        // mantiene activo el evento hasta este punto; waitUntil cubre la escritura.
+        if (response.ok) event.waitUntil(cache.put(req, response.clone()).catch(() => {}));
         return response;
       })(),
     );

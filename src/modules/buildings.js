@@ -1,8 +1,10 @@
+import { packet } from '../world.js';
 import * as T from 'three';
 import { facade, signAtlas } from '../buildings/material.js';
 
-function geometry({ attrs, index }) {
+function geometry({ attrs, index, sphere }) {
   const g = new T.BufferGeometry();
+  g.boundingSphere = new T.Sphere().copy(sphere);
   g.setIndex(new T.BufferAttribute(index, 1));
   for (const [name, a] of Object.entries(attrs)) {
     const Attribute = name === 'uv' ? T.Float16BufferAttribute : T.BufferAttribute;
@@ -12,26 +14,36 @@ function geometry({ attrs, index }) {
 }
 
 export async function create({ world, scene, player, quality, gfx, clock, test }) {
-  const { buildings, places, roads, raw, STEP } = world;
   const worker = new Worker(document.querySelector('meta[name=bouw]').content, { type: 'module' });
   const { blocks, heights, styles, signs } = await new Promise((resolve, reject) => {
     worker.onmessage = (e) => resolve(e.data);
     worker.onerror = (e) => reject(Error(e.message));
-    worker.postMessage({ world: { buildings, places, roads, raw, STEP }, low: quality === 'laag', test });
+    worker.postMessage({ files: packet(world, true), low: quality === 'laag', test });
   }).finally(() => worker.terminate());
   const low = quality === 'laag',
     night = { value: 0 },
     close = facade(night);
   const far = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const atlas = signAtlas(signs.length);
-  for (const [points, names] of signs) atlas.add(points, names);
+  // Publicar solo lotes completos, con onUpload instalado antes del primer render.
+  const meshes = [];
+  let start = performance.now();
+  const pause = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    start = performance.now();
+  };
+  for (const [points, names] of signs) {
+    atlas.add(points, names);
+    if (performance.now() - start > 4) await pause();
+  }
   for (const b of blocks.values()) {
     b.near = new T.Mesh(geometry(b.near), close);
     b.far = new T.Mesh(geometry(b.far), far);
     b.near.userData.static = b.far.userData.static = true;
-    scene.add(b.near, b.far);
+    meshes.push(b.near, b.far);
+    if (performance.now() - start > 4) await pause();
   }
-  scene.add(atlas.mesh());
+  scene.add(...meshes, atlas.mesh());
   function update() {
     night.value = T.MathUtils.smoothstep(Math.abs(clock.hours - 12), 5.7, 6.7);
     const view = (gfx?.view ?? 1) / (low ? 1 : 1.25);
