@@ -56,20 +56,25 @@ try {
   // Gol del equipo de quien lleva el partido: balón delante del arco rival, tiro a la esquina,
   // el portero rival lejos. El equipo 0 ataca hacia +u y el 1 hacia -u.
   const sign = team === 0 ? 1 : -1;
-  const { ok, antes, s } = await leader.evaluate(({ sign, team }) => {
+  const { ok, antes, otro, s } = await leader.evaluate(({ sign, team }) => {
     const f = quyca.modules.futbol;
     f.step(1 / 60, 150);
     const antes = { fase: f.state().phase, me: f.state().me, balon: f.state().ball };
+    // La otra persona está en su propia mitad, delante del arco al que se tira: se tira a la
+    // esquina más lejos de ella.
+    const s0 = f.state(), mi = s0.humans[s0.me.slot];
+    const otro = s0.players.find((q) => q[0] && q[0] !== mi);
+    const vOtro = otro ? otro[4] : 0, c = vOtro >= 0 ? -1 : 1;
     // El portero rival lejos de la esquina donde va el tiro; el propio, en su sitio. El equipo 0
     // defiende el arco de -u (portero 4) y el 1 el de +u (portero 5).
     const rival = team === 0 ? 5 : 4, propio = team === 0 ? 4 : 5;
-    const lejos = { 2: [sign * 4, 5], 3: [sign * 9, 5], [propio]: [-sign * 9.2, 0], [rival]: [sign * 9.2, -sign * 1.3] };
-    f.place({ ball: [sign * 8.6, 0.6], me: [sign * 7.8, 0.4, Math.atan2(0.15, sign * 1.4)], players: lejos });
+    const lejos = { 2: [sign * 4, 5], 3: [sign * 9, 5], [propio]: [-sign * 9.2, 0], [rival]: [sign * 9.2, -c * 1.3] };
+    f.place({ ball: [sign * 8.6, c * 0.9], me: [sign * 7.8, c * 0.7, Math.atan2(c * 0.15, sign * 1.4)], players: lejos });
     const ok = f.kick(1, true);
     f.step(1 / 60, 20);
-    return { ok, antes, s: f.state() };
+    return { ok, antes, otro, s: f.state() };
   }, { sign, team });
-  console.log(`líder en el equipo ${team}: antes ${JSON.stringify(antes)}; tras el tiro ${JSON.stringify({ ok, score: s.score, phase: s.phase, ball: s.ball })}`);
+  console.log(`líder en el equipo ${team}; la otra persona está en ${JSON.stringify(otro?.slice(3, 5))}; tras el tiro ${JSON.stringify({ ok, score: s.score, phase: s.phase, ball: s.ball })}`);
   assert.ok(ok && s.score[team] === 1, `gol en la pantalla que lleva el partido: ${JSON.stringify(s.score)}`);
   // La otra pantalla recibe el gol por la red.
   await other.waitForFunction((team) => quyca.modules.futbol.state()?.score[team] === 1, team, { timeout: 20000 });

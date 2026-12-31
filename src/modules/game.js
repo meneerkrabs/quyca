@@ -13,6 +13,7 @@ export function create(ctx) {
     panel = u.panel;
   // En Colombia el signo menos va delante: -$180.000, no $-180.000.
   const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-CO');
+  ctx.soundOn = () => audio.enabled;
   const place = (id) => world.places.find((v) => v.id === id);
   const named = (x, z, name) => ({ x, z, name });
   const airport = { ...place('w25984942'), x: 1409, z: -5097, name: 'ADZ · Salidas' };
@@ -829,10 +830,9 @@ export function create(ctx) {
   const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   function action() {
     if (hotelJob()) return complete();
-    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego la cancha.
-    if (ctx.interiors?.near()) return ctx.interiors.enter();
-    if (ctx.busride?.canBoard()) return ctx.busride.board();
+    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego la cancha y el baile.
     if (ctx.futbol?.near()) return ctx.futbol.open();
+    if (ctx.baile?.near()) return ctx.baile.open();
     if (rides.open()) return;
     const v = target();
     if (focus && !near(v)) {
@@ -887,6 +887,8 @@ export function create(ctx) {
         if (e.code === 'Escape') ctx.openNet();
         return;
       }
+      // Bailando, Esc deja de bailar; el módulo de baile se encarga.
+      if (ctx.player.busy === 'baile') return;
       if (e.code === 'Escape' && document.querySelector('#water-close')) {
         document.querySelector('#water-close').click();
         return;
@@ -1039,6 +1041,7 @@ export function create(ctx) {
         );
       else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
       else if (ctx.futbol?.near()) hint(t('Voetballen', 'Jugar fútbol'), 'F', ctx.futbol.open);
+      else if (ctx.baile?.near()) hint(t('Dansen', 'Bailar'), 'F', ctx.baile.open);
       else if (rides.nearby()) hint(t('Voertuig', 'Vehículo'), 'F', action);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);

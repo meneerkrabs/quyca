@@ -26,6 +26,8 @@ export function view(ctx) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }
     for (const [id,p] of peers) {
+      // Quien baila lo dibuja el módulo de baile, con el paso del ritmo.
+      if (p.mode === 'baile') continue;
       if (!labels.has(id)) {
         p.color = `hsl(${Array.from(id).reduce((v,c) => (v*31+c.charCodeAt(0))%360,0)},82%,62%)`;
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);

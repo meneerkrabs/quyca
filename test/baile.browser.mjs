@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { open } from './browser.mjs';
+// Local de baile ficticio en Spratt Bight: cuatro casillas con teclado, táctil y mando, pulso
+// visible, calibración, pareja solo después de un sí y parar enseguida.
+await mkdir('dist/schermen', { recursive: true });
+const KEYS = ['d', 'f', 'j', 'k'];
+for (const mobile of [false, true]) {
+  const { page, errors, close } = await open({ query: 'test&net=1&kwaliteit=laag', mobile });
+  try {
+    const tag = mobile ? 'mobiel' : 'desktop';
+    const state = () => page.evaluate(() => quyca.modules.baile.state());
+    const click = (text, index) =>
+      page.evaluate(
+        ({ text, index }) => {
+          const b = [...document.querySelectorAll('.baile-panel button')];
+          (index === undefined ? b.find((x) => x.textContent.includes(text)) : b[index]).click();
+        },
+        { text, index },
+      );
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      ctx.setLang('es');
+      ctx.bus.emit('vehicle', { vehicle: 'voet' });
+      ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 16, yaw: 0 });
+    });
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { const { ctx, step } = quyca; for (let i = 0; i < 30; i++) step(1 / 60); ctx.renderer.render(ctx.scene, ctx.camera); });
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-local.png` });
+    assert.ok(await page.evaluate(() => !quyca.modules.baile.near()));
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 7, yaw: 0 }); });
+    await page.waitForTimeout(400);
+    assert.ok(await page.evaluate(() => quyca.modules.baile.near()), 'cerca de la tarima, a pie');
+    assert.equal(await page.evaluate(() => document.querySelector('.game-context').textContent), mobile ? 'Bailar' : 'Bailar · F');
+    if (mobile) await page.locator('.game-context').click();
+    else await page.keyboard.press('f');
+    await page.waitForTimeout(250);
+    assert.ok(await page.evaluate(() => !document.querySelector('.baile-panel').hidden && quyca.ctx.paused));
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-menu.png` });
+    // Calibración: ocho pulsaciones con el pulso.
+    await click('Calibrar');
+    await page.waitForTimeout(300);
+    assert.ok((await state())?.calibrating);
+    // Ocho pulsaciones exactamente sobre el pulso, con el tiempo que fija la prueba: el reloj real
+    // de una máquina lenta (CI) retrasa cada temporizador casi 200 ms y la medición no dice nada
+    // sobre el juego. La medición con pulsaciones fuera de tiempo está en baile.test.mjs.
+    for (let i = 0; i < 8; i++) await page.evaluate((t) => quyca.modules.baile.hit(1, t), i * 0.6);
+    assert.equal((await state())?.taps, 8, 'ocho pulsaciones registradas');
+    await page.locator('.baile-stop').click();
+    await page.waitForTimeout(200);
+    const offset = await page.evaluate(() => quyca.modules.baile.offset);
+    assert.ok(Math.abs(offset) < 0.08, `retraso medido ${offset}`);
+    assert.ok(!(await page.evaluate(() => document.querySelector('#hud').textContent)).includes('NaN'), 'el aviso del retraso medido es un número');
+    assert.ok(await page.evaluate(() => !document.querySelector('.baile-panel').hidden));
+    // Salsa en solitario con el teclado o la pantalla táctil.
+    await click('Salsa');
+    await page.waitForTimeout(100);
+    await click('', 1);
+    await page.waitForFunction(() => !!quyca.modules.baile.state());
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), 'baile');
+    assert.ok(await page.evaluate(() => document.querySelector('.baile-stage').classList.contains('on') && document.querySelector('.drive-pad') && getComputedStyle(document.querySelector('.drive-pad')).visibility === 'hidden'));
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
+    // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
+    for (let i = 0; i < 3; i++) {
+      await page.waitForFunction(() => { const s = quyca.modules.baile.state(); return !s || (s.next && s.next.t - s.now <= 0.03); }, null, { polling: 5, timeout: 20000 });
+      const note = await state();
+      assert.ok(note?.next, 'hay una nota a la vista');
+      if (mobile) {
+        const box = await page.locator(`.baile-pads button[data-lane="${note.next.lane}"]`).boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
+      } else await page.keyboard.press(KEYS[note.next.lane]);
+    }
+    // Las demás notas las toca un acompañante dentro de la página, cada una en su tiempo exacto
+    // (el tiempo lo fija la prueba; el reloj real de una máquina lenta retrasa cada temporizador).
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa2.png` });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const queued = new Set();
+          const timer = setInterval(() => {
+            const s = quyca.modules.baile.state();
+            // Termina cuando la ronda se acaba y sale el panel de resultados.
+            if (!s && !document.querySelector('.baile-panel').hidden) { clearInterval(timer); return resolve(); }
+            if (!s) return;
+            for (const n of s.pending) {
+              const key = n.t + ':' + n.lane;
+              if (queued.has(key)) continue;
+              queued.add(key);
+              setTimeout(() => quyca.modules.baile.hit(n.lane, n.t), Math.max(0, n.t - s.now) * 1000);
+            }
+          }, 100);
+        }),
+    );
+    await page.waitForTimeout(100);
+    const summary = await page.evaluate(() => document.querySelector('.baile-panel').textContent);
+    const pct = Number(summary.match(/(\d+)%/)?.[1]);
+    assert.ok(pct >= 60 && pct <= 100, 'puntaje propio: ' + summary);
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-resultado.png` });
+    // En pareja con una persona ficticia del local; Esc para de inmediato.
+    await click('Otro ritmo');
+    await page.waitForTimeout(100);
+    await click('Reggae');
+    await page.waitForTimeout(100);
+    await click('En pareja');
+    await page.waitForTimeout(100);
+    await click('Carolina');
+    await page.waitForFunction(() => quyca.modules.baile.state()?.partner?.npc === 'Carolina', null, { timeout: 5000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-pareja.png` });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    assert.ok(await page.evaluate(() => !document.querySelector('.baile-stage').classList.contains('on')));
+    // Invitación de otra persona: solo se baila después de un sí.
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
+      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false } });
+    });
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => /Luz te invita a bailar Cumbia/.test(document.querySelector('.baile-panel').textContent)));
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-invitacion.png` });
+    await click('Sí');
+    await page.waitForFunction(() => !!quyca.modules.baile.state());
+    assert.equal((await state()).how, 'pareja');
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => { const { ctx } = quyca; Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: quyca.modules.baile.spot.x, z: quyca.modules.baile.spot.z, y: ctx.player.y }); });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-invitada.png` });
+    // La otra persona para: se acaba para las dos.
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    // En grupo: quien dice que sí se suma al corro.
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; modules.baile.open(); });
+    await page.waitForTimeout(100);
+    await click('Vallenato');
+    await page.waitForTimeout(100);
+    await click('En grupo');
+    await page.waitForFunction(() => !!quyca.modules.baile.state());
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data: { kind: 'vallenato', to: 'ik', group: true } }));
+    await page.waitForTimeout(100);
+    assert.deepEqual((await state()).group, ['luz']);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
+    await page.locator('.baile-stop').click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
+    assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
+  } finally { await close(); }
+}

@@ -133,7 +133,8 @@ try {
   ctx.scene.background = new THREE.Color(0x90d2ef);
   let ready = false,
     interactive = false,
-    pitch = null;
+    pitch = null,
+    ballroom = null;
   let coach = null;
   // La cancha de fútbol playa se carga cuando el jugador se acerca a Spratt Bight.
   const loadFutbol = () =>
@@ -142,6 +143,15 @@ try {
       .then((m) => (ctx.futbol = m))
       .catch((e) => {
         pitch = null;
+        throw e;
+      }));
+  // El local de baile se carga cuando el jugador se acerca a Spratt Bight.
+  const loadDance = () =>
+    (ballroom ??= import('./modules/baile.js')
+      .then((m) => start('baile', m))
+      .then((m) => (ctx.baile = m))
+      .catch((e) => {
+        ballroom = null;
         throw e;
       }));
   let last = performance.now(),
@@ -155,7 +165,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol', 'baile'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -199,6 +209,10 @@ try {
     if (!pitch && t - (loadFutbol.at ?? 0) > 1500) {
       loadFutbol.at = t;
       if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 320) loadFutbol().catch(() => {});
+    }
+    if (!ballroom && t - (loadDance.at ?? 0) > 1500) {
+      loadDance.at = t;
+      if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
     }
     step(dt);
     if (ready) render(t);
@@ -286,6 +300,7 @@ try {
     await loadNet();
     await loadBus();
     await loadFutbol();
+    await loadDance();
   }
   await nextFrame();
   await new Promise((resolve) => setTimeout(resolve, 0));
