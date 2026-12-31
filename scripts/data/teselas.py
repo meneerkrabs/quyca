@@ -42,10 +42,11 @@ HOJAS = {                     # sha256 de cada COG de 1° en copernicus-dem-30m.
     'N10_00_W076_00': 'a937438ce2d2899d080427f264f8c0472519e490a1c07e1a1a9b5e1459e61e65',
 }
 BRON_OSM = '© OpenStreetMap contributors, extracto de Geofabrik'
-BRON_DEM = ('Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, '
-            'suministrado en el marco de COPERNICUS por la Unión Europea y la ESA; recortado y cuantizado')
+BRON_DEM = ('Relieve de San Andrés (data/san-andres/hoogte.bin) y de las teselas (data/teselas), sin aval oficial: '
+            'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. '
+            'The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.')
 LICENCIA_OSM = 'ODbL 1.0'
-LICENCIA_DEM = 'https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'
+LICENCIA_DEM = 'https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf'
 ANCHO = dict(trunk=9, primary=9, secondary=8, tertiary=6.5, unclassified=5, residential=5, living_street=4.5,
              service=4, track=3, pedestrian=4, footway=1.8, path=1.5, cycleway=2, steps=1.8, runway=45, taxiway=15)
 CLASES = {k: i for i, k in enumerate(ANCHO)}
@@ -629,7 +630,7 @@ def escribir_indice(datos, filas, args):
     indice = dict(formato='QTS1', version=1, rejilla=0.1, reticula='Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes',
                   marco=dict(lon0=LON0, lat0=LAT0, KX=KX, KZ=KZ), generado=time.strftime('%Y-%m-%d'),
                   fuentes=dict(osm=dict(pbf=Path(args.pbf).name, bytes=Path(args.pbf).stat().st_size, sha256=sha_archivo(args.pbf)), dem=HOJAS),
-                  bron=f'{BRON_OSM}; {BRON_DEM}', licentie=f'{LICENCIA_OSM}; {LICENCIA_DEM}',
+                  bron=f'{BRON_OSM}; {BRON_DEM}', licentie=f'Vectores y costa: {LICENCIA_OSM}; relieve: {LICENCIA_DEM}',
                   teselas=[dict(id=f"{f['ix']}_{f['iz']}", ix=f['ix'], iz=f['iz'], archivo=archivo(f['ix'], f['iz']), muestra=f['muestra'],
                                 bytes=f['binario']['bytes'], sha256=f['sha256'], alturas_m=f['alturas_m'], edificios=f['edificios'],
                                 vias_km=f['vias_km'], lugares=f['lugares'], zonas=f['zonas'], arboles=f['arboles']) for f in filas])
