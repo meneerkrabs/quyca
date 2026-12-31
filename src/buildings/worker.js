@@ -1,0 +1,41 @@
+import { describeBuildings } from '../buildings/style.js';
+import { makeBlock, streetFronts } from '../buildings/block.js';
+import { makeHeight } from '../world.js';
+
+self.onmessage = ({ data: { world, low, test } }) => {
+  world.height = makeHeight(world.raw);
+  const styles = describeBuildings(world),
+    heights = new Float32Array(styles.length);
+  streetFronts(styles, world.roads, world.height, world.STEP);
+  // Split busy mobile cells only; sparse districts keep their 480 m batches.
+  const blocks = new Map(),
+    density = new Map();
+  const cell = (s) => Math.floor(s.x / 480) * 1000 + Math.floor(s.z / 480);
+  for (const s of styles) density.set(cell(s), (density.get(cell(s)) || 0) + 1);
+  for (const s of styles) {
+    heights[s.id] = s.levels * (s.kind === 'shed' ? 2.35 : 3.3) + s.rise;
+    const size = low && density.get(cell(s)) > 240 ? 240 : 480;
+    const x = Math.floor(s.x / size) * size,
+      z = Math.floor(s.z / size) * size,
+      key = x * 1e5 + z;
+    if (!blocks.has(key)) blocks.set(key, { x, z, size, items: [] });
+    blocks.get(key).items.push(s);
+  }
+  const signs = [],
+    buffers = [heights.buffer];
+  function geometry(g) {
+    const attrs = {};
+    for (const [name, a] of Object.entries(g.attributes)) {
+      attrs[name] = { array: a.array, size: a.itemSize, normalized: a.normalized };
+      buffers.push(a.array.buffer);
+    }
+    buffers.push(g.index.array.buffer);
+    return { attrs, index: g.index.array };
+  }
+  for (const b of blocks.values()) {
+    b.near = geometry(makeBlock(b.items, true, (points, names) => signs.push([points, names])));
+    b.far = geometry(makeBlock(b.items, false));
+    delete b.items;
+  }
+  self.postMessage({ blocks, heights, signs, styles: test ? styles : [] }, buffers);
+};

@@ -1,3 +1,4 @@
+import { transform } from './compact.js';
 // Laadt de vaste wereldgegevens. Meters: x naar het oosten, y omhoog, z naar het zuiden.
 export const ORIGIN = { lon: -81.715, lat: 12.54 };
 const NX = 385, NZ = 513, STEP = 32, X0 = -6144, Z0 = -8192;
@@ -23,8 +24,8 @@ export function inside(x, z, ring) {
   return c;
 }
 
-export async function loadWorld(base = './data/san-andres/') {
-  const get = async (f, kind) => { const r = await fetch(base + f); if (!r.ok) throw Error(`${f}: HTTP ${r.status}`); return r[kind](); };
+export async function loadWorld(base = './data/san-andres/', assets={}, progress=()=>{}) {
+  const get = async (f, kind) => { const r = await fetch(assets[f] ?? base + f); if (!r.ok) throw Error(`${f}: HTTP ${r.status}`); const data=await r[kind](); progress(); return data.delta ? transform(data,false) : data; };
   const [osm, geb, h] = await Promise.all([get('osm.json', 'json'), get('gebouwen.json', 'json'), get('hoogte.bin', 'arrayBuffer')]);
   const raw = new Int16Array(h), land = osm.land.map(pairs);
   return {
