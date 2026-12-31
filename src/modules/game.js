@@ -10,7 +10,8 @@ export function create(ctx) {
   const u = ui(ctx),
     audio = sound(ctx),
     panel = u.panel;
-  const money = (n) => '$' + n.toLocaleString('es-CO');
+  // En Colombia el signo menos va delante: -$180.000, no $-180.000.
+  const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-CO');
   const place = (id) => world.places.find((v) => v.id === id);
   const named = (x, z, name) => ({ x, z, name });
   const airport = { ...place('w25984942'), x: 1409, z: -5097, name: 'ADZ · Salidas' };
