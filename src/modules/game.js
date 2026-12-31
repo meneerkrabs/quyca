@@ -915,7 +915,7 @@ export function create(ctx) {
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;
-    if (!s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
+    if (!ctx.drive.source && !s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
     if (s.job) s.job.time += dt;
     if (s.home) {
       s.seconds += dt;
@@ -945,7 +945,7 @@ export function create(ctx) {
 
     if ((refresh -= dt) > 0) return;
     refresh = 0.15;
-    const v = target(),
+    const v = rides.destination ?? target(),
       route = draw(u.mini, v, false, [], zoom),
       aim = route.find((n) => distance(p, n) > 32) ?? v;
     const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + p.yaw;
@@ -985,7 +985,8 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
-      if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
+      if (p.passenger) hint(t('Uitstappen','Bajar'), 'E', ctx.drive.toggle);
+      else if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
       else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(
           [shop, home, stall].includes(v)
@@ -1006,7 +1007,7 @@ export function create(ctx) {
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }
     const j = s.job;
-    const title = focus
+    const title = rides.destination ? 'Taxi · '+v.name : focus
       ? t('Op weg', 'En ruta')
       : j
         ? jobName(j) + ' · ' + (j.loaded ? '2/2' : '1/2') + ' · ' + Math.floor(j.time) + ' s'

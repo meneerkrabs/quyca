@@ -23,7 +23,7 @@ export function create(ctx) {
   people(ctx, 2).then((v) => {
     crowd = v;
   });
-  const pose = () => ({ x: p.x, z: p.z, speed: p.speed, vehicle: p.vehicle, mode: p.mode, busy: p.busy });
+  const pose = () => ({ x: p.x, z: p.z, speed: p.speed, vehicle: p.vehicle, mode: p.mode, busy: p.busy || p.passenger });
   const buenos = () => (clock.hours < 12 ? 'Buenos días' : clock.hours < 19 ? 'Buenas tardes' : 'Buenas noches');
   const fine = (mail) =>
     bus.emit('police', {

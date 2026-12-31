@@ -6,7 +6,7 @@ import { available, model } from '../life/access.js';
 export function mobility(ctx, {show, close, button, text, money, go, shop, state, destinations}) {
   const { player:p, t, drive } = ctx;
   const shared = sharing(ctx,{button,close,show});
-  let plan;
+  let plan, destination;
   function taxi(car) {
     show('Taxi');
     text(t('Speltarief per rit. E om eerder uit te stappen.', 'Tarifa del juego por viaje. E para bajar antes.'));
@@ -20,7 +20,7 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
       const board = () => {
         if (p.busy || p.mode !== 'voet' || distance(path[0],p) > 30) return;
         const ok = ctx.inventory.change(s => pay(s,'taxi:'+s.ledger.length,-fare),'Taxi');
-        if (ok) drive.taxi(path);
+        if (ok && drive.taxi(path)) destination = dest;
         else ctx.bus.emit('notify',{text:t('Betaling mislukt','No se pudo pagar')});
       };
       const b = button(dest.name+' · '+money(fare), () => {
@@ -74,6 +74,8 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
   }
   function menu() {
     shared.menu();
+    if (!p.busy && drive.parked && distance(p,drive.parked)>4)
+      button(t('Naar eigen voertuig','Ir a mi vehículo'), () => go({...drive.parked,name:t('Eigen voertuig','Mi vehículo')}));
     if (!p.busy) button(t('Verhuur','Alquiler')+' · Taller Brisa', rental);
     if (!p.busy && p.mode === 'voet') button('Taxi · '+t('Aanhouden','Pedir'), () => taxi());
   }
@@ -91,5 +93,5 @@ export function mobility(ctx, {show, close, button, text, money, go, shop, state
     button(t('Stelen','Robar'), () => { close(); ctx.life.take(car); });
     return true;
   }
-  return { nearby, open, menu, update:shared.update };
+  return { nearby, open, menu, update:shared.update, get destination() { return drive.source === 'taxi' ? destination : null; } };
 }

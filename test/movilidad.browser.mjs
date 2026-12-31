@@ -34,6 +34,29 @@ for (const mobile of [false,true]) {
       for (let i=0;i<15;i++) step(1/60);
     },initial);
     await shot('carrito');
+    if (mobile) {
+      const box = await page.locator('.drive-gas').boundingBox();
+      const session = await page.context().newCDPSession(page);
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+10,y:box.y+10}]});
+      await page.evaluate(()=>{ for (let i=0;i<40;i++) quyca.modules.drive.update(1/60); });
+      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      assert.ok(await page.evaluate(()=>quyca.ctx.player.speed>1));
+    }
+    const speeds = await page.evaluate(initial=>{
+      const {ctx,modules}=quyca;
+      const buttons = Array.from({length:17},(_,i)=>({value:+(i===7),pressed:i===7}));
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{axes:[.2,0,0,0],buttons}]});
+      const result = ['suv','pickup','golfkar-lang'].map(vehicle=>{
+        ctx.bus.emit('vehicle',{vehicle});
+        ctx.bus.emit('teleport',initial);
+        for (let i=0;i<40;i++) modules.drive.update(1/60);
+        return ctx.player.speed;
+      });
+      delete navigator.getGamepads;
+      return result;
+    },initial);
+    assert.ok(speeds.every(s=>s>1));
+    assert.equal(new Set(speeds).size,3);
     const result = await page.evaluate(() => {
       const {ctx,step,modules} = quyca, {player:p,drive,dynamic} = ctx;
       ctx.renderer.setAnimationLoop(null);
@@ -82,12 +105,16 @@ for (const mobile of [false,true]) {
       modules.game.menu();
       [...document.querySelectorAll('button')].find(b=>/Taxi ·/.test(b.textContent)).click();
       document.querySelector('.game-fare').click();
-      modules.drive.update(.1);
+      for (let i=0;i<20;i++) quyca.step(.05);
       const riding = ctx.player.passenger;
-      ctx.drive.toggle();
-      return [riding,ctx.player.mode];
+      return [riding, document.querySelector('.game-task').textContent];
     });
-    assert.deepEqual(early,[true,'voet']);
+    assert.equal(early[0],true);
+    assert.match(early[1],/^Taxi/);
+    if (mobile) assert.equal(await page.locator('.drive-gas:visible,.drive-steer:visible').count(),0);
+    await shot('taxi');
+    await page.locator('.game-context').click({timeout:2500});
+    assert.equal(await page.evaluate(()=>quyca.ctx.player.mode),'voet');
     const station = async () => page.evaluate(() => {
       const {ctx,modules}=quyca;
       ctx.renderer.setAnimationLoop(null);
@@ -101,6 +128,11 @@ for (const mobile of [false,true]) {
     await shot('alquiler');
     await page.locator('.game-rent').first().click({timeout:3000});
     assert.equal(await page.evaluate(()=>quyca.ctx.player.vehicle),'suv');
+    await page.evaluate(()=>{
+      const {ctx,step}=quyca;
+      for (let i=0;i<50;i++) step(1/60);
+    });
+    await shot('suv');
     await page.reload();
     await page.waitForFunction(()=>window.quyca?.frames>2);
     assert.equal(await station(),balance-18000);

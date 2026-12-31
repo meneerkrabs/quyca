@@ -48,8 +48,8 @@ export function models(ctx) {
       root.rotation.z += 1.38 * lean;
       if (p.passenger) {
         const guest = fleet.seats(kind)[1];
-        avatar?.add({ x:-seat.x, y:seat.y-HIP.drive, z:-seat.z, yaw:Math.PI, look:28, clip:'drive', parent:root });
-        if (!first) avatar?.add({ x:-guest.x, y:guest.y-.47, z:-guest.z, yaw:Math.PI, look:PLAYER, clip:'sit', parent:root });
+        avatar?.add({ x:-seat.x, y:seat.y-HIP[seat.clip]-(kind === 'taxi' ? .07 : 0), z:-seat.z, yaw:Math.PI, look:28, clip:seat.clip, parent:root });
+        if (!first) avatar?.add({ x:-guest.x, y:guest.y-(bike?HIP.ride:.49), z:-guest.z, yaw:Math.PI, look:PLAYER, clip:guest.clip, parent:root });
       } else if (!walk && !first) {
         const helmet = bike && !!ctx.helmet;
         avatar?.add(falling

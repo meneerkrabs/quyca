@@ -189,7 +189,11 @@ export function controller(ctx) {
         });
       fallCost = false;
     }
-    if (p.busy) { suspended = true; return; }
+    if (p.busy) {
+      if (source) leave({});
+      suspended = true;
+      return;
+    }
     if (suspended) {
       if (p.mode === 'voet') p.vehicle = 'voet';
       suspended = false;

@@ -12,6 +12,8 @@ const css = `
 .drive-pad .drive-brake{background:#742e35c9}
 .drive-extra{display:flex;position:absolute;bottom:92px;right:0;gap:6px}
 .drive-extra button{font-size:12px;padding:0 7px}
+.drive-pad.drive-passenger>button,.drive-passenger .drive-extra button:not(.drive-camera){display:none}
+.drive-passenger .drive-extra{bottom:0}
 .drive-busy .drive-extra button:not([data-water]){display:none}
 .drive-extra [data-water]{background:#005087d9}
 `;
@@ -74,6 +76,7 @@ function touch({ hud, t, bus, player }, held, taps) {
       gas.textContent = forward;
       brake.textContent = onFoot ? '↓' : t('Rem', 'Freno');
     }
+    pad.classList.toggle('drive-passenger', !!player.passenger);
     pad.classList.toggle('drive-busy', !!player.busy);
     up.hidden = down.hidden = !water;
     hand.hidden = water || mode === 'voet' || mode === 'bus';
