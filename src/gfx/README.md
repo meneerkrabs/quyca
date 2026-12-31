@@ -24,3 +24,20 @@ Medianas GPU en ms, escena inicial congelada, 125 consultas por caso y 20 cuadro
 | 390 × 844, medio | 1,27 | 1,03 | 0,94 | 0,99 |
 
 La mediana entre cuadros fue de 16,7 ms en todos los casos. Una ejecución con pantalla emulada no muestra el coste real de otro pase en una GPU móvil de teselas. Se mantiene `log` hasta comparar en Android de gama baja y media y en iPhone.
+
+## Sombras y luz
+
+Solo `escritorio` en computador activa el mapa solar de 2048 × 2048. Su centro sigue al jugador en pasos de un texel en los dos ejes del plano de luz (80 m). El terreno y las vías no proyectan sombra: se consultan sin desplazar la superficie según su normal. Al cambiar una animación, aplicar la misma transformación al material de profundidad. No incluir el contacto ni el vidrio en la silueta. El pase económico se prepara al dibujar la escena completa, con el destino de profundidad correspondiente.
+
+En móvil, incluso en `alto`, el suelo y las vías comparten una máscara de contacto de 384 × 384 que se vuelve a pintar al desplazarse 16 m en un eje. Las aristas salen del lote lejano antes de liberar la geometría. No se alteran las alturas ni las colisiones. Se conserva la conversión de color del mar, los letreros y la interfaz, sin mapeo tonal global.
+
+`node test/sombras.browser.mjs` comprueba la máscara móvil y compara la misma imagen con y sin sombras en los tres modos de profundidad. También verifica la matriz al girar y caminar, la ausencia de contacto duplicado bajo los peatones y el número de programas nuevos al apagar el mapa.
+
+Comparación local de `cb1a1a6` y `930599d` en Chrome, ANGLE Metal, Apple M5 con batería y otra tarea en paralelo. Carrera 5A (2021, -4943), carrito mirando al norte, 08:00, despejado, `log`. Escena congelada, tres pares alternados por perfil, 25 cuadros de calentamiento y 140 intervalos por visita, con una sola consulta de GPU pendiente. Mediana de las medianas en ms:
+
+| Perfil | GPU antes | GPU después | Intervalo antes | Intervalo después |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720, escritorio | 4,95 | 5,41 | 33,3 | 33,3 |
+| 390 × 844, medio | 1,72 | 1,61 | 33,3 | 33,3 |
+
+Las medianas de GPU se solapan (computador: 4,82 a 5,69 y 4,54 a 6,07 ms). La cadencia de 30 Hz limita la comparación. No se deduce una mejora en teléfonos físicos. Al desactivar las sombras por primera vez, la mediana de CPU para actualizar la luz y enviar ese cuadro pasó de 48,5 a 6,5 ms. La preparación pasa al arranque, no desaparece.
