@@ -13,6 +13,7 @@ import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
 import { locate } from './game/plek.js';
 import * as game from './modules/game.js';
+import * as interiors from './modules/interiors.js';
 
 const q = new URLSearchParams(location.search),
   test = q.has('test');
@@ -219,13 +220,14 @@ try {
     }
   };
   addEventListener('keydown', (e) => {
-    if (!water && !e.repeat && e.code === 'KeyB' && !ctx.paused && !ctx.netOpen) ctx.openSea();
+    if (!water && !e.repeat && e.code === 'KeyB' && !ctx.player.busy && !ctx.paused && !ctx.netOpen) ctx.openSea();
   });
   if (test) {
     await loadSea();
     await loadNet();
   }
   await nextFrame();
+  ctx.interiors = await start('interiors', interiors);
   await start('game', game);
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);
