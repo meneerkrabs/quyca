@@ -639,7 +639,8 @@ export function create(ctx) {
           hint =
             `${where} · ${depth.depth.toFixed(1)} m · ` + t('R ademhalen · F snorkel', 'R respirar · F esnórquel');
         }
-        p.y = -depth.depth;
+        // En superficie, seguir el mismo triángulo que se dibuja. Atenuar al sumergirse.
+        p.y = ctx.sea.height(p.x, p.z) * Math.max(0, 1 - depth.depth / 2) - depth.depth;
         pitch = clamp(
           pitch +
             dt *
@@ -674,7 +675,7 @@ export function create(ctx) {
           photoTarget = null;
         }
       } else {
-        p.y = sailing ? 0.12 * Math.sin(time * 2.2 + p.x * 0.04) : world.height(p.x, p.z);
+        p.y = sailing ? ctx.sea.height(p.x, p.z) : world.height(p.x, p.z);
         if (boat) {
           spray.visible = Math.abs(p.speed) > 2;
           spray.scale.z = 0.85 + 0.08 * Math.sin(time * 11);

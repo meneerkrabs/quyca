@@ -110,6 +110,8 @@ for (const mobile of [false,true]) {
     await page.reload();
     await page.waitForFunction(()=>window.quyca?.frames>3);
     assert.equal(await page.evaluate(()=>quyca.ctx.gfx.level),'basico');
-    assert.deepEqual([...errors,...await page.evaluate(()=>quyca.errors)],[]);
+    // La recarga de esta prueba puede cancelar la consulta del tiempo en curso.
+    const own = errors.filter(e => !/^https:\/\/api\.open-meteo\.com\/.*net::ERR_ABORTED$/.test(e));
+    assert.deepEqual([...own,...await page.evaluate(()=>quyca.errors)],[]);
   } finally { await close(); }
 }

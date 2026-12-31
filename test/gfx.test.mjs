@@ -15,6 +15,29 @@ test('preferencias locales, URL y perfiles de prueba', () => {
   assert.equal(pick('kwaliteit=hoog').level, 'escritorio');
   assert.equal(pick('nivel=constructor', {mode:'bad'}).level, 'medio');
 });
+test('30 fps sin tiempo de GPU: distingue ahorro de energía de una GPU lenta', () => {
+  const run = (cost, seconds) => {
+    const gfx = makeGfx('medio'), control = controller(gfx, true, 2);
+    let low = false, sum = 0;
+    for (let t = 0; t < seconds * 1000;) {
+      // Pantalla de 60 Hz: cada cuadro espera al siguiente refresco.
+      const dt = cost ? Math.ceil(cost(gfx) / 16.67) * 16.67 : 33.33;
+      control.sample(dt);
+      t += dt;
+      if (t > seconds * 500) sum += dt > 20 ? dt : 0;
+      low ||= gfx.ratio < 1;
+    }
+    return { gfx, low, slow: sum / (seconds * 500) };
+  };
+  const saver = run(null, 60);
+  assert.ok(saver.low);
+  assert.equal(saver.gfx.level, 'medio');
+  assert.equal(saver.gfx.ratio, 1.25);
+  // El costo crece con los píxeles; a resolución completa no llega a 60 fps.
+  const weak = run((g) => 4 + 13 * g.ratio ** 2, 240);
+  assert.ok(weak.gfx.ratio < 1, JSON.stringify(weak));
+  assert.ok(weak.slow < .15, JSON.stringify(weak));
+});
 function frames(dt, gpu, seconds, level = 'medio') {
   const gfx = makeGfx(level), control = controller(gfx, true, 2);
   for (let i = 0; i < seconds * 1000 / dt; i++) control.sample(dt, gpu);
