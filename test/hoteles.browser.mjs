@@ -47,6 +47,25 @@ for (const mobile of [false,true]) {
       },h.puerta);
       assert.equal(near[0],h.id,JSON.stringify(near));
       await shot('calle');
+      const memoria = await page.evaluate(async () => {
+        const {ctx,modules}=quyca;
+        const memoria=()=>({...ctx.renderer.info.memory});
+        const antes=memoria();
+        for (let i=0;i<10;i++) {
+          ctx.interiors.enter();
+          if (!ctx.interiors.visit || ctx.interiors.visit.crowd) throw Error('Se esperaba una carga pendiente');
+          ctx.draw();
+          ctx.input.brake=1;
+          for (let j=0;j<4;j++) modules.interiors.update(.05);
+          ctx.input.brake=0;
+          modules.interiors.update(.01);
+          if (ctx.interiors.visit) throw Error('No salió a la calle');
+        }
+        await new Promise(requestAnimationFrame);
+        return [antes,memoria()];
+      });
+      console.log(h.tipo,'salidas rápidas',memoria);
+      assert.deepEqual(memoria[1],memoria[0]);
       await key('KeyF');
       await page.waitForFunction(()=>quyca.ctx.interiors.visit?.crowd,null,{timeout:5000});
       await shot('recepcion');
