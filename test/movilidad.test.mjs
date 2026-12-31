@@ -55,3 +55,37 @@ test('el alquiler no sustituye la moto y admite partidas anteriores', () => {
   assert.equal(restore({...old,ride:'motor',rental:'pickup'}).rental,'pickup');
   assert.throws(()=>restore({...old,rental:'bus'}));
 });
+test('dos clientes piden el mismo carro antes del recibo; el relevo conserva al resto', () => {
+  const queue = [], group = new Map(), owners = [];
+  function join(id) {
+    const events = {}, p = {mode:'voet',x:1,z:1};
+    const ctx = {player:p, world:{roads:[{kind:'residential',width:6,line:[[0,-40],[0,40]]}]},
+      dynamic:new Map(), peers:new Map(), net:{id,host:false,hostId:'H',send(type,data){queue.push({from:id,type,data});}},
+      drive:{space:{wall:()=>false},start(kind,car){owners.push([id,kind,car.vehicle]); return true;}},
+      bus:{on(k,f){events[k]=f;},emit(){}}};
+    const fleet = traffic(ctx,()=>.5,()=>false,1);
+    fleet.apply([[21,7,150,100,0,0,314],[22,8,150,2300,0,0,314]]);
+    group.set(id,{ctx,fleet,receive:events['net:msg']});
+    return group.get(id);
+  }
+  const h = join('H'), a = join('A'), b = join('B');
+  h.ctx.net.host=true;
+  for (const client of [a,b]) {
+    h.ctx.peers.set(client.ctx.net.id,client.ctx.player);
+    client.fleet.take(client.fleet.cars[0]);
+  }
+  while (queue.length) {
+    const msg = queue.shift();
+    for (const [id,client] of group) if (id !== msg.from) client.receive(msg);
+  }
+  assert.deepEqual(owners,[['A','theft','suv']]);
+  for (const {fleet} of group.values()) assert.deepEqual(fleet.cars.map(c=>c.id),[22]);
+  group.delete('H');
+  b.ctx.net.host=true;
+  b.fleet.update(.05,[]);
+  a.fleet.apply(b.fleet.snapshot());
+  for (const {fleet} of group.values()) {
+    assert.equal(fleet.cars.filter(c=>c.id===22).length,1);
+    assert.ok(!fleet.cars.some(c=>c.id===21));
+  }
+});

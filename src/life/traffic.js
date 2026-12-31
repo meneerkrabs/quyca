@@ -203,11 +203,31 @@ export function traffic(ctx,rand,visible,seed) {
     c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
   }
+  // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
+  function resume(c) {
+    const p=c.target??c;
+    let best=Infinity, edge, s;
+    for(const e of edges) {
+      if(c.type===9 && !e.ring) continue;
+      const x=p.x-e.a.x, z=p.z-e.a.z;
+      const along=Math.max(0,Math.min(e.length,x*e.dx+z*e.dz));
+      const score=(x-along*e.dx+e.offset*e.dz)**2+(z-along*e.dz-e.offset*e.dx)**2+
+        4*(1-e.dx*c.dx-e.dz*c.dz);
+      if(score<best) { best=score; edge=e; s=along; }
+    }
+    if(!edge) return false;
+    Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
+      speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+    return true;
+  }
   function update(dt,walkers) {
     boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;
-      if(host) { while(cars.length) remove(0); origin=null; }
+      if(host) {
+        for(let i=cars.length-1;i>=0;i--) if(!resume(cars[i])) remove(i);
+        origin=null;
+      }
       else for(let i=cars.length-1;i>=0;i--) if(cars[i].edge) remove(i);
     }
     if(host) {
