@@ -1,5 +1,5 @@
 import { spotURL } from '../game/plek.js';
-import { fresh, restore, pay, instalment, price, deposit } from '../game/state.js';
+import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
 import { sound } from '../game/audio.js';
 import { ui, element } from '../game/ui.js';
@@ -10,7 +10,8 @@ export function create(ctx) {
   const u = ui(ctx),
     audio = sound(ctx),
     panel = u.panel;
-  const money = (n) => '$' + n.toLocaleString('es-CO');
+  // En Colombia el signo menos va delante: -$180.000, no $-180.000.
+  const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-CO');
   const place = (id) => world.places.find((v) => v.id === id);
   const named = (x, z, name) => ({ x, z, name });
   const airport = { ...place('w25984942'), x: 1409, z: -5097, name: 'ADZ · Salidas' };
@@ -87,6 +88,18 @@ export function create(ctx) {
   }
   clock.day = s.day;
   clock.hours = s.hours;
+  // Andere modules lezen de helm en de waarschuwingen; de staat blijft van deze module.
+  Object.defineProperty(ctx, 'helmet', { get: () => s.helmet && s.wear });
+  Object.defineProperty(ctx, 'warnings', { get: () => s.warnings });
+  bus.on('police', ({ kind, amount, reason } = {}) => {
+    if (kind === 'warning') s.warnings++;
+    else if (kind === 'fine' && Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000) {
+      s.fines++;
+      if (!book('fine' + s.ledger.length, -amount, String(reason)))
+        notify(t('Multa niet geïnd: te weinig geld', 'Multa no cobrada: saldo insuficiente'));
+    } else return;
+    save();
+  });
   const vehicle = () => bus.emit('vehicle', { vehicle: s.ride });
   if (!ctx.spot && p.vehicle !== s.ride) vehicle();
   if (ctx.spot?.invalid)
@@ -153,6 +166,8 @@ export function create(ctx) {
   });
   const near = (v) => distance(p, v) < 75;
   const jobName = (j) => (j.kind === 'taxi' ? 'Taxi' : j.sunday ? 'Rondón' : 'Pescado con arroz de coco');
+  const helmetLabel = () =>
+    !s.helmet ? t('Geen helm', 'Sin casco') : s.wear ? t('Helm: op', 'Casco: puesto') : t('Helm: opgeborgen', 'Casco: guardado');
   function legs(j) {
     return j.kind === 'meal' ? [kitchen, spots[4]] : s.story ? [spots[4], hotel] : [hotel, airport];
   }
@@ -508,11 +523,13 @@ export function create(ctx) {
             s.ride = ride;
             vehicle();
           });
-      else
+      else {
         button(t('Eigen voertuig ophalen', 'Recoger vehículo propio'), () => {
           vehicle();
           close();
         });
+        if (!s.helmet) buy('Casco', helmetPrice, () => (s.helmet = true));
+      }
     } else if (v === stall) {
       const food = [
         ['Empanada de cangrejo', 9000, 20],
@@ -668,6 +685,12 @@ export function create(ctx) {
       audio.toggle();
       settings();
     });
+    if (s.helmet)
+      button(helmetLabel(), () => {
+        s.wear = !s.wear;
+        save();
+        settings();
+      });
     button(t('Exporteren', 'Exportar'), () => {
       save();
       const link = document.createElement('a');
@@ -711,6 +734,7 @@ export function create(ctx) {
           : s.ride === 'motor'
             ? t('Motor', 'Moto')
             : t('Scooter', 'Escúter')) +
+        (s.ride === 'golfkar' ? '' : ' · ' + helmetLabel()) +
         ' · ' +
         s.count +
         ' ' +

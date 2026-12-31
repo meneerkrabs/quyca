@@ -3,18 +3,23 @@ import { makeSpace } from './space.js';
 
 // Dieper dan dit loopt er water in de motor.
 const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55 };
+// Valpartij op een tweewieler: boven deze snelheid (m/s) tegen iets aan.
+const CRASH = 7, CLINIC = 45000;
 
-export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t, sea }) {
+export function controller(ctx) {
+  const { world, dynamic, trunks, player: p, bus, input, weather, t, sea } = ctx;
   const space = makeSpace(world, dynamic, trunks, sea?.bed);
   let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0, soaked = 0;
+  let fallCost = false, serial = 0;
+  const session = ctx.test ? 'test' : (globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
   const height = (x, z) => space.ground(x, z) + (space.at(x, z) ? .13 : .015);
   function place(pos) {
     if (!pos || p.busy) return;
-    Object.assign(p, pos, { speed: 0, steer: 0 });
+    Object.assign(p, pos, { speed: 0, steer: 0, fall: 0 });
     p.y = height(p.x, p.z);
     rebound = 0;
   }
-  const reset = () => { if (!p.busy) place(space.nearest(p)); };
+  const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
   place(space.nearest(p, true));
   function exit() {
     for (const side of [-1, 1, 0]) {
@@ -48,7 +53,7 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     if (pos) Object.assign(parked, pos, { y: height(pos.x, pos.z) });
   }
   function toggle() {
-    if (p.busy) return;
+    if (p.busy || p.fall > 0) return;
     if (p.mode !== 'voet') return exit();
     if (!parked || Math.hypot(parked.x - p.x, parked.z - p.z) > 4) {
       bus.emit('notify', { kind: 'info', text: t('Loop naar je voertuig', 'Acércate a tu vehículo') });
@@ -86,7 +91,8 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const { dx, dz } = step(p, rebound > 0 ? {} : input, { grade, surface, wet: weather.wet });
+    const { dx, dz } = step(p, rebound > 0 || p.fall > 0 ? {} : input, { grade, surface, wet: weather.wet });
+    if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));
     if (wet) p.speed *= Math.exp(-DT * wet * (p.mode === 'voet' ? .8 : 2.6));
@@ -107,6 +113,13 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
         cooldown = .45;
         bus.emit('hit', { kind: hit.kind, id: hit.id, speed });
       }
+      // Hard tegen iets aan op een tweewieler: met casco een struikeling, zonder een val.
+      if (p.fall <= 0 && speed > CRASH && (p.vehicle === 'scooter' || p.vehicle === 'motor')) {
+        fallCost = !ctx.helmet;
+        p.fall = fallCost ? 2.5 : .8;
+        p.speed = 0;
+        p.steer = 0;
+      }
     }
     if (p.busy) return;
     p.y = height(p.x, p.z);
@@ -114,6 +127,24 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
   }
   function update(dt) {
     tow(dt);
+    if (p.fall > 0 && (p.fall -= dt) <= 0) {
+      p.fall = 0;
+      // Zonder casco is de val duurder; de kliniek rekent alleen af als er geld is.
+      if (fallCost)
+        bus.emit('buy', {
+          id: `clinic:${session}:${++serial}`,
+          amount: CLINIC,
+          reason: t('Kliniek na val zonder helm', 'Clínica por caída sin casco'),
+          done: (ok) => {
+            if (!ok)
+              bus.emit('notify', {
+                kind: 'info',
+                text: t('Val zonder helm. De kliniek kon niets rekenen.', 'Caída sin casco. La clínica no pudo cobrar.'),
+              });
+          },
+        });
+      fallCost = false;
+    }
     if (p.busy) { suspended = true; return; }
     if (suspended) {
       if (p.mode === 'voet') p.vehicle = 'voet';

@@ -23,7 +23,8 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `bus` | pasajero del bus: `player` y cámara mientras `player.busy` sea `'bus'`; `ctx.busride` (`canBoard`, `board`, `alight`) | life, drive.space, input |
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
 | `net` | `peers`, `net` | player, clock, weather |
-| `game` | misiones, dinero, propiedades, hud, minimapa, radio | todo |
+| `police` | un puesto de control en la Vía Circunvalar, el agente, el panel de papeles; `ctx.police` (`checkpoint`, `control()`; en modo de prueba también `state()`) | player, clock, `ctx.helmet`, `ctx.warnings` |
+| `game` | misiones, dinero, propiedades, hud, minimapa, radio; `ctx.helmet` (casco comprado y puesto) y `ctx.warnings` | todo |
 
 ## Eventos en `ctx.bus`
 
@@ -35,6 +36,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `teleport` | game, net | `{ x, z, yaw }`: drive mueve al jugador |
 | `notify` | todos | `{ text, kind }`: game muestra un aviso |
 | `money` | game | `{ amount, balance, reason }` |
+| `police` | police | `{ kind: 'warning' }` suma una advertencia; `{ kind: 'fine', amount, reason }` suma una multa y la cobra game con la clave `fine<n>` |
 | `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
 | `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
 | `lang` | context | `'nl'` o `'es'` |
@@ -42,19 +44,25 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 
 Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie), `bus` (solo como pasajero; `player.mode` es `'bus'` de pie o `'buszit'` sentado).
 
-`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`, `next(bus)` para la parada siguiente) vienen de nature, terrain y life.
+`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`, `next(bus)` para la parada siguiente) vienen de nature, terrain y life. `ctx.paused` detiene drive, life, water, police y bus mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game; `buy` también viene de drive (la clínica después de una caída, solo si hay saldo) y `police` viene de police.
 
-Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+Estado del juego (`src/game/state.js`): además de dinero, trabajo y vivienda guarda `helmet` (casco comprado), `wear` (puesto o guardado), `warnings` y `fines`. Son las claves de `added`: una partida guardada antes de que existieran usa el valor por defecto y sigue funcionando; el resto de las claves sigue siendo obligatorio.
+
+Caídas: en `scooter` o `motor`, un choque a más de 7 m/s contra algo hace caer al conductor. Con casco es un tropiezo de 0,8 s sin coste; sin casco son 2,5 s sin poder acelerar y después la clínica cobra 45.000. Durante la caída `player.fall` es mayor que cero, la entrada se ignora y subir o bajar no funciona; no se envía por la red.
+
+Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento.
 
 Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
 
 ## Hud
 
-Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
+Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`, `water-`, `police-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
+
+Control de policía: un agente de pie en el hombrillo derecho de la Vía Circunvalar, junto al cuartel más cercano (`amenity=police` de `osm.json`). Quien pasa en escúter o moto sin casco a más de 2 m/s dentro de 30 m recibe `¡Alto! Control de policía` y el agente hace señas; si se detiene en 6 s se abre el panel `police-` (siempre en español, como todo lo que se dice en el mundo) con `Mostrar los papeles`; si no, a los 6 s la multa de 180.000 llega por correo. Con casco no hay señal, y parado cerca del agente recibe un `Buen viaje`. A pie, en carrito, carro o taxi no pasa nada. Como máximo un control por minuto. La lógica pura está en `src/police/model.js` y se prueba con `test/police.test.mjs`.
 
 ## Arranque y enlaces
 
-`main.js` empieza con terreno, vías y conducción. El módulo de conducción construye de inmediato el índice de colisiones a partir de los contornos. El worker de `src/buildings/worker.js` crea la geometría visible y devuelve los buffers. Nature entrega después el índice de troncos. El mar y la red se importan solo cuando se usan; en modo de prueba, por adelantado. Las marcas `rijden` y `volledig` miden el primer frame manejable y el primer frame después de todos los pasos de arranque. `node scripts/meet-hud.mjs [carpeta-dist]` mide cinco visitas en frío y en caliente con gzip, 150 ms, 1,6 Mbit/s y CPU 4 veces más lenta en Chrome.
+`main.js` empieza con terreno, vías y conducción. El módulo de conducción construye de inmediato el índice de colisiones a partir de los contornos. El worker de `src/buildings/worker.js` crea la geometría visible y devuelve los buffers. Nature entrega después el índice de troncos. El mar y la red se importan solo cuando se usan; en modo de prueba, por adelantado. Policía arranca justo después de tráfico: es pequeño y no espera a los modelos. Las marcas `rijden` y `volledig` miden el primer frame manejable y el primer frame después de todos los pasos de arranque. `node scripts/meet-hud.mjs [carpeta-dist]` mide cinco visitas en frío y en caliente con gzip, 150 ms, 1,6 Mbit/s y CPU 4 veces más lenta en Chrome.
 
 El script de compilación no modifica los datos de origen y codifica las líneas para distribución como diferencias en decímetros. Solo los archivos con hash pueden entrar en la caché del service worker; las navegaciones van a la red. `?test&sw=1` activa el worker de forma explícita. `test/update.browser.mjs` cambia de publicación dentro de una misma sesión del navegador.
 

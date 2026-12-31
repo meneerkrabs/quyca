@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { network } from '../src/game/map.js';
-import { fresh, restore, pay, instalment } from '../src/game/state.js';
+import { fresh, restore, pay, instalment, added } from '../src/game/state.js';
 
 test('eenrichting en kortste pad', () => {
   const plan = network([
@@ -37,4 +37,19 @@ test('migratie, eenmalige boeking en aflosstop', () => {
   assert.equal(s.debt, 47500);
   assert.equal(pay(restore(JSON.parse(JSON.stringify(s))), 'rit1', 50000), false);
   assert.throws(() => restore({ ...fresh(), cash: -1 }));
+});
+test('oude save zonder casco, waarschuwingen en boetes behoudt de standaardwaarden', () => {
+  const old = fresh();
+  for (const k of added) delete old[k];
+  const s = restore(JSON.parse(JSON.stringify(old)));
+  assert.deepEqual([s.helmet, s.wear, s.warnings, s.fines], [false, true, 0, 0]);
+  assert.deepEqual([s.cash, s.ride, s.version], [old.cash, old.ride, 2]);
+  // Foute waarden voor de nieuwe sleutels worden geweigerd, net als een ontbrekende oude sleutel.
+  for (const bad of [{ helmet: 'ja' }, { helmet: null }, { wear: 1 }, { warnings: -1 }, { warnings: 1.5 }, { fines: NaN }, { fines: '2' }])
+    assert.throws(() => restore({ ...fresh(), ...bad }), JSON.stringify(bad));
+  const noCash = fresh();
+  delete noCash.cash;
+  assert.throws(() => restore(noCash));
+  const saved = restore({ ...fresh(), helmet: true, wear: false, warnings: 1, fines: 2 });
+  assert.deepEqual([saved.helmet, saved.wear, saved.warnings, saved.fines], [true, false, 1, 2]);
 });
