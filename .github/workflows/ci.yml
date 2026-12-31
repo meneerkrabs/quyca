@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, ci]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -10,38 +10,60 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  controle:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.matrix.outputs.tests }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run guard
       - run: npm test
-      - run: npm run build
-  spel:
+      - id: matrix
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { readdirSync } from 'node:fs';
+          const modules = readdirSync('test').filter(f => f.endsWith('.browser.mjs')).sort();
+          if (modules.some(f => !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(f))) throw Error('Ongeldige testnaam');
+          console.log('tests=' + JSON.stringify(['desktop', 'mobiel', ...modules]));
+          JS
+  browser:
+    needs: controle
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        test: ${{ fromJSON(needs.controle.outputs.tests) }}
+    env:
+      TEST: ${{ matrix.test }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: npm run test:smoke
-      - uses: actions/upload-artifact@v4
+      - run: |
+          case "$TEST" in
+            desktop|mobiel) node test/smoke.mjs "$TEST" ;;
+            *) node "test/$TEST" ;;
+          esac
+      - if: always()
+        run: |
+          if [[ -d dist/schermen ]]; then
+            echo "Artifact schermen-$TEST:" >> "$GITHUB_STEP_SUMMARY"
+            find dist/schermen -type f -printf '\n- %f\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: schermen, path: dist/schermen, retention-days: 5, if-no-files-found: ignore }
-  p2p:
-    # Hangt af van openbare relays, dus los van de gewone tests.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - run: npm run test:p2p
+        with:
+          name: schermen-${{ matrix.test }}
+          path: dist/schermen
+          retention-days: 5
+          if-no-files-found: ignore

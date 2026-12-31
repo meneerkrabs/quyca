@@ -19,7 +19,7 @@ npm test
 npm run build
 npm start           # http://127.0.0.1:8080
 npm run test:smoke
-npm run test:p2p   # beide browsertests vereisen Google Chrome en internet
+npm run test:p2p   # alleen P2P vereist internet; beide vereisen Google Chrome
 ```
 
 ## Regels voor deze repo
@@ -30,9 +30,11 @@ Alleen eigen code en data die we mogen verspreiden, met bronvermelding. `npm run
 
 | Bestand | Bron | Licentie |
 |---|---|---|
-| `data/san-andres/osm.json`, `grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
+| `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
+| `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), verdiepingen van IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
 | `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 en © Airbus Defence and Space GmbH 2014-2018, geleverd onder COPERNICUS door de Europese Unie en ESA | Copernicus-voorwaarden |
 | `data/san-andres/rif.png` | © Allen Coral Atlas Partnership en Arizona State University | CC BY 4.0 |
 
 De data is bijgesneden, vereenvoudigd en omgerekend met `scripts/data/san-andres.py`. De code valt onder de MIT-licentie.
+Zie [CI en kaartbouw](docs/CI.md) voor budgetten, duurproeven en de proef op Providencia.
