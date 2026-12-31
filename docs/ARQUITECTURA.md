@@ -109,4 +109,6 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 
 ## Pruebas
 
+`node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
+
 `?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).

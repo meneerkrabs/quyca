@@ -245,6 +245,8 @@ export function traffic(ctx,rand,visible,seed) {
   }
   function apply(rows) {
     if(ctx.net.host || !Array.isArray(rows)) return;
+    // La elección puede cambiar dos veces entre fotogramas de una pestaña suspendida.
+    host=false;
     const seen=new Set();
     for(const row of rows.slice(0,40)) {
       if(!Array.isArray(row)||(row.length!==7 && row.length!==8)||!row.every(Number.isSafeInteger)) continue;
