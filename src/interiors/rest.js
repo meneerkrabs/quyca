@@ -24,16 +24,17 @@ export function rest(ctx) {
   function update() {
     vote.update();
     bar.hidden = !vote.seconds || ctx.netOpen || ctx.paused;
-    if (bar.hidden) return;
     const pad = navigator.getGamepads?.()[0]?.buttons ?? [];
+    const previous = held;
+    held = [pad[0]?.pressed,pad[1]?.pressed];
+    if (bar.hidden) return;
     const pending = vote.pending;
     text.textContent = (pending ? t('Naar 07:00?', '¿Pasar a las 07:00?') : t('Wachten op de groep','Esperando al grupo'))+' '+vote.seconds+' s';
     buttons.forEach((b,i) => {
       b.hidden = !pending;
       b.textContent = i ? t('Nee','No')+' · N/B' : t('Ja','Sí')+' · J/A';
-      if (pending && pad[i]?.pressed && !held[i]) vote.vote(!i);
+      if (pending && pad[i]?.pressed && !previous[i]) vote.vote(!i);
     });
-    held = pad.map(b => b.pressed);
   }
   function sleep(hotel) {
     if (!ctx.inventory.change(s => {

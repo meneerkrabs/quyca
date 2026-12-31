@@ -17,8 +17,8 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
   }
   function start(from) {
     const id = crypto.randomUUID(), day = morning(clock), members = [...peers.keys(),net.id];
-    poll = {id,day,members,host:net.id,end:now()+30000,yes:new Set([from])};
-    send({op:'ask',id,day,members,from});
+    poll = {id,day,members,host:net.id,end:now()+30000,yes:new Set(from?[from]:[])};
+    send({op:'ask',id,day,members});
   }
   function update() {
     if (!poll) return;
@@ -48,16 +48,17 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
     update();
   }
   function request() {
+    update();
     if (poll) return vote(true);
     if (net.host && !peers.size) return apply(morning(clock));
     if (net.host) start(net.id);
-    else { requested = now()+30000; send({op:'request'}); }
+    else { requested = now()+30000; send({op:'request',day:morning(clock)}); }
   }
   function receive({from,type,data:d}) {
     if (type !== 'night' || !d || !peers.has(from)) return;
     update();
     if (net.host) {
-      if (!poll && d.op === 'request') start(from);
+      if (!poll && d.op === 'request' && d.day === morning(clock)) start(null);
       else if (poll && d.op === 'vote' && d.id === poll.id && typeof d.yes === 'boolean') {
         if (!d.yes) return finish(false);
         poll.yes.add(from);
@@ -67,9 +68,10 @@ export function night({clock,net,peers,bus}, now = () => performance.now()) {
       if (d.op === 'ask' && typeof d.id === 'string' && d.day === morning(clock) &&
           Array.isArray(d.members) && d.members.includes(net.id) && d.members.includes(from)) {
         const yes = new Set();
-        if (d.from === net.id && requested > now()) yes.add(net.id);
+        const accept = requested > now();
         requested = 0;
         poll = {id:d.id,day:d.day,host:from,end:now()+30000,yes};
+        if (accept) vote(true);
       } else if (poll && poll.id === d.id && ['commit','cancel'].includes(d.op)) {
         if (d.op === 'commit' && poll.yes.has(net.id)) apply(poll.day);
         poll = null;

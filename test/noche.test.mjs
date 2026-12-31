@@ -34,3 +34,26 @@ test('Un solo salto incluso si llega dos veces la confirmación', () => {
   vote('c'); vote('b'); vote('b');
   assert.deepEqual(clock,{day:3,hours:7});
 });
+
+test('Una solicitud retrasada no equivale a un voto para otro amanecer', () => {
+  const clock = {day:3,hours:21}, peers = new Map([['b',{}]]);
+  const n = night({clock,peers,net:{id:'a',host:true,hostId:'a',send(){}}});
+  n.receive({type:'night',from:'b',data:{op:'request',day:3}});
+  n.vote(true);
+  assert.equal(clock.hours,21);
+});
+
+test('Cambio de anfitrión: ignorar el mensaje pendiente y conservar el salto ya acordado', () => {
+  for (const confirmed of [false,true]) {
+    const clock = {day:3,hours:22}, peers = new Map([['a',{}]]);
+    const net = {id:'b',host:false,hostId:'a',send(){}};
+    const n = night({clock,peers,net});
+    const receive = op => n.receive({type:'night',from:'a',data:{op,id:'abc',day:4,members:['a','b']}});
+    receive('ask'); n.vote(true);
+    if (confirmed) receive('commit');
+    net.host = true; net.hostId = 'b'; n.update();
+    receive('commit');
+    assert.equal(clock.day,confirmed?4:3);
+    assert.equal(clock.hours,confirmed?7:22);
+  }
+});
