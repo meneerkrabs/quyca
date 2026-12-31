@@ -12,7 +12,8 @@ test('Pages: uitsluitend onder de projectmap, ook P2P en werelddata', async (t) 
     const url = server.url + path;
     const html = await (await fetch(url)).text();
     assert.match(html, /src=".\/main.js"/);
-    for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    // Gewone links mogen naar buiten wijzen; alles wat de pagina laadt niet.
+    for (const [, ref] of html.replace(/<a [^>]*>/g, '').matchAll(/(?:src|href)="([^"]+)"/g)) {
       assert.ok(ref.startsWith('./'), ref);
       assert.equal((await fetch(new URL(ref, url))).status, 200);
     }
