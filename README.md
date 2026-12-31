@@ -47,6 +47,7 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 | Archivo | Fuente | Licencia |
 |---|---|---|
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
+| `data/san-andres/fauna.json` | iNaturalist contributors, iNaturalist (2026). [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x) y Navas-Camacho et al. (2022), [SIMAC, Invemar](https://doi.org/10.15472/geltab), vía GBIF.org, 2026-12-31. Resumen regional con `scripts/data/fauna.py`, sin fotos. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
