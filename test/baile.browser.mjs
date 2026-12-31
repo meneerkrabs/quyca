@@ -63,7 +63,9 @@ for (const mobile of [false, true]) {
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
     // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
     for (let i = 0; i < 3; i++) {
-      await page.waitForFunction(() => { const s = quyca.modules.baile.state(); return !s || (s.next && s.next.t - s.now <= 0.03); }, null, { polling: 5, timeout: 20000 });
+      // El reloj de la ronda lo adelanta la prueba hasta veinte milisegundos antes de la nota.
+      await page.evaluate(() => { const s = quyca.modules.baile.state(); if (s?.next) quyca.modules.baile.avanzar(Math.max(0, s.next.t - s.now - 0.02)); });
+      await page.waitForTimeout(50);
       const note = await state();
       assert.ok(note?.next, 'hay una nota a la vista');
       if (mobile) {
@@ -71,28 +73,21 @@ for (const mobile of [false, true]) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
       } else await page.keyboard.press(KEYS[note.next.lane]);
     }
-    // Las demás notas las toca un acompañante dentro de la página, cada una en su tiempo exacto
-    // (el tiempo lo fija la prueba; el reloj real de una máquina lenta retrasa cada temporizador).
+    // Las demás notas las toca un acompañante dentro de la página contra el reloj de la prueba:
+    // adelanta el reloj hasta cada nota y la toca. Nada depende de temporizadores reales, que en
+    // una máquina lenta llegan tarde y dejan la nota marcada como fallo antes del golpe.
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa2.png` });
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const queued = new Set();
-          const timer = setInterval(() => {
-            const s = quyca.modules.baile.state();
-            // Termina cuando la ronda se acaba y sale el panel de resultados.
-            if (!s && !document.querySelector('.baile-panel').hidden) { clearInterval(timer); return resolve(); }
-            if (!s) return;
-            for (const n of s.pending) {
-              const key = n.t + ':' + n.lane;
-              if (queued.has(key)) continue;
-              queued.add(key);
-              setTimeout(() => quyca.modules.baile.hit(n.lane, n.t), Math.max(0, n.t - s.now) * 1000);
-            }
-          }, 100);
-        }),
-    );
-    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      const b = quyca.modules.baile;
+      for (let i = 0; i < 200; i++) {
+        const s = b.state();
+        if (!s?.next) break;
+        b.avanzar(Math.max(0, s.next.t - s.now));
+        b.hit(s.next.lane);
+      }
+      b.avanzar(2);
+    });
+    await page.waitForFunction(() => !quyca.modules.baile.state() && !document.querySelector('.baile-panel').hidden, null, { timeout: 10000 });
     const summary = await page.evaluate(() => document.querySelector('.baile-panel').textContent);
     const pct = Number(summary.match(/(\d+)%/)?.[1]);
     assert.ok(pct >= 60 && pct <= 100, 'puntaje propio: ' + summary);

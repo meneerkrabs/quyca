@@ -126,6 +126,10 @@ export function create(ctx) {
     offset = 0,
     party = null,
     beatShown = -1;
+  // En modo test la prueba manda el reloj de la ronda (avanzar): ni el conductor ni un temporizador
+  // lento de una máquina de CI cambian el puntaje. Fuera de la prueba vale el reloj real.
+  let reloj = null;
+  const ahora = () => reloj ?? performance.now() / 1000;
   const peerDance = new Map(),
     peerKind = new Map();
   try {
@@ -323,7 +327,7 @@ export function create(ctx) {
     p.y = ctx.drive.space.ground(p.x, p.z) + 0.14;
     if (partner.peer) partner.name = ctx.peers.get(partner.peer)?.name ?? '?';
     mode = {
-      kind, how, partner, group: [], game: new Game(notes, offset), t0: performance.now() / 1000 + LEAD,
+      kind, how, partner, group: [], game: new Game(notes, offset), t0: ahora() + LEAD,
       bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null, face: pos.face,
     };
     party = how === 'grupo' ? GUESTS : mode.npc ? [mode.npc] : null;
@@ -351,10 +355,10 @@ export function create(ctx) {
     if (reason) notify(reason);
   }
   // `en` (segundos desde el inicio de la ronda) solo lo usa la prueba en modo test para tocar en
-  // un tiempo exacto; sin él vale el reloj real.
+  // un tiempo exacto (la calibración); sin él vale el reloj de la ronda.
   function strike(lane, en) {
     if (!mode || mode.done) return;
-    const now = en ?? performance.now() / 1000 - mode.t0;
+    const now = en ?? ahora() - mode.t0;
     mode.game.hit(lane, now);
     // La calibración mide el retraso real del dispositivo: sin sumar el retraso que ya estaba guardado.
     if (mode.calibrating) mode.taps.push(now);
@@ -381,7 +385,7 @@ export function create(ctx) {
     infoTitle.textContent = w().tap;
     // El botón guarda la medición; Esc cancela sin guardar.
     stopButton.textContent = w().done;
-    const t0 = performance.now() / 1000 + LEAD;
+    const t0 = ahora() + LEAD;
     beatShown = -1;
     mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null, face: 0, title: w().tap };
     stopButton.onclick = () => {
@@ -522,7 +526,7 @@ export function create(ctx) {
     // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
     if (mode.partner?.peer && !ctx.peers.has(mode.partner.peer)) return stop(w().left(mode.partner.name ?? '?'));
     if (mode.group.length) mode.group = mode.group.filter((id) => ctx.peers.has(id));
-    const now = performance.now() / 1000 - mode.t0;
+    const now = ahora() - mode.t0;
     pad();
     const phase = (((now + offset) / mode.beat) % 1 + 1) % 1;
     place.pulse(phase);
@@ -606,8 +610,11 @@ export function create(ctx) {
     },
     ...(ctx.test
       ? {
-          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: performance.now() / 1000 - mode.t0, next: mode.game.next(performance.now() / 1000 - mode.t0 + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
+          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: ahora() - mode.t0, next: mode.game.next(ahora() - mode.t0 + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
           hit: strike,
+          avanzar: (s) => {
+            reloj = ahora() + s;
+          },
         }
       : {}),
   };
