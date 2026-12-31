@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Local ficticio para bailar en la playa de Spratt Bight: tarima de madera, postes con luces,
-// altavoces, barra y un letrero. Modelos propios, sin logos.
+// toldo, altavoces, barra y un letrero. Modelos propios, sin logos.
 export const NAME = 'Rincón del Son';
 const SEED = { x: 2149, z: -5206 };
 
@@ -18,6 +18,27 @@ export function findSpot(ctx) {
   return { ...SEED };
 }
 
+// Tablones propios: franjas de madera con vetas, sin texturas de terceros.
+function planks() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  for (let i = 0; i < 8; i++) {
+    const y = i * 32;
+    g.fillStyle = ['#8d5f2f', '#a0703a', '#94652f', '#a8763e'][i % 4];
+    g.fillRect(0, y, 256, 32);
+    g.fillStyle = '#5f3d1c66';
+    for (let k = 0; k < 6; k++) g.fillRect((i * 97 + k * 53) % 256, y + 4 + ((k * 11) % 22), 28, 1);
+    g.fillStyle = '#4a2e14';
+    g.fillRect(0, y, 256, 1);
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(2.5, 2);
+  return map;
+}
+
 export function venue(ctx, spot) {
   const { scene } = ctx,
     group = new T.Group(),
@@ -25,13 +46,13 @@ export function venue(ctx, spot) {
   group.name = 'baile';
   group.position.set(spot.x, y, spot.z);
   scene.add(group);
-  const wood = new T.MeshLambertMaterial({ color: 0x8a5a2b }),
+  const wood = new T.MeshLambertMaterial({ color: 0xc09560, map: planks() }),
+    cloth = new T.MeshLambertMaterial({ color: 0xe9d8b4, side: T.DoubleSide }),
     dark = new T.MeshLambertMaterial({ color: 0x2b2f36 }),
-    glow = new T.MeshBasicMaterial({ color: 0xffd27a });
-  const add = (geo, mat, x, yy, z, ry = 0) => {
+    glow = new T.MeshBasicMaterial({ color: 0xffffff });
+  const add = (geo, mat, x, yy, z) => {
     const m = new T.Mesh(geo, mat);
     m.position.set(x, yy, z);
-    m.rotation.y = ry;
     group.add(m);
     return m;
   };
@@ -48,22 +69,35 @@ export function venue(ctx, spot) {
   add(new T.BoxGeometry(9.8, 0.1, 0.1), dark, 0, 3.1, 3.8);
   add(new T.BoxGeometry(0.1, 0.1, 7.8), dark, -4.8, 3.1, 0);
   add(new T.BoxGeometry(0.1, 0.1, 7.8), dark, 4.8, 3.1, 0);
+  // Toldo de tela con una ligera caída hacia el centro.
+  const roof = new T.Mesh(new T.PlaneGeometry(10, 8, 8, 8), cloth);
+  {
+    const p = roof.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / 5,
+        z = p.getY(i) / 4;
+      p.setZ(i, -0.45 * (1 - x * x) * (1 - z * z));
+    }
+    roof.geometry.computeVertexNormals();
+  }
+  roof.rotation.x = Math.PI / 2;
+  roof.position.y = 3.12;
+  group.add(roof);
   const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.075, 8, 6), glow, 36);
   bulbs.name = 'baile:lamps';
-  const o = new T.Object3D();
+  const o = new T.Object3D(),
+    tint = new T.Color(),
+    shades = [0xffd27a, 0xff8a7a, 0x83f4dc, 0xfff1c9];
   let n = 0;
-  for (let i = 0; i < 9; i++)
-    for (const z of [-3.8, 3.8]) {
-      o.position.set(-4.4 + i * 1.1, 2.95 - 0.12 * Math.sin((i / 8) * Math.PI), z);
-      o.updateMatrix();
-      bulbs.setMatrixAt(n++, o.matrix);
-    }
-  for (let i = 0; i < 9; i++)
-    for (const x of [-4.8, 4.8]) {
-      o.position.set(x, 2.95 - 0.12 * Math.sin((i / 8) * Math.PI), -3.4 + i * 0.85);
-      o.updateMatrix();
-      bulbs.setMatrixAt(n++, o.matrix);
-    }
+  const put = (x, yy, z) => {
+    o.position.set(x, yy, z);
+    o.updateMatrix();
+    bulbs.setMatrixAt(n, o.matrix);
+    bulbs.setColorAt(n, tint.setHex(shades[n % 4]));
+    n++;
+  };
+  for (let i = 0; i < 9; i++) for (const z of [-3.8, 3.8]) put(-4.4 + i * 1.1, 2.95 - 0.12 * Math.sin((i / 8) * Math.PI), z);
+  for (let i = 0; i < 9; i++) for (const x of [-4.8, 4.8]) put(x, 2.95 - 0.12 * Math.sin((i / 8) * Math.PI), -3.4 + i * 0.85);
   bulbs.count = n;
   group.add(bulbs);
   add(new T.BoxGeometry(0.7, 1.1, 0.55), dark, -4.2, 0.69, -3.3);
@@ -86,8 +120,8 @@ export function venue(ctx, spot) {
   map.colorSpace = T.SRGBColorSpace;
   const sign = add(new T.PlaneGeometry(3.2, 0.8), new T.MeshBasicMaterial({ map, side: T.DoubleSide }), 0, 3.6, -3.8);
   sign.name = 'baile:sign';
-  const dim = new T.Color(0x6b5a3a),
-    lit = new T.Color(0xffd27a);
+  const dim = new T.Color(0x4a4a4a),
+    lit = new T.Color(0xffffff);
   return {
     group,
     center: { x: spot.x, z: spot.z, y },

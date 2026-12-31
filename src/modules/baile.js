@@ -19,10 +19,11 @@ const css = `
 .baile-pads{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100vw);height:min(44vh,400px);display:grid;grid-template-columns:repeat(4,1fr);pointer-events:auto}
 .baile-pads button{background:#ffffff00;border:0;border-left:1px solid #ffffff22;touch-action:none;-webkit-tap-highlight-color:transparent}
 .baile-pads button:last-child{border-right:1px solid #ffffff22}
-.baile-info{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%);background:#073442e6;border:1px solid #ffffff30;border-radius:18px;padding:6px 14px;display:flex;gap:14px;align-items:center;white-space:nowrap;max-width:94vw;overflow:hidden}
-.baile-info b{color:#ffce7a}
-.baile-stop{pointer-events:auto;background:#742e35d9;position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 56px)}
-#hud:has(.baile-stage.on) :is(.drive-pad,.game-context){visibility:hidden}
+.baile-info{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%);background:#073442e6;border:1px solid #ffffff30;border-radius:18px;padding:5px 6px 5px 14px;display:flex;gap:12px;align-items:center;white-space:nowrap;max-width:94vw;font:700 15px/1.3 system-ui}
+.baile-info span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.baile-info b{color:#ffce7a;flex:none;font-variant-numeric:tabular-nums}
+.baile-stop{pointer-events:auto;flex:none;background:#742e35d9;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;color:#fff;font:700 15px/1.3 system-ui;cursor:pointer}
+#hud:has(.baile-stage.on) :is(.drive-pad,.game-context),#hud:has(.baile-panel:not([hidden])) :is(.drive-pad,.game-context){visibility:hidden}
 `;
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 },
   PAD = [2, 3, 0, 1],
@@ -95,7 +96,7 @@ export function create(ctx) {
   pads.className = 'baile-pads';
   const stopButton = document.createElement('button');
   stopButton.className = 'baile-stop';
-  stage.append(info, lanes, pads, stopButton);
+  stage.append(info, lanes, pads);
   ctx.hud.append(panel, stage);
   const padButtons = [];
   for (let i = 0; i < LANES; i++) {
@@ -112,7 +113,7 @@ export function create(ctx) {
   const infoTitle = document.createElement('span'),
     infoScore = document.createElement('b'),
     infoCombo = document.createElement('span');
-  info.append(infoTitle, infoScore, infoCombo);
+  info.append(infoTitle, infoScore, infoCombo, stopButton);
   let mode = null,
     pending = null,
     dialog = null,
@@ -172,7 +173,8 @@ export function create(ctx) {
     if (!near()) return false;
     show(() => {
       button('×', hide).setAttribute('aria-label', t('Sluiten', 'Cerrar'));
-      heading(NAME + ' · ' + t('fictieve dansbar', 'bar de baile ficticio'));
+      heading(NAME);
+      text(t('Fictieve bar op het strand van Spratt Bight. Kies een ritme en tel mee met de puls.', 'Bar ficticio en la playa de Spratt Bight. Elige un ritmo y cuenta con el pulso.'));
       text(w().choose);
       for (const [kind, r] of Object.entries(RHYTHMS)) button(`${r.name} · ${r.bpm} BPM`, () => how(kind));
       button(`${w().delay}: ${Math.round(offset * 1000)} ms · ${w().calibrate}`, calibrate);
@@ -270,19 +272,27 @@ export function create(ctx) {
   }
   ctx.bus.on('net:msg', incoming);
 
+  // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
+  // en grupo, un corro alrededor del centro.
+  const PARTNER = { x: spot.x - 0.8, z: spot.z + 0.1 };
+  const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+  const gameYaw = (libraryYaw) => Math.atan2(-Math.sin(libraryYaw), -Math.cos(libraryYaw));
   function position(how, partner) {
-    if (how === 'solo') return { x: spot.x, z: spot.z, yaw: Math.PI };
+    if (how === 'solo' || mode?.calibrating) return { x: spot.x, z: spot.z, yaw: Math.PI, face: 0 };
     if (how === 'pareja') {
       if (partner.follower) {
         const o = ctx.peers.get(partner.peer);
         const dx = (o?.x ?? spot.x) - spot.x, dz = (o?.z ?? spot.z + 1.4) - spot.z, d = Math.hypot(dx, dz) || 1;
-        return { x: spot.x + (dx / d) * 1.4, z: spot.z + (dz / d) * 1.4, yaw: Math.atan2(dx, dz) + Math.PI };
+        const x = spot.x + (dx / d) * 1.4, z = spot.z + (dz / d) * 1.4;
+        return { x, z, yaw: gameYaw(facing({ x, z }, o ?? spot)), face: facing({ x, z }, o ?? spot) };
       }
-      return { x: spot.x, z: spot.z, yaw: Math.PI };
+      const face = facing(spot, PARTNER);
+      return { x: spot.x, z: spot.z, yaw: gameYaw(face), face };
     }
     const id = ctx.net.id ?? 'ik';
-    const angle = (Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) * Math.PI) / 180;
-    return { x: spot.x + Math.sin(angle) * 1.9, z: spot.z + Math.cos(angle) * 1.9, yaw: Math.atan2(spot.x - p.x, spot.z - p.z) };
+    const angle = ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180;
+    const x = spot.x + Math.sin(angle) * 1.9, z = spot.z + Math.cos(angle) * 1.9;
+    return { x, z, yaw: gameYaw(facing({ x, z }, spot)), face: facing({ x, z }, spot) };
   }
   function start(kind, how, partner = {}) {
     if (!RHYTHMS[kind]) return false;
@@ -293,15 +303,14 @@ export function create(ctx) {
     p.y = ctx.drive.space.ground(p.x, p.z) + 0.14;
     mode = {
       kind, how, partner, group: [], game: new Game(notes, offset), t0: performance.now() / 1000 + LEAD,
-      bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null,
+      bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null, face: pos.face,
     };
-    if (how === 'grupo') party = GUESTS;
-    else if (partner.npc) party = [mode.npc];
-    else party = null;
+    party = how === 'grupo' ? GUESTS : mode.npc ? [mode.npc] : null;
     hide();
     dialog = null;
     stage.classList.add('on');
-    infoTitle.textContent = RHYTHMS[kind].name + (partner.npc ? ' · ' + partner.npc : partner.peer ? ' · ' + (ctx.peers.get(partner.peer)?.name ?? '') : '');
+    mode.title = RHYTHMS[kind].name + (partner.npc ? ' · ' + partner.npc : partner.peer ? ' · ' + (ctx.peers.get(partner.peer)?.name ?? '') : how === 'grupo' ? ' · ' + w().group : '');
+    infoTitle.textContent = mode.title;
     stopButton.textContent = w().stop;
     stopButton.onclick = () => stop(w().stopped);
     music.start(kind, r.bpm, LEAD);
@@ -342,13 +351,13 @@ export function create(ctx) {
     const beats = 8,
       beat = 0.6;
     hide();
-    Object.assign(p, { busy: 'baile', mode: 'baile', vehicle: 'voet', speed: 0 });
+    Object.assign(p, { busy: 'baile', mode: 'baile', vehicle: 'voet', speed: 0, x: spot.x, z: spot.z, yaw: Math.PI });
     p.y = ctx.drive.space.ground(p.x, p.z);
     stage.classList.add('on');
     infoTitle.textContent = w().tap;
     stopButton.textContent = w().cancel;
     const t0 = performance.now() / 1000 + LEAD;
-    mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null };
+    mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null, face: 0, title: w().tap };
     stopButton.onclick = () => {
       const ms = Math.round(calibrate(mode.taps, mode.beats) * 1000);
       if (mode.taps.length >= 4) {
@@ -390,6 +399,15 @@ export function create(ctx) {
       mode.held[lane] = down;
     });
   }
+  const colors = ['#ff6b6b', '#ffce7a', '#83f4dc', '#9d8cff'];
+  function outlined(c, text, x, y, size) {
+    c.font = `bold ${size}px system-ui`;
+    c.textAlign = 'center';
+    c.lineWidth = Math.max(3, size / 6);
+    c.strokeStyle = '#073442';
+    c.strokeText(text, x, y);
+    c.fillText(text, x, y);
+  }
   function drawLanes(now) {
     const g = mode.game,
       W = lanes.clientWidth,
@@ -402,53 +420,65 @@ export function create(ctx) {
     }
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     c.clearRect(0, 0, W, H);
-    const hit = H - 46,
+    const hit = H - Math.max(40, H * 0.14),
       laneW = W / LANES,
-      phase = (((now / mode.beat) % 1) + 1) % 1;
-    c.fillStyle = '#073442a8';
+      phase = (((now / mode.beat) % 1) + 1) % 1,
+      pulse = Math.max(0, 1 - phase * 1.6);
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, 'rgba(7,52,66,0)');
+    bg.addColorStop(0.35, 'rgba(7,52,66,0.78)');
+    bg.addColorStop(1, 'rgba(7,52,66,0.96)');
+    c.fillStyle = bg;
     c.fillRect(0, 0, W, H);
     for (let i = 1; i < LANES; i++) {
-      c.fillStyle = '#ffffff22';
+      c.fillStyle = '#ffffff1c';
       c.fillRect(i * laneW, 0, 1, H);
     }
-    // Pulso visible: la línea y el aro late con cada tiempo.
-    const pulse = Math.max(0, 1 - phase);
-    c.fillStyle = `rgba(255,210,122,${0.35 + 0.65 * pulse})`;
-    c.fillRect(0, hit - 3, W, 6);
-    c.beginPath();
-    c.arc(W / 2, hit, 14 + 26 * phase, 0, Math.PI * 2);
-    c.strokeStyle = `rgba(131,244,220,${0.9 * pulse})`;
-    c.lineWidth = 3;
-    c.stroke();
-    const colors = ['#ff6b6b', '#ffce7a', '#83f4dc', '#9d8cff'];
     if (mode.calibrating) {
       const beat = Math.floor(now / mode.beat);
       if (beat !== beatShown && beat < mode.beats.length) {
         beatShown = beat;
         music.click();
       }
+      c.beginPath();
+      c.arc(W / 2, H / 2, 30 + 50 * phase, 0, Math.PI * 2);
+      c.fillStyle = `rgba(255,210,122,${0.15 + 0.85 * pulse})`;
+      c.fill();
       c.fillStyle = '#fff';
-      c.font = 'bold 28px system-ui';
-      c.textAlign = 'center';
-      c.fillText(`${mode.taps.length}/8`, W / 2, H / 2);
+      outlined(c, `${mode.taps.length}/8`, W / 2, H / 2 + 10, 34);
       return;
     }
+    // Un receptor por carril; los cuatro latecen con cada tiempo y se encienden al golpear.
+    for (let i = 0; i < LANES; i++) {
+      const x = i * laneW + laneW / 2,
+        recent = g.last && g.lastAt && now - g.lastAt < 0.25 && g.lastLane === i;
+      c.beginPath();
+      c.arc(x, hit, Math.min(24, laneW / 2 - 8), 0, Math.PI * 2);
+      c.fillStyle = recent ? colors[i] : `rgba(255,255,255,${0.12 + 0.3 * pulse})`;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = recent ? '#fff' : colors[i];
+      c.stroke();
+      c.beginPath();
+      c.arc(x, hit, Math.min(24, laneW / 2 - 8) + 4 + 10 * phase, 0, Math.PI * 2);
+      c.strokeStyle = `rgba(255,210,122,${0.8 * pulse})`;
+      c.lineWidth = 2;
+      c.stroke();
+    }
     for (const n of g.upcoming(now, 1.6)) {
-      const y = hit - ((n.t - now - offset) / 1.6) * (H - 50);
+      const y = hit - ((n.t - now) / 1.6) * (hit - 10);
       if (y < -20) continue;
       c.beginPath();
-      c.arc(n.lane * laneW + laneW / 2, y, Math.min(26, laneW / 2 - 6), 0, Math.PI * 2);
+      c.arc(n.lane * laneW + laneW / 2, y, Math.min(22, laneW / 2 - 10), 0, Math.PI * 2);
       c.fillStyle = colors[n.lane];
-      c.globalAlpha = n.state === 'miss' ? 0.25 : 1;
+      c.globalAlpha = n.state === 'miss' ? 0.25 : 0.95;
       c.fill();
       c.globalAlpha = 1;
     }
-    if (g.last && now - g.lastAt < 0.6) {
+    if (g.last && now - g.lastAt < 0.7) {
+      c.globalAlpha = Math.min(1, 2.5 * (1 - (now - g.lastAt) / 0.7));
       c.fillStyle = g.last === 'perfect' ? '#83f4dc' : g.last === 'good' ? '#ffce7a' : g.last === 'ok' ? '#fff' : '#ff6b6b';
-      c.font = 'bold 26px system-ui';
-      c.textAlign = 'center';
-      c.globalAlpha = 1 - (now - g.lastAt) / 0.6;
-      c.fillText(verdictWord[g.last], W / 2, hit - 70);
+      outlined(c, verdictWord[g.last], W / 2, hit - Math.min(60, H * 0.22), Math.min(30, W / 12));
       c.globalAlpha = 1;
     }
   }
@@ -457,31 +487,43 @@ export function create(ctx) {
     if (!mode) return;
     const now = performance.now() / 1000 - mode.t0;
     pad();
-    place.pulse((((now + offset) / mode.beat) % 1 + 1) % 1);
-    const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14;
-    // Cámara fija a la altura del público, con un vaivén suave en cada tiempo.
-    const phase = (((now + offset) / mode.beat) % 1 + 1) % 1,
-      sway = Math.sin((now / mode.beat) * Math.PI) * 0.06;
+    const phase = (((now + offset) / mode.beat) % 1 + 1) % 1;
+    place.pulse(phase);
+    const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
+      portrait = camera.aspect < 0.8,
+      dist = portrait ? 4.6 : mode.how === 'grupo' ? 4.6 : 3.2;
+    // Cámara a la altura del público, encuadre con el bailarín encima del tablero de notas.
+    const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
+      lookY = base + 1.63 - 0.42 * halfH;
     const me = position(mode.how, mode.partner);
-    camera.position.set(spot.x + Math.sin(sway) * 6, base + 2.35 + 0.05 * Math.max(0, 1 - phase), spot.z + 5.2);
-    camera.lookAt(spot.x, base + 1.15, spot.z);
+    const toward = mode.how === 'pareja' && !mode.partner.follower ? { x: (spot.x + PARTNER.x) / 2, z: (spot.z + PARTNER.z) / 2 } : mode.how === 'grupo' ? spot : me;
+    const side = mode.how === 'pareja' ? 1.3 : 0;
+    camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.05, lookY + 0.55 + 0.03 * Math.max(0, 1 - phase), toward.z + dist);
+    camera.lookAt(toward.x, lookY, toward.z);
     if (crowd) {
       const tempo = mode.bpm / 120,
         clip = mode.kind;
-      crowd.add({ id: 'baile', x: p.x, y: base, z: p.z, yaw: p.yaw + Math.PI, look: PLAYER, clip, tempo, phase: 0 });
-      for (const g of party ?? []) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip, tempo });
+      crowd.add({ id: 'baile', x: p.x, y: base, z: p.z, yaw: p.face ?? Math.PI, look: PLAYER, clip, tempo, phase: 0 });
+      if (mode.npc) crowd.add({ id: 'baile:' + mode.npc.name, x: PARTNER.x, y: base, z: PARTNER.z, yaw: facing(PARTNER, spot), look: mode.npc.look, clip, tempo });
+      else if (mode.how === 'grupo') {
+        const taken = Math.atan2(me.x - spot.x, me.z - spot.z);
+        GUESTS.forEach((g, i) => {
+          const a = taken + ((i + 1) * 2 * Math.PI) / (GUESTS.length + 1), x = spot.x + Math.sin(a) * 1.9, z = spot.z + Math.cos(a) * 1.9;
+          crowd.add({ id: 'baile:' + g.name, x, y: base, z, yaw: facing({ x, z }, spot), look: g.look, clip, tempo });
+        });
+      } else for (const g of GUESTS) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip: 'idle' });
       for (const id of peerDance.keys()) {
         const o = ctx.peers.get(id);
         if (!o || o.mode !== 'baile') continue;
         crowd.add({ id, x: o.x, y: o.y, z: o.z, yaw: o.yaw + Math.PI, look: Array.from(id).reduce((v, c) => (v * 33 + c.charCodeAt(0)) % 997, 0), shirt: o.color, clip: peerDance.get(id) ?? clip, tempo: (RHYTHMS[peerDance.get(id)]?.bpm ?? mode.bpm) / 120 });
       }
-      if (!party) for (const g of GUESTS) crowd.add({ id: 'baile:' + g.name, x: spot.x + g.x, y: base, z: spot.z + g.z, yaw: Math.PI, look: g.look, clip: 'idle' });
       crowd.flush(dt);
     }
     if (mode.calibrating) return drawLanes(now);
     const g = mode.game;
     g.update(now + offset);
-    if (now < COUNT_IN * mode.beat) infoTitle.textContent = RHYTHMS[mode.kind].name + ' · ' + w().count;
+    if (now < COUNT_IN * mode.beat) infoTitle.textContent = `${mode.title} · ${Math.ceil((COUNT_IN * mode.beat - now) / mode.beat)}`;
+    else infoTitle.textContent = mode.title;
     infoScore.textContent = g.percent + '%';
     infoCombo.textContent = '💥 ' + g.combo;
     drawLanes(now + offset);

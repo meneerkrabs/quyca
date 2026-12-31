@@ -71,6 +71,7 @@ export class Game {
     this.score += POINTS[verdict] * (1 + Math.min(1, this.combo / 20));
     this.last = verdict;
     this.lastAt = now;
+    this.lastLane = lane;
     return { verdict, dt };
   }
   update(now) {
@@ -83,6 +84,7 @@ export class Game {
         this.combo = 0;
         this.last = 'miss';
         this.lastAt = now;
+        this.lastLane = -1;
       }
     }
   }

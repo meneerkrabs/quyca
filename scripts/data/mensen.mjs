@@ -44,6 +44,7 @@ for (const [id, uuid] of sources) {
   const bones = meshes[0].skeleton.bones;
   const inverse = bones.map((b) => b.matrixWorld.clone().invert());
   const bone = (n) => scene.getObjectByName(n);
+  const rest = { Hips: bone('Hips').quaternion.clone(), Head: bone('Head').quaternion.clone() };
   const pos = (n) => bone(n).getWorldPosition(new V());
   const head = pos('Head');
   const vertices = [],
@@ -223,6 +224,9 @@ for (const [id, uuid] of sources) {
       if (d) {
         const [amount, perLoop] = d.sway,
           w = t * Math.PI * 2 * perLoop;
+        // Hips en Head hebben geen track in de wandelanimatie: zet ze eerst terug, anders stapelt de draai zich per frame op.
+        for (const n of ['Hips', 'Head']) bone(n).quaternion.copy(rest[n]);
+        scene.updateMatrixWorld(true);
         turn('Hips', 0.03 * Math.sin(w * 2), 0, amount * Math.sin(w));
         turn('Torso', 0.05 * Math.sin(w * 2) + (d.bob ? 0.06 : 0), 0, -amount * 0.5 * Math.sin(w));
         turn('Head', 0, 0.12 * Math.sin(w), amount * 0.3 * Math.sin(w));
