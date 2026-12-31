@@ -153,3 +153,26 @@ test('oferta perdida: la reserva caduca y no sirve el mensaje atrasado', t=>{
   b.take(b.cars[0]); deliver(late); flush();
   assert.deepEqual(drivers,['B']);
 });
+
+test('taxi de calle: saldo insuficiente, reintento y doble clic en la tarifa',()=>{
+  const ctx=calle(), buttons={};
+  ctx.net={host:true,id:'H',send(){}};
+  ctx.player.x=16;
+  const car={id:8,kind:'taxi',type:8,x:16,z:0,speed:0,r:.88,dx:1,dz:0};
+  ctx.dynamic.set('taxi',car);
+  const cars=[car];
+  ctx.life={...access(ctx,cars,i=>{ cars.splice(i,1); ctx.dynamic.delete('taxi'); }),near:()=>cars};
+  const account={cash:0,ledger:[]};
+  ctx.inventory={cash:10000,change:apply=>apply(account)};
+  const m=mobility(ctx,{show(){},text(){},close(){},money:String,destinations:[{x:50,z:0,name:'Sur'}],
+    button(k,f){buttons[k.split(' ')[0]]=f;return {dataset:{},classList:{add(){}}};}});
+  function request() {
+    assert.ok(m.open()); buttons.Viajar(); buttons.Sur(); buttons.Sur();
+  }
+  request();
+  assert.equal(ctx.drive.source,null); assert.equal(cars.length,1); assert.equal(account.ledger.length,0);
+  account.cash=10000;
+  request();
+  assert.equal(ctx.drive.source,'taxi'); assert.equal(cars.length,0);
+  assert.deepEqual(account,{cash:6500,ledger:['taxi:0']});
+});

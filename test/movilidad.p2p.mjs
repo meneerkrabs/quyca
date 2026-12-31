@@ -43,6 +43,12 @@ try {
     const moto=ctx.dynamic.get('life:v'+motoId);
     return moto?.helmet===false && moto.passengers===2 && moto.fall===1.7 && ctx.peers.size===2 && ctx.net.hostId===id && c?.vx===0 && (ctx.net.host || !c.edge);
   },id,{timeout:60000})));
+  // El mismo anfitrión debe servir simultáneamente a las dos versiones.
+  await b.evaluate(()=>quyca.ctx.net.send('drive:version',1));
+  await b.waitForFunction(()=>quyca.ctx.dynamic.get('life:v'+motoId)?.helmet===true);
+  assert.equal(await a.evaluate(()=>quyca.ctx.dynamic.get('life:v'+motoId)?.passengers),2);
+  await b.evaluate(()=>quyca.ctx.net.send('drive:version',2));
+  await b.waitForFunction(()=>quyca.ctx.dynamic.get('life:v'+motoId)?.fall===1.7);
   const interrupt = process.env.RELEVO === '1';
   if (interrupt) {
     await b.evaluate(()=>{
