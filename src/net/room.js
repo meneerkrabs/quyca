@@ -98,7 +98,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     if (net.host && links.size && t-lastWorld >= 490) {
       lastWorld = t;
       const c = ctx.clock, w = ctx.weather;
-      const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.() ?? null];
+      const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.()?.map(row => row.slice(0,7)) ?? null];
       if (!send(a) && a[3] !== null) send([...a.slice(0,3), null]);
     }
   }

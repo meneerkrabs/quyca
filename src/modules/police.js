@@ -71,9 +71,43 @@ export function create(ctx) {
     });
     crowd.flush(dt);
   }
+  let delay = 0;
+  bus.on('police:theft', () => {
+    ctx.report = true;
+    delay = 2;
+    bus.emit('notify', { text:t('Een getuige heeft de diefstal gemeld','Un testigo reportó el robo') });
+  });
+  function theft() {
+    const finish = text => {
+      ctx.report = false;
+      bus.emit('notify', {text});
+    };
+    ui.choose('Un testigo vio cómo tomó el vehículo. ¿Qué desea hacer?', [
+      [t('Teruggeven','Devolver'), () => {
+        if (ctx.drive.source === 'theft') ctx.drive.toggle();
+        if (ctx.drive.source === 'theft') return false;
+        finish('Vehículo devuelto. Gracias.');
+      }],
+      [t('Boete betalen','Pagar multa')+' · '+money(45000), () => {
+        if (ctx.inventory.cash < 45000) {
+          bus.emit('notify',{text:t('Onvoldoende saldo','Saldo insuficiente')});
+          return false;
+        }
+        bus.emit('police',{kind:'fine', amount:45000, reason:t('Diefstal','Robo')});
+        finish('Multa pagada.');
+      }],
+      [t('Bezwaar maken','Reclamar'), () => {
+        bus.emit('police',{kind:'warning'});
+        finish('Reclamo registrado. Solo hay un testimonio: queda una advertencia sin multa.');
+      }],
+    ]);
+  }
   function update(dt) {
     if (!(dt > 0)) return;
-    for (const e of step(ctl, pose(), !!ctx.helmet, cp, dt)) apply(e);
+    if (ctx.report && ctl.phase === 'idle') {
+      if (delay > 0 && (delay -= dt) <= 0) theft();
+      if (delay <= 0) ui.pad();
+    } else for (const e of step(ctl, pose(), !!ctx.helmet, cp, dt)) apply(e);
     draw(dt);
   }
   // A petición (una misión, una prueba): empieza un control ahora si el jugador va en dos ruedas sin casco.

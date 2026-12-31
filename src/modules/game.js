@@ -1,3 +1,4 @@
+import { mobility } from '../game/mobility.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -793,10 +794,12 @@ export function create(ctx) {
     button(t('Verder', 'Continuar'), close);
   }
 
+  const rides = mobility(ctx, {show, close, button, text});
   function action() {
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
     if (ctx.busride?.canBoard()) return ctx.busride.board();
+    if (rides.open()) return;
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -996,6 +999,7 @@ export function create(ctx) {
           action,
         );
       else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
+      else if (rides.nearby()) hint(t('Voertuig', 'Vehículo'), 'F', action);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }

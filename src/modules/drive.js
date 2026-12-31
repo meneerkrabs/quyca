@@ -11,6 +11,8 @@ export function create(ctx) {
     space: drive.space,
     get parked() { return drive.parked; },
     toggle: drive.toggle,
+    start: drive.start,
+    get source() { return drive.source; },
   };
   return {
     update(dt) {

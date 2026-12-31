@@ -1,3 +1,4 @@
+import { access } from './access.js';
 import { graph, point } from './graph.js';
 
 const kinds=['scooter','motor','scooter','motor','scooter','motor','golfkar','auto','taxi','bus'];
@@ -99,6 +100,7 @@ export function traffic(ctx,rand,visible,seed) {
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
   const add=c=>{ cars.push(c); dynamic.set('life:v'+c.id,c); };
   const remove=i=>{ dynamic.delete('life:v'+cars[i].id); cars.splice(i,1); };
+  const boarding=access(ctx,cars,remove);
   ctx.bus.on('hit',({id,speed})=>{
     const c=dynamic.get(id)??cars.find(o=>o.id===id);
     if(ctx.net.host && c?.helmet!==undefined && !c.fall && Math.abs(speed)>4) c.fall=2.5;
@@ -202,6 +204,7 @@ export function traffic(ctx,rand,visible,seed) {
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
   }
   function update(dt,walkers) {
+    boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;
       if(host) { while(cars.length) remove(0); origin=null; }
@@ -227,6 +230,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(!Array.isArray(row)||(row.length!==7 && row.length!==8)||!row.every(Number.isSafeInteger)) continue;
       const [id,type,x,z,vx,vz,yaw,bits=1]=row;
       if(!kinds[type] || Math.abs(x)>2e6 || Math.abs(z)>2e6 || Math.hypot(vx,vz)>3000) continue;
+      serial=Math.max(serial,id);
       seen.add(id);
       let c=cars.find(o=>o.id===id);
       const target={x:x/100,z:z/100};
@@ -238,5 +242,5 @@ export function traffic(ctx,rand,visible,seed) {
     }
     for(let i=cars.length-1;i>=0;i--) if(!seen.has(cars[i].id)) remove(i);
   }
-  return {cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
+  return {...boarding,cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
 }

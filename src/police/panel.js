@@ -36,13 +36,36 @@ export function panel(ctx) {
     close();
     after?.();
   };
-  card.append(title, officer, result, show, done);
+  const choices = document.createElement('div');
+  card.append(title, officer, result, choices, show, done);
   root.append(style, card);
   ctx.hud.append(root);
   function close() {
     card.hidden = true;
+    choices.replaceChildren();
   }
+  let held = [];
   return {
+    choose(text, options) {
+      this.open(text);
+      done.hidden = true;
+      for (const [label, fn] of options) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.onclick = () => { if (!card.hidden && fn() !== false) close(); };
+        choices.append(b);
+      }
+      choices.firstChild.focus();
+    },
+    pad() {
+      const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
+      const edge = i => buttons[i]?.pressed && !held[i];
+      const all = [...choices.children];
+      const i = all.indexOf(document.activeElement);
+      if (edge(0) && i >= 0) all[i].click();
+      else if (edge(12) || edge(13)) all[(i + (edge(12) ? -1 : 1) + all.length) % all.length]?.focus();
+      held = buttons.map(b => b.pressed);
+    },
     open(text, action, onAction, onDone) {
       officer.textContent = text;
       result.textContent = '';

@@ -21,19 +21,34 @@ export function controller(ctx) {
   }
   const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
   place(space.nearest(p, true));
+  // El vehículo propio sigue estacionado mientras se usa uno temporal.
+  let source = null;
+  function start(kind, {x,z,yaw,vehicle}) {
+    if (source || p.busy || p.mode !== 'voet' || !Object.hasOwn(profiles,vehicle) || vehicle === 'voet') return false;
+    source = kind;
+    place({x,z,yaw,vehicle,mode:'voertuig'});
+    bus.emit('enter', {vehicle});
+    return true;
+  }
+  function leave(pos) {
+    const vehicle = p.vehicle, previous = source;
+    if (!source) parked = { ...p, speed:0, steer:0 };
+    source = null;
+    place(pos);
+    bus.emit('exit', {vehicle, source:previous});
+  }
   function exit() {
     for (const side of [-1, 1, 0]) {
       const d = side * (profiles[p.vehicle].radius + .78);
       const x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d;
       const pos = { x, z, yaw: p.yaw, vehicle: 'voet', mode: 'voet' };
       if (!space.free(pos)) continue;
-      parked = { ...p, speed: 0, steer: 0 };
-      place(pos);
-      bus.emit('exit', { vehicle: parked.vehicle });
+      leave(pos);
       return;
     }
   }
   function drown() {
+    if (source) return leave({ ...space.nearest({...p,vehicle:'voet'}), vehicle:'voet', mode:'voet' });
     const vehicle = p.vehicle;
     parked = { ...p, speed: 0, steer: 0, wet: true };
     const side = profiles[vehicle].radius + .78;
@@ -75,6 +90,7 @@ export function controller(ctx) {
       if (p.mode !== 'voet') exit();
       return;
     }
+    if (source) exit();
     parked = null;
     place({ vehicle, mode: 'voertuig' });
     if (!space.dry(p)) reset();
@@ -167,5 +183,5 @@ export function controller(ctx) {
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { update, toggle, space, get parked() { return parked; } };
+  return { update, toggle, space, start, get source() { return source; }, get parked() { return parked; } };
 }
