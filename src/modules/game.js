@@ -794,8 +794,9 @@ export function create(ctx) {
   }
 
   function action() {
-    if (ctx.busride?.canBoard()) return ctx.busride.board();
+    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
+    if (ctx.busride?.canBoard()) return ctx.busride.board();
     const v = target();
     if (focus && !near(v)) {
       map();
