@@ -1,0 +1,87 @@
+export const price = 3143300,
+  deposit = 6000000;
+export function fresh() {
+  return {
+    version: 2,
+    cash: 85000,
+    ledger: [],
+    energy: 90,
+    ride: 'golfkar',
+    home: false,
+    debt: 0,
+    seconds: 0,
+    stash: 0,
+    photos: {},
+    found: [],
+    story: 0,
+    crabs: false,
+    count: 0,
+    job: null,
+    day: 1,
+    hours: 9,
+  };
+}
+export function restore(raw) {
+  if (raw.version === 1) raw = { ...fresh(), cash: raw.money };
+  const s = fresh();
+  function check(ok) {
+    if (!ok) throw Error('JSON');
+  }
+  for (const k of Object.keys(s)) {
+    const v = raw[k];
+    check(typeof v === typeof s[k]);
+    if (typeof v === 'number')
+      check(
+        Number.isFinite(v) &&
+          v >= 0 &&
+          v <= Number.MAX_SAFE_INTEGER &&
+          (['hours', 'seconds', 'energy'].includes(k) || Number.isInteger(v)),
+      );
+    s[k] = v;
+  }
+  check(
+    s.version === 2 &&
+      s.story <= 4 &&
+      s.hours < 24 &&
+      s.day >= 1 &&
+      s.debt <= 114000000 &&
+      s.debt % 47500 === 0 &&
+      (s.home || !s.debt) &&
+      s.seconds < 600 &&
+      s.energy <= 100 &&
+      ['golfkar', 'scooter', 'motor'].includes(s.ride),
+  );
+  check(Array.isArray(s.ledger) && s.ledger.every((id) => typeof id === 'string'));
+  check(
+    s.photos &&
+      !Array.isArray(s.photos) &&
+      Object.entries(s.photos).every(
+        ([k, v]) => /^(spot[0-5]|animal)$/.test(k) && typeof v === 'string' && v.startsWith('data:image/jpeg;base64,'),
+      ),
+  );
+  check(
+    Array.isArray(s.found) &&
+      s.found.every((f) => f && ['id', 'kind', 'name'].every((k) => typeof f[k] === 'string' && f[k].length <= 120)),
+  );
+  if (s.job !== null) {
+    const j = s.job;
+    check(
+      ['taxi', 'meal'].includes(j.kind) &&
+        typeof j.loaded === 'boolean' &&
+        typeof j.sunday === 'boolean' &&
+        [j.hits, j.time].every((n) => Number.isFinite(n) && n >= 0) &&
+        !s.ledger.includes('job' + s.count),
+    );
+  }
+  return s;
+}
+export function pay(s, id, amount) {
+  if (s.ledger.includes(id) || s.cash + amount < 0 || !Number.isSafeInteger(s.cash + amount)) return false;
+  s.cash += amount;
+  s.ledger.push(id);
+  return true;
+}
+export function instalment(s) {
+  const due = Math.min(s.debt, 47500);
+  if (due && pay(s, 'term' + s.debt, -due)) s.debt -= due;
+}
