@@ -8,7 +8,7 @@ function makeBus() {
   };
 }
 
-// De gedeelde toestand. docs/ARCHITECTUUR.md zegt wie welk deel mag schrijven.
+// De gedeelde toestand. docs/ARQUITECTURA.md zegt wie welk deel mag schrijven.
 export function makeContext(world, { quality = 'hoog', lang = 'nl', test = false } = {}) {
   const spot = world.roads.find((r) => r.kind === 'trunk' && r.line.length > 3).line;
   return {

@@ -1,0 +1,77 @@
+# Arquitectura
+
+Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor de juego propio. Todo lo que se escribe o se habla dentro del mundo está en español: letreros, menús, placas, grafitis, radio y voces. Ahí nunca se usa `ctx.t`. La interfaz y los subtítulos son multilingües mediante `ctx.t(nl, es)`; el README, esta documentación y los issues están en español. No se usan rayas largas en los textos.
+
+## Mundo
+
+- Metros desde 81,715° O, 12,54° N. `x` este, `y` arriba, `z` sur. Yaw 0 mira al norte (`-z`); hacia adelante es `(-sin yaw, -cos yaw)`.
+- `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
+- `levels: 0` en un edificio significa desconocido.
+
+## Módulos
+
+Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, ... }`. Los archivos auxiliares están en `src/<module>/`. Un módulo no importa otro módulo: se comunican mediante `ctx`.
+
+| Módulo | Escribe | Lee |
+|---|---|---|
+| `terrain`, `roads` | mallas propias | world |
+| `buildings` | mallas propias, fachadas, ventanas iluminadas | clock |
+| `nature` | luz, cielo, niebla, mar, árboles, `clock.rate`, `weather` | player |
+| `props` | mallas propias, añade objetos sólidos a `ctx.trunks` | world, nature |
+| `drive` | `player`, `input`, `camera`, entrada de teclado, táctil y mando | dynamic, weather, world |
+| `water` | nadar, bucear, lancha, pescar; `player` mientras `player.busy` sea `'water'` | sea, world |
+| `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
+| `net` | `peers`, `net` | player, clock, weather |
+| `game` | misiones, dinero, propiedades, hud, minimapa, radio | todo |
+
+## Eventos en `ctx.bus`
+
+| Nombre | De | Contenido |
+|---|---|---|
+| `hit` | drive | `{ kind, id, speed }` |
+| `enter`, `exit` | drive | `{ vehicle }` |
+| `vehicle` | game | `{ vehicle }`: drive cambia de vehículo |
+| `teleport` | game, net | `{ x, z, yaw }`: drive mueve al jugador |
+| `notify` | todos | `{ text, kind }`: game muestra un aviso |
+| `money` | game | `{ amount, balance, reason }` |
+| `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
+| `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
+| `lang` | context | `'nl'` o `'es'` |
+
+Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie).
+
+`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) vienen de nature, terrain y life. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+
+Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú.
+
+## Hud
+
+Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
+
+## Arranque y enlaces
+
+`main.js` empieza con terreno, vías y conducción. El módulo de conducción construye de inmediato el índice de colisiones a partir de los contornos. El worker de `src/buildings/worker.js` crea la geometría visible y devuelve los buffers. Nature entrega después el índice de troncos. El mar y la red se importan solo cuando se usan; en modo de prueba, por adelantado. Las marcas `rijden` y `volledig` miden el primer frame manejable y el primer frame después de todos los pasos de arranque. `node scripts/meet-hud.mjs [carpeta-dist]` mide cinco visitas en frío y en caliente con gzip, 150 ms, 1,6 Mbit/s y CPU 4 veces más lenta en Chrome.
+
+El script de compilación no modifica los datos de origen y codifica las líneas para distribución como diferencias en decímetros. Solo los archivos con hash pueden entrar en la caché del service worker; las navegaciones van a la red. `?test&sw=1` activa el worker de forma explícita. `test/update.browser.mjs` cambia de publicación dentro de una misma sesión del navegador.
+
+`?plek=12.58420,-81.69440&kijk=90&stand=voet` usa latitud, longitud, rumbo y medio de transporte. El juego lleva los inicios inseguros a la vía libre más cercana. Compartir un lugar crea una URL nueva sin fragmento. Una invitación usa solo la sala del fragmento, nunca los parámetros de ubicación. El documento 404 traduce `/san-andres/lat,lon`, con o sin `/quyca/` delante.
+
+## Presupuesto
+
+Móvil (`quality: 'laag'`): máximo 120 draw calls, 600.000 triángulos y 250 MB de memoria. No reconstruyas nada en cada frame y usa instancing.
+
+## Modelos
+
+Los modelos compartidos están en `src/models/` y sus archivos en `data/modellen/`. `life`, `drive` y `net` usan la misma biblioteca. El frente local es `+Z`, el origen está en el suelo y las medidas son en metros.
+
+- `people.js`: `await people(ctx, max)` devuelve `{ add(p), flush(dt) }`. `p = { x, y, z, yaw, look, clip, phase, speed, helmet, shirt }`. `look` es un número entero que fija apariencia y ropa. `clip`: `idle`, `walk`, `run`, `sit`, `drive`, `ride`, `wave`, `fall`.
+- `vehicles.js`: `await vehicles(ctx, max)` devuelve `{ add(v), flush(dt), seats(kind) }`. `v = { x, y, z, yaw, pitch, roll, kind, paint, speed, steer, night }`. `seats` da `{ x, y, z, clip }` por asiento; `y` es la altura de la cadera.
+- `animals.js`: `await animals(ctx, max)` devuelve `{ add(a), flush(dt) }`.
+
+En cada frame: registrar todo con `add` y después llamar una vez a `flush`. Solo instancing, con el modelo completo de cerca y uno sencillo de lejos. En el `yaw` de esta biblioteca, 0 mira hacia `+Z`.
+
+Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga.
+
+## Pruebas
+
+`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`.

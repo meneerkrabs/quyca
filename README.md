@@ -36,7 +36,7 @@ npm run test:smoke  # requiere Google Chrome
 npm run test:p2p    # requiere Google Chrome e internet
 ```
 
-La documentación técnica está en neerlandés: [arquitectura](docs/ARCHITECTUUR.md) y [CI y construcción del mapa](docs/CI.md).
+Documentación técnica: [arquitectura](docs/ARQUITECTURA.md) y [CI y construcción del mapa](docs/CI.md).
 
 ## Reglas de este repositorio
 
