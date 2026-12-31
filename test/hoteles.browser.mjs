@@ -7,6 +7,7 @@ await mkdir('dist/schermen',{recursive:true});
 for (const mobile of [false,true]) {
   const {page,close,errors} = await open({mobile});
   try {
+    const cdp = await page.context().newCDPSession(page);
     const setup = () => page.evaluate(() => {
       const {ctx} = quyca;
       ctx.renderer.setAnimationLoop(null);
@@ -31,7 +32,12 @@ for (const mobile of [false,true]) {
           step(.02); ctx.bus.emit('notify',{text:''}); ctx.draw(); done();
         })));
         await page.screenshot({path:`dist/schermen/${h.tipo}-${mobile?'movil':'pc'}-${name}.png`});
-        console.log(h.tipo,name,await page.evaluate(() => [quyca.info,quyca.ctx.renderer.info.memory]));
+        await cdp.send('HeapProfiler.collectGarbage');
+        const {usedSize,backingStorageSize} = await cdp.send('Runtime.getHeapUsage');
+        const bytes = usedSize+backingStorageSize;
+        const stats = await page.evaluate(() => quyca.info);
+        console.log(h.tipo,name,mobile,stats,bytes);
+        if (mobile) assert.ok(stats.calls<=120 && stats.triangles<=600000 && bytes<=250e6);
       };
       const near = await page.evaluate(([x,z,yaw]) => {
         const {ctx,step} = quyca;
@@ -76,12 +82,44 @@ for (const mobile of [false,true]) {
       await page.evaluate(()=>quyca.modules.game.menu());
       await page.getByText('Volver · '+h.nombre,{exact:true}).click();
       assert.ok(await page.evaluate(()=>quyca.ctx.interiors.visit.privateRoom));
+      if (h===hotels[0]) {
+        const counts = await page.evaluate(async () => {
+          const {ctx,step} = quyca, counts = [];
+          for (let i=0;i<20;i++) {
+            const tap = (code,n) => {
+              dispatchEvent(new KeyboardEvent('keydown',{code}));
+              while(n--) step(.05);
+              dispatchEvent(new KeyboardEvent('keyup',{code}));
+              step(.01);
+            };
+            tap('KeyS',4);
+            while(!ctx.interiors.visit.crowd) await new Promise(requestAnimationFrame);
+            step(.02); ctx.draw();
+            tap('KeyW',14); tap('KeyF',1);
+            if (!ctx.interiors.visit.privateRoom) throw Error('Falta la habitación');
+            ctx.draw(); counts.push({...ctx.renderer.info.memory});
+          }
+          return counts;
+        });
+        console.log('GPU ×20',counts[0],counts.at(-1));
+        assert.deepEqual(counts[0],counts.at(-1));
+      }
       await key('KeyS',5);
       await key('KeyW',14);
-      await key('KeyE');
+      if (h===hotels.at(-1)) {
+        await page.evaluate(()=>{quyca.ctx.clock.hours=10+59/60;quyca.step(.01);});
+        assert.ok((await state()).stay);
+        await page.evaluate(()=>{quyca.ctx.clock.hours=11;quyca.step(.01);quyca.ctx.clock.hours=9;quyca.step(.01);});
+      } else await key('KeyE');
       assert.equal((await state()).stay,null);
       await key('KeyS',21);
       assert.ok(await page.evaluate(()=>!quyca.ctx.player.busy && quyca.ctx.drive.space.dry(quyca.ctx.player)));
+      if (h===hotels.at(-1)) {
+        await page.evaluate(()=>quyca.modules.game.menu());
+        await page.getByText('Volver · '+h.nombre,{exact:true}).click();
+        assert.equal(await page.evaluate(()=>quyca.ctx.interiors.visit.privateRoom),false);
+        await key('KeyS',5);
+      }
       assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     }
     assert.deepEqual(errors,[]);
