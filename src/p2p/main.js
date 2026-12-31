@@ -1,10 +1,12 @@
+import { language } from '../language.js';
 import { makeContext } from '../context.js';
 import { create } from '../modules/net.js';
 
 const q = new URLSearchParams(location.search);
 const ctx = makeContext({ roads:[{kind:'trunk',line:Array(4).fill([200,150])}], height:()=>0 },
-  { test:q.has('test'), lang:q.get('taal') });
-if (q.get('taal') === 'es') ctx.setLang('es');
+  { test:q.has('test'), lang:language(q,navigator.language) });
+ctx.setLang(ctx.lang);
+document.documentElement.lang=ctx.lang;
 const net = create(ctx), canvas = document.querySelector('canvas'), g = canvas.getContext('2d');
 const move = (x,z) => Object.assign(ctx.player,{x,z});
 canvas.addEventListener('pointermove', e => move(e.offsetX,e.offsetY));

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quyca: San Andrés</title>
@@ -15,15 +15,16 @@ body{margin:0;background:#073442;color:white;font:16px system-ui}
 #laden{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#073442;gap:14px;z-index:40}
 #laden img{width:min(90vw,480px);height:min(48vw,215px,45vh);object-fit:cover;object-position:bottom;border-radius:28px}
 #laden strong{font-size:24px}progress{accent-color:#83f4dc}
-#laden.klein{inset:auto 0 8% 0;background:transparent;text-shadow:0 1px 4px black;pointer-events:none;gap:4px}
+#laden.klein{inset:calc(env(safe-area-inset-top) + 68px) auto auto 50%;transform:translateX(-50%);background:#073442db;border-radius:16px;padding:7px 14px;font-size:12px;pointer-events:none;gap:2px}
+@media(max-width:600px){#laden.klein{top:calc(env(safe-area-inset-top) + 218px)}}
 #laden.klein :is(strong,img){display:none}
 </style>
 <link rel="stylesheet" href="./style.css" media="print" onload="this.media='all'">
 <div id="wereld"></div>
 <div id="hud"></div>
-<section id="laden" role="status"><img src="./eiland.webp" alt=""><strong>Quyca · San Andrés</strong><span>San Andrés</span><progress max="12" value="0"></progress></section>
+<section id="laden" role="status"><img fetchpriority="high" src="./eiland.webp" alt=""><strong>Quyca · San Andrés</strong><span>Cargando la isla…</span><progress max="12" value="0"></progress></section>
 <details id="bronnen">
-<summary>Bronnen</summary>
+<summary>Fuentes</summary>
 <ul>
 <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL)</li>
 <li><a href="https://sites.research.google/gr/open-buildings/" target="_blank" rel="noopener">Google Open Buildings</a> (CC BY 4.0)</li>
@@ -32,8 +33,16 @@ body{margin:0;background:#073442;color:white;font:16px system-ui}
 <li><a href="https://allencoralatlas.org/" target="_blank" rel="noopener">© Allen Coral Atlas</a> (CC BY 4.0)</li>
 <li>NOAA ETOPO1, USGS GMTED2010/SRTM</li>
 <li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)</li>
-<li><a href="https://github.com/meneerkrabs/quyca#bronnen" target="_blank" rel="noopener">GitHub</a></li>
+<li><a href="https://github.com/meneerkrabs/quyca#fuentes" target="_blank" rel="noopener">GitHub</a></li>
 </ul>
 </details>
+<script id="taal">
+/* locale */
+if(document.documentElement.lang==='nl') {
+  document.querySelector('#laden span').textContent='Eiland laden…';
+  document.querySelector('#bronnen summary').textContent='Bronnen';
+  document.querySelector('link[rel=manifest]').href='./app-nl.webmanifest';
+}
+</script>
 <script type="module" src="./main.js"></script>
 </html>

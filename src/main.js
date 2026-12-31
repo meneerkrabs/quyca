@@ -26,14 +26,15 @@ try {
   const mobile = matchMedia('(pointer: coarse)').matches;
   const ctx = makeContext(world, {
     quality: q.get('kwaliteit') || (mobile ? 'laag' : 'hoog'),
-    lang: q.get('taal') || 'nl',
+    lang: document.documentElement.lang,
     test,
   });
-  ctx.setLang(q.get('taal') === 'es' ? 'es' : 'nl');
+  ctx.setLang(ctx.lang);
   const sources = document.querySelector('#bronnen'),
     label = sources.firstElementChild;
   const name = () => {
     document.documentElement.lang = ctx.lang;
+    document.querySelector('link[rel=manifest]').href = ctx.t('./app-nl.webmanifest', './app.webmanifest');
     label.textContent = ctx.t('Bronnen', 'Fuentes');
   };
   ctx.bus.on('lang', name);
@@ -55,35 +56,40 @@ try {
   fit();
 
   // Elke nieuwe statische batch voorbereiden vóór zijn eerste render, ook na een workerbericht.
-  const drop = function () { this.array = null; };
+  const drop = function () {
+    this.array = null;
+  };
   const upload = (mesh) => {
     if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.userData.static) return;
-    if (mesh.geometry.attributes.position.onUploadCallback===drop) return;
+    if (mesh.geometry.attributes.position.onUploadCallback === drop) return;
     mesh.geometry.computeBoundingSphere();
-    for (const a of [...Object.values(mesh.geometry.attributes),mesh.geometry.index]) a?.onUpload(drop);
+    for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a?.onUpload(drop);
   };
-  gl.domElement.addEventListener('webglcontextlost',()=>{
-    const again=()=>{if (!document.hidden) location.reload();};
-    document.addEventListener('visibilitychange',again);again();
+  gl.domElement.addEventListener('webglcontextlost', () => {
+    const again = () => {
+      if (!document.hidden) location.reload();
+    };
+    document.addEventListener('visibilitychange', again);
+    again();
   });
   // De gedeelde modellenbibliotheek laadt één keer voor bestuurder, mensen op straat en medespelers.
-  const peopleReady=new Promise(resolve=>{
-    const added=({child})=>{
-      if(child.name!=='people') return;
-      ctx.scene.removeEventListener('childadded',added);
+  const peopleReady = new Promise((resolve) => {
+    const added = ({ child }) => {
+      if (child.name !== 'people') return;
+      ctx.scene.removeEventListener('childadded', added);
       resolve();
     };
-    ctx.scene.addEventListener('childadded',added);
+    ctx.scene.addEventListener('childadded', added);
   });
   const running = [],
     modules = {},
     errors = [];
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   async function start(name, module) {
-    const count=ctx.trunks?.length??0;
+    const count = ctx.trunks?.length ?? 0;
     const made = await module.create(ctx);
-    if (name==='roads' || name==='buildings') ctx.scene.traverse(upload);
-    if (name==='props') ctx.drive.space.addTrees(ctx.trunks.slice(count));
+    if (name === 'roads' || name === 'buildings') ctx.scene.traverse(upload);
+    if (name === 'props') ctx.drive.space.addTrees(ctx.trunks.slice(count));
     modules[name] = made;
     running.push([name, made]);
     if (name === 'nature') {
@@ -149,7 +155,7 @@ try {
     errors.push(e.message);
     console.error(e);
   });
-  const labels={nature:['Natuur','Naturaleza'],props:['Straten','Calles'],life:['Verkeer','Tráfico']};
+  const labels = { nature: ['Natuur', 'Naturaleza'], props: ['Straten', 'Calles'], life: ['Verkeer', 'Tráfico'] };
   for (const [name, module] of Object.entries({ nature, props, life })) {
     await nextFrame();
     if (name === 'nature') ctx.scene.remove(daylight);
@@ -197,8 +203,8 @@ try {
   }
   await nextFrame();
   await start('game', game);
-  progress('Mensen','Personas');
-  await Promise.all([blocks,peopleReady]);
+  progress('Mensen', 'Personas');
+  await Promise.all([blocks, peopleReady]);
   progress('Klaar', 'Listo');
   ready = true;
   last = performance.now();
@@ -216,6 +222,6 @@ try {
     },
   };
 } catch (e) {
-  status.textContent = `${q.get('taal') === 'es' ? 'Error al cargar' : 'Laden mislukt'}: ${e.message}`;
+  status.textContent = `${document.documentElement.lang === 'es' ? 'Error al cargar' : 'Laden mislukt'}: ${e.message}`;
   console.error(e);
 }

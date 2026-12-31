@@ -400,7 +400,7 @@ body {
     font-size: 30px;
   }
   .game-address strong {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 @media (max-height: 500px) and (min-width: 601px) {

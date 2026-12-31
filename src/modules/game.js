@@ -12,34 +12,21 @@ export function create(ctx) {
     panel = u.panel;
   const money = (n) => '$' + n.toLocaleString('es-CO');
   const place = (id) => world.places.find((v) => v.id === id);
-  const named = (x, z, nl, es) => ({
-    x,
-    z,
-    get name() {
-      return t(nl, es);
-    },
-  });
-  const airport = {
-    ...place('w25984942'),
-    x: 1409,
-    z: -5097,
-    get name() {
-      return t('ADZ · Vertrekhal', 'ADZ · Salidas');
-    },
-  };
+  const named = (x, z, name) => ({ x, z, name });
+  const airport = { ...place('w25984942'), x: 1409, z: -5097, name: 'ADZ · Salidas' };
   const hotel = place('n3332313438'),
     kitchen = place('n3230550452');
-  const shop = named(1792, -4550, 'Garage Bries', 'Taller Brisa'),
-    home = named(1100, -4180, 'Studio Palma', 'Apartaestudio Palma');
-  const stall = named(2000, -4940, 'Kraam Nube', 'Puesto Nube'),
-    cross = named(-1510, 2140, 'Krabben bij West View', 'Cangrejos en West View');
+  const shop = named(1792, -4550, 'Taller Brisa'),
+    home = named(1100, -4180, 'Apartaestudio Palma');
+  const stall = named(2000, -4940, 'Puesto Nube'),
+    cross = named(-1510, 2140, 'Cangrejos en West View');
   const spots = [
     place('n313845738'),
     place('n3166634771'),
     place('w243996700'),
     { ...place('w1343867719'), name: "Morgan's Cave" },
     { ...place('w169875625'), name: 'First Baptist Church' },
-    named(2058, -5051, 'Uitzicht op Johnny Cay', 'Vista a Johnny Cay'),
+    named(2058, -5051, 'Vista a Johnny Cay'),
   ];
   const facts = [
     [
@@ -165,8 +152,7 @@ export function create(ctx) {
     }
   });
   const near = (v) => distance(p, v) < 75;
-  const jobName = (j) =>
-    j.kind === 'taxi' ? 'Taxi' : j.sunday ? 'Rondón' : t('Vis met kokosrijst', 'Pescado con arroz de coco');
+  const jobName = (j) => (j.kind === 'taxi' ? 'Taxi' : j.sunday ? 'Rondón' : 'Pescado con arroz de coco');
   function legs(j) {
     return j.kind === 'meal' ? [kitchen, spots[4]] : s.story ? [spots[4], hotel] : [hotel, airport];
   }
@@ -367,8 +353,8 @@ export function create(ctx) {
       range.max = 10;
       range.value = shift;
       range.ariaLabel = t('Veiling verschuiven', 'Desplazar subasta');
-      const ad = t('Advertentie: Morgans goud', 'Anuncio: El oro de Morgan'),
-        auction = t('Veilingfragment', 'Fragmento de subasta');
+      const ad = 'Anuncio: El oro de Morgan',
+        auction = 'Fragmento de subasta';
       button('▶ ' + ad, () => audio.belt(0));
       button('▶ ' + auction, () => audio.belt(shift));
       button(t('Trillen', 'Vibrar'), () => {
@@ -518,14 +504,10 @@ export function create(ctx) {
     if (v === shop) {
       if (s.ride === 'golfkar')
         for (const ride of ['scooter', 'motor'])
-          buy(
-            ride === 'motor' ? t('Motor 125 tweedehands', 'Moto 125 usada') : t('Scooter tweedehands', 'Escúter usado'),
-            price,
-            () => {
-              s.ride = ride;
-              vehicle();
-            },
-          );
+          buy(ride === 'motor' ? 'Moto 125 usada' : 'Escúter usado', price, () => {
+            s.ride = ride;
+            vehicle();
+          });
       else
         button(t('Eigen voertuig ophalen', 'Recoger vehículo propio'), () => {
           vehicle();
@@ -533,11 +515,11 @@ export function create(ctx) {
         });
     } else if (v === stall) {
       const food = [
-        [t('Krab-empanada', 'Empanada de cangrejo'), 9000, 20],
-        [t('Kokoswater', 'Agua de coco'), 5000, 12],
-        [t('Vis met kokosrijst', 'Pescado con arroz de coco'), 40000, 50],
+        ['Empanada de cangrejo', 9000, 20],
+        ['Agua de coco', 5000, 12],
+        ['Pescado con arroz de coco', 40000, 50],
       ];
-      if (clock.day % 7 === 1) food.push([t('Zondag · Rondón', 'Domingo · Rondón'), 55000, 65]);
+      if (clock.day % 7 === 1) food.push(['Domingo · Rondón', 55000, 65]);
       for (const [label, cost, energy] of food)
         buy(label + ' +' + energy, cost, () => (s.energy = Math.min(100, s.energy + energy)));
     } else if (!s.home) {
@@ -604,30 +586,39 @@ export function create(ctx) {
     c.className = 'game-map';
     c.width = 600;
     c.height = 1000;
-    const layer=waterOn ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))] : [];
-    let selected=p, scale=1;
-    const center={x:400,z:0};
-    const paint=()=>draw(c,selected===p?target():selected,true,layer,scale,center);
+    const layer = waterOn
+      ? [...water, ...(ctx.water?.fishingSpots ?? []).map((v) => ({ ...v, color: '#bdff50' }))]
+      : [];
+    let selected = p,
+      scale = 1;
+    const center = { x: 400, z: 0 };
+    const paint = () => draw(c, selected === p ? target() : selected, true, layer, scale, center);
     paint();
-    const pick=button(shareLabel(),()=>share(selected));
-    c.style.cursor='crosshair';
-    const offset=(e)=>{
-      const rect=c.getBoundingClientRect(),k=14500/rect.height;
-      return {x:(e.clientX-rect.left-rect.width/2)*k,z:(e.clientY-rect.top-rect.height/2)*k};
+    const pick = button(shareLabel(), () => share(selected));
+    c.style.cursor = 'crosshair';
+    const offset = (e) => {
+      const rect = c.getBoundingClientRect(),
+        k = 14500 / rect.height;
+      return { x: (e.clientX - rect.left - rect.width / 2) * k, z: (e.clientY - rect.top - rect.height / 2) * k };
     };
-    c.addEventListener('wheel',e=>{
-      e.preventDefault();
-      const next=Math.min(16,Math.max(1,scale*Math.exp(-e.deltaY*(e.deltaMode?.04:.002))));
-      const d=offset(e);
-      for(const axis of ['x','z']) center[axis]=next===1?(axis==='x'?400:0):center[axis]+d[axis]*(1/scale-1/next);
-      scale=next;
-      paint();
-    },{passive:false});
+    c.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const next = Math.min(16, Math.max(1, scale * Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.002))));
+        const d = offset(e);
+        for (const axis of ['x', 'z'])
+          center[axis] = next === 1 ? (axis === 'x' ? 400 : 0) : center[axis] + d[axis] * (1 / scale - 1 / next);
+        scale = next;
+        paint();
+      },
+      { passive: false },
+    );
     c.onclick = (e) => {
-      const d=offset(e);
+      const d = offset(e);
       selected = {
-        x: center.x+d.x/scale,
-        z: center.z+d.z/scale,
+        x: center.x + d.x / scale,
+        z: center.z + d.z / scale,
         yaw: 0,
         mode: 'voet',
         name: t('Kaartpunt', 'Punto'),
@@ -690,7 +681,7 @@ export function create(ctx) {
   }
   function radio() {
     show('Radio');
-    button(t('Eilandradio', 'Radio isleña'), () => audio.island());
+    button('Radio isleña', () => audio.island());
     file(t('Eigen MP3', 'Mi MP3'), 'audio/mpeg', (f) => audio.file(f));
     button(t('Stop', 'Parar'), audio.stop);
     if (!ctx.test) {
@@ -863,7 +854,7 @@ export function create(ctx) {
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;
-    if (!s.job && !focus && !crabTime) ctx.trackSpot();
+    if (!s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
     if (s.job) s.job.time += dt;
     if (s.home) {
       s.seconds += dt;

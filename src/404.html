@@ -1,4 +1,11 @@
-<!doctype html><meta charset="utf-8"><title>Quyca · San Andrés</title>
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Quyca · San Andrés</title>
+<a href="./">Volver a Quyca</a>
+<script id="taal">
+/* locale */
+const home=document.querySelector('a');
+home.href=location.pathname.startsWith('/quyca/')?'/quyca/':'/';
+if(document.documentElement.lang==='nl') home.textContent='Terug naar Quyca';
+</script>
 <script>
 const route = location.pathname.match(/^(\/(?:quyca\/)?)san-andres\/([^/]+)\/?$/);
 if (route) {
@@ -8,4 +15,4 @@ if (route) {
   location.replace(url.href.replace('%2C',','));
 }
 </script>
-<a href="./">Quyca</a>
+</html>

@@ -61,6 +61,15 @@ for (const mobile of [false, true]) {
       assert.deepEqual([...errors, ...(await page.evaluate(() => quyca.errors))], []);
       continue;
     }
+    const released = await page.evaluate(() => {
+      const counts = { roads: 0, blocks: 0 };
+      quyca.ctx.scene.traverse((o) => {
+        if (o.userData.static && !o.geometry.attributes.position.array)
+          counts[o.parent === quyca.ctx.scene ? 'blocks' : 'roads']++;
+      });
+      return counts;
+    });
+    assert.ok(released.roads && released.blocks, JSON.stringify(released));
     await page.keyboard.press('Tab');
     assert.ok(await page.locator('button:focus-visible').count());
     await page.getByRole('button', { name: 'Jugar juntos' }).click();
@@ -70,14 +79,23 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => quyca.ctx.player.mode === 'voet');
     await page.waitForFunction(() => !document.querySelector('.game-speed').textContent);
     await shot('voet');
+    await page.evaluate(() => {
+      window.cameraWheels = 0;
+      quyca.ctx.renderer.domElement.addEventListener('wheel', () => window.cameraWheels++);
+    });
+    await page.locator('.game-zoom').click();
     await page.keyboard.press('m');
     await shot('kaart');
-    const map=page.locator('.game-map');
-    const pixels=await map.evaluate(c=>c.toDataURL());
+    const map = page.locator('.game-map');
+    const pixels = await map.evaluate((c) => c.toDataURL());
     await map.hover();
-    await page.mouse.wheel(0,-240);
-    await page.waitForFunction(data=>document.querySelector('.game-map').toDataURL()!==data,pixels);
-    assert.equal(await page.evaluate(()=>quyca.ctx.input.zoom),0);
+    await page.mouse.wheel(0, -240);
+    await page.waitForFunction((data) => document.querySelector('.game-map').toDataURL() !== data, pixels);
+    await page.locator('.game-panel h2').hover();
+    await page.mouse.wheel(0, 180);
+    await page.waitForFunction(() => document.querySelector('.game-panel article').scrollTop > 0);
+    assert.equal(await page.evaluate(() => window.cameraWheels), 0);
+    assert.equal(await page.evaluate(() => quyca.ctx.input.zoom), 0);
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'share', { value: ({ url }) => (window.shared = url) });
       location.hash = 'wereld=a&sleutel=b';
@@ -98,6 +116,7 @@ for (const mobile of [false, true]) {
     const downloads = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name));
     for (const stem of ['main', 'gebouwen', 'hoogte', 'osm'])
       assert.equal(downloads.filter((url) => url.includes('/' + stem + '-')).length, 1, stem);
+    assert.equal(downloads.filter((url) => url.endsWith('/mensen.bin')).length, 1);
     assert.equal(after.cash, 85000);
     assert.equal(after.mode, 'voet');
     assert.ok(Math.hypot(before.x - after.x, before.z - after.z) < 1);

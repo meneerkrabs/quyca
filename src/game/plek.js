@@ -7,14 +7,16 @@ export function readSpot(q) {
   if (!q.has('plek')) return null;
   const value = q.get('plek');
   const [lat, lon] = value.split(',').map(Number);
-  if (!/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(value) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
-    return { invalid: true };
   const direction = Number(q.get('kijk'));
+  const yaw = Number.isFinite(direction) ? (-(direction % 360) * Math.PI) / 180 : 0;
+  const vehicle = modes.includes(q.get('stand')) ? q.get('stand') : 'voet';
+  if (!/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(value) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
+    return { invalid: true, yaw, vehicle };
   return {
     x: (lon - ORIGIN.lon) * KX,
     z: (lat - ORIGIN.lat) * KZ,
-    yaw: Number.isFinite(direction) ? (-(direction % 360) * Math.PI) / 180 : 0,
-    vehicle: modes.includes(q.get('stand')) ? q.get('stand') : 'voet',
+    yaw,
+    vehicle,
   };
 }
 
@@ -39,7 +41,7 @@ export function locate(ctx, space, q) {
   const dest = readSpot(q);
   if (dest && !location.hash) {
     const invalid = dest.invalid || !world.onLand(dest.x, dest.z) || !space.free(dest);
-    const pose = invalid ? space.nearest(dest.invalid ? p : dest) : dest;
+    const pose = invalid ? space.nearest(dest.invalid ? { ...p, vehicle: dest.vehicle } : dest) : dest;
     if (pose) {
       bus.emit('vehicle', { vehicle: dest.vehicle ?? 'voet' });
       const facing = { ...pose, yaw: dest.yaw ?? pose.yaw, vehicle: dest.vehicle ?? 'voet' };

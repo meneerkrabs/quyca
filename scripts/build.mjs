@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { language } from '../src/language.js';
 import { transform } from '../src/compact.js';
 const hash = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 await rm('dist', { recursive: true, force: true });
@@ -26,7 +27,13 @@ const {
 await build({ ...options, entryPoints: { 'p2p/main': 'src/p2p/main.js' } });
 await cp('src/p2p/index.html', 'dist/p2p/index.html');
 await cp('data', 'dist/data', { recursive: true });
-for (const file of ['ico.svg', 'app.webmanifest', '404.html']) await cp('src/' + file, 'dist/' + file);
+await cp('src/ico.svg', 'dist/ico.svg');
+const manifest = JSON.parse(await readFile('src/app.webmanifest', 'utf8'));
+for (const lang of ['es', 'nl'])
+  await writeFile(`dist/app${lang === 'es' ? '' : '-nl'}.webmanifest`, JSON.stringify({ ...manifest, lang }));
+// Dezelfde taalkeuze vóór het laden van de bundel en op statische foutpagina's.
+const locale = `document.documentElement.lang = (${language.toString()})(new URLSearchParams(location.search),navigator.language);`;
+await writeFile('dist/404.html', (await readFile('src/404.html', 'utf8')).replace('/* locale */', locale));
 const files = Object.keys(outputs)
   .filter((k) => k.endsWith('.js'))
   .map((k) => k.slice(5));
@@ -56,6 +63,7 @@ for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eil
   else links.push(`<link rel="preload" as="fetch" crossorigin="anonymous" data-file="${file}" href="./${path}">`);
 }
 html = html
+  .replace('/* locale */', locale)
   .replace('./main.js', './' + main)
   .replace('./bouw.js', './' + worker)
   .replace('<!-- preload -->', links.join('\n'));
