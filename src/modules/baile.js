@@ -326,6 +326,9 @@ export function create(ctx) {
   // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
   // en grupo, un corro alrededor del centro.
   const PARTNER = { x: spot.x - 0.8, z: spot.z + 0.1 };
+  // Quien acepta una invitación baila frente al centro, donde está quien invitó. Punto fijo: si se
+  // derivara de la posición que llega por la red, la cámara caía al suelo cuando coincidían.
+  const FOLLOWER = { x: spot.x - 1.4, z: spot.z };
   // Sitios del corro en grupo, en grados: en el ordenador la jugadora a la derecha (de perfil ante
   // la cámara) y las tres personas del local detrás; en el teléfono, vertical, la jugadora al fondo
   // mirando a la cámara y las demás delante y a los lados.
@@ -338,12 +341,7 @@ export function create(ctx) {
   function position(how, partner) {
     if (how === 'solo' || mode?.calibrating) return { x: spot.x, z: spot.z, yaw: Math.PI, face: 0 };
     if (how === 'pareja') {
-      if (partner.follower) {
-        const o = ctx.peers.get(partner.peer);
-        const dx = (o?.x ?? spot.x) - spot.x, dz = (o?.z ?? spot.z + 1.4) - spot.z, d = Math.hypot(dx, dz) || 1;
-        const x = spot.x + (dx / d) * 1.4, z = spot.z + (dz / d) * 1.4;
-        return { x, z, yaw: gameYaw(facing({ x, z }, o ?? spot)), face: facing({ x, z }, o ?? spot) };
-      }
+      if (partner.follower) return { x: FOLLOWER.x, z: FOLLOWER.z, yaw: gameYaw(facing(FOLLOWER, spot)), face: facing(FOLLOWER, spot) };
       const face = facing(spot, PARTNER);
       return { x: spot.x, z: spot.z, yaw: gameYaw(face), face };
     }
@@ -601,7 +599,9 @@ export function create(ctx) {
       depth = dist,
       rise = 0.55;
     if (mode.how === 'pareja') {
-      const other = mode.npc ? PARTNER : (ctx.peers.get(mode.partner.peer) ?? spot),
+      // Los dos puestos son fijos (el centro y FOLLOWER), así la cámara no depende de la posición
+      // que llegue por la red: ve a las dos de perfil desde el lado del público.
+      const other = mode.npc ? PARTNER : mode.partner.follower ? spot : FOLLOWER,
         ax = other.x - me.x,
         az = other.z - me.z,
         l = Math.hypot(ax, az) || 1;

@@ -134,6 +134,10 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(1200);
     await page.evaluate(() => { const { ctx } = quyca; Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: quyca.modules.baile.spot.x, z: quyca.modules.baile.spot.z, y: ctx.player.y }); });
     await page.waitForTimeout(300);
+    // La cámara de la pareja mira de lado, a la altura del público; antes caía al suelo cuando la
+    // pareja quedaba en el mismo punto que quien la invitó.
+    const cam = await page.evaluate(() => { const { ctx, modules } = quyca; const c = ctx.camera, s = modules.baile.spot; return { d: +Math.hypot(c.position.x - s.x, c.position.z - s.z).toFixed(2), y: +(c.position.y - ctx.drive.space.ground(s.x, s.z)).toFixed(2), dx: +(ctx.player.x - s.x).toFixed(2) }; });
+    assert.ok(cam.d >= 3.5 && cam.y > 0.5 && cam.y < 1.5 && cam.dx < -1, 'cámara de pareja al lado y a la altura del público: ' + JSON.stringify(cam));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitada.png` });
     // La otra persona para: se acaba para las dos.
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
@@ -192,7 +196,10 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
     // Un espectador que no baila ve a quien baila: la vista de red lo dibuja con el paso del ritmo.
+    // La jugadora se pone a doce metros, de frente a la tarima, para que la cámara la encuadre.
     const spot = await page.evaluate(() => ({ ...quyca.modules.baile.spot }));
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 12, yaw: 0 }); });
+    await page.waitForTimeout(500);
     await page.evaluate(() => {
       const { ctx, modules } = quyca;
       Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 1, z: modules.baile.spot.z, y: ctx.player.y, speed: 0 });
