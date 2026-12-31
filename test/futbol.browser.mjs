@@ -95,16 +95,19 @@ for (const mobile of [false, true]) {
     assert.ok((mobile ? moved.me.v - before.me.v : moved.me.u - before.me.u) > 1.5, `la jugadora se movió (${JSON.stringify(before.me)} → ${JSON.stringify(moved.me)})`);
     assert.ok(moved.time < 120, 'el tiempo corre');
     // Patear con la tecla mantenida o el botón Patear: un segundo de juego mantenido, con pasos
-    // dentro de la página, para que la fuerza no dependa de la velocidad del runner.
+    // dentro de la página, para que la fuerza no dependa de la velocidad del runner. El balón se
+    // coloca justo antes de pulsar y la IA queda lejos: ningún cuadro real se cuela en medio.
     await page.evaluate(() => {
       const f = quyca.modules.futbol;
       f.step(1 / 60, 150);
-      f.place({ ball: [-3, 0], me: [-3.8, 0, 0], players: { 1: [6, 5], 2: [-7, 4], 3: [8, 5], 4: [-9.2, 0], 5: [9.2, 0] } });
+      f.place({ ball: [-3, 0], me: [-3.8, 0, 0], players: { 1: [9, 5.5], 2: [-9, -5.5], 3: [9, -5.5], 4: [-9.2, 0], 5: [9.2, 0] } });
       quyca.ctx.renderer.render(quyca.ctx.scene, quyca.ctx.camera);
     });
     await shot('juego');
     const kick = await page.evaluate(({ mobile }) => {
-      const charging = [];
+      const f = quyca.modules.futbol, charging = [];
+      f.step(1 / 60, 60);
+      f.place({ ball: [-3, 0], me: [-3.8, 0, 0], players: { 1: [9, 5.5], 2: [-9, -5.5], 3: [9, -5.5], 4: [-9.2, 0], 5: [9.2, 0] } });
       if (mobile) document.querySelector('.futbol-kick').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true }));
       else dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
       for (let i = 0; i < 60; i++) {
