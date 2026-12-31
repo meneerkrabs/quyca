@@ -122,3 +122,6 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 ### Sombras al bucear
 
 En escritorio `nature` pone a cero la intensidad de las luces exteriores y pausa `sun.shadow.autoUpdate` bajo el agua. Mantiene las luces y `castShadow` en el programa para no recompilar materiales al entrar o salir. `test/sombras.browser.mjs` cuenta las pasadas de sombra y los programas en los tres modos de profundidad.
+### Noche compartida
+
+El anfitrión consulta a los presentes durante 30 segundos. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.

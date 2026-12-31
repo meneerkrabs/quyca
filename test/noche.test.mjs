@@ -57,3 +57,45 @@ test('Cambio de anfitrión: ignorar el mensaje pendiente y conservar el salto ya
     assert.equal(clock.hours,confirmed?7:22);
   }
 });
+import * as protocolo from '../src/net/protocol.js';
+
+test('El sucesor pierde la confirmación y recupera el amanecer de un testigo', () => {
+  const make = id => {
+    const peers = new Map(['a','b','c'].filter(x=>x!==id).map(x=>[x,{}]));
+    const clock = {day:2,hours:22,rate:0}, out = [];
+    const net = {id,host:id==='a',hostId:'a',send:(type,data)=>out.push({from:id,type,data})};
+    const n = night({net,clock,peers});
+    return {net,clock,n,out,peers};
+  };
+  const a=make('a'), b=make('b'), c=make('c');
+  a.n.request();
+  for (const p of [b,c]) {
+    p.n.receive(a.out[0]); p.n.vote(true); a.n.receive(p.out[0]);
+  }
+  c.n.receive(a.out[1]);
+  const decision = {id:a.out[0].data.id,day:3,hours:7};
+  assert.deepEqual(a.net.morning,decision);
+  assert.deepEqual(c.net.morning,decision);
+  for (const p of [b,c]) {
+    p.peers.delete('a'); p.net.hostId='b'; p.net.host=p===b; p.n.update();
+  }
+  const packet = x => ['w',x,[0,0,0,0,0,false,0,false],null];
+  const old = [22,2,0], shared = [7,3,0,decision];
+  assert.ok(protocolo.valid(packet(old)) && protocolo.valid(packet(shared)));
+  for (const bad of [{day:4},{hours:8},{id:[]},{id:''}])
+    assert.ok(!protocolo.valid(packet([7,3,0,{...decision,...bad}])));
+  assert.equal(protocolo.syncClock(c,old),false);
+  assert.equal(c.clock.day,3);
+  b.n.receive(c.out.at(-1));
+  assert.deepEqual(b.net.morning,decision);
+  assert.equal(b.clock.day,3);
+  assert.equal(b.clock.hours,7);
+  const d=make('d');
+  protocolo.syncClock(d,shared);
+  assert.deepEqual(d.net.morning,decision);
+  d.clock.hours=8;
+  protocolo.syncClock(d,old);
+  assert.equal(d.clock.hours,8);
+  b.n.receive(c.out.at(-1));
+  assert.equal(b.clock.day,3);
+});
