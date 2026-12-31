@@ -2,7 +2,9 @@
 const ink=0x232132, glass=0x32637b, cream=0xffefd0, gold=0xffac15;
 const shirts=[0xf44b44,0x10b5ad,0xffad22,0x436bd7], skin=[0x89482d,0xc57b4e,0x673522,0xe8a679];
 const sides=[-1,1];
-export function models({THREE:T,scene,world}) {
+import { animals } from '../models/animals.js';
+export function models(ctx) {
+  const {THREE:T,scene,world}=ctx;
   const mat=new T.MeshLambertMaterial(), root=new T.Object3D(), piece=new T.Object3D(), color=new T.Color();
   const batches=[];
   function batch(geometry,n) {
@@ -78,46 +80,18 @@ export function models({THREE:T,scene,world}) {
       if(!cart) for(let j=bus?-3:0;j<=(bus?3:0);j++) box(ink,s*w*.45,h+.6,j*.83,.06,.65,.09);
     }
   }
-  function animal(a,t) {
-    const k=a.kind, flap=Math.sin(t*6);
-    if(a.air) {
-      const pel=k==='pelikaan', body=pel?cream:ink;
-      gem(body,0,0,0,.35,.33,.96); gem(pel?gold:0xde382a,0,.05,.52,.18,.21,pel?.66:.26);
-      for(const s of sides) box(body,s*.59,.15*flap,0,1.23,.07,.38,0,s*.28*flap);
-    } else if(a.water) {
-      const ray=k==='rog';
-      gem(ray?glass:gold,0,0,0,ray?1.25:.14,ray?.11:.24,ray?.87:.43);
-      box(ink,.05*flap,0,ray?-.65:-.23,.055,ray?.04:.15,ray?.87:.14);
-    } else if(k==='krab') {
-      gem(0x39273b,0,.115,0,.39,.21,.29);
-      for(const s of sides) {
-        gem(0x743646,s*.19,.17,.14,.16,.16,.19);
-        gem(gold,s*.075,.207,.085,.041,.052,.04);
-        for(let j=-1;j<=1;j++) box(ink,s*.19,.065,j*.075+.018*flap,.2,.038,.036,0,-s*.54);
-      }
-    } else {
-      const hen=k==='kip', dog=k==='hond', ig=k==='leguaan';
-      const tint=hen?cream:ig?0x699339:dog?0xb36937:0x726368, y=ig?.14:dog?.49:.28;
-      gem(tint,0,y,0,.32,ig?.18:.37,dog?.82:.54);
-      gem(tint,0,y+(ig?.04:.19),dog?.4:.27,.29,.31,.3);
-      if(hen) { gem(0xe53629,0,.64,.29,.11,.19,.14); gem(gold,0,.46,.43,.12,.1,.17); }
-      else {
-        box(tint,0,y+(ig?0:.14),dog?-.47:-.38,.078,.09,ig?.67:.46,ig?0:1.01+flap*.25);
-        if(!ig) for(const s of sides) gem(ink,.1*s,y+.32,dog?.39:.27,.1,.17,.1);
-      }
-      for(const s of sides) for(const j of sides) box(hen?gold:tint,s*.11,y/2,j*(hen?.03:.16),.065,y,.065,j*s*.3*flap);
-    }
-  }
+  const fauna=animals(ctx,256);
   let time=0;
   return (dt,cars,actors)=>{
     time+=dt;
     for(const b of batches) b.count=0;
     for(const group of [cars,actors]) for(const a of group) {
       const t=time+(a.phase||0), car=group===cars;
-      const lift=car?.15:a.kind==='krab'?.13:.025;
+      const lift=car?.15:.025;
       const y=a.air?14+6*Math.sin(t*.17):a.water?.06:world.height(a.x,a.z)+lift;
       root.position.set(a.x,y+(a.jump?.58*Math.sin(a.jump*Math.PI/.55):0),a.z);
       root.rotation.set(0,Math.atan2(a.dx,a.dz),0); root.updateMatrix();
+      if(!car && a.kind!=='mens') { fauna.add(a,root.position.y); continue; }
       if(!a.air && !a.water && !a.jump) {
         const r=a.r;
         gem(0x5f5148,0,.002,0,2*r,.024,car?2*(r+a.end):1.6*r);
@@ -127,9 +101,9 @@ export function models({THREE:T,scene,world}) {
         root.rotation.z=1.38*lean; root.position.y+=.22*lean; root.updateMatrix();
       }
       if(car) drawCar(a,t);
-      else if(a.kind==='mens') human(a,t);
-      else animal(a,t);
+      else human(a,t);
     }
+    fauna.flush(dt);
     for(const b of batches) if(b.count) { b.instanceMatrix.needsUpdate=true; b.instanceColor.needsUpdate=true; }
   };
 }
