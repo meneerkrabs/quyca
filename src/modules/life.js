@@ -10,7 +10,7 @@ export function create(ctx,seed=ctx.seed??715) {
     return v.z<1 && v.z>0 && Math.abs(v.x)<1.2 && Math.abs(v.y)<1.3;
   }
   const render=models(ctx);
-  const fleet=traffic(ctx,rand,visible), fauna=wildlife(ctx,rand,visible);
+  const fleet=traffic(ctx,rand,visible,seed), fauna=wildlife(ctx,rand,visible);
   function update(dt) {
     if(!(dt>0)) return;
     ctx.camera.updateMatrixWorld();

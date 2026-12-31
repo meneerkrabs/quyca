@@ -77,6 +77,33 @@ test('seed, mobiel budget en hostwissel',()=>{
   assert.ok([...b.dynamic.values()].some(a=>a.edge));
 });
 
+
+test('helmkeuze, passagiers, bagage en herstel na een val',()=>{
+  const ctx=makeContext(world), life=create(ctx);
+  life.update(.05);
+  const bikes=[...ctx.dynamic.values()].filter(c=>['motor','scooter'].includes(c.kind));
+  assert.ok(bikes.every(c=>typeof c.helmet==='boolean'));
+  const bare=bikes.filter(c=>!c.helmet).length;
+  console.log({bikes:bikes.length,bare});
+  assert.ok(bare/bikes.length>.35 && bare/bikes.length<.65);
+  for(const n of [0,1,2]) assert.ok(bikes.some(c=>c.passengers===n));
+  assert.ok(bikes.some(c=>c.armHelmet && !c.helmet));
+  assert.ok(bikes.some(c=>c.groceries));
+  const c=bikes[0], id='life:v'+c.id;
+  ctx.bus.emit('hit',{id,speed:8}); life.update(.05);
+  assert.ok(c.fall>0 && c.speed===0);
+  const peer=makeContext(world); peer.net.host=false;
+  const remote=create(peer); remote.apply(life.snapshot()); remote.update(.05);
+  assert.deepEqual(remote.snapshot(),life.snapshot());
+  assert.equal(peer.dynamic.get(id).helmet,c.helmet);
+  for(let i=0;i<65;i++) life.update(.05);
+  assert.equal(c.fall,0);
+  for(const rate of [0,1]) {
+    const local=makeContext(world); local.helmetRate=rate; create(local).update(.05);
+    for(const o of local.dynamic.values()) if(o.kind==='motor'||o.kind==='scooter') assert.equal(o.helmet,!!rate);
+  }
+});
+
 test('seizoen, zee, drukte en remweg',()=>{
   const ctx=makeContext(world), life=create(ctx,42);
   Object.assign(ctx.player,{x:1800,z:-5191});

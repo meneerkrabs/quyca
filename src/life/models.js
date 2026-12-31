@@ -17,30 +17,52 @@ export function models({THREE:T,scene,world}) {
   }
   const box=batch(new T.BoxGeometry(),4096), gem=batch(new T.IcosahedronGeometry(.5),2048);
   const wheel=batch(new T.CylinderGeometry(.5,.5,1,8).rotateZ(Math.PI/2),256);
-  function human(a,t,ride=false) {
-    const i=a.variant??a.id%4, sit=a.sit||ride, y=ride?1.05:sit?.45:.99;
+  function human(a,t,ride=false,seat=0) {
+    const i=a.variant??(a.id+seat)%4, sit=a.sit||ride, y=ride?1.05:sit?.45:.99;
     const swing=ride?0:Math.sin(t*7)*Math.min(1,Math.hypot(a.vx,a.vz));
     if(a.sit && !a.home.beach) box(0x906042,0,.18,0,.48,.35,.43);
     box(shirts[i],0,y+.22,0,.4,.56,.26);
     gem(skin[i],0,y+.68,.02,.39,.46,.38);
-    gem(ride?cream:ink,0,y+.8,-.02,.44,ride?.39:.28,.44);
-    if(ride) box(glass,0,y+.71,.19,.31,.13,.07);
+    const helmet=ride && a.helmet && seat===0;
+    gem(helmet?cream:ink,0,y+.8,-.02,helmet?.49:.4,helmet?.45:.28,helmet?.5:.41);
+    if(helmet) box(glass,0,y+.71,.19,.35,.15,.09);
+    else if(ride) for(const s of sides) gem(ink,.076*s,y+.69,.177,.035,.05,.035);
     for(const s of sides) {
       const wave=s===1 && a.wave, rot=wave?2.55+.38*Math.sin(9*t):0;
       box(skin[i],s*.255+.3*Math.sin(rot),y+.39-.29*Math.cos(rot)+(ride?.19:0),ride?.25:-s*swing*.12,.12,.59,.13,ride?-1.23:s*swing*.45,rot);
-      box(ink,s*.115,y-(sit?.07:.48),sit?.22:s*swing*.16,.17,sit?.48:.9,.19,sit?-1.45:-s*swing*.37);
-      if(sit) box(ink,s*.115,y-.25,.43,.16,.4,.16);
-      box(cream,s*.115,sit?y-.4:.08,sit?.5:s*swing*.32+.04,.18,.12,.27);
+      const leg=s*(ride && a.helmet!==undefined?.265:.115);
+      box(ink,leg,y-(sit?.07:.48),sit?.22:s*swing*.16,.17,sit?.48:.9,.19,sit?-1.45:-s*swing*.37);
+      if(sit) box(ink,leg,y-.25,.36,.16,.4,.16);
+      box(cream,leg,sit?y-.4:.08,sit?.395:s*swing*.32+.04,.18,.12,.27);
     }
   }
+  const offset=new T.Matrix4(), frame=new T.Matrix4();
   function drawCar(c,t) {
     const bike=c.r<.6, bus=c.kind==='bus', cart=c.kind==='golfkar';
     const paint=c.kind==='taxi'?gold:bus?0x09a992:shirts[c.id%4];
     if(bike) {
       for(const s of sides) wheel(ink,0,.3,s*.64,.18,.59,.59);
-      box(paint,0,.55,0,.44,.46,1.23); box(ink,0,.8,-.2,.44,.14,.9);
+      box(paint,0,.55,0,.44,.46,1.23); box(ink,0,.84,-.31,.44,.17,1.16);
       box(paint,0,.92,.58,.38,.67,.19,-.19); gem(cream,0,1.15,.74,.28,.24,.17);
-      box(ink,0,1.17,.48,.82,.07,.09); human(c,t,true); return;
+      box(ink,0,1.17,.48,.82,.07,.09);
+      if(c.armHelmet) {
+        gem(cream,.39,1.16,.31,.43,.42,.43);
+        box(glass,.4,1.17,.49,.32,.13,.08);
+        box(ink,.34,1.34,.32,.055,.22,.055);
+      }
+      if(c.groceries) {
+        box(0xc78e4a,-.36,.82,.22,.32,.42,.35);
+        for(const s of sides) {
+          box(cream,-.36,1.1,.22+s*.1,.035,.25,.04,-s*.5);
+          gem(s>0?gold:0x70ab36,-.38,1.04,.22+s*.08,.19,.21,.18);
+        }
+      }
+      frame.copy(root.matrix);
+      for(let seat=0;seat<=c.passengers;seat++) {
+        root.matrix.multiplyMatrices(frame,offset.makeTranslation(0,seat?.015:-.05,.05-seat*.415));
+        human(c,t,true,seat);
+      }
+      return;
     }
     const w=c.r*2,d=(c.end+c.r)*2,h=bus?1.65:cart?.63:.93;
     for(const s of sides) for(const j of sides) wheel(ink,s*(w/2-.08),.33,j*d*.32,.24,.66,.66);
@@ -99,6 +121,10 @@ export function models({THREE:T,scene,world}) {
       if(!a.air && !a.water && !a.jump) {
         const r=a.r;
         gem(0x5f5148,0,.002,0,2*r,.024,car?2*(r+a.end):1.6*r);
+      }
+      if(a.fall>0) {
+        const lean=Math.min(1,(2.5-a.fall)/.38,a.fall/.68);
+        root.rotation.z=1.38*lean; root.position.y+=.22*lean; root.updateMatrix();
       }
       if(car) drawCar(a,t);
       else if(a.kind==='mens') human(a,t);
