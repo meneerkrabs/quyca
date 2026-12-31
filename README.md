@@ -36,7 +36,7 @@ npm run test:smoke  # requiere Google Chrome
 npm run test:p2p    # requiere Google Chrome e internet
 ```
 
-Documentación técnica: [arquitectura](docs/ARQUITECTURA.md) y [CI y construcción del mapa](docs/CI.md).
+Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcción del mapa](docs/CI.md) y [teselas de Colombia](docs/TESELAS.md).
 
 ## Reglas de este repositorio
 
@@ -54,5 +54,10 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 | `data/san-andres/rif.png` | © Allen Coral Atlas Partnership y Arizona State University | CC BY 4.0 |
 | `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
 | `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
+| `data/teselas/indice.json` | Índice de las cuatro teselas de muestra de 0,1°: © OpenStreetMap contributors (extracto de Geofabrik del 30 de diciembre de 2026); alturas de Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | ODbL 1.0, condiciones de Copernicus |
+| `data/teselas/t-741_45.tesela` | Tesela de muestra de Bogotá (La Candelaria, 0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
+| `data/teselas/t-756_46.tesela` | Tesela de muestra de Salento y el Valle de Cocora (0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
+| `data/teselas/t-754_46.tesela` | Tesela de muestra del Nevado del Tolima (0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
+| `data/teselas/t-756_104.tesela` | Tesela de muestra de Cartagena (0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
 
-Los datos se recortaron, simplificaron y convirtieron con `scripts/data/san-andres.py` y `scripts/data/diepte.py`. El tiempo actual viene de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). El código tiene licencia MIT.
+Los datos se recortaron, simplificaron y convirtieron con `scripts/data/san-andres.py` y `scripts/data/diepte.py`; las teselas de muestra, con `scripts/data/teselas.py` (ver [docs/TESELAS.md](docs/TESELAS.md)). El tiempo actual viene de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). El código tiene licencia MIT.

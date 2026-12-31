@@ -1,0 +1,102 @@
+{
+ "formato": "QTS1",
+ "version": 1,
+ "rejilla": 0.1,
+ "reticula": "Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes",
+ "marco": {
+  "lon0": -81.9,
+  "lat0": 13.5,
+  "KX": 110585.9,
+  "KZ": 111195.1
+ },
+ "generado": "2026-12-31",
+ "fuentes": {
+  "osm": {
+   "pbf": "colombia-261230.osm.pbf",
+   "bytes": 336672140,
+   "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f"
+  },
+  "dem": {
+   "N04_00_W074_00": "22a459964b0a233acf6263c409d97d7a468ae339b241905db655d37e54e34cca",
+   "N04_00_W075_00": "01434300ecd2be4a226fb863b9a88df15e01e42c07ba02bf8aed2125049d1da8",
+   "N04_00_W076_00": "f820c6b03d629d3d4bfd8728412b247754a621799fad0e1a8afd6e01b0c4f547",
+   "N10_00_W076_00": "a937438ce2d2899d080427f264f8c0472519e490a1c07e1a1a9b5e1459e61e65"
+  }
+ },
+ "bron": "© OpenStreetMap contributors, extracto de Geofabrik; Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA; recortado y cuantizado",
+ "licentie": "ODbL 1.0; https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model",
+ "teselas": [
+  {
+   "id": "-741_45",
+   "ix": -741,
+   "iz": 45,
+   "archivo": "t-741_45.tesela",
+   "muestra": "ciudad",
+   "bytes": 1302647,
+   "sha256": "263d28dc65dc895dc507041924ac5f149876d3e1bd7a5eb2f430d46f4f64b30c",
+   "alturas_m": [
+    2519.247314453125,
+    3671.412353515625
+   ],
+   "edificios": 41380,
+   "vias_km": 1004.71,
+   "lugares": 1800,
+   "zonas": 3689,
+   "arboles": 13847
+  },
+  {
+   "id": "-756_46",
+   "ix": -756,
+   "iz": 46,
+   "archivo": "t-756_46.tesela",
+   "muestra": "pueblo",
+   "bytes": 253309,
+   "sha256": "9bb6b81258fc1dc214d8b733d0a3688471d8e2e0808fecb6cb8c281c039fe7dc",
+   "alturas_m": [
+    1657.2484130859375,
+    3071.572021484375
+   ],
+   "edificios": 1893,
+   "vias_km": 197.82,
+   "lugares": 389,
+   "zonas": 54,
+   "arboles": 2
+  },
+  {
+   "id": "-754_46",
+   "ix": -754,
+   "iz": 46,
+   "archivo": "t-754_46.tesela",
+   "muestra": "montanas",
+   "bytes": 189918,
+   "sha256": "7d50730208ad971d896926df233cf5558ebc59189328f97e2b32f75b69f6b490",
+   "alturas_m": [
+    2508.82421875,
+    5219.34423828125
+   ],
+   "edificios": 4,
+   "vias_km": 70.76,
+   "lugares": 58,
+   "zonas": 52,
+   "arboles": 0
+  },
+  {
+   "id": "-756_104",
+   "ix": -756,
+   "iz": 104,
+   "archivo": "t-756_104.tesela",
+   "muestra": "costa",
+   "bytes": 374393,
+   "sha256": "67b1cc6ba458bcebbb4042d8d60b5a410c62c30c1c518a7e2eb8bb24af6ab0fc",
+   "alturas_m": [
+    -4.510397434234619,
+    157.05673217773438
+   ],
+   "edificios": 8117,
+   "vias_km": 578.27,
+   "lugares": 1534,
+   "zonas": 803,
+   "arboles": 1212
+  }
+ ]
+}

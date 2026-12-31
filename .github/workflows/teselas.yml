@@ -1,0 +1,36 @@
+name: teselas
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/data/teselas.py', '.github/workflows/teselas.yml']
+permissions:
+  contents: read
+concurrency:
+  group: teselas-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  medicion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.13' }
+      - run: >-
+          python -m pip install --only-binary=:all: numpy==2.3.5 rasterio==1.4.4 shapely==2.1.2 osmium==4.4.0
+      - name: Fuentes públicas, un GET por archivo
+        run: |
+          mkdir -p dist/teselas/dem dist/teselas/fuentes dist/teselas/tierra
+          python scripts/data/teselas.py download dist/teselas/dem
+          curl -fsSL -A 'quyca, medicion de teselas de meneerkrabs/quyca' -o dist/teselas/fuentes/colombia.osm.pbf \
+            https://download.geofabrik.de/south-america/colombia/colombia-latest.osm.pbf
+          curl -fsSL -o dist/teselas/tierra/ne_10m_land.geojson \
+            https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson
+          curl -fsSL -o dist/teselas/tierra/ne_10m_minor_islands.geojson \
+            https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_minor_islands.geojson
+      - name: Medición en el runner (tamaños, tiempos y recorrido de OSM)
+        run: python scripts/data/teselas.py muestra --pbf dist/teselas/fuentes/colombia.osm.pbf --dem dist/teselas/dem --tierra dist/teselas/tierra --salida dist/teselas/medicion
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: medicion, path: dist/teselas/medicion, retention-days: 5, if-no-files-found: error }
