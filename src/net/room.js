@@ -1,6 +1,6 @@
 import { joinRoom, getRelaySockets } from 'trystero';
 import { accept, interval, packPose, readPose, sample } from './pose.js';
-import { allow, leader, valid } from './protocol.js';
+import { allow, leader, valid, syncClock } from './protocol.js';
 
 const base = new Map([['suv', 'auto'], ['pickup', 'auto'], ['golfkar-lang', 'golfkar']]);
 const limit = 12 * 1024;
@@ -51,12 +51,13 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       if (!accept(link.q, { ...readPose(x), speed: y, vehicle: base.get(link.model) === z ? link.model : z, mode, name: label, t })) return;
       link.seen = t; link.start = epoch; elect(t);
     } else if (kind === 'm' && x === 'drive:version') link.extended = y === 2;
+    else if (kind === 'm' && x === 'night:version') link.night = y === 1;
     else if (kind === 'm' && x === 'drive:model') link.model = base.has(y) ? y : null;
     else if (link.start && t-link.seen < 4500) {
       if (kind === 'm') ctx.bus.emit('net:msg', { from: userId, type: x, data: y });
       if (kind === 'w' && net.hostId === userId) {
-        const c = ctx.clock, w = ctx.weather;
-        [c.hours,c.day,c.rate] = x;
+        const w = ctx.weather;
+        syncClock(ctx,x);
         [w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog,w.storm] = y;
         if (z !== null) ctx.life?.apply?.(z);
       }
@@ -89,7 +90,10 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       if (t-link.seen > 4500) ctx.peers.delete(id);
       else if (link.q.length) ctx.peers.set(id, {...sample(link.q, t),extended:!!link.extended});
       if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
-        if (!link.last) send(['m','drive:version',2],[id]);
+        if (!link.last) {
+          send(['m','drive:version',2],[id]);
+          send(['m','night:version',1],[id]);
+        }
         // La pose básica sigue siendo legible para clientes anteriores.
         if (link.last?.vehicle !== p.vehicle && (base.has(p.vehicle) || base.has(link.last?.vehicle)))
           send(['m', 'drive:model', p.vehicle], [id]);
@@ -102,10 +106,14 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       lastWorld = t;
       const c = ctx.clock, w = ctx.weather;
       const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.() ?? null];
-      const modern = [], legacy = [];
-      for (const [id,link] of links) (link.extended ? modern : legacy).push(id);
-      for (const group of [modern,legacy]) {
+      const current = [], modern = [], legacy = [];
+      for (const [id,link] of links) (link.extended ? (link.night ? current : modern) : legacy).push(id);
+      for (const group of [current,modern,legacy]) {
         if (!group.length) continue;
+        a[1] = [c.hours,c.day,c.rate];
+        const m = net.morning;
+        if (group === current && m && (c.day > m.day || (c.day === m.day && c.hours >= m.hours)))
+          a[1].push(m);
         if (group === legacy && a[3]) a[3] = a[3].map(row => row.slice(0,7));
         if (!send(a,group) && a[3] !== null) send([...a.slice(0,3), null],group);
       }
@@ -118,7 +126,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     update,
     block(id) { blocked.add(id); remove(id); },
     async leave() {
-      closed = true; links.clear(); ctx.peers.clear();
+      closed = true; delete net.morning; links.clear(); ctx.peers.clear();
       net.send = () => false; self = net.id = 'ik'; elect(now());
       await room.leave();
     },

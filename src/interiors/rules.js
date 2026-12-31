@@ -8,6 +8,7 @@ export function hours(shop, clock) {
   return data.festivos.includes((clock.day - 1) % 30 + 1) ? shop.festivo : shop.horario;
 }
 export function openAt(shop, clock) {
+  if (shop.lodging) return true;
   const [start,end] = hours(shop,clock);
   return clock.hours >= start && clock.hours < end;
 }
@@ -31,6 +32,8 @@ export function consume(state, id) {
   return true;
 }
 export function clear(shop,x,z) {
+  if (shop.lodging) return Math.abs(x)<3.15 && z<=-.32 && z>=-2.84 &&
+    !(x< -1.26 && z< -2.7);
   if (Math.abs(x) > shop.ancho/2-.32 || z > -.32 || z < .32-shop.fondo) return false;
   const blocks = ([a,b,width]) => Math.abs(a-x) < width/2+.29 && Math.abs(b-z) < .71;
   const [a,b] = shop.caja;
