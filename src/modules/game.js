@@ -639,6 +639,12 @@ export function create(ctx) {
         t('Cyaan: duiken · Roze: havens · Groen: vissen (spel)', 'Cian: buceo · Rosa: marinas · Verde: pesca (juego)'),
       );
     for (const v of sites) button(v.name, () => go(v));
+    // Las paradas del bus de la vía circunvalar, la más cercana primero.
+    const stops = (ctx.world.stops ?? [])
+      .filter((s) => distance(p, s) < 3000)
+      .sort((a, b) => distance(p, a) - distance(p, b))
+      .slice(0, 4);
+    for (const s of stops) button(t('Parada', 'Parada') + ' · ' + (s.name || districts.reduce((a, b) => (!a || distance(s, b) < distance(s, a) ? b : a), null)?.name || '?') + ' · ' + Math.round(distance(p, s)) + ' m', () => go(s));
   }
   function settings() {
     show(t('Instellingen', 'Ajustes'));
@@ -741,6 +747,7 @@ export function create(ctx) {
   }
 
   function action() {
+    if (ctx.busride?.canBoard()) return ctx.busride.board();
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -938,6 +945,7 @@ export function create(ctx) {
           'F',
           action,
         );
+      else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }
