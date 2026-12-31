@@ -76,29 +76,26 @@ for (const mobile of [false, true]) {
     assert.deepEqual(frame.outside, [], `la cancha cabe en pantalla (${tag})`);
     assert.deepEqual(frame.under, [], `ningún punto de la cancha queda bajo el HUD (${tag}): ${JSON.stringify(frame.rects)}`);
     console.log(`${tag}: cancha en pantalla, NDC ${JSON.stringify(frame.ndc)}`);
-    // Moverse: teclado (D, hacia la derecha de la cámara) o la palanca (a la derecha).
+    // Moverse: teclado (D, hacia la derecha de la cámara) o la palanca (a la derecha). Los pasos
+    // se dan dentro de la página contra el reloj del juego: en un runner lento pasan pocos cuadros.
     await page.evaluate(() => quyca.modules.futbol.step(1 / 60, 130));
     const before = await state();
-    await page.evaluate(
-      ({ mobile }) =>
-        new Promise((done) => {
-          if (mobile) {
-            const r = document.querySelector('.futbol-stick').getBoundingClientRect();
-            document.querySelector('.futbol-stick').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: r.right - 10, clientY: r.y + r.height / 2, bubbles: true }));
-          } else dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
-          setTimeout(() => {
-            if (mobile) dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
-            else dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }));
-            done();
-          }, 650);
-        }),
-      { mobile },
-    );
-    await page.waitForTimeout(100);
-    const moved = await state();
-    assert.ok(moved.me.speed >= 0 && (mobile ? moved.me.v - before.me.v : moved.me.u - before.me.u) > 0.8, `la jugadora se movió (${JSON.stringify(before.me)} → ${JSON.stringify(moved.me)})`);
+    const moved = await page.evaluate(({ mobile }) => {
+      if (mobile) {
+        const r = document.querySelector('.futbol-stick').getBoundingClientRect();
+        document.querySelector('.futbol-stick').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: r.right - 10, clientY: r.y + r.height / 2, bubbles: true }));
+      } else dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
+      for (let i = 0; i < 40; i++) quyca.step(1 / 60);
+      const s = quyca.modules.futbol.state();
+      if (mobile) dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
+      else dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }));
+      quyca.step(1 / 60);
+      return s;
+    }, { mobile });
+    assert.ok((mobile ? moved.me.v - before.me.v : moved.me.u - before.me.u) > 1.5, `la jugadora se movió (${JSON.stringify(before.me)} → ${JSON.stringify(moved.me)})`);
     assert.ok(moved.time < 120, 'el tiempo corre');
-    // Patear con la tecla mantenida o el botón Patear, programado dentro de la página contra el reloj del juego.
+    // Patear con la tecla mantenida o el botón Patear: un segundo de juego mantenido, con pasos
+    // dentro de la página, para que la fuerza no dependa de la velocidad del runner.
     await page.evaluate(() => {
       const f = quyca.modules.futbol;
       f.step(1 / 60, 150);
@@ -106,25 +103,24 @@ for (const mobile of [false, true]) {
       quyca.ctx.renderer.render(quyca.ctx.scene, quyca.ctx.camera);
     });
     await shot('juego');
-    const kick = await page.evaluate(
-      ({ mobile }) =>
-        new Promise((done) => {
-          if (mobile) document.querySelector('.futbol-kick').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true }));
-          else dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-          const charging = [];
-          const watch = setInterval(() => charging.push(document.querySelector('.futbol-charge').classList.contains('on')), 60);
-          setTimeout(() => {
-            if (mobile) dispatchEvent(new PointerEvent('pointerup', { pointerId: 9 }));
-            else dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
-            clearInterval(watch);
-            setTimeout(() => done({ charging, s: quyca.modules.futbol.state() }), 120);
-          }, 600);
-        }),
-      { mobile },
-    );
-    assert.ok(kick.charging.some(Boolean), 'la barra de fuerza se ve mientras se mantiene');
-    assert.ok(kick.s.ball.vu > 8 && Math.abs(kick.s.ball.vv) < 3, `tiro cargado: balón a ${kick.s.ball.vu.toFixed(1)} m/s`);
-    assert.ok(!(await page.evaluate(() => document.querySelector('.futbol-charge').classList.contains('on'))));
+    const kick = await page.evaluate(({ mobile }) => {
+      const charging = [];
+      if (mobile) document.querySelector('.futbol-kick').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true }));
+      else dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+      for (let i = 0; i < 60; i++) {
+        quyca.step(1 / 60);
+        if (i % 10 === 0) charging.push(document.querySelector('.futbol-charge').classList.contains('on'));
+      }
+      const width = document.querySelector('.futbol-charge b').style.width;
+      if (mobile) dispatchEvent(new PointerEvent('pointerup', { pointerId: 9 }));
+      else dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+      quyca.step(1 / 60);
+      quyca.step(1 / 60);
+      return { charging, width, s: quyca.modules.futbol.state(), on: document.querySelector('.futbol-charge').classList.contains('on') };
+    }, { mobile });
+    assert.ok(kick.charging.slice(1).every(Boolean) && Number(kick.width.slice(0, -1)) >= 98, `la barra de fuerza se llena mientras se mantiene: ${JSON.stringify(kick.charging)} ${kick.width}`);
+    assert.ok(kick.s.ball.vu > 15 && Math.abs(kick.s.ball.vv) < 3, `tiro cargado: balón a ${kick.s.ball.vu.toFixed(1)} m/s`);
+    assert.ok(!kick.on);
     // Toque corto o F es un pase al compañero de adelante (F se lee en el paso de todo el juego).
     const pass = await page.evaluate(() => {
       const f = quyca.modules.futbol;
