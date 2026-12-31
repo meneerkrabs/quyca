@@ -43,7 +43,7 @@ function waves(ctx) {
 export async function create(ctx) {
   const {world,scene} = ctx;
   const reef = await benthos(world), coast = coastline(world);
-  const land = landMesh(world,coast), wave = waves(ctx);
+  const land = landMesh(world,coast,ctx.gfx), wave = waves(ctx);
   const floor = new T.Mesh(new T.PlaneGeometry(50000,50000).rotateX(-Math.PI/2),
     new T.MeshLambertMaterial({color:0xcbb889}));
   floor.position.y = -3;

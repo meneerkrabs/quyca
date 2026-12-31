@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { blocks } from './land.js';
 
 function texture(bytes, width, height) {
   const map = new T.DataTexture(bytes,width,height);
@@ -97,28 +98,7 @@ export function makeBed(world, coast) {
   };
 }
 
-export function landMesh(world, coast) {
-  const pos = [], index = [], vertices = new Map();
-  function point(x,z) {
-    const key = x*32768+z;
-    if (vertices.has(key)) return vertices.get(key);
-    const i = pos.length/3, y = beach(world,coast,x,z);
-    pos.push(x,y,z); vertices.set(key,i);
-    return i;
-  }
-  for (let x=-2400; x<3072-32; x+=32) for (let z=-6880; z<6720; z+=32) {
-    const d = coast.distance(x+16,z+16);
-    if (d < -42) continue;
-    const step = Math.abs(d)<31 ? 8 : 32;
-    for (let a=x; a<x+32; a+=step) for (let b=z; b<z+32; b+=step) {
-      if (step===8 && coast.distance(a+4,b+4)<-14) continue;
-      const i=point(a,b), j=point(a+step,b), k=point(a,b+step), l=point(a+step,b+step);
-      index.push(i,k,j,j,k,l);
-    }
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(pos,3));
-  geometry.setIndex(index); geometry.computeVertexNormals();
+export function landMesh(world, coast, gfx) {
   const mat = new T.MeshLambertMaterial();
   mat.onBeforeCompile = shader => {
     shader.uniforms.shore = {value:coast.map};
@@ -137,7 +117,5 @@ export function landMesh(world, coast) {
       float fleck=grain(p*16.)-.5;
       diffuseColor.rgb=base*(.74+.19*grain(p*.028)+.18*n+detail*.28*fleck)*mix(.6,1.,smoothstep(0.,1.15,place.y));`);
   };
-  const land = new T.Mesh(geometry,mat);
-  land.name = 'land'; land.receiveShadow = true;
-  return land;
+  return blocks(coast.distance, (x,z) => beach(world,coast,x,z), mat, gfx);
 }
