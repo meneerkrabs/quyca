@@ -21,6 +21,9 @@ async function join(name) {
     const car = [...ctx.dynamic.values()].find(c=>c.kind==='auto');
     Object.assign(car,{speed:0,vx:0,vz:0,x:ctx.player.x+2,z:ctx.player.z});
     window.carId = car.id;
+    const moto = [...ctx.dynamic.values()].find(c=>c.helmet!==undefined);
+    Object.assign(moto,{helmet:false,passengers:2,fall:1.7});
+    window.motoId = moto.id;
     setInterval(()=>{modules.net.update(); modules.game.update(.05);},50);
     modules.net.toggle();
   });
@@ -37,17 +40,41 @@ try {
   await Promise.all(pages.map(page=>page.waitForFunction(id=>{
     const {ctx}=quyca;
     const c = ctx.dynamic.get('life:v'+carId);
-    return ctx.peers.size===2 && ctx.net.hostId===id && c?.vx===0 && (ctx.net.host || !c.edge);
+    const moto=ctx.dynamic.get('life:v'+motoId);
+    return moto?.helmet===false && moto.passengers===2 && moto.fall===1.7 && ctx.peers.size===2 && ctx.net.hostId===id && c?.vx===0 && (ctx.net.host || !c.edge);
   },id,{timeout:60000})));
-  await Promise.all([a,b].map(page=>page.evaluate(()=>{
+  const interrupt = process.env.RELEVO === '1';
+  if (interrupt) {
+    await b.evaluate(()=>{
+      const {ctx}=quyca, send=ctx.net.send;
+      ctx.net.send=(type,data)=>{
+        if (type!=='drive:confirm') return send(type,data);
+        ctx.net.send=send;
+        return true; // Se pierde el primer recibo, no la conexión.
+      };
+      ctx.life.take(ctx.dynamic.get('life:v'+carId));
+    });
+    await b.waitForFunction(()=>quyca.ctx.drive.source==='theft');
+    assert.ok(await a.evaluate(()=>quyca.ctx.dynamic.get('life:v'+carId)?.reserved));
+  } else await Promise.all([a,b].map(page=>page.evaluate(()=>{
     const {ctx}=quyca;
     ctx.life.take(ctx.dynamic.get('life:v'+carId));
   })));
-  await Promise.all(pages.map(page=>page.waitForFunction(()=>!quyca.ctx.dynamic.has('life:v'+carId))));
+  if (!interrupt) await Promise.all(pages.map(page=>page.waitForFunction(()=>!quyca.ctx.dynamic.has('life:v'+carId))));
   const count = async () => (await Promise.all([a,b].map(page=>page.evaluate(()=>quyca.ctx.drive.source)))).filter(s=>s==='theft').length;
   assert.equal(await count(),1);
   await host.close();
   await Promise.all([a,b].map(page=>page.waitForFunction(id=>quyca.ctx.peers.size===1 && quyca.ctx.net.hostId!==id,id)));
+  if (interrupt) {
+    await a.evaluate(()=>{
+      const {ctx}=quyca;
+      ctx.life.update(.05);
+      ctx.life.take(ctx.dynamic.get('life:v'+carId));
+    });
+    await b.evaluate(()=>quyca.ctx.life.update(.05));
+    await a.waitForFunction(()=>!quyca.ctx.dynamic.has('life:v'+carId));
+    console.log('Relevo entre entrada y confirmación.');
+  }
   for (const page of [a,b]) assert.ok(await page.evaluate(()=>{
     const {ctx}=quyca;
     ctx.life.update(.05);
