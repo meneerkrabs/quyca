@@ -41,14 +41,13 @@ for (const mobile of [false, true]) {
     await click('Calibrar');
     await page.waitForTimeout(300);
     assert.ok((await state())?.calibrating);
-    await page.evaluate(() => {
-      const id = setInterval(() => {
-        const s = quyca.modules.baile.state();
-        if (!s || !s.calibrating) return clearInterval(id);
-        if (s.taps < 8 && s.now >= s.taps * 0.6 + 0.03 && s.now < s.taps * 0.6 + 0.1) quyca.modules.baile.hit(1);
-      }, 5);
-    });
-    await page.waitForFunction(() => (quyca.modules.baile.state()?.taps ?? 0) >= 8, null, { timeout: 15000 });
+    // Ocho pulsaciones con el pulso. Se espera a cada tiempo y se pulsa desde fuera: un intervalo
+    // dentro de la página pierde la ventana en una máquina lenta (CI).
+    for (let i = 0; i < 8; i++) {
+      await page.waitForFunction(() => { const s = quyca.modules.baile.state(); return s?.calibrating && s.now >= s.taps * 0.6 + 0.005; }, null, { timeout: 15000, polling: 5 });
+      await page.evaluate(() => quyca.modules.baile.hit(1));
+    }
+    assert.ok((await state())?.taps >= 8, 'ocho pulsaciones registradas');
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(200);
     const offset = await page.evaluate(() => quyca.modules.baile.offset);
