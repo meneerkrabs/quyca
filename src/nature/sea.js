@@ -9,7 +9,10 @@ export function waves(ctx) {
   const g = new T.PlaneGeometry(1, 1, n - 1, n - 1), pos = g.attributes.position;
   const offsets = Float32Array.from({length: n}, (_, i) => {
     const t = (i - half) / half;
-    return t * 65 + t ** 5 * 310 + t ** 17 * 24000;
+    // Retícula de un metro fija en el mundo alrededor de la cámara en ambos perfiles.
+    const local = i - half;
+    const far = t * 65 + t ** 5 * 310 + t ** 17 * 24000;
+    return T.MathUtils.lerp(local, far, T.MathUtils.smoothstep(Math.abs(local), 14, 26));
   });
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)
     pos.setXYZ(j * n + i, offsets[i], 0, offsets[j]);
@@ -17,13 +20,17 @@ export function waves(ctx) {
   const center = new T.Vector2(), phase = new T.Vector2();
   const strength = {value: 0}, drift = {value: 0}, foamPhase = {value: 0};
   let time = 0;
-  function update(dt) {
-    const {x, z} = ctx.camera.position;
+  function focus(x, z) {
     center.set(Math.round(x), Math.round(z));
-    strength.value = Math.min(.32, .055 + ctx.weather.wind * .015);
-    time = (time + dt) % (20 * tau);
     phase.set((center.x * .38 + center.y * .13 + time * 1.55) % tau,
       (center.y * .62 - center.x * .24 - time * 2.2) % tau);
+  }
+  function update(dt) {
+    if (ctx.paused && !ctx.peers.size && ctx.player.busy === 'water') return;
+    const {x, z} = ctx.camera.position;
+    strength.value = Math.min(.32, .055 + ctx.weather.wind * .015);
+    time = (time + dt) % (20 * tau);
+    focus(x, z);
     foamPhase.value = (time * 2.8) % tau;
     // En 12800 s cada desplazamiento recorre un número entero de texturas.
     drift.value = (drift.value + dt) % 12800;
@@ -56,7 +63,7 @@ export function waves(ctx) {
       ? corner(x0,z0) * (1-a-b) + corner(x1,z0) * a + corner(x0,z1) * b
       : corner(x1,z1) * (a+b-1) + corner(x1,z0) * (1-b) + corner(x0,z1) * (1-a);
   }
-  return {g, update, height, uniforms: {centerXZ: {value: center}, phase: {value: phase}, strength, drift, foamPhase}};
+  return {g, update, focus, height, uniforms: {centerXZ: {value: center}, phase: {value: phase}, strength, drift, foamPhase}};
 }
 
 // Ruido periódico de valores, con interpolación y reducción de detalle por hardware.
