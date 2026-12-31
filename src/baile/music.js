@@ -163,7 +163,7 @@ export function band({ enabled = () => true } = {}) {
       clearInterval(timer);
       timer = null;
       ac?.close();
-      ac = null;
+      ac = master = noise = null;
     },
     get playing() {
       return !!ac;

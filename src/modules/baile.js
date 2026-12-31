@@ -355,7 +355,11 @@ export function create(ctx) {
       else if (mode) mode.group = mode.group.filter(id => id !== from);
     }
   }
-  ctx.bus.on('net:msg', incoming);
+  bus.on('net:msg', incoming);
+  bus.on('police', ({ kind } = {}) => {
+    if (kind === 'arrest') stop();
+  });
+  addEventListener('pagehide', () => stop());
 
   // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
   // en grupo, un corro alrededor del centro.
@@ -389,7 +393,7 @@ export function create(ctx) {
   function start(kind, how, partner = {}) {
     if (!RHYTHMS[kind]) return false;
     // En modo test la ronda arranca con el reloj quieto: solo avanza cuando la prueba lo mande.
-    if (ctx.test) reloj = performance.now() / 1000;
+    reloj = ctx.test ? performance.now() / 1000 : null;
     const delay = (partner.inicio - Date.now()) / 1000;
     const lead = delay >= 0 && delay <= LEAD ? delay : LEAD;
     const r = round(kind),
@@ -424,7 +428,7 @@ export function create(ctx) {
     party = null;
     stage.classList.remove('on');
     music.stop();
-    Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
+    if (p.busy === 'baile') Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
     if (ctx.peers.size) ctx.net.send('dance:stop', { to: partner?.peer ?? null });
     if (reason) notify(reason);
   }
@@ -473,22 +477,14 @@ export function create(ctx) {
         offset = Math.max(-0.25, Math.min(0.25, med));
         saveOffset();
       }
-      mode = null;
-      stage.classList.remove('on');
-      Object.assign(p, { busy: false, mode: 'voet' });
+      stop();
       open();
       notify(saved ? w().calibrated(ms) : w().unreliable);
     };
   }
   function results() {
-    const g = mode.game;
-    stage.classList.remove('on');
-    music.stop();
-    Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
-    if (ctx.peers.size) ctx.net.send('dance:stop', { to: mode.partner?.peer ?? null });
-    const kind = mode.kind;
-    mode = null;
-    party = null;
+    const { game: g, kind } = mode;
+    stop();
     show(() => {
       heading(w().result(RHYTHMS[kind].name, g.percent) + ' · ' + t('combo', 'combo') + ' ' + g.maxCombo);
       text(w().resultText(g.percent));
@@ -617,6 +613,7 @@ export function create(ctx) {
       }
       return;
     }
+    if (p.busy !== 'baile' || p.mode !== 'baile' || p.fall > 0) return stop();
     // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
     if (mode.partner?.peer && !ctx.peers.has(mode.partner.peer)) return stop(w().left(mode.partner.name ?? '?'));
     if (mode.group.length) mode.group = mode.group.filter((id) => ctx.peers.has(id));
