@@ -379,6 +379,12 @@ export function build(kind, lod) {
         box(s === 1 ? -4 : -7, s * w * 0.408, ly, dir * (end + 0.008), 0.068, 0.111, 0.032);
       }
       if (bus) {
+        // Puerta delantera derecha: dos montantes y el zócalo, sin el asiento de esa fila.
+        if (s < 0) {
+          for (const z of [1.0, 2.0]) box(trim, s * (w / 2 - 0.02), (hood + roof) / 2 - 0.05, z, 0.045, roof - hood - 0.1, 0.07);
+          box(trim, s * (w / 2 - 0.02), hood + 0.02, 1.5, 0.045, 0.05, 1.07);
+          box(black, s * (w / 2 - 0.05), r + 0.3, 1.5, 0.035, 0.03, 1.0);
+        }
         box(ivory, s * w * 0.5, 1.12, 0, 0.013, 0.149, d - 0.41);
         box(0xf69720, s * w * 0.5, 0.917, 0, 0.013, 0.062, d - 0.41);
       }
@@ -400,6 +406,7 @@ export function build(kind, lod) {
       const seatColor = cart ? ivory : bus ? 0x246483 : leather;
       for (const seat of seats) {
         if (cart && seat.x < 0) continue;
+        if (bus && seat.x < 0 && seat.z === 1.48) continue;
         const x = cart ? 0 : seat.x,
           z = seat.z,
           breadth = cart ? 1.26 : 0.56;

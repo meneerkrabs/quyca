@@ -8,7 +8,7 @@ export function signs(t) {
     menu: 'JUGOS|Mora|Mango|Coco|Piña',
   };
   const materials = {};
-  for (const id of [...Object.keys(names), 'signyield', 'signspeed', 'signschool', 'signarrow', 'signstop']) {
+  for (const id of [...Object.keys(names), 'signyield', 'signspeed', 'signschool', 'signarrow', 'signstop', 'signparada']) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 256;
     const g = canvas.getContext('2d'),
@@ -62,6 +62,21 @@ export function signs(t) {
       g.fillStyle = black;
       g.fillRect(-127, -65, 254, 130);
       text('➜', 0, 159);
+    }
+    if (id === 'signparada') {
+      g.fillStyle = '#1546a0';
+      g.fillRect(-128, -128, 256, 256);
+      g.fillStyle = 'white';
+      g.fillRect(-82, -108, 164, 104);
+      g.fillStyle = '#1546a0';
+      for (const w of [-58, 14]) g.fillRect(w, -80, 70, 56);
+      g.fillStyle = '#f4c21c';
+      for (const x of [-56, 36]) {
+        g.beginPath();
+        g.arc(x, 14, 15, 0, Math.PI * 2);
+        g.fill();
+      }
+      text('PARADA', 78, 56);
     }
     if (id === 'signschool') {
       poly(5, 123, -Math.PI / 2, black);
