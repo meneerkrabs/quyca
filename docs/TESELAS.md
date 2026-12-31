@@ -4,8 +4,8 @@ Diseño medido para construir todo el país por partes (issue #18). Todo lo que 
 
 ## Decisión
 
-- **Tamaño: teselas de 0,1° × 0,1°** (11,06 × 11,12 km, 123 km²), alineadas a los grados. Una tesela de ciudad pesa 1,30 MB, un pueblo 0,25 MB, la montaña vacía 0,19 MB y una ciudad costera 0,37 MB. Las de 0,25° pesan lo mismo por km² pero obligan a bajar 8 MB (el norte entero de Bogotá) al cruzar una sola frontera; las de 0,05° solo ahorran un 19 % en la tesela más densa y cuadruplican archivos e índice.
-- **Formato: binario QTS1 con secciones y deflate propio.** Ocupa entre un 5 % y un 22 % menos que el JSON de San Andrés con gzip en los vectores, y un 4 % en el país entero (821 frente a 856 MB) porque las alturas pesan igual en ambos. Gana sobre todo por su estructura: permite descargar y decodificar primero las alturas, después las vías y al final los edificios, y entrega arrays tipados en lugar de texto que parsear.
+- **Tamaño: teselas de 0,1° × 0,1°** (11,06 × 11,12 km, 123 km²), alineadas a los grados. Una tesela de ciudad pesa 1,30 MB, un pueblo 0,25 MB, la montaña vacía 0,19 MB y una ciudad costera 0,38 MB. Las de 0,25° pesan lo mismo por km² pero obligan a bajar 8 MB (el norte entero de Bogotá) al cruzar una sola frontera; las de 0,05° solo ahorran un 19 % en la tesela más densa y cuadruplican archivos e índice.
+- **Formato: binario QTS1 con secciones y deflate propio.** Ocupa entre un 5 % y un 22 % menos que el JSON de San Andrés con gzip en los vectores, y un 4 % en el país entero (822 frente a 856 MB) porque las alturas pesan igual en ambos. Gana sobre todo por su estructura: permite descargar y decodificar primero las alturas, después las vías y al final los edificios, y entrega arrays tipados en lugar de texto que parsear.
 - **Alturas: retícula nativa del DEM (361 × 361 muestras de GLO-30 por tesela), base int32 y diferencias uint16 en decímetros con predictor** (zigzag, varint, deflate). Los bordes compartidos son la misma muestra, así que no hay grietas entre teselas. El predictor ahorra entre un 26 % y un 30 % en las alturas frente al uint16 plano.
 - **País entero: entre 0,4 y 1,8 GB según el relieve, 0,8 GB en el escenario central** (30 % de montaña), más 2 MB de índice. Se mantiene por debajo de 1 GB con la retícula a 60 m en los llanos si hiciera falta.
 - **Almacenamiento: GitHub Pages de un repositorio público de datos**, con CORS, gzip y un límite de 1 GB por sitio, en paquetes de 0,5° con nombre versionado e inmutable. Los releases de GitHub no sirven para el juego porque no envían CORS. La alternativa con coste (Cloudflare R2, Backblaze B2) queda solo como texto.
@@ -39,18 +39,18 @@ Para las rejillas de 0,05° y 0,25° se construyó la tesela que contiene el mis
 
 | Muestra | Rejilla | JSON crudo | JSON gzip | QTS1 crudo | QTS1 deflate | QTS1 sin predictor |
 |---|---|---:|---:|---:|---:|---:|
-| ciudad | 0,05° | 4,04 MB | 1,36 MB | 1,96 MB | 1,05 MB | 1,07 MB |
-| ciudad | 0,1° | 4,77 MB | 1,69 MB | 3,74 MB | 1,30 MB | 1,37 MB |
-| ciudad | 0,25° | 33,46 MB | 10,25 MB | 23,85 MB | 8,01 MB | 8,38 MB |
+| ciudad | 0,05° | 4,04 MB | 1,36 MB | 1,98 MB | 1,05 MB | 1,06 MB |
+| ciudad | 0,1° | 4,77 MB | 1,69 MB | 3,75 MB | 1,30 MB | 1,37 MB |
+| ciudad | 0,25° | 33,46 MB | 10,18 MB | 23,90 MB | 8,00 MB | 8,37 MB |
 | pueblo | 0,05° | 0,26 MB | 0,12 MB | 0,61 MB | 0,10 MB | 0,11 MB |
 | pueblo | 0,1° | 0,53 MB | 0,33 MB | 2,24 MB | 0,25 MB | 0,31 MB |
-| pueblo | 0,25° | 9,40 MB | 3,78 MB | 16,20 MB | 2,87 MB | 3,33 MB |
+| pueblo | 0,25° | 9,40 MB | 3,74 MB | 16,20 MB | 2,85 MB | 3,31 MB |
 | montañas | 0,05° | 0,08 MB | 0,06 MB | 0,53 MB | 0,05 MB | 0,06 MB |
 | montañas | 0,1° | 0,33 MB | 0,25 MB | 2,15 MB | 0,19 MB | 0,25 MB |
 | montañas | 0,25° | 1,94 MB | 1,59 MB | 13,44 MB | 1,17 MB | 1,59 MB |
 | costa | 0,05° | 1,11 MB | 0,34 MB | 0,90 MB | 0,29 MB | 0,30 MB |
-| costa | 0,1° | 1,48 MB | 0,40 MB | 2,51 MB | 0,37 MB | 0,38 MB |
-| costa | 0,25° | 3,90 MB | 0,85 MB | 13,67 MB | 0,85 MB | 0,90 MB |
+| costa | 0,1° | 1,48 MB | 0,40 MB | 2,51 MB | 0,38 MB | 0,38 MB |
+| costa | 0,25° | 3,90 MB | 0,84 MB | 13,67 MB | 0,85 MB | 0,90 MB |
 
 El JSON es el esquema de San Andrés (`osm.json` más `gebouwen.json` con diferencias en decímetros, como `src/compact.js`) más un `hoogte.bin` con base int32 y uint16; en la variante «sin predictor» el uint16 va plano. Lo crudo del QTS1 incluye el raster de costa (1,92 MB por tesela de 0,1°), que en el JSON no existe porque hoy se calcula en el navegador.
 
@@ -59,14 +59,14 @@ El JSON es el esquema de San Andrés (`osm.json` más `gebouwen.json` con difere
 | Sección | ciudad | pueblo | montañas | costa | Qué lleva |
 |---|---:|---:|---:|---:|---|
 | alturas | 157.055 | 168.185 | 167.362 | 20.751 | 361 × 361 muestras, diferencias en dm |
-| nombres | 23.827 | 4.505 | 1.175 | 16.883 | tabla de cadenas de vías, lugares y zonas |
-| vías | 215.628 | 32.496 | 7.325 | 103.492 | 215, 164, 103 y 179 bytes por km |
-| edificios | 609.249 | 27.647 | 91 | 126.580 | 14,7 a 15,6 bytes por edificio |
-| lugares | 13.440 | 3.062 | 525 | 11.818 | 7,5 bytes por lugar |
-| zonas | 220.553 | 15.395 | 11.433 | 41.937 | 60 bytes por polígono en ciudad, 220 a 285 en el campo |
-| árboles | 60.900 | 24 | 12 | 5.775 | 4,4 bytes por árbol |
+| nombres | 23.590 | 4.498 | 1.181 | 16.876 | tabla de cadenas de vías, lugares y zonas |
+| vías | 217.861 | 32.551 | 7.329 | 105.002 | 217, 164, 103 y 182 bytes por km |
+| edificios | 603.978 | 27.738 | 89 | 126.520 | 14,6 a 15,6 bytes por edificio |
+| lugares | 13.440 | 3.061 | 525 | 11.817 | 7,5 bytes por lugar |
+| zonas | 226.078 | 15.404 | 11.437 | 41.517 | 61 bytes por polígono en ciudad, 220 a 285 en el campo |
+| árboles | 56.676 | 26 | 12 | 5.483 | 4,1 bytes por árbol |
 | costa | 1.891 | 1.891 | 1.891 | 47.053 | raster uint8 de 8 m, constante lejos del mar |
-| **Total** | **1.302.647** | **253.309** | **189.918** | **374.393** | |
+| **Total** | **1.300.673** | **253.458** | **189.930** | **375.123** | |
 
 En el llano las alturas cuestan 21 KB y en la montaña 168 KB: la montaña vacía es sobre todo altura. Los edificios son baratos (15 bytes cada uno); las vías y las zonas de una ciudad pesan más que sus edificios.
 
@@ -84,12 +84,12 @@ El raster de costa de una tesela costera cuesta 47 KB a 8 m y 111 KB a 4 m; en e
 | Paso | ciudad 0,05° | ciudad 0,1° | ciudad 0,25° | pueblo 0,1° | montañas 0,1° | costa 0,1° |
 |---|---:|---:|---:|---:|---:|---:|
 | leer el DEM y cuantizar | 0,02 | 0,02 | 0,05 | 0,00 | 0,00 | 0,00 |
-| recortar y proyectar OSM | 0,56 | 0,56 | 1,43 | 0,39 | 0,38 | 0,45 |
+| recortar y proyectar OSM (con índice espacial) | 0,19 | 0,27 | 1,13 | 0,04 | 0,03 | 0,10 |
 | raster de costa (8 m) | 0,01 | 0,03 | 0,17 | 0,03 | 0,03 | 0,03 |
-| JSON más gzip | 0,41 | 0,44 | 2,31 | 0,02 | 0,00 | 0,10 |
-| QTS1 con deflate | 0,34 | 0,37 | 1,68 | 0,03 | 0,01 | 0,08 |
+| JSON más gzip | 0,40 | 0,45 | 2,32 | 0,02 | 0,00 | 0,10 |
+| QTS1 con deflate | 0,40 | 0,37 | 1,69 | 0,03 | 0,01 | 0,08 |
 
-Un recorrido del PBF completo cuesta entre 92 y 104 s y es un gasto fijo por trabajo de Actions. La codificación del país entero, con estos tiempos, son unos 4.000 s (1,1 h) en el M4.
+Un recorrido del PBF completo cuesta entre 92 y 104 s y es un gasto fijo por trabajo de Actions. Sin el índice espacial (`STRtree`) cada tesela comparaba contra el millón de edificios recogidos y el recorte costaba 6 s en el runner; con él, la codificación del país entero son unos 730 s (12 min) en el M4, 0,69 s por tesela de ciudad y 0,07 s por la de montaña.
 
 ## 4. Extrapolación al país
 
@@ -97,12 +97,12 @@ Recuento del 30 de diciembre de 2026 por celda de 0,1° dentro del límite de OS
 
 | Escenario de relieve | Alturas | Vectores | Total QTS1 | Total JSON gzip (mismas alturas) |
 |---|---:|---:|---:|---:|
-| todo llano (21 KB por tesela) | 193 MB | 217 MB | 410 MB | 444 MB |
-| 30 % de montaña, 70 % de llano | 604 MB | 217 MB | 821 MB | 856 MB |
-| todo montaña (168 KB por tesela) | 1.564 MB | 217 MB | 1.781 MB | 1.816 MB |
-| 30 % de montaña y 60 m en el llano | 509 MB | 217 MB | 726 MB | 761 MB |
+| todo llano (21 KB por tesela) | 193 MB | 218 MB | 411 MB | 445 MB |
+| 30 % de montaña, 70 % de llano | 604 MB | 218 MB | 822 MB | 856 MB |
+| todo montaña (168 KB por tesela) | 1.564 MB | 218 MB | 1.782 MB | 1.816 MB |
+| 30 % de montaña y 60 m en el llano | 509 MB | 218 MB | 727 MB | 761 MB |
 
-El JSON con el `hoogte.bin` en int16 plano, como se midió primero, llega a 2.375 MB. El índice JSON crudo de las 9.301 teselas ocupa unos 2 MB (215 bytes por registro). Lo medido son los bytes por unidad y los recuentos; lo estimado es el reparto del relieve, que decide entre 0,4 y 1,8 GB. El escenario central deja un 20 % de margen bajo el límite de 1 GB de Pages.
+El JSON con el `hoogte.bin` en int16 plano, como se midió primero, llega a 2.376 MB. El índice JSON crudo de las 9.301 teselas ocupa unos 2 MB (215 bytes por registro). Lo medido son los bytes por unidad y los recuentos; lo estimado es el reparto del relieve, que decide entre 0,4 y 1,8 GB. El escenario central deja un 20 % de margen bajo el límite de 1 GB de Pages.
 
 ## 5. Formato QTS1
 
@@ -163,20 +163,21 @@ Límites de GitHub que condicionan el diseño (documentación de GitHub, diciemb
 
 `mapa.yml` (manual, `workflow_dispatch`), con las acciones fijadas por sha como en `ci.yml`:
 
-1. `fuentes`: descarga el PBF de Geofabrik de la fecha pedida (la URL con fecha, no `-latest`) y lo guarda en la caché de Actions con la fecha como clave; `teselas.py download` baja y comprueba las hojas DEM que haga falta (43 MB cada una).
-2. `franja` (matriz de 16, una por grado de longitud, de -82 a -66): restaura el PBF, baja las hojas DEM de su franja, recorre OSM una vez con el recuadro de la franja y construye todas sus teselas con tierra (de 100 a 1.500 por franja). Escribe paquetes de 0,5° (25 teselas, ver sección 9) y sube un artefacto `franja-W075` con retención de un día. La matriz nunca pasa de 16 trabajos y ninguno de 6 h.
+1. `fuentes`: descarga el PBF de Geofabrik de la fecha pedida (la URL con fecha, no `-latest`) y lo guarda en la caché de Actions con la fecha como clave; `teselas.py download` baja y comprueba las hojas DEM que haga falta (43 MB cada una). Un único recorrido del PBF corta después 16 extractos, uno por franja de longitud (`osmium.SimpleWriter`), para que ningún trabajo vuelva a leer los 336 MB enteros.
+2. `franja` (matriz de 16, una por grado de longitud, de -82 a -66): restaura su extracto y sus hojas DEM, recorre OSM una vez con el recuadro de la franja y construye todas sus teselas con tierra (de 100 a 1.500 por franja). Escribe paquetes de 0,5° (25 teselas, ver sección 9) y sube un artefacto `franja-W075` con retención de un día. La matriz nunca pasa de 16 trabajos y ninguno de 6 h.
 3. `indice`: baja los 16 artefactos, compara las filas y columnas compartidas entre teselas vecinas (como `proef.py check`), comprueba las cimas, escribe `indice.json`, y publica en Pages del repositorio de datos con `actions/deploy-pages` (necesita el permiso de Pages, que ya usa `pages.yml`). Solo este trabajo tiene permisos de escritura.
 4. Reconstrucciones: cada franja guarda una clave con la fecha del PBF y las sumas de sus hojas DEM; si no cambió nada, el trabajo se salta. Un país nuevo cuesta lo mismo que la primera vez solo cuando cambia OSM.
 
-`teselas.yml` ya existe en este PR: corre la medición de las cuatro muestras en el runner (`ubuntu-latest`, 4 CPU, 16 GB) y deja `medicion.json` como artefacto. Tiempos:
+`teselas.yml` ya existe en este PR: corre la medición de las cuatro muestras en el runner (`ubuntu-latest`, 4 CPU, 16 GB, Python 3.13) y deja `medicion.json` como artefacto. Tiempos:
 
 | Paso | M4 (medido) | Runner de Actions (medido en este PR) |
 |---|---:|---:|
-| recorrido completo del PBF | 92 a 104 s | RUNNER_SCAN |
-| codificación de una tesela de ciudad | 0,97 s | RUNNER_CIUDAD |
-| codificación de una tesela rural | 0,42 a 0,45 s | RUNNER_RURAL |
+| recorrido completo del PBF | 92 a 104 s | 225 s |
+| instalar paquetes y bajar las fuentes (172 MB de DEM, 336 MB de PBF, 11 MB de Natural Earth) | | 31 s y 8 s |
+| codificación de una tesela de ciudad | 0,69 s | RUNNER_CIUDAD |
+| codificación de una tesela rural | 0,07 a 0,09 s | RUNNER_RURAL |
 
-Con esos números: 16 recorridos de RUNNER_SCAN s más 9.301 teselas a RUNNER_WEIGHTED s por tesela dan RUNNER_TOTAL de cómputo; repartidos en 16 trabajos en paralelo, el más largo (una franja de los Andes con unas 1.300 teselas) tarda RUNNER_JOB. La descarga del PBF y de las hojas DEM añade de 1 a 3 minutos por trabajo.
+Con esos números: 16 recorridos de extractos (en conjunto, el recorrido entero, 225 s) más 9.301 teselas a RUNNER_WEIGHTED s por tesela dan RUNNER_TOTAL de cómputo; repartidos en 16 trabajos en paralelo, el más largo (una franja de los Andes con unas 1.300 teselas) tarda RUNNER_JOB. La descarga de las hojas DEM añade de 1 a 3 minutos por trabajo.
 
 ## 9. Almacenamiento del mapa completo
 

@@ -511,31 +511,37 @@ def partes(g):
     return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon']
 
 
-def preparar(t, r):
+def indices(r):
+    """Índices espaciales del recorrido: sin ellos cada tesela compara contra el millón de edificios."""
+    geoms = lambda lista: np.array(lista, dtype=object) if lista else np.array([], dtype=object)
+    return dict(vias=s.STRtree(geoms([v[7] for v in r.vias])), edificios=s.STRtree(geoms([g for _, g in r.edificios])),
+                zonas=s.STRtree(geoms([g for _, _, g in r.zonas])), costa=s.STRtree(geoms(r.costa)) if r.costa else None)
+
+
+def preparar(t, r, ind):
     """Recorta al recuadro de la tesela, proyecta a dm locales y separa por capa."""
     caja = s.box(t['lon0'], t['lat0'], t['lon0'] + t['g'], t['lat0'] + t['g'])
     X0, Z0 = t['X0'], t['Z0']
     capas = {}
     vias = []
-    for v in r.vias:
-        g = v[7]
-        if not caja.intersects(g): continue
+    for i in ind['vias'].query(caja, predicate='intersects'):
+        v = r.vias[i]; g = v[7]
         if caja.covers(g): partes_ = [g]
         else:
             g = g.intersection(caja)
             partes_ = [g] if g.geom_type == 'LineString' else [p for p in getattr(g, 'geoms', []) if p.geom_type == 'LineString']
         vias += [(*v[:7], p) for p in partes_]
     capas['vias'] = [(*v[:7], g) for v, g in zip(vias, proyecta([v[7] for v in vias], X0, Z0))] if vias else []
-    edificios = [(e[0], p) for e in r.edificios if caja.intersects(e[1]) for p in partes(e[1])]
+    edificios = [(r.edificios[i][0], p) for i in ind['edificios'].query(caja, predicate='intersects') for p in partes(r.edificios[i][1])]
     geoms, viva = recorta([e[1] for e in edificios], caja)
     geoms = proyecta(geoms[viva], X0, Z0)
     capas['edificios'] = [(e[0], g) for e, g in zip([e for e, v in zip(edificios, viva) if v], geoms)]
-    zonas = [(z[0], z[1], p) for z in r.zonas if caja.intersects(z[2]) for p in partes(z[2])]
+    zonas = [(r.zonas[i][0], r.zonas[i][1], p) for i in ind['zonas'].query(caja, predicate='intersects') for p in partes(r.zonas[i][2])]
     geoms, viva = recorta([z[2] for z in zonas], caja)
     geoms = proyecta(geoms[viva], X0, Z0)
     capas['zonas'] = [(z[0], z[1], g) for z, g in zip([z for z, v in zip(zonas, viva) if v], geoms)]
     puntos = [(x, y) for g in edificios[:20000] for x, y in s.get_coordinates(g[1])[:1]]
-    costera = any(caja.intersects(l) for l in r.costa)
+    costera = ind['costa'] is not None and len(ind['costa'].query(caja)) > 0
     tierra = poligonos_tierra(r.costa, s.box(t['lon0'] - .05, t['lat0'] - .05, t['lon0'] + t['g'] + .05, t['lat0'] + t['g'] + .05), puntos, TIERRA_GRUESA) if costera else [caja]
     gruesa = TIERRA_GRUESA.intersection(caja) if (costera and TIERRA_GRUESA is not None) else None
     if gruesa is not None and not gruesa.is_empty and (sum(g.area for g in tierra) < 0.8 * gruesa.area or any(g.area > 2.5 * gruesa.area for g in tierra)):
@@ -544,8 +550,20 @@ def preparar(t, r):
         tierra = [gruesa]
     if not tierra: tierra = [caja]
     capas['tierra'] = list(proyecta([g.intersection(caja) for g in tierra if not g.is_empty], X0, Z0))
-    capas['lugares'] = [(k, n, round((KX * (lon - LON0) - X0) * 10), round((KZ * (LAT0 - lat) - Z0) * 10)) for k, n, lon, lat in r.lugares if caja.covers(s.Point(lon, lat))]
-    arboles = np.array([(round((KX * (lon - LON0) - X0) * 10), round((KZ * (LAT0 - lat) - Z0) * 10)) for lon, lat in r.arboles if caja.covers(s.Point(lon, lat))], dtype=np.int64).reshape(-1, 2)
+    def dentro(pts):
+        # El borde cuenta para las dos teselas: los nodos importados suelen redondear al grado exacto.
+        return s.intersects_xy(caja, pts[:, 0], pts[:, 1]) if len(pts) else np.zeros(0, dtype=bool)
+    lugares = np.array([(lon, lat) for _, _, lon, lat in r.lugares], dtype=float).reshape(-1, 2)
+    capas['lugares'] = [(k, n, round((KX * (lon - LON0) - X0) * 10), round((KZ * (LAT0 - lat) - Z0) * 10))
+                        for (k, n, lon, lat), m in zip(r.lugares, dentro(lugares)) if m]
+    puntos_arboles = np.array(r.arboles, dtype=float).reshape(-1, 2)
+    arboles = puntos_arboles[dentro(puntos_arboles)]
+    if len(arboles):
+        x = np.rint((KX * (arboles[:, 0] - LON0) - X0) * 10)
+        z = np.rint((KZ * (LAT0 - arboles[:, 1] - Z0)) * 10)
+        arboles = np.column_stack([x, z]).astype(np.int64)
+    else:
+        arboles = np.zeros((0, 2), dtype=np.int64)
     capas['arboles'] = arboles[np.lexsort((arboles[:, 0], arboles[:, 1]))] if len(arboles) else arboles
     return capas
 
@@ -565,13 +583,14 @@ def medir(args):
     segundos_osm = recorrer(args.pbf, r)
     print(f'OSM: {segundos_osm:.0f} s, {len(r.edificios)} edificios, {len(r.vias)} vías, {len(r.lugares)} lugares, {len(r.zonas)} zonas, {len(r.arboles)} árboles, {r.descartadas} geometrías inválidas', flush=True)
     dems = {}
+    ind = indices(r)
     filas = []
     for nombre, lon, lat, hoja in MUESTRAS:
         for g in REJILLAS:
             ix, iz = celda(lon, lat, g)
             t = tesela(ix, iz, g)
             ini = time.perf_counter(); alturas = leer_alturas(dems, t, args.dem); t_alt = time.perf_counter() - ini
-            ini = time.perf_counter(); capas = preparar(t, r); t_prep = time.perf_counter() - ini
+            ini = time.perf_counter(); capas = preparar(t, r, ind); t_prep = time.perf_counter() - ini
             ini = time.perf_counter(); capas['raster'] = raster_costa(capas['tierra'], t['W'], t['H'], 8); capas['paso_raster'] = 8; t_costa = time.perf_counter() - ini
             fila = dict(muestra=nombre, rejilla=g, ix=ix, iz=iz, hoja=hoja, km2=round(t['W'] * t['H'] / 1e6, 1), alturas_m=[alturas[3], alturas[2]], base_dm=alturas[0],
                         edificios=len(capas['edificios']), vias=len(capas['vias']), vias_km=round(sum(v[7].length for v in capas['vias']) / 1e4, 2),
