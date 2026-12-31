@@ -10,6 +10,12 @@ const run = await setup();
 try {
   const page = await run.player(role,`#wereld=${token('world')}&sleutel=${token('key')}`);
   const other = role === 'a' ? 'b' : 'a';
+  // Laat bij een mislukte proef zien of vinden of verbinden het probleem is.
+  const state = () => page.evaluate(() => ({
+    status: document.querySelector('[role=status]')?.textContent,
+    relays: lab.net.relays?.(), rtc: window.rtc?.map(c => ({ ice: c.iceConnectionState, con: c.connectionState, kinds: c.kinds, remote: [...(c.remoteDescription?.sdp ?? '').matchAll(/typ (\w+)/g)].map(m => m[1]) })).filter(c => c.remote.length),
+  }));
+  const timer = setInterval(async () => { try { console.log(JSON.stringify(await state())); } catch {} }, 20000);
   await page.waitForFunction(name => [...lab.ctx.peers.values()].some(p => p.name === name),other,{timeout:150000});
   await page.evaluate(role => {
     lab.move(role === 'a' ? 201 : 199,150);
@@ -20,4 +26,5 @@ try {
   await page.waitForTimeout(1800);
   assert.deepEqual(run.errors,[]);
   console.log(`${role}: positie en ontvangstbevestiging van ${other}`);
+  clearInterval(timer);
 } finally { await run.close(); }
