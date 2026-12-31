@@ -1,0 +1,62 @@
+name: medir
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [src/gfx/**, src/gfx.js, src/nature/sea.js, test/medir.mjs, .github/workflows/medir.yml]
+permissions:
+  contents: read
+concurrency:
+  group: medir-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Compara modos entre sí. No reemplaza un teléfono real: la GPU de estos equipos es virtual.
+  motor:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - if: matrix.engine == 'webkit'
+        run: npx playwright-core install webkit
+      - run: node test/medir.mjs ${{ matrix.engine }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "medir-${{ matrix.engine }}", path: dist/medir, if-no-files-found: ignore, retention-days: 14 }
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Safari en el simulador de iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter(x=>/^iPhone/.test(x.name)).at(-1).udid)')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          node scripts/serve.mjs 8080 &
+          mkdir -p dist/medir
+          for d in log omgekeerd gewoon; do
+            # La primera apertura de Safari puede agotar el tiempo en un equipo recién iniciado.
+            for n in 1 2 3 4 5; do
+              xcrun simctl openurl "$id" "http://127.0.0.1:8080/?test&medir=1&nivel=alto&taal=es&diepte=$d" && break
+              [ "$n" = 5 ] && exit 1
+              sleep 20
+            done
+            sleep 60
+            xcrun simctl io "$id" screenshot "dist/medir/iphone-$d.png"
+          done
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: medir-iphone, path: dist/medir, if-no-files-found: ignore, retention-days: 14 }
