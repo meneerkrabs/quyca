@@ -24,7 +24,8 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
 | `net` | `peers`, `net` | player, clock, weather |
 | `police` | un puesto de control en la Vía Circunvalar, el agente, el panel de papeles; `ctx.police` (`checkpoint`, `control()`; en modo de prueba también `state()`) | player, clock, `ctx.helmet`, `ctx.warnings` |
-| `game` | misiones, dinero, propiedades, hud, minimapa, radio; `ctx.helmet` (casco comprado y puesto) y `ctx.warnings` | todo |
+| `interiors` | `ctx.interiors`, escena y cámara locales, `player.busy` durante la visita | drive, input, clock, inventory, peers |
+| `game` | misiones, dinero, propiedades, hud, minimapa, radio; `ctx.inventory`, `ctx.helmet` (casco comprado y puesto) y `ctx.warnings` | todo |
 
 ## Eventos en `ctx.bus`
 
@@ -53,6 +54,14 @@ Caídas: en `scooter` o `motor`, un choque a más de 7 m/s contra algo hace caer
 Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento.
 
 Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
+
+## Interiores
+
+`src/interiors/san-andres/tiendas.json` contiene los puntos de © OpenStreetMap contributors (ODbL 1.0) y la configuración ficticia de juego (MIT). Se importa con esbuild para no pedir archivos al entrar. `puerta` es `[x, z, yaw]` sobre la fachada, orientada hacia la calle. En la planta local se entra por `(0, 0)` hacia `-z`. Cada estante es `[x, z, ancho, ...productos]` y reparte el frente en partes iguales. El catálogo define `[nombre, pesos de juego, energía, forma, color]`. El ciclo ficticio de festivos se repite cada 30 días de juego. Los cierres comprobados se anotan en `correcciones-tiendas.json` con `id`, `fuente` y `fecha`.
+
+Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en la puerta. `interiors` dibuja una sola sala, con cámara en primera persona y colisiones independientes de la calidad. Al salir libera sus mallas y texturas, descarta la canasta y pide un `teleport` a la acera, incluso después del cierre. F o X toma o paga; E o Y devuelve el último producto o consume uno comprado. También hay botones y se puede consumir desde la bitácora.
+
+`ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
 
 ## Hud
 

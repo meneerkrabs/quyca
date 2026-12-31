@@ -31,6 +31,8 @@ export function view(ctx) {
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
       }
       const s = labels.get(id); p.color = s.userData.tint;
+      s.visible = !ctx.interiors?.visiting(id);
+      if (!s.visible) continue;
       s.position.set(p.x,p.y+2.65,p.z);
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
       if (p.mode === 'voertuig') {

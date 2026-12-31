@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { suelo } from './animals/habitat.js';
+import { lagartija } from './animals/lagartijas.js';
 import { model } from './animals/land.js';
 import { marine } from './animals/sea.js';
 
@@ -28,6 +30,8 @@ if(part==16. && pose.x==0.){
  if(variant<=1.) transformed=vec3(0.);
  else {transformed.y*=.22;vColor.rgb=vec3(.075,.12,.14);}
 }
+if(part==17.) transformed.x+=.013*amount*sin(motion.x+position.z*35.)*smoothstep(.04,.18,-position.z);
+if(part==18.) transformed.y=mix(position.y,max(position.y,.031),.86*smoothstep(.2,.95,sin(clock*2.)));
 if(part==3.) transformed.x+=sin(clock*4.)*max(0.,-position.z-.28)*.48;
 if(part==6.){
  float flap=pose.w*sin(clock*6.-abs(position.x)*.9);
@@ -48,7 +52,8 @@ if(part==4. || part==5. || part==11. || part==12.){
 }
 if(part!=13.) transformed.y-=pose.z*smoothstep(-.17,.28,-position.z)*min(.33,position.y*.78);
 `;
-const scales = { kat: 0.52, hond: 1, kip: 1, leguaan: 1, krab: 1, pelikaan: 1, fregatvogel: 1, rog: 1, rifvis: 1 };
+const reptiles = { lobito: 0x206697, anolis: 0x976039, iguanaNegra: 0x38363c, leguaan: 0x749348 };
+const scales = { iguanaNegra: .89, lobito: 1, anolis: .73, kat: 0.52, hond: 1, kip: 1, leguaan: 1, krab: 1, pelikaan: 1, fregatvogel: 1, rog: 1, rifvis: 1 };
 const coats = [0xffffff, 0x76676b, 0xffe3cf, 0xa98467];
 // add accepts the wildlife actor itself (stable identity preserves stride), plus
 // optional ground height. Explicit y/yaw/speed/clip also work without wildlife.
@@ -65,7 +70,7 @@ export function animals(ctx, max = 256) {
       s.vertexShader.replace('#include <begin_vertex>', motion);
   };
   function batch(k) {
-    const g = k === 'rog' ? marine('ray') : k === 'rifvis' ? marine('parrot') : model(k);
+    const g = ['lobito','anolis','lagartija'].includes(k) ? lagartija(k) : k === 'rog' ? marine('ray') : k === 'rifvis' ? marine('parrot') : model(k);
     for (const name of ['motion', 'pose'])
       g.setAttribute(
         name,
@@ -83,9 +88,9 @@ export function animals(ctx, max = 256) {
     scene.add(m);
     return m;
   }
-  for (const kind of [...Object.keys(scales), 'sky', 'shell', 'land']) batch(kind);
+  for (const kind of [...Object.keys(scales), 'sky', 'shell', 'land', 'lagartija']) batch(kind);
   const maxSimple = Math.max(
-    ...['sky', 'land', 'shell'].map((k) => batches.get(k).geometry.attributes.position.count / 3),
+    ...['sky', 'land', 'shell', 'lagartija'].map((k) => batches.get(k).geometry.attributes.position.count / 3),
   );
   let time = 0,
     count = 0;
@@ -120,10 +125,11 @@ export function animals(ctx, max = 256) {
       const item = (list[n] ??= {});
       n++;
       item.a = a;
-      item.y = heights[i];
+      item.y = k === 'lobito' && ctx.drive?.space ? suelo(ctx.drive.space,a) :
+        a.perch ? ctx.world.height(a.x,a.z)+a.perch : heights[i];
       item.k = k;
       item.d = d;
-      item.far = air ? 'sky' : water || crab ? 'shell' : 'land';
+      item.far = k === 'lobito' || k === 'anolis' ? 'lagartija' : air ? 'sky' : water || crab ? 'shell' : 'land';
     }
     list.length = n;
     list.sort((a, b) => a.d - b.d);
@@ -150,7 +156,8 @@ export function animals(ctx, max = 256) {
       const speed = Math.abs(
         a.speed ?? (a.clip === 'run' ? 3 : a.clip === 'walk' ? 0.55 : Math.hypot(a.vx ?? 0, a.vz ?? 0)),
       );
-      const hip = water ? 0 : hen ? 0.21 : crab || k === 'leguaan' ? 0.13 : 0.43;
+      const iguana = k === 'leguaan' || k === 'iguanaNegra';
+      const hip = water ? 0 : hen ? .21 : crab || iguana ? .13 : reptiles[k] ? .015 : .43;
       const scale = scales[k] * (0.95 + 0.025 * v) * (hen && !rooster ? 0.84 : 1);
       const stride = scale * (crab ? 0.05 : hip * 0.48);
       const gait = (steps.get(a) ?? phase) + dt * Math.min(32, (speed * Math.PI) / (2 * (stride || 1)));
@@ -177,13 +184,14 @@ export function animals(ctx, max = 256) {
       m.geometry.attributes.motion.setXYZW(i, gait, Math.min(1, speed * 4), t, a.jump ? -1 - variant : variant);
       m.geometry.attributes.pose.setXYZW(i, hip, head, +sit, flap);
       matrix.makeRotationY((a.yaw ?? Math.atan2(a.dx ?? 0, a.dz ?? 1)) + (crab ? Math.PI / 2 : 0));
+      if (a.perch) matrix.multiply(vertical);
       const simple = m === batches.get(far),
         size = scale * (simple && hen ? 0.61 : simple && k === 'rog' ? 2 : 1);
-      matrix.scale(stretch.set(size, simple && k === 'leguaan' ? 0.28 : size, size));
+      matrix.scale(stretch.set(size, simple && iguana ? size * .28 : size, size));
       matrix.setPosition(a.x, y, a.z);
       m.setMatrixAt(i, matrix);
       color
-        .setHex(pet ? coats[v] : hen && !rooster ? 0xffdda3 : 0xffffff)
+        .setHex(simple && reptiles[k] ? reptiles[k] : pet ? coats[v] : hen && !rooster ? 0xffdda3 : 0xffffff)
         .multiplyScalar(0.88 + 0.04 * v + 0.06 * Math.sin(phase));
       m.setColorAt(i, color);
     }
@@ -196,6 +204,7 @@ export function animals(ctx, max = 256) {
         m.geometry.attributes.pose.needsUpdate = true;
       }
   }
+  const vertical = new T.Matrix4().makeRotationX(-Math.PI/2);
   const stretch = new T.Vector3();
   return { add, flush };
 }

@@ -2,6 +2,7 @@ import { initial, storageKey } from './gfx.js';
 import { renderer } from './gfx/depth.js';
 import { monitor } from './gfx/monitor.js';
 import * as THREE from 'three';
+import { forestData, streets, preparePlants } from './carga.js';
 import { loadWorld } from './world.js';
 import { makeContext } from './context.js';
 import * as terrain from './modules/terrain.js';
@@ -14,13 +15,16 @@ import * as life from './modules/life.js';
 import * as police from './modules/police.js';
 import { locate } from './game/plek.js';
 import * as game from './modules/game.js';
+import * as interiors from './modules/interiors.js';
 
 const q = new URLSearchParams(location.search),
   test = q.has('test');
 const status = document.querySelector('#laden');
 try {
   if ('serviceWorker' in navigator && (!test || q.get('sw') === '1'))
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(console.warn);
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((registration) => navigator.serviceWorker.controller && registration.update())
+      .catch(console.warn);
   const bar = status.querySelector('progress'),
     labelLoad = status.querySelector('span');
   const assets = Object.fromEntries(
@@ -68,7 +72,7 @@ try {
   const upload = (mesh) => {
     if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.userData.static) return;
     if (mesh.geometry.attributes.position.onUploadCallback === drop) return;
-    mesh.geometry.computeBoundingSphere();
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a?.onUpload(drop);
   };
   gl.domElement.addEventListener('webglcontextlost', () => {
@@ -113,7 +117,10 @@ try {
     bar.value++;
   };
   progress('Terrein', 'Terreno');
-  await start('terrain', terrain);
+  const terrainReady = start('terrain', terrain);
+  const plants = forestData();
+  plants.catch(() => {}); // Se propaga al iniciar la naturaleza.
+  await terrainReady;
   progress('Wegen', 'Vías');
   await start('roads', roads);
   progress('Voertuigen', 'Vehículos');
@@ -189,10 +196,14 @@ try {
   });
   await nextFrame();
   progress('Gebouwen', 'Edificios');
+  const bytes = await plants;
+  const layout = streets(ctx, bytes);
+  layout.catch(() => {});
   const blocks = start('buildings', buildings).catch((e) => {
     errors.push(e.message);
     console.error(e);
   });
+  await preparePlants(world, bytes);
   const labels = {
     nature: ['Natuur', 'Naturaleza'],
     props: ['Straten', 'Calles'],
@@ -201,6 +212,9 @@ try {
   };
   for (const [name, module] of Object.entries({ nature, props, life, police })) {
     await nextFrame();
+    if (name === 'props') await layout;
+    // Presentar el frame antes de construir el módulo siguiente.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     if (name === 'nature') ctx.scene.remove(daylight);
     await start(name, module);
     progress(...labels[name]);
@@ -245,7 +259,7 @@ try {
     }
   };
   addEventListener('keydown', (e) => {
-    if (!water && !e.repeat && e.code === 'KeyB' && !ctx.paused && !ctx.netOpen) ctx.openSea();
+    if (!water && !e.repeat && e.code === 'KeyB' && !ctx.player.busy && !ctx.paused && !ctx.netOpen) ctx.openSea();
   });
   if (test) {
     await loadSea();
@@ -253,6 +267,8 @@ try {
     await loadBus();
   }
   await nextFrame();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  ctx.interiors = await start('interiors', interiors);
   await start('game', game);
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);

@@ -205,7 +205,7 @@ export function create(ctx) {
     mode = '';
     open = false;
     const dest = { ...land, yaw: 0 };
-    Object.assign(player, dest, { y: world.height(land.x, land.z), speed: 0, busy: false, mode: 'voet' });
+    Object.assign(player, dest, { y: ctx.drive.space.ground(land.x, land.z), speed: 0, busy: false, mode: 'voet' });
     bus.emit('teleport', dest);
     display();
   }
@@ -615,13 +615,27 @@ export function create(ctx) {
       }
       const sx = Math.sin(p.yaw),
         sz = Math.cos(p.yaw);
+      let trim = 0, bank = 0;
+      // El terreno se actualiza antes del movimiento, incluso al cambiar de costa.
+      if (wet || sailing) {
+        const { height, focus } = ctx.sea;
+        const { x, z } = p;
+        focus(x, z);
+        p.y = height(x, z);
+        // Proa y popa a dos metros del centro; estribor y babor a uno.
+        trim = Math.atan((height(x - 2*sx, z - 2*sz) - height(x + 2*sx, z + 2*sz)) / 4);
+        bank = Math.atan((height(x + sz, z - sx) - height(x - sz, z + sx)) / 2);
+      }
       if (wet) {
         const h = site.bottom(p.x, p.z);
         if (mode === 'duik') {
           breathe(depth, dt, axis, h);
           if (depth.started && !depth.depth) {
             if (depth.finish) home();
-            else board();
+            else {
+              board();
+              update(0);
+            }
             message(t('Weer boven · duik voltooid', 'En superficie · fin del buceo'));
             return;
           }
@@ -639,8 +653,9 @@ export function create(ctx) {
           hint =
             `${where} · ${depth.depth.toFixed(1)} m · ` + t('R ademhalen · F snorkel', 'R respirar · F esnórquel');
         }
-        // En superficie, seguir el mismo triángulo que se dibuja. Atenuar al sumergirse.
-        p.y = ctx.sea.height(p.x, p.z) * Math.max(0, 1 - depth.depth / 2) - depth.depth;
+        // Mantener la profundidad respecto a la ola y atenuar su efecto al bucear.
+        const influence = clamp(2 - depth.depth, 0, 1);
+        p.y = p.y * influence - depth.depth;
         pitch = clamp(
           pitch +
             dt *
@@ -653,7 +668,7 @@ export function create(ctx) {
           0.8,
         );
         camera.position.set(p.x, p.y + (depth.depth ? 0 : 0.55), p.z);
-        camera.rotation.set(pitch, p.yaw, 0, 'YXZ');
+        camera.rotation.set(pitch + trim * .2 * influence, p.yaw, bank * .15 * influence, 'YXZ');
         player.underwater = depth.depth;
         if (depth.depth) {
           if (!sub) {
@@ -675,21 +690,16 @@ export function create(ctx) {
           photoTarget = null;
         }
       } else {
-        p.y = sailing ? ctx.sea.height(p.x, p.z) : world.height(p.x, p.z);
+        if (!sailing) p.y = ctx.drive.space.ground(p.x, p.z);
         if (boat) {
           spray.visible = Math.abs(p.speed) > 2;
           spray.scale.z = 0.85 + 0.08 * Math.sin(time * 11);
           boat.position.set(p.x, p.y, p.z);
-          boat.rotation.set(
-            0.034 * Math.sin(time * 1.8) - p.speed * 0.004,
-            p.yaw,
-            0.04 * Math.sin(time * 2.3) - p.speed * 0.008 * steer,
-            'YXZ',
-          );
+          boat.rotation.set(trim, p.yaw, bank, 'YXZ');
         }
         if (fish) {
           camera.position.set(p.x - sx * (sailing ? 3 : 2), p.y + 2.55, p.z - sz * (sailing ? 3 : 2));
-          camera.rotation.set(-0.21, p.yaw, 0, 'YXZ');
+          camera.rotation.set(-0.21 + (sailing ? trim * .2 : 0), p.yaw, sailing ? bank * .15 : 0, 'YXZ');
           const phase = fish.phase;
           if (['bite', 'fight', 'wait'].includes(phase)) line(fish, dt, control.pull || keys.Space || pad.pull);
           if (rod) {
@@ -714,7 +724,8 @@ export function create(ctx) {
           }[fish.phase];
         } else {
           camera.position.set(p.x + sx * 9, p.y + 5.1, p.z + sz * 9);
-          camera.lookAt(p.x - sx * 3, 1, p.z - sz * 3);
+          camera.lookAt(p.x - sx * 3, p.y + 1 + 2 * trim, p.z - sz * 3);
+          camera.rotateZ(bank * .12);
           const dest = islands.concat(docks)[goal],
             dx = dest.x - p.x,
             dz = dest.z - p.z,

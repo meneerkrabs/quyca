@@ -1,9 +1,9 @@
 import { describeBuildings } from '../buildings/style.js';
 import { makeBlock, streetFronts } from '../buildings/block.js';
-import { makeHeight } from '../world.js';
+import { unpackWorld } from '../world.js';
 
-self.onmessage = ({ data: { world, low, test } }) => {
-  world.height = makeHeight(world.raw);
+self.onmessage = ({ data: { files, low, test } }) => {
+  const world = unpackWorld(files);
   const styles = describeBuildings(world),
     heights = new Float32Array(styles.length);
   streetFronts(styles, world.roads, world.height, world.STEP);
@@ -30,7 +30,8 @@ self.onmessage = ({ data: { world, low, test } }) => {
       buffers.push(a.array.buffer);
     }
     buffers.push(g.index.array.buffer);
-    return { attrs, index: g.index.array };
+    g.computeBoundingSphere();
+    return { attrs, index: g.index.array, sphere: g.boundingSphere };
   }
   for (const b of blocks.values()) {
     b.near = geometry(makeBlock(b.items, true, (points, names) => signs.push([points, names])));

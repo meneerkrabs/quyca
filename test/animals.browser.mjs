@@ -39,7 +39,7 @@ try {
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
     const names =
-      'hond kat kip haan leguaan krab fregatvogel pelikaan parrot angel barracuda ray turtle shark eel lion scooter'.split(
+      'hond kat kip haan leguaan krab fregatvogel pelikaan parrot angel barracuda ray turtle shark eel lion scooter lobito anolis iguanaNegra'.split(
         ' ',
       );
     const images = {};
@@ -49,19 +49,19 @@ try {
         ride = i === 16;
       ground.visible = !dive && !air;
       scene.background = new T.Color(dive ? 0x318596 : 0x95cede);
-      const dist = [2.14, 1.23, 1.06, 1.32, 1.86, 1.05, 3.32, 3.35, 1, 0.84, 1.78, 2, 1.47, 3.45, 2.05, 1.16, 4.1][
+      const dist = [2.14, 1.23, 1.06, 1.32, 1.86, 1.05, 3.32, 3.35, 1, 0.84, 1.78, 2, 1.47, 3.45, 2.05, 1.16, 4.1, .355, .255, 1.68][
         i
       ];
-      let y = [0.42, 0.245, 0.245, 0.29, 0.14, 0.12, 14, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0.65][i];
+      let y = [0.42, 0.245, 0.245, 0.29, 0.14, 0.12, 14, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0.65, .012, .012, .14][i];
       if (air) y += 6 * Math.sin((elapsed + 0.001) * 0.17);
-      const target = new T.Vector3(0, y, i === 4 || i === 11 ? -0.2 : 0);
+      const target = new T.Vector3(0, y, i === 4 || i === 11 || i === 19 ? -0.2 : i===17 ? -.052 : i===18 ? -.038 : 0);
       camera.position
         .copy(target)
         .add(
           new T.Vector3(
             air ? 0.45 : 1,
-            i === 11 || i === 12 || air ? 0.85 : i === 5 ? 0.85 : 0.24,
-            i === 5 ? 1.5 : air ? 1 : 0.61,
+            i === 11 || i === 12 || air ? 0.85 : i === 5 ? 0.85 : i===17 ? .54 : .24,
+            i === 5 ? 1.5 : air ? 1 : i>=17 ? .34 : 0.61,
           ).setLength(dist),
         );
       camera.lookAt(target);
@@ -75,7 +75,7 @@ try {
         vz: 0,
         r: ride ? 0.33 : 0.18,
         variant: i === 2 || ride ? 0 : 2,
-        phase: 0,
+        phase: i===18 ? 2 : 0,
         air,
         clip: air ? 'glide' : 'idle',
       };

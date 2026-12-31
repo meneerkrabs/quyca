@@ -72,6 +72,8 @@ for (const mobile of [false, true]) {
             const s = from + (k / 60) * speed;
             if (!stop || s < -6) Object.assign(p, { ...at(s), speed, steer: 0 });
             else p.speed = 0;
+            // Un perro que persigue la moto puede tumbar al jugador: aquí solo se prueba el control.
+            for (const [id, o] of ctx.dynamic) if (id.startsWith('life:') && Math.hypot(o.x - p.x, o.z - p.z) < 12) ctx.dynamic.delete(id);
             step(1 / 60);
             const phase = ctx.police.state().phase;
             if (phases.at(-1) !== phase) phases.push(phase);
