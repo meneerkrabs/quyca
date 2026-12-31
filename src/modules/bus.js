@@ -28,7 +28,7 @@ function merged(boxes) {
     col = [],
     c = new T.Color();
   for (const b of boxes) {
-    const g = new T.BoxGeometry(b.w, b.h, b.d).translate(b.x, b.y, b.z),
+    const g = new T.BoxGeometry(b.w, b.h, b.d).translate(b.x, b.y, b.z).toNonIndexed(),
       a = g.attributes.position,
       n = g.attributes.normal;
     c.setHex(b.color);
@@ -68,7 +68,7 @@ export function create(ctx) {
     next: t('Volgende halte', 'Próxima parada'),
     doors: t('Deuren open', 'Puertas abiertas'),
     on: touch
-      ? t('Je loopt in de bus van de ringweg. Tik op Ga zitten bij een zitplaats of op Bajar bij een halte.',
+      ? t('Je loopt in de bus van de ringweg. Tik op Ga zitten bij een zitplaats of op Uitstappen bij een halte.',
           'Estás en el bus de la vía circunvalar. Toca Sentarse junto a un asiento o Bajar en una parada.')
       : t('Je loopt in de bus van de ringweg. Loop door het gangpad, F om te gaan zitten, E om uit te stappen.',
           'Estás en el bus de la vía circunvalar. Camina por el pasillo, F para sentarte, E para bajar.'),

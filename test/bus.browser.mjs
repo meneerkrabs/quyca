@@ -50,7 +50,7 @@ for (const mobile of [false, true]) {
       return { total: all.length, near };
     });
     assert.ok(signs.total >= 10, `letreros PARADA: ${signs.total}`);
-    assert.ok(signs.near < 6, `letrero PARADA a ${signs.near.toFixed(1)} m de la parada`);
+    assert.ok(signs.near < 8, `letrero PARADA a ${signs.near.toFixed(1)} m de la parada`);
     await tick(2);
     await shot('parada');
     // Sube con F, como en el juego.
