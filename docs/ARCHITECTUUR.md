@@ -51,6 +51,18 @@ Elke module zet eigen elementen in `ctx.hud` met een eigen klasse als voorvoegse
 
 Mobiel (`quality: 'laag'`): hooguit 120 draw calls, 600.000 driehoeken, 250 MB geheugen. Bouw niets per frame opnieuw op en gebruik instancing.
 
+## Modellen
+
+Gedeelde modellen staan in `src/models/`, bestanden in `data/modellen/`. `life`, `drive` en `net` gebruiken dezelfde bibliotheek. Lokale voorkant is `+Z`, oorsprong op de grond, maten in meters.
+
+- `people.js`: `await people(ctx, max)` geeft `{ add(p), flush(dt) }`. `p = { x, y, z, yaw, look, clip, phase, speed, helmet, shirt }`. `look` is een geheel getal dat uiterlijk en kleding vastlegt. `clip`: `idle`, `walk`, `run`, `sit`, `drive`, `ride`, `wave`, `fall`.
+- `vehicles.js`: `await vehicles(ctx, max)` geeft `{ add(v), flush(dt), seats(kind) }`. `v = { x, y, z, yaw, pitch, roll, kind, paint, speed, steer, night }`. `seats` geeft per zitplaats `{ x, y, z, clip }`; `y` is de hoogte van de heup.
+- `animals.js`: `await animals(ctx, max)` geeft `{ add(a), flush(dt) }`.
+
+Per frame: alles met `add` aanmelden, daarna eenmaal `flush`. Alleen instancing, dichtbij het volle model en verder weg een eenvoudig model. In `yaw` van deze bibliotheek kijkt 0 naar `+Z`.
+
+Extra budget op mobiel voor alle modellen samen: 45 draw calls, 250.000 driehoeken, 6 MB download.
+
 ## Testen
 
 `?test` in de URL maakt het spel voorspelbaar: geen netwerk, geen live data en geen geluid. `window.quyca` geeft `ctx`, `step(dt)`, `errors` en `info`. Elke module heeft `test/<module>.test.mjs` voor pure logica en zo nodig `test/<module>.browser.mjs` met `test/browser.mjs`.
