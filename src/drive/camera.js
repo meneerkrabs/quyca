@@ -2,7 +2,7 @@ import { clamp } from './physics.js';
 
 export function follow({ THREE, camera, player: p, input, world, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
-  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0;
+  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
   function blocked(x, z, u, v, reach) {
     for (const o of dynamic?.values() ?? []) {
@@ -17,6 +17,12 @@ export function follow({ THREE, camera, player: p, input, world, dynamic }, spac
       camera.near = .08;
       camera.updateProjectionMatrix();
     }
+    if (input.zoom) {
+      // Uitzoomen vanuit de cabine brengt je weer naar buiten.
+      if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
+      else if (!first) goal = clamp(goal + input.zoom, -.5, 3.4);
+    }
+    zoom += (goal - zoom) * (1 - Math.exp(-dt * 9));
     if (input.camera) { first = !first; orbit = pitch = distance = 0; }
     if (input.lookX || input.lookY) {
       orbit -= input.lookX;
@@ -39,12 +45,14 @@ export function follow({ THREE, camera, player: p, input, world, dynamic }, spac
       return first;
     }
     const narrow = camera.aspect < .8;
-    const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1);
-    lift += ((blocked(x, z, u, v, reach) ? .42 : 0) - lift) * (1 - Math.exp(-dt * 4));
-    const angle = Math.min(1.3, .285 + pitch + lift);
+    const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1) * Math.exp(zoom);
+    // Ver weg kijkt de camera over de daken heen, dus dan tellen muren niet mee.
+    const high = clamp((zoom - .35) / 1.1, 0, 1);
+    lift += ((!high && blocked(x, z, u, v, reach) ? .42 : 0) - lift) * (1 - Math.exp(-dt * 4));
+    const angle = Math.min(1.3, .285 + pitch + lift + .62 * high);
     anchor.set(x, y + (walk ? 1.24 : 1), z);
     desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
-    if (distance && camera.position.distanceToSquared(desired) < 225) {
+    if (distance && camera.position.distanceToSquared(desired) < Math.max(225, reach * reach)) {
       desired.lerp(camera.position, Math.exp(-dt * 10));
     }
     desired.sub(anchor);
@@ -52,9 +60,10 @@ export function follow({ THREE, camera, player: p, input, world, dynamic }, spac
     desired.normalize();
     // Controleer ook ná demping, anders snijdt de camera bij bochten door een hoek.
     distance = length;
-    for (let s = .14; s <= length + .14; s += .14) {
+    const stride = high ? .5 : .14;
+    for (let s = .14; s <= length + .14; s += stride) {
       const a = x + desired.x * s, b = z + desired.z * s;
-      if (anchor.y + desired.y * s < world.height(a, b) + .35 || space.wall(a, b, .24)) {
+      if (anchor.y + desired.y * s < world.height(a, b) + .35 || (!high && space.wall(a, b, .24))) {
         distance = Math.max(.04, s - .15);
         break;
       }
