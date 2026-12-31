@@ -43,8 +43,11 @@ export function create(ctx) {
   style.textContent = css;
   document.head.append(style);
   const spot = findSpot(ctx),
+    // Reserva para el local: la vida de la isla (gente y animales) no aparece ni pasea en la pista.
     place = venue(ctx, spot),
     music = band({ enabled: () => (ctx.soundOn?.() ?? true) && !ctx.test });
+  // Con margen: la cámara de grupo está a 7,3 m y la gente vaga 3 m alrededor de su sitio.
+  (ctx.quiet ??= []).push({ x: spot.x, z: spot.z, r: 18 });
   let crowd;
   people(ctx, 12).then((v) => (crowd = v));
   const w = () => ({
@@ -279,10 +282,10 @@ export function create(ctx) {
   // Sitios del corro en grupo, en grados: en el ordenador la jugadora a la derecha (de perfil ante
   // la cámara) y las tres personas del local detrás; en el teléfono, vertical, la jugadora al fondo
   // mirando a la cámara y las demás delante y a los lados.
-  const CIRCLE = [90, 150, 210, 270],
-    CIRCLE_PHONE = [180, 130, 230, 160];
+  const CIRCLE = [90, 170, 270, 10],
+    CIRCLE_PHONE = [180, 120, 240, 150];
   const circle = () => (ctx.camera.aspect < 0.8 ? CIRCLE_PHONE : CIRCLE),
-    ringR = () => (ctx.camera.aspect < 0.8 ? 0.9 : 1.9);
+    ringR = () => (ctx.camera.aspect < 0.8 ? 1.1 : 2.1);
   const facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   const gameYaw = (libraryYaw) => Math.atan2(-Math.sin(libraryYaw), -Math.cos(libraryYaw));
   function position(how, partner) {
@@ -503,10 +506,10 @@ export function create(ctx) {
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
       grupo = mode.how === 'grupo',
-      dist = grupo ? (portrait ? 5.5 : 4.3) : portrait ? 4.6 : 3.8;
+      dist = grupo ? (portrait ? 6.5 : 7.3) : portrait ? 4.6 : 3.8;
     // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + (grupo && portrait ? -0.05 : 0.1) * halfH,
+      lookY = base + (grupo && !portrait ? -0.15 : 0.1) * halfH,
       me = position(mode.how, mode.partner);
     let toward = me,
       side = 0,
@@ -527,7 +530,7 @@ export function create(ctx) {
     } else if (grupo) {
       // Vista algo elevada del corro, mirando al centro.
       toward = spot;
-      rise = 0.9;
+      rise = portrait ? 2.4 : 3.2;
     }
     camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + rise + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);

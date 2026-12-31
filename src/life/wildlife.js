@@ -8,6 +8,7 @@ export function wildlife(ctx,rand,visible) {
   const {world,player,clock,weather,dynamic}=ctx, low=ctx.quality==='laag';
   const actors=[], shoulders=[], beaches=[], shore=world.land.flat();
   const shops=world.places.filter(p=>/shop=|restaurant|cafe|hotel/.test(p.kind));
+  const quiet=()=>ctx.quiet??[];
   for(const road of world.roads) {
     if(!['trunk','tertiary','residential','pedestrian','footway'].includes(road.kind)) continue;
     for(let j=1;j<road.line.length;j++) {
@@ -71,6 +72,8 @@ export function wildlife(ctx,rand,visible) {
       const sand=beaches.filter(p=>distance(p,player)<85);
       sites.push(...sand,...sand);
       sites.sort((a,b)=>distance(a,player)-distance(b,player));
+      // Zonas de reserva (ctx.quiet: {x,z,r}): locales con pista de baile; nadie aparece ni pasea dentro.
+      sites=sites.filter(p=>!quiet().some(q=>distance(p,q)<q.r));
     }
     const day=clock.hours>=6 && clock.hours<21;
     const busy=sites.some(p=>p.beach) || shops.some(p=>distance(p,player)<120) || player.z < -4200;
@@ -78,7 +81,7 @@ export function wildlife(ctx,rand,visible) {
     let people=0,animals=0,air=0,water=0;
     for(let i=actors.length-1;i>=0;i--) {
       const a=actors[i];
-      if((distance(player,a)>200 && (reset||!visible(a))) || (a.kind==='mens' && people>=count && !visible(a))) { drop(i); continue; }
+      if((distance(player,a)>200 && (reset||!visible(a))) || (a.kind==='mens' && people>=count && !visible(a)) || quiet().some(q=>distance(a.home??a,q)<q.r)) { drop(i); continue; }
       if(a.kind==='mens') people++; else if(a.air) air++; else if(a.water) water++; else if(a.kind!=='krab') animals++;
     }
     for(let i=0;sites.length && i<120 && (people<count || animals<(low?8:18));i++) {

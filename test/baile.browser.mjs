@@ -107,7 +107,7 @@ for (const mobile of [false, true]) {
     // Invitación de otra persona: solo se baila después de un sí.
     await page.evaluate(() => {
       const { ctx, modules } = quyca;
-      ctx.peers.set('luz', { x: modules.baile.spot.x + 2, y: 0, z: modules.baile.spot.z + 2, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
+      ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
       ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false } });
     });
     await page.waitForTimeout(200);
