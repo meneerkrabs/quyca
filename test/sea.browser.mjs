@@ -30,7 +30,7 @@ try {
         ctx.gfx.water = water;
         ctx.bus.emit('gfx', ctx.gfx);
         if (mat.defines.WATER !== water) throw Error('nivel');
-        let max = 0, peak = 0;
+        let max = 0, peak = 0, shift = 0;
         for (const [x,z,wind,dt] of [[-9154.51,8123.49,30,1e9], [1480.4,-2700.5,6,.03], [1,-1,0,91]]) {
           ctx.camera.position.set(x, 4, z);
           ctx.weather.wind = wind;
@@ -42,13 +42,15 @@ try {
           for (let j=0; j<size; j++) for (let i=0; i<size; i++) {
             const k = 4*(j*size+i);
             const px = x + span*((2*i+1)/size-1), pz = z - span*((2*j+1)/size-1);
-            if (pixels[k+3] !== 1 || Math.abs(px-pixels[k])>.01 || Math.abs(pz-pixels[k+2])>.01)
-              throw Error('posición GPU');
-            max = Math.max(max, Math.abs(ctx.sea.height(px,pz)-pixels[k+1]));
+            // Sin GPU, el rasterizador ajusta los vértices a una fracción de píxel:
+            // comparar la altura en el punto que realmente dibujó.
+            if (pixels[k+3] !== 1) throw Error('sin mar');
+            shift = Math.max(shift, Math.abs(px-pixels[k]), Math.abs(pz-pixels[k+2]));
+            max = Math.max(max, Math.abs(ctx.sea.height(pixels[k],pixels[k+2])-pixels[k+1]));
             peak = Math.max(peak, Math.abs(pixels[k+1]));
           }
         }
-        results.push({water, reversed:renderer.capabilities.reversedDepthBuffer, max, peak});
+        results.push({water, reversed:renderer.capabilities.reversedDepthBuffer, max, peak, shift, pixel: 2*span/size});
       }
       target.dispose();
       renderer.dispose();
@@ -57,5 +59,5 @@ try {
   });
   console.log(results);
   assert.deepEqual(errors, []);
-  for (const {max, peak} of results) assert.ok(max < .01 && peak > .3);
+  for (const {max, peak, shift, pixel} of results) assert.ok(max < .01 && peak > .3 && shift < pixel / 8);
 } finally { await close(); }

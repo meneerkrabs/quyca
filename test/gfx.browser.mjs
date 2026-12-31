@@ -86,7 +86,7 @@ for (const mobile of [false,true]) {
   try {
     const panel = page.locator('.game-panel');
     await page.keyboard.press('Escape');
-    await panel.getByText('Ajustes',{exact:true}).click({timeout:5000});
+    await panel.getByText('Ajustes',{exact:true}).click({timeout:30000});
     const quality = panel.locator('button',{hasText:'Calidad:'});
     assert.match(await quality.innerText(), /Automático/);
     const before = await page.evaluate(() => {

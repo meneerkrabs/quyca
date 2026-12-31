@@ -13,7 +13,9 @@ function texture(bytes, width, height) {
 // R,G,B: lineaire landkleur. A: getekende afstand tot de kust, in stappen van 2 m.
 export function coastline(world) {
   const width = 1536, height = 3584;
-  const canvas = new OffscreenCanvas(width,height), g = canvas.getContext('2d');
+  const canvas = new OffscreenCanvas(width,height),
+    // Altijd zonder GPU tekenen: anders verschilt de strandhoogte per videokaart, en dus per speler.
+    g = canvas.getContext('2d',{willReadFrequently:true});
   g.setTransform(0.25,0,0,0.25,width/2,height/2);
   function paint(ring,color) {
     g.fillStyle = color;
@@ -52,7 +54,7 @@ export function coastline(world) {
 
 export async function benthos(world) {
   const img = await createImageBitmap(await (await fetch(world.base+'rif.png')).blob(), {colorSpaceConversion:'none'});
-  const {width,height} = img, g = new OffscreenCanvas(width,height).getContext('2d');
+  const {width,height} = img, g = new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true});
   g.drawImage(img,0,0); img.close();
   const data = g.getImageData(0,0,width,height).data;
   const palette = [0x06396e,0x5de7dc,0x087e9a,0x159e85,0x11668b,0x31c5c6,0x358f92].map(n=>new T.Color(n));

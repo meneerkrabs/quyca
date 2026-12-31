@@ -80,8 +80,9 @@ try {
   assert.deepEqual([...errors,...await page.evaluate(() => quyca.errors)], []);
   assert.ok(await page.evaluate(() => quyca.modules.terrain.land.children.every(({geometry:g}) =>
     g.userData.static && [g.index,...Object.values(g.attributes)].every(a => a.array===null))));
-  // Referencia de dcc5599: 12 000 pares (makeBed, ground), sin redondear.
-  assert.equal(digest, 'f146f9dbd0f830c5d76ff63720c2c15023094374900d22e7b592e6a0467c94e3');
+  // 12 000 pares (makeBed, ground), sin redondear. Igual con y sin GPU, en macOS y en Linux:
+  // la costa se dibuja en la CPU para que todos los jugadores tengan la misma altura.
+  assert.equal(digest, 'f53a85ab13d3631191403ae5a80f36517e196bc49495d4dd03a385a82ea4ecf8');
   for (const row of results.slice(0,3)) {
     assert.ok(row.triangles > 0 && row.triangles <= 50903);
     assert.ok(row.calls <= 9);
