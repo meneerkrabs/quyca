@@ -124,7 +124,7 @@ export function traffic(ctx,rand,visible,seed) {
       const c=cars[i];
       // Un bus con alguien cerca que sube o viaja en él se queda.
       const riders=c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
-      if(!riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
+      if(!c.reserved && !riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
     }
     retry-=dt;
     if(retry>0 || !pool.length) return;
@@ -232,7 +232,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     if(host) {
       populate(dt);
-      for(const c of cars) move(c,dt,walkers);
+      for(const c of cars) if(!c.reserved) move(c,dt,walkers);
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
       c.x+=(c.target.x-c.x)*t; c.z+=(c.target.z-c.z)*t; c.remaining-=dt;
@@ -253,6 +253,7 @@ export function traffic(ctx,rand,visible,seed) {
       const [id,type,x,z,vx,vz,yaw,bits=1]=row;
       if(!kinds[type] || Math.abs(x)>2e6 || Math.abs(z)>2e6 || Math.hypot(vx,vz)>3000) continue;
       serial=Math.max(serial,id);
+      if(boarding.done.has(id)) continue;
       seen.add(id);
       let c=cars.find(o=>o.id===id);
       const target={x:x/100,z:z/100};
@@ -262,7 +263,7 @@ export function traffic(ctx,rand,visible,seed) {
         armHelmet:!!(bits&8),groceries:!!(bits&16),fall:Math.min(25,bits>>>5)/10});
       Object.assign(c,{vx:vx/100,vz:vz/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100),target,remaining:.1});
     }
-    for(let i=cars.length-1;i>=0;i--) if(!seen.has(cars[i].id)) remove(i);
+    for(let i=cars.length-1;i>=0;i--) if(!cars[i].reserved && !seen.has(cars[i].id)) remove(i);
   }
   return {...boarding,cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
 }

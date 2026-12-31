@@ -60,6 +60,18 @@ for (const depth of ['log', 'gewoon', 'omgekeerd']) {
       for (const blob of blobs) blob.visible = true;
       if (lit.some((v, i) => v !== clean[i])) throw Error('Contacto duplicado bajo las personas');
       const sun = scene.children.find(o => o.isDirectionalLight && o.castShadow);
+      const before = renderer.info.programs.length;
+      const seen = [...casters];
+      casters.clear();
+      player.underwater = 1;
+      modules.nature.update(0);
+      ctx.draw();
+      if (casters.size) throw Error('Sombras bajo el agua');
+      player.underwater = 0;
+      modules.nature.update(0);
+      ctx.draw();
+      if (!casters.size || !seen.length || renderer.info.programs.length !== before)
+        throw Error('Cambio de programas al bucear: '+before+' / '+renderer.info.programs.length);
       const matrix = sun.shadow.matrix.clone();
       camera.rotateY(.2);
       player.x += .17;

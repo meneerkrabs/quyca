@@ -118,7 +118,10 @@ export function create(ctx) {
     const beam=direct*(1-cloud*.88);
     if (sea) { sea.sunlight.value.copy(v); sea.shine.value=beam; }
     const above=!(player.underwater>0);
-    dome.visible=sun.visible=sky.visible=above;
+    // Conservar las luces en el programa, sin iluminar ni actualizar el mapa al bucear.
+    dome.visible=above;
+    shadow.autoUpdate=above;
+    if (!above) sun.intensity=sky.intensity=0;
     rain.visible=above && amount>.01;
     if (!above) return;
     scene.fog=fog; scene.background=background;

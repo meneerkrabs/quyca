@@ -50,7 +50,8 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       if (link.start && (epoch < link.start || label !== link.q[0].name)) return;
       if (!accept(link.q, { ...readPose(x), speed: y, vehicle: base.get(link.model) === z ? link.model : z, mode, name: label, t })) return;
       link.seen = t; link.start = epoch; elect(t);
-    } else if (kind === 'm' && x === 'drive:model') link.model = base.has(y) ? y : null;
+    } else if (kind === 'm' && x === 'drive:version') link.extended = y === 2;
+    else if (kind === 'm' && x === 'drive:model') link.model = base.has(y) ? y : null;
     else if (link.start && t-link.seen < 4500) {
       if (kind === 'm') ctx.bus.emit('net:msg', { from: userId, type: x, data: y });
       if (kind === 'w' && net.hostId === userId) {
@@ -86,8 +87,9 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     const targets = [], p = ctx.driver ? {...ctx.player,vehicle:'bus',mode:'buszit'} : ctx.player;
     for (const [id, link] of links) {
       if (t-link.seen > 4500) ctx.peers.delete(id);
-      else if (link.q.length) ctx.peers.set(id, sample(link.q, t));
+      else if (link.q.length) ctx.peers.set(id, {...sample(link.q, t),extended:!!link.extended});
       if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
+        if (!link.last) send(['m','drive:version',2],[id]);
         // La pose básica sigue siendo legible para clientes anteriores.
         if (link.last?.vehicle !== p.vehicle && (base.has(p.vehicle) || base.has(link.last?.vehicle)))
           send(['m', 'drive:model', p.vehicle], [id]);
@@ -99,8 +101,14 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     if (net.host && links.size && t-lastWorld >= 490) {
       lastWorld = t;
       const c = ctx.clock, w = ctx.weather;
-      const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.()?.map(row => row.slice(0,7)) ?? null];
-      if (!send(a) && a[3] !== null) send([...a.slice(0,3), null]);
+      const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.() ?? null];
+      const modern = [], legacy = [];
+      for (const [id,link] of links) (link.extended ? modern : legacy).push(id);
+      for (const group of [modern,legacy]) {
+        if (!group.length) continue;
+        if (group === legacy && a[3]) a[3] = a[3].map(row => row.slice(0,7));
+        if (!send(a,group) && a[3] !== null) send([...a.slice(0,3), null],group);
+      }
     }
   }
   room.getSelf().then(({userId}) => {

@@ -80,6 +80,17 @@ for (const mobile of [false,true]) {
     }), 'El panel no debe cubrir el vehículo');
     await page.locator('.police-panel button:visible').first().click();
     assert.equal(await page.evaluate(()=>quyca.ctx.player.mode),'voet');
+    assert.ok(await page.evaluate(()=>{
+      const {ctx,step}=quyca;
+      ctx.bus.emit('police:theft');
+      for(let i=0;i<140;i++) step(1/60);
+      const panel=document.querySelector('.police-panel');
+      const click=re=>[...panel.querySelectorAll('button')].find(b=>re.test(b.textContent))?.click();
+      click(/Teruggeven|Devolver/);
+      const refused=ctx.report && panel.innerText.includes('Ya no tiene el vehículo');
+      click(/Bezwaar|Reclamar/);
+      return refused && !ctx.report;
+    }), 'No se puede devolver un vehículo abandonado');
     const trip = await page.evaluate(() => {
       const {ctx,modules}=quyca, {drive,player:p}=ctx;
       const origin = drive.parked;
