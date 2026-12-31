@@ -93,6 +93,27 @@ test('patear: la fuerza viene de cuánto se mantiene y el toque corto es un pase
   assert.ok(m.ball.vv < 0, `tiro corregido hacia el arco (vv ${m.ball.vv.toFixed(2)})`);
 });
 
+test('ayuda de puntería igual para los dos equipos: quien ataca hacia -u también tira al centro', () => {
+  // La segunda persona de un partido juega en el equipo 1 y, cerca del arco, mira alrededor de
+  // 180°. El giro hasta el centro del arco debe ser el corto también cuando el rumbo y el arco
+  // quedan a un lado y a otro del cambio de signo del ángulo.
+  for (const me of ['ana', 'zoe']) {
+    const m = new Match();
+    m.setHumans(['ana', 'zoe'], { me });
+    until(m, (x) => x.phase === 'play', KICKOFF + 1, { ai: false });
+    const team = m.me.team, sign = team === 0 ? 1 : -1;
+    for (const c of [1, -1]) {
+      m.place({ ball: [sign * 8.6, c * 0.6], me: [sign * 7.8, c * 0.4, Math.atan2(c * 0.15, sign * 1.4)], players: { 2: [sign * 4, 5], 3: [sign * 9, 5], 4: [-sign * 9.2, 0], 5: [sign * 9.2, -c * 1.3] } });
+      assert.ok(m.humanKick(m.me, { power: 1, shot: true }));
+      const lateral = Math.abs(m.ball.vv);
+      assert.ok(lateral < 1, `equipo ${team}, lado ${c}: el tiro va recto al arco (lateral ${lateral.toFixed(2)} m/s)`);
+      for (let i = 0; i < 30; i++) m.step(1 / 60, { ai: false });
+      assert.equal(m.phase, 'goal', `equipo ${team}, lado ${c}: gol`);
+    }
+    assert.equal(m.score[team], 2);
+    assert.equal(m.score[1 - team], 0);
+  }
+});
 test('gol: el balón dentro del arco suma, celebra y saca quien lo recibió', () => {
   const m = playing();
   m.place({ ball: [8.5, 0.6], me: [7.6, 0.4], players: { 5: [9.2, -1.3], 1: [4, 5], 3: [9, 5] } });
