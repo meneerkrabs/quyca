@@ -135,6 +135,11 @@ try {
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
+    // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
+    if (ctx.plaza) {
+      modules.drive.readInput(dt);
+      return ctx.plaza.update(dt);
+    }
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
     ctx.clock.hours += (dt * ctx.clock.rate) / 3600;

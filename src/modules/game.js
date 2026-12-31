@@ -770,6 +770,8 @@ export function create(ctx) {
         button(name, () => window.open(site, '_blank', 'noopener,noreferrer'));
     }
   }
+  let visita;
+  const solo = () => !p.busy && !p.passenger && !ctx.netOpen && !ctx.peers.size && ctx.net.id === 'ik';
   function menu() {
     show(t('Pauze', 'Pausa'));
     text(
@@ -793,6 +795,22 @@ export function create(ctx) {
     });
     rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
+    if (solo()) {
+      const entrada = button('Bogotá · Plaza de Bolívar', async () => {
+        entrada.disabled = true;
+        try {
+          visita ??= import('../bogota/visita.js').then(m => m.preparar(ctx));
+          const entrar = await visita;
+          if (!screen || !entrada.isConnected || !solo()) return;
+          close();
+          entrar();
+        } catch (error) {
+          visita = null;
+          console.warn(error);
+          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
+        } finally { entrada.disabled = false; }
+      });
+    }
     button(shareLabel(), () => share(p));
     if (!p.busy)
       button(t('Zee · B', 'Mar · B'), () => {
@@ -882,6 +900,10 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.plaza) {
+        if (e.code === 'Escape' && !e.repeat) ctx.plaza.salir();
+        return;
+      }
       if (ctx.netOpen) {
         if (e.code === 'Escape') ctx.openNet();
         return;

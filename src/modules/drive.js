@@ -16,6 +16,7 @@ export function create(ctx) {
     get source() { return drive.source; },
   };
   return {
+    readInput(dt) { poll(dt); audio(); },
     update(dt) {
       poll(dt);
       drive.update(dt);

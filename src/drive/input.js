@@ -145,7 +145,7 @@ export function controls(ctx) {
     Object.assign(ctx.input, {
       throttle: Math.max(gas, key('KeyW', 'ArrowUp'), button(7), -axis(1)),
       brake: Math.max(-gas, key('KeyS', 'ArrowDown'), button(6), axis(1)),
-      steer: pad(ctx.player.mode) || turn || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
+      steer: pad(ctx.plaza ? 'voet' : ctx.player.mode) || turn || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
       handbrake: held.has('Space') || !!button(0),
       run: !!key('ShiftLeft', 'ShiftRight') || !!button(4),
       up: held.has('Space') || !!button(0), down: !!key('ControlLeft', 'ControlRight', 'KeyQ') || !!button(1),
