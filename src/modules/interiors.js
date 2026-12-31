@@ -1,3 +1,4 @@
+import { rest } from '../interiors/rest.js';
 import { people } from '../models/people.js';
 import { shops, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
 import { facade, room, dispose } from '../interiors/scene.js';
@@ -7,6 +8,7 @@ const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
 
 export function create(ctx) {
   const { THREE:T, player, input, drive, clock, bus, t } = ctx;
+  const night = rest(ctx);
   const drawOutside = ctx.draw;
   const visitors = new Map();
   const coarse = matchMedia('(pointer:coarse)');
@@ -18,6 +20,8 @@ export function create(ctx) {
     #hud:has(.interiors-hud:not([hidden])) :is(.game-chart,.game-task,.game-address,.game-stats,.game-context,.drive-extra,.game-car){display:none}
     #hud:has(.interiors-hud:not([hidden])) .drive-pad{display:flex}
     #hud:has(.interiors-hud:not([hidden])) .game-toast:not(:has(output:empty)){top:auto;bottom:212px;max-width:75vw}
+    .interiors-night{position:absolute;top:30%;left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;background:#102e37ed;color:white;padding:10px;border-radius:16px;z-index:5;font:600 13px system-ui}
+    .interiors-night button{margin-left:6px;padding:12px 9px;background:#ffd361;border:none;border-radius:10px;color:#11373c}
     .interiors-info,.interiors-act,.interiors-use,.interiors-back{position:absolute;color:white;background:#102e37ed;
       font:600 14px system-ui;border:0;border-radius:16px;padding:11px 16px;line-height:1.45}
     .interiors-info{top:14px;left:14px;white-space:pre-line;border-left:4px solid #ffd361;max-width:48vw}
@@ -180,6 +184,7 @@ export function create(ctx) {
     else if (item()) eat(item().id);
   }
   function update(dt) {
+    night.update();
     for (const [id,p] of visitors)
       if (!ctx.peers.has(id) || performance.now()-p.time>1800) visitors.delete(id);
     if (ctx.paused || ctx.netOpen) {
@@ -213,6 +218,6 @@ export function create(ctx) {
     const [x,z] = shop.puerta;
     return { ...place,x,z,name:shop.nombre,door:true };
   }
-  return { update, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+  return { update, sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
     get visit() { return ctx.test ? active : undefined; } };
 }

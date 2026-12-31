@@ -113,6 +113,7 @@ export function create(ctx) {
       ),
     );
   addEventListener('pagehide', save);
+  bus.on('interiors:morning',save);
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
     get items() { return s.found; },
@@ -577,11 +578,8 @@ export function create(ctx) {
     } else {
       text(t('Schuld', 'Deuda') + ' ' + money(s.debt) + ' · ' + t('Kluis', 'Caja fuerte') + ' ' + money(s.stash));
       button(t('Slaap tot 07:00', 'Dormir hasta las 07:00'), () => {
-        if (clock.hours >= 7) clock.day++;
-        clock.hours = 7;
-        s.energy = 100;
-        save();
         close();
+        ctx.interiors.sleep();
       });
       buy(t('In kluis', 'Guardar'), 10000, () => (s.stash += 10000));
       if (s.stash)

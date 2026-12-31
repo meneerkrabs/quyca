@@ -1,0 +1,81 @@
+// La autoridad es la misma que publica el reloj del mundo. El plazo usa tiempo real.
+const morning = c => c.day + Number(c.hours >= 7);
+export function night({clock,net,peers,bus}, now = () => performance.now()) {
+  let poll, requested = 0;
+  const send = data => net.send('night',data);
+  function apply(day) {
+    if (clock.day > day || (clock.day === day && clock.hours >= 7)) return;
+    clock.day = day;
+    clock.hours = 7;
+    bus?.emit('interiors:morning');
+  }
+  function finish(ok) {
+    const {day,id} = poll;
+    poll = null;
+    send({op:ok?'commit':'cancel',id});
+    if (ok) apply(day);
+  }
+  function start(from) {
+    const id = crypto.randomUUID(), day = morning(clock), members = [...peers.keys(),net.id];
+    poll = {id,day,members,host:net.id,end:now()+30000,yes:new Set([from])};
+    send({op:'ask',id,day,members,from});
+  }
+  function update() {
+    if (!poll) return;
+    if (poll.host !== net.hostId || net.host !== (poll.host === net.id)) { poll = null; return; }
+    if (now() >= poll.end || poll.day !== morning(clock)) {
+      if (net.host) finish(false);
+      else poll = null;
+      return;
+    }
+    if (!net.host) return;
+    if ([...peers.keys()].some(id => !poll.members.includes(id))) {
+      finish(false);
+      start(null);
+      return;
+    }
+    for (const id of poll.members) if (id !== net.id && !peers.has(id)) poll.yes.delete(id);
+    poll.members = poll.members.filter(id => id === net.id || peers.has(id));
+    if (poll.members.every(id => poll.yes.has(id))) finish(true);
+    else if (!peers.size) finish(false);
+  }
+  function vote(yes) {
+    update();
+    if (!poll) return;
+    if (!net.host) send({op:'vote',id:poll.id,yes});
+    else if (!yes) return finish(false);
+    if (yes) poll.yes.add(net.id);
+    update();
+  }
+  function request() {
+    if (poll) return vote(true);
+    if (net.host && !peers.size) return apply(morning(clock));
+    if (net.host) start(net.id);
+    else { requested = now()+30000; send({op:'request'}); }
+  }
+  function receive({from,type,data:d}) {
+    if (type !== 'night' || !d || !peers.has(from)) return;
+    update();
+    if (net.host) {
+      if (!poll && d.op === 'request') start(from);
+      else if (poll && d.op === 'vote' && d.id === poll.id && typeof d.yes === 'boolean') {
+        if (!d.yes) return finish(false);
+        poll.yes.add(from);
+        update();
+      }
+    } else if (from === net.hostId) {
+      if (d.op === 'ask' && typeof d.id === 'string' && d.day === morning(clock) &&
+          Array.isArray(d.members) && d.members.includes(net.id) && d.members.includes(from)) {
+        const yes = new Set();
+        if (d.from === net.id && requested > now()) yes.add(net.id);
+        requested = 0;
+        poll = {id:d.id,day:d.day,host:from,end:now()+30000,yes};
+      } else if (poll && poll.id === d.id && ['commit','cancel'].includes(d.op)) {
+        if (d.op === 'commit' && poll.yes.has(net.id)) apply(poll.day);
+        poll = null;
+      }
+    }
+  }
+  return {request,receive,update,vote,get pending(){return poll && !poll.yes.has(net.id);},
+    get seconds(){return poll ? Math.ceil((poll.end-now())/1000) : 0;}};
+}
