@@ -79,6 +79,16 @@ Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en l
 
 `ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
 
+### Noche compartida
+
+El anfitrión consulta a los presentes durante 30 segundos. La solicitud lleva un identificador que el anfitrión devuelve en la consulta. Solo se vota automáticamente si coinciden la solicitud, el anfitrión y el amanecer. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.
+
+La reserva local tiene una llave por identificador en `localStorage`. Las partidas anteriores con reserva reciben su llave al cargarse. A las 11:00 se retira primero la llave y se descarta la reserva en memoria, incluso si no queda cuota para actualizar la partida. Al cargar, una reserva marcada sin llave no da acceso. La entrega voluntaria sigue siendo transaccional.
+
+### Alojamientos de Bogotá
+
+`data/bogota/hoteles.json` es una capa separada del IDT, no visible en el juego. El filtrado de duplicados y la exclusión de casos concretos no garantizan que se hayan eliminado todos los nombres personales. Antes de mostrar esta capa en el juego se debe revisar la totalidad de los registros, incluidos sus nombres.
+
 ## Hud
 
 Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`, `water-`, `police-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
@@ -122,10 +132,3 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 ### Sombras al bucear
 
 En escritorio `nature` pone a cero la intensidad de las luces exteriores y pausa `sun.shadow.autoUpdate` bajo el agua. Mantiene las luces y `castShadow` en el programa para no recompilar materiales al entrar o salir. `test/sombras.browser.mjs` cuenta las pasadas de sombra y los programas en los tres modos de profundidad.
-### Noche compartida
-
-El anfitrión consulta a los presentes durante 30 segundos. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.
-La reserva local tiene una llave por identificador en `localStorage`. Las partidas anteriores con reserva reciben su llave al cargarse. A las 11:00 se retira primero la llave y se descarta la reserva en memoria, incluso si no queda cuota para actualizar la partida. Al cargar, una reserva marcada sin llave no da acceso. La entrega voluntaria sigue siendo transaccional.
-### Alojamientos de Bogotá
-
-`data/bogota/hoteles.json` es una capa separada del IDT, no visible en el juego. El filtrado de duplicados y la exclusión de casos concretos no garantizan que se hayan eliminado todos los nombres personales. Antes de mostrar esta capa en el juego se debe revisar la totalidad de los registros, incluidos sus nombres.

@@ -64,9 +64,23 @@ try {
   assert.ok(await a.evaluate(()=>quyca.ctx.clock.hours>=22));
   await c.evaluate(()=>quyca.modules.net.session.leave());
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>quyca.ctx.clock.day===2 && quyca.ctx.clock.hours<8)));
+  // Perder solo la confirmación inmediata. El siguiente reloj debe llevar la decisión.
+  await b.evaluate(()=>{
+    const {bus}=quyca.ctx, emit=bus.emit;
+    bus.emit=(type,data)=>{
+      if (type==='net:msg' && data.type==='night' && data.data?.op==='commit') {
+        window.perdida=data.data.id;
+        bus.emit=emit;
+        return;
+      }
+      emit(type,data);
+    };
+  });
   await sleep(b);
   await agree(a);
   await b.waitForFunction(()=>quyca.ctx.clock.day===3);
+  await b.waitForFunction(()=>window.perdida && quyca.ctx.net.morning?.id===window.perdida);
+  assert.deepEqual(await b.evaluate(()=>quyca.ctx.net.morning),await a.evaluate(()=>quyca.ctx.net.morning));
   await a.evaluate(()=>quyca.modules.net.session.leave());
   await b.waitForFunction(()=>quyca.ctx.net.host && !quyca.ctx.peers.size);
   assert.equal(await b.evaluate(()=>quyca.ctx.clock.day),3);
