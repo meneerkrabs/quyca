@@ -304,10 +304,10 @@ export function place(world, trunks = [], lamps = []) {
     }
   }
   // Paradas del bus de la vía circunvalar: un poste con letrero junto a la vía, mirando a la calzada.
-  // Un poste fino puede estar en la cuneta o en una pendiente; solo respeta edificios y otros objetos.
+  // Un poste fino puede estar en una pendiente, pero no en la calzada ni dentro de un edificio.
   const pole = (kind, x, z, yaw) => {
     const r = 0.2;
-    if (!clear(x, z, r, false, true)) return false;
+    if (!clear(x, z, r)) return false;
     const item = { kind, x, y: world.height(x, z), z, yaw, r, water: false, solid: 0.07, estimated: true, d: Infinity };
     reserve(item);
     items.push(item);
@@ -329,12 +329,18 @@ export function place(world, trunks = [], lamps = []) {
         l = Math.hypot(dx, dz) || 1,
         yaw = Math.atan2(dx, dz);
       // Junto a la parada, mirando a la calzada; prueba otras posiciones si la primera está ocupada.
+      // Un poco a un lado de la parada o más lejos de la calzada, mirando a la vía.
       for (const [along, away] of [
         [0.9, 0],
         [-0.9, 0],
-        [0, 1.2],
-        [0.9, 1.2],
-        [-0.9, 1.2],
+        [0, -1.5],
+        [0.9, -1.5],
+        [-0.9, -1.5],
+        [0, -2.4],
+        [1.8, 0],
+        [-1.8, 0],
+        [1.8, -1.5],
+        [-1.8, -1.5],
         [0, 0],
       ])
         if (pole('signparada', s.x + (-dz / l) * along + (dx / l) * away, s.z + (dx / l) * along + (dz / l) * away, yaw)) break;
