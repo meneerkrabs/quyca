@@ -162,14 +162,22 @@ for (const mobile of [false, true]) {
       ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
     });
     // En grupo: quien dice que sí se suma al corro.
-    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; modules.baile.open(); });
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; ctx.net.send = (type, data) => { if (type === 'dance:ask') window.inv = data; }; modules.baile.open(); });
     await page.waitForTimeout(100);
     await click('Vallenato');
     await page.waitForTimeout(100);
     await click('En grupo');
+    assert.equal(await state(), null, 'el grupo espera');
+    const responder = datos => page.evaluate(datos => {
+      const data = { ...window.inv, to: 'ik', ...datos };
+      quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data });
+    }, datos);
+    for (const mal of [{ id: undefined }, { id: 'otra' }, { kind: 'salsa' }, { to: 'otro' }]) {
+      await responder(mal);
+      assert.equal(await state(), null, 'no vale una respuesta ajena');
+    }
+    await responder({});
     await page.waitForFunction(() => !!quyca.modules.baile.state());
-    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data: { kind: 'vallenato', to: 'ik', group: true } }));
-    await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz']);
     // Un sí de otro ritmo, o de alguien que no aceptó esta invitación, no se suma al corro.
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'otro', type: 'dance:yes', data: { kind: 'salsa', to: 'ik', group: true } }));
