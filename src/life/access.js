@@ -5,7 +5,7 @@ export function model(c) {
 }
 
 export function available(c, p) {
-  return p?.mode === 'voet' && !p.busy && c.type >= 0 && c.type < 9 && !c.fall &&
+  return p?.mode === 'voet' && !p.busy && !c.reserved && c.type >= 0 && c.type < 9 && !c.fall &&
     Math.abs(c.speed ?? Math.hypot(c.vx,c.vz)) <= 1 && Math.hypot(c.x-p.x,c.z-p.z) <= 4.5;
 }
 
@@ -23,46 +23,125 @@ export function witness(c, actors, wall) {
   return false;
 }
 
-// Solo el anfitrión retira la fila. El resto espera el recibo, incluso quien lo pidió.
+// La oferta solo sale cuando las posibles sucesoras ya conocen la reserva.
+const same = (a,b) => a && a.host===b.host && a.to===b.to && a.id===b.id && a.token===b.token && a.taxi===b.taxi;
 export function access(ctx, cars, remove) {
-  const { net, bus, player, dynamic } = ctx;
-  const drivers = [];
-  let pickup, pending, serial = 0;
-  function grant(data) {
-    const { id, to, vehicle, x, z, yaw, token, report } = data;
-    const i = cars.findIndex(c => c.id === id);
-    if (i < 0 || cars[i].type === 9 || model(cars[i]) !== vehicle || ![x,z,yaw].every(Number.isFinite) ||
-        Math.hypot(cars[i].x-x,cars[i].z-z) > 6) return;
-    const { dx, dz } = cars[i];
+  const { net, bus, player, dynamic, peers } = ctx;
+  const drivers = [], holds = new Map(), done = new Map(), last = new Map();
+  const host = () => net.host ? net.id : net.hostId;
+  let pending, leader = host(), serial = crypto.getRandomValues(new Uint32Array(1))[0];
+  function release(d) {
+    const h = holds.get(d.id);
+    if (!same(h?.data,d)) return;
+    h.car.reserved = false;
+    holds.delete(d.id);
+  }
+  function finish(d) {
+    if (done.has(d.id)) return;
+    release(d);
+    done.set(d.id,d);
+    const i = cars.findIndex(c=>c.id===d.id);
+    if (i < 0) return;
+    const {dx,dz} = cars[i], {id,x,z} = d;
     remove(i);
-    if (!data.taxi) drivers.push({ id:'salida:'+id, x:x+dz, z:z-dx, dx:dz, dz:-dx, vx:1.5*dz, vz:-1.5*dx, kind:'mens', time:6 });
-    if (to !== net.id || pending?.token !== token || pending?.id !== id) return;
+    if (!d.taxi) drivers.push({id:'salida:'+id,x:x+dz,z:z-dx,dx:dz,dz:-dx,vx:1.5*dz,vz:-1.5*dx,kind:'mens',time:6});
+  }
+  function confirm(d) {
+    finish(d);
+    if (net.host) net.send('drive:done',d);
+    else net.send('drive:confirm',d);
+  }
+  function board(d) {
+    if (!same(pending?.data,d)) return;
+    const {until,pickup} = pending;
     pending = null;
-    if (data.taxi) return pickup?.();
-    if (ctx.drive.start('theft', {x,z,yaw,vehicle}) && report) bus.emit('police:theft');
+    const c = holds.get(d.id)?.car;
+    if (performance.now() < until && c && !ctx.report && !ctx.drive.source &&
+        available({...c,reserved:false},player) && (d.taxi ? pickup() : ctx.drive.start('theft',d))) {
+      confirm(d);
+      if (d.report && !d.taxi) bus.emit('police:theft');
+    } else {
+      release(d);
+      net.send('drive:cancel',d);
+    }
   }
-  function decide(from, { id, host, token, taxi }) {
-    if (!net.host || host !== net.id || !Number.isSafeInteger(token)) return;
-    const c = cars.find(o => o.id === id);
-    if (!c || !available(c, from === net.id ? player : ctx.peers.get(from))) return;
-    const data = { id, token, to:from, x:c.x, z:c.z, yaw:Math.atan2(-c.dx,-c.dz), vehicle:model(c),
-      taxi:taxi === true && c.kind === 'taxi', report:witness(c,dynamic.values(),ctx.drive.space.wall) };
-    grant(data);
-    net.send('drive:taken',data);
+  function offer(h) {
+    if (h.wait.size || h.offered || performance.now() >= h.until) return;
+    h.offered = true;
+    if (h.data.to === net.id) board(h.data);
+    else net.send('drive:offer',h.data);
   }
-  bus.on('net:msg', ({from,type,data}) => {
-    if (!data) return;
-    if (type === 'drive:take') decide(from,data);
-    if (type === 'drive:taken' && !net.host && from === net.hostId) grant(data);
+  function hold(c,data) {
+    c.reserved = true;
+    c.speed = c.vx = c.vz = 0;
+    const h = {car:c,data,until:performance.now()+6000};
+    holds.set(c.id,h);
+    return h;
+  }
+  function decide(from,d) {
+    if (!net.host || d.host !== net.id || d.to !== from || last.get(from) >= d.token) return;
+    last.set(from,d.token);
+    const c = cars.find(o=>o.id===d.id);
+    if (!c || done.has(d.id) || (d.taxi && c.kind!=='taxi') || !available(c,from===net.id ? player : peers.get(from)) ||
+        [...holds.values()].some(h=>h.data.to===from)) {
+      if (from===net.id) pending=null;
+      else net.send('drive:deny',d);
+      return;
+    }
+    const data = {...d,x:c.x,z:c.z,yaw:Math.atan2(-c.dx,-c.dz),vehicle:model(c),
+      report:!d.taxi && witness(c,dynamic.values(),ctx.drive.space.wall)};
+    const h = hold(c,data);
+    h.wait = new Set([...peers.keys()].filter(id=>peers.get(id).extended!==false));
+    if (h.wait.size) net.send('drive:hold',data);
+    offer(h);
+  }
+  bus.on('net:msg', ({from,type,data:d}) => {
+    if (!d || !Number.isSafeInteger(d.id) || !Number.isSafeInteger(d.token) || typeof d.taxi!=='boolean' ||
+        typeof d.host!=='string' || typeof d.to!=='string') return;
+    if (type==='drive:reserve') return decide(from,d);
+    if (type==='drive:deny' && from===host() && same(pending?.data,d)) pending=null;
+    const h = holds.get(d.id);
+    if (type==='drive:hold' && !net.host && from===host() && from===d.host) {
+      const c = cars.find(o=>o.id===d.id);
+      if (!c || c.type===9 || model(c)!==d.vehicle || (d.taxi && c.kind!=='taxi') || typeof d.report!=='boolean' ||
+          ![d.x,d.z,d.yaw].every(Number.isFinite) || Math.hypot(c.x-d.x,c.z-d.z)>6 ||
+          (h && !same(h.data,d)) || (d.to===net.id && !same(pending?.data,d))) return;
+      if (!h) hold(c,d);
+      net.send('drive:ready',d);
+      return;
+    }
+    if (!same(h?.data,d)) return;
+    if (type==='drive:cancel' && from===d.to) release(d);
+    if (type==='drive:confirm' && from===d.to) {
+      finish(h.data);
+      if (net.host) net.send('drive:done',h.data);
+    }
+    if (type==='drive:done' && from===host()) finish(h.data);
+    if (d.host!==host() || performance.now()>=h.until) return;
+    if (type==='drive:ready' && net.host && h.wait?.delete(from)) offer(h);
+    if (type==='drive:offer' && from===d.host) board(h.data);
   });
-  function take(c, onTaxi) {
-    if (!available(c,player) || ctx.drive.source || ctx.report) return;
-    pickup = onTaxi;
-    pending = { taxi:!!onTaxi, id:c.id, token:++serial, host:net.host ? net.id : net.hostId };
-    if (net.host) decide(net.id,pending);
-    else net.send('drive:take',pending);
+  function take(c,pickup) {
+    if (pending || !available(c,player) || ctx.drive.source || ctx.report) return;
+    const data = {taxi:!!pickup,id:c.id,token:++serial,host:host(),to:net.id};
+    pending = {data,pickup,until:performance.now()+4000};
+    if (net.host) decide(net.id,data);
+    else net.send('drive:reserve',data);
   }
   function walk(dt) {
+    const now = performance.now();
+    if (leader !== host()) {
+      leader = host();
+      for (const d of done.values()) if (d.to===net.id) net.send('drive:confirm',d);
+    }
+    if (pending && (now>=pending.until || pending.data.host!==leader)) {
+      net.send('drive:cancel',pending.data);
+      release(pending.data);
+      pending=null;
+    }
+    for (const {data,until} of holds.values()) {
+      if (now>=until || (net.host && data.to!==net.id && !peers.has(data.to))) release(data);
+    }
     for (let i = drivers.length-1; i >= 0; i--) {
       const a = drivers[i];
       if ((a.time -= dt) <= 0) { drivers.splice(i,1); continue; }
@@ -71,5 +150,5 @@ export function access(ctx, cars, remove) {
       a.x = x; a.z = z;
     }
   }
-  return { drivers, walk, take };
+  return { drivers, walk, take, done };
 }

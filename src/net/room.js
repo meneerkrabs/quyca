@@ -87,7 +87,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     const targets = [], p = ctx.driver ? {...ctx.player,vehicle:'bus',mode:'buszit'} : ctx.player;
     for (const [id, link] of links) {
       if (t-link.seen > 4500) ctx.peers.delete(id);
-      else if (link.q.length) ctx.peers.set(id, sample(link.q, t));
+      else if (link.q.length) ctx.peers.set(id, {...sample(link.q, t),extended:!!link.extended});
       if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
         if (!link.last) send(['m','drive:version',2],[id]);
         // La pose básica sigue siendo legible para clientes anteriores.

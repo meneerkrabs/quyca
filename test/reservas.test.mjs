@@ -21,8 +21,83 @@ for (const lost of ['accept','end']) test('vence el préstamo sin ride:'+lost+' 
   assert.equal(ctx.lent,false);
 });
 
+import { access } from '../src/life/access.js';
 import { controller } from '../src/drive/control.js';
 import { mobility } from '../src/game/mobility.js';
+
+function sala() {
+  const queue = [], drivers = [];
+  function join(id) {
+    const cars = [1,2].map(id=>({id,kind:id===1?'auto':'taxi',type:id===1?7:8,x:id,z:0,dx:1,dz:0,speed:0}));
+    const events = {}, player = {x:0,z:0,mode:'voet',vehicle:'voet',yaw:0};
+    const ctx = {player,dynamic:new Map(),peers:new Map(),bus:{on(k,f){events[k]=f;},emit(){}},
+      net:{id,hostId:'H',host:id==='H',send(type,data){queue.push({from:id,type,data});return true;}},
+      drive:{space:{wall:()=>false},start(){drivers.push(id);return true;}}};
+    const fleet = access(ctx,cars,i=>cars.splice(i,1));
+    return {ctx,cars,...fleet,receive:events['net:msg']};
+  }
+  const h=join('H'), a=join('A'), b=join('B');
+  let group=[h,a,b];
+  function link() {
+    for (const c of group) for (const o of group) if (o!==c) c.ctx.peers.set(o.ctx.net.id,o.ctx.player);
+  }
+  link();
+  function elect() {
+    group=[a,b];
+    for (const c of group) {
+      c.ctx.peers.delete('H'); c.ctx.net.hostId='B'; c.ctx.net.host=c===b;
+      c.walk(.05);
+    }
+  }
+  function deliver(msg) { for (const c of group) if (c.ctx.net.id!==msg.from) c.receive(msg); }
+  function flush() { for (let i=0;queue.length;i++) { assert.ok(i<100); deliver(queue.shift()); } }
+  return {h,a,b,queue,drivers,elect,deliver,flush};
+}
+
+test('una solicitud a la vez y plazo ante un anfitrión antiguo', t=>{
+  let now=0; t.mock.method(performance,'now',()=>now);
+  const {a,queue}=sala();
+  a.take(a.cars[0]); a.take(a.cars[1]);
+  assert.equal(queue.length,1);
+  now=12000; a.walk(.1); a.take(a.cars[1]);
+  assert.deepEqual(queue.map(m=>m.type),['drive:reserve','drive:cancel','drive:reserve']);
+});
+for (const taxi of [false,true]) test('no retirar si falla '+(taxi?'el pago':'la entrada'),()=>{
+  const {a,h,b,flush}=sala();
+  a.ctx.drive.start=()=>false;
+  a.take(a.cars[+taxi],taxi?()=>false:undefined);
+  flush();
+  for (const c of [a,h,b]) assert.equal(c.cars.length,2);
+});
+for (const after of [false,true]) test('relevo '+(after?'tras subir, sin confirmación':'antes de recibir la oferta'),()=>{
+  const {a,h,b,queue,drivers,deliver,elect,flush}=sala();
+  a.take(a.cars[0]); deliver(queue.shift());
+  if (after) {
+    while (!drivers.length && queue.length) deliver(queue.shift());
+    assert.deepEqual(drivers,['A']);
+    queue.length=0;
+  } else assert.equal(h.cars.length,2);
+  elect(); b.take(b.cars[0]); flush();
+  if (after) {
+    assert.deepEqual(drivers,['A']);
+    assert.deepEqual(b.cars.map(c=>c.id),[2]);
+  } else {
+    assert.ok(!drivers.includes('A'));
+    assert.equal(b.cars.length+drivers.length,2);
+  }
+});
+
+test('duplicados no repiten el pago ni la entrega',()=>{
+  const {a,h,b,queue,deliver}=sala();
+  let charges=0;
+  a.take(a.cars[1],()=>{charges++;return true;});
+  for(let i=0;queue.length;i++) {
+    assert.ok(i<100);
+    const msg=queue.shift(); deliver(msg); deliver(msg);
+  }
+  assert.equal(charges,1);
+  for(const c of [a,h,b]) assert.equal(c.cars.length,1);
+});
 
 function calle() {
   const player={x:0,z:0,yaw:0,mode:'voet',vehicle:'voet'};
