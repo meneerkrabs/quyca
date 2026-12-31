@@ -169,7 +169,7 @@ export function create(ctx) {
     if (shop.lodging) {
       use.hidden = true;
       back.hidden = !(hasKey(shop) && desk());
-      back.textContent = t('Uitchecken','Entregar llave')+(suffix?' · E / Y':'');
+      back.textContent = t('Uitchecken','Entregar la llave')+(suffix?' · E / Y':'');
       return;
     }
     back.hidden = !basket.length;
@@ -184,7 +184,9 @@ export function create(ctx) {
     const {shop,x,z,basket} = active;
     if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
     if (shop.lodging) {
-      if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:t('Slapen tot 07:00','Dormir hasta las 07:00')};
+      if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:ctx.peers.size ?
+        t('Uitrusten en voorstellen de nacht over te slaan','Descansar y proponer pasar la noche') :
+        t('Slapen tot 07:00','Dormir hasta las 07:00')};
       if (desk()) return {desk:true,label:hasKey(shop) ? t('Naar bed','Ir a la cama')+' · '+shop.unit :
         t('Inchecken','Registrarse')+' · '+money(shop.price)};
       return;

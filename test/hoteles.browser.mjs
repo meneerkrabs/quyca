@@ -69,6 +69,12 @@ for (const mobile of [false,true]) {
       await shot('cuarto');
       await key('KeyW',14);
       assert.match(await act.textContent(),/Dormir/);
+      await page.evaluate(()=>{
+        const {ctx,step}=quyca;
+        ctx.peers.set('otro',{...ctx.player}); step(.01);
+      });
+      assert.match(await act.textContent(),/Descansar y proponer pasar la noche/);
+      await page.evaluate(()=>{quyca.ctx.peers.delete('otro');quyca.step(.01);});
       if (mobile) await act.tap(); else await key('KeyF');
       const saved = await page.evaluate(()=>JSON.parse(localStorage['quyca.test.game']));
       assert.equal(saved.returnTo,h.id);
@@ -106,6 +112,7 @@ for (const mobile of [false,true]) {
       }
       await key('KeyS',5);
       await key('KeyW',14);
+      assert.match(await page.locator('.interiors-back').textContent(),/Entregar la llave/);
       if (h===hotels.at(-1)) {
         await page.evaluate(()=>{quyca.ctx.clock.hours=10+59/60;quyca.step(.01);});
         assert.ok((await state()).stay);
