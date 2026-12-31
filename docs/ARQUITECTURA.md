@@ -57,13 +57,19 @@ Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)`
 
 Los perfiles `suv`, `pickup` y `golfkar-lang` se pueden usar también en `stand`. La red anuncia el modelo con `drive:model` antes de la pose compatible (auto o carrito).
 
-A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca el bus). `drive:take` lleva id, anfitrión y turno; solo el anfitrión comprueba la pose, retira la fila y responde `drive:taken`. Al cambiar de anfitrión se reconstruye el carril más cercano según el sentido y se conserva el máximo id; la pose del nuevo conductor es independiente del tráfico. Se envían las siete columnas compatibles; la octava de `life.snapshot` es local. `drive.source` distingue un uso temporal y no sustituye `parked`. Al salir de un vehículo tomado se deja de usar. Solo un peatón a 24 m o menos sin paredes interpuestas genera `police:theft`. Devolución, multa de juego o reclamo ante el agente.
+A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca el bus). El tráfico usa una reserva por solicitante y vehículo, identificada por anfitrión, solicitante, id, modalidad y turno con inicio aleatorio por sesión:
 
-Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Una transacción al subir; `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
+1. `drive:reserve` abre una solicitud de 4 s. No se usa la operación destructiva anterior. Si el anfitrión no entiende la petición, vence sin efecto.
+2. El anfitrión valida la pose, inmoviliza la fila durante un máximo de 6 s y difunde `drive:hold`. Antes de enviar `drive:offer` exige `drive:ready` del solicitante y de los demás pares compatibles para que el siguiente anfitrión conozca la reserva. Sin respuesta no hay entrega. `drive:deny` rechaza una petición; `drive:cancel` libera la reserva.
+3. Solo el solicitante que aún espera esa oferta puede subir. Si falla, cancela. Si sube, difunde `drive:confirm` y reintenta cada 750 ms hasta `drive:done` o el fin del plazo. La confirmación retira la fila una sola vez; las instantáneas atrasadas no la recrean. Al cambiar de anfitrión se reenvían las confirmaciones propias y se conservan las reservas pendientes mientras se reconstruyen los carriles. El protocolo presupone una sala conectada y no resuelve particiones permanentes entre anfitriones independientes.
+
+`drive:version` 2 anuncia la octava columna de `life.snapshot` (casco, pasajeros, equipaje y caída). Sin anuncio se envían siete columnas. `drive.source` distingue un uso temporal y no sustituye `parked`. Al salir de un vehículo tomado se deja de usar. Solo un peatón a 24 m o menos sin paredes interpuestas genera `police:theft`. Devolución, multa de juego o reclamo ante el agente.
+
+Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Antes de cobrar se comprueba que se puede subir y que el punto está libre y seco, sin contar el propio taxi. El pago es la última condición de entrada; si falla no se inicia la ruta ni se retira el taxi. Al bajar se busca suelo seco en los costados, alrededor o en la vía más próxima. Después de subir, `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
 
 Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
 
-En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
+En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. `ride:alive` confirma la entrada y se renueva cada segundo con respuesta del dueño. El viajero espera hasta 4 s y el dueño hasta 7 s; las poses normales no prolongan el permiso. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
 
 ## Interiores
 
@@ -109,6 +115,10 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 
 ## Pruebas
 
-`node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
+`node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Con `RELEVO=1` se pierde la primera confirmación y sale el anfitrión antes de que se retire la fila en el sucesor. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
 
 `?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).
+
+### Sombras al bucear
+
+En escritorio `nature` pone a cero la intensidad de las luces exteriores y pausa `sun.shadow.autoUpdate` bajo el agua. Mantiene las luces y `castShadow` en el programa para no recompilar materiales al entrar o salir. `test/sombras.browser.mjs` cuenta las pasadas de sombra y los programas en los tres modos de profundidad.
