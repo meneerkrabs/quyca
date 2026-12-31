@@ -38,6 +38,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
 | `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
 | `lang` | context | `'nl'` o `'es'` |
+| `gfx` | main | `ctx.gfx` después de un cambio de nivel |
 
 Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie), `bus` (solo como pasajero; `player.mode` es `'bus'` de pie o `'buszit'` sentado).
 
@@ -62,6 +63,10 @@ El script de compilación no modifica los datos de origen y codifica las líneas
 ## Presupuesto
 
 Móvil (`quality: 'laag'`): máximo 120 draw calls, 600.000 triángulos y 250 MB de memoria. No reconstruyas nada en cada frame y usa instancing.
+
+### Nivel gráfico
+
+`ctx.gfx` (`src/gfx.js`) contiene el nivel y sus opciones: `level` (`basico`, `medio`, `alto`, `escritorio`), `pixelRatio`, `minRatio`, `water` (0 a 2), `view` (factor de distancia), `crowd` (factor de cantidad visible), `antialias` y `shadows`. Solo `main.js` y `src/gfx.js` lo modifican. El evento `gfx` de `ctx.bus` avisa de un cambio; cada módulo lee los valores actuales y se adapta sin recargar cuando sea posible. Nunca puede cambiar reglas, colisiones ni la simulación compartida. `ctx.quality` sigue siendo el perfil general: `laag` (móvil) u `hoog` (computador).
 
 ## Modelos
 

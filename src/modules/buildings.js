@@ -11,7 +11,7 @@ function geometry({ attrs, index }) {
   return g;
 }
 
-export async function create({ world, scene, player, quality, clock, test }) {
+export async function create({ world, scene, player, quality, gfx, clock, test }) {
   const { buildings, places, roads, raw, STEP } = world;
   const worker = new Worker(document.querySelector('meta[name=bouw]').content, { type: 'module' });
   const { blocks, heights, styles, signs } = await new Promise((resolve, reject) => {
@@ -34,10 +34,11 @@ export async function create({ world, scene, player, quality, clock, test }) {
   scene.add(atlas.mesh());
   function update() {
     night.value = T.MathUtils.smoothstep(Math.abs(clock.hours - 12), 5.7, 6.7);
+    const view = (gfx?.view ?? 1) / (low ? 1 : 1.25);
     for (const b of blocks.values()) {
       const dx = Math.max(0, b.x - player.x, player.x - b.x - b.size);
       const dz = Math.max(0, b.z - player.z, player.z - b.z - b.size);
-      const d = dx * dx + dz * dz;
+      const d = (dx * dx + dz * dz) / (view * view);
       b.near.visible = d < (low ? 110 : 205) ** 2;
       b.far.visible = !b.near.visible && d < (low ? 690 : 1800) ** 2;
     }

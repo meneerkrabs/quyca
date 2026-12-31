@@ -278,7 +278,15 @@ export async function people(ctx, max) {
     add(p) {
       const c = !p.parent && camera?.position,
         d = c ? (p.x - c.x) ** 2 + (p.z - c.z) ** 2 : 0;
-      if (d < 220 ** 2 && queue.length < max) queue.push({ p, d });
+      // La cámara puede alejarse más de 220 m. La zona protegida sigue al jugador.
+      const near = ctx.player && (p.x-ctx.player.x)**2 + (p.z-ctx.player.z)**2 <= 65**2;
+      const reach = 220 * (ctx.gfx?.crowd ?? 1);
+      if (!near && d >= reach ** 2) return;
+      if (queue.length < max) queue.push({ p, d, near });
+      else if (near) {
+        const i = queue.findIndex(item => !item.near);
+        if (i >= 0) queue[i] = { p, d, near };
+      }
     },
     flush(dt) {
       tick++;

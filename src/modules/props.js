@@ -54,7 +54,7 @@ export function create(ctx) {
     b = new T.Vector3(),
     dark = new T.Color(0x242833);
   let px = Infinity,
-    pz = Infinity,
+    pz = Infinity, view,
     left;
   function emit(batch, m, color) {
     const { mesh, cost } = batch;
@@ -87,7 +87,10 @@ export function create(ctx) {
   }
   function update() {
     const { x, z } = ctx.camera.position;
-    if ((px - x) ** 2 + (pz - z) ** 2 < 25) return;
+    if (view === ctx.gfx?.view && (px - x) ** 2 + (pz - z) ** 2 < 25) return;
+    view = ctx.gfx?.view;
+    const scale = (view ?? 1) / (low ? 1 : 1.25);
+    const reach = Math.min(250, 240 * scale);
     px = x;
     pz = z;
     left = low ? 50000 : 150000;
@@ -97,11 +100,11 @@ export function create(ctx) {
       for (let j = cell(z) - 1; j <= cell(z) + 1; j++)
         for (const p of blocks.get(key(i, j)) || []) {
           p.d = (p.x - x) ** 2 + (p.z - z) ** 2;
-          if (p.d < 240 ** 2) visible.push(p);
+          if (p.d < reach ** 2) visible.push(p);
         }
     visible.sort((a, b) => a.d - b.d);
     for (const p of visible) {
-      const near = p.d < (low ? 47 : 77) ** 2,
+      const near = p.d < ((low ? 47 : 77) * scale) ** 2,
         color = palette[Math.floor(Math.abs(p.x)) % 4],
         id = p.kind + near;
       if (!templates.has(id)) {
@@ -113,7 +116,7 @@ export function create(ctx) {
       base.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
       for (const part of parts)
         emit(pool[part.shape], matrix.multiplyMatrices(base, part.matrix), part.color ?? color);
-      if (p.to && (p.to.x - x) ** 2 + (p.to.z - z) ** 2 < 240 ** 2) cable(p, near);
+      if (p.to && (p.to.x - x) ** 2 + (p.to.z - z) ** 2 < reach ** 2) cable(p, near);
       if (p.moored)
         for (const [i, q] of p.moored.entries()) {
           const s = i ? 0.93 : -0.93;
