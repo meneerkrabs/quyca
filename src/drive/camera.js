@@ -39,8 +39,8 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const theta = yaw + orbit, walk = vehicle === 'voet';
     const u = Math.sin(theta), v = Math.cos(theta);
     if (first) {
-      const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26 }[vehicle];
-      const seat = vehicle === 'golfkar' ? -.31 : ['auto', 'taxi'].includes(vehicle) ? -.39 : 0;
+      const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26, suv: 1.36, pickup: 1.36, 'golfkar-lang': 1.36 }[vehicle];
+      const seat = vehicle.startsWith('golfkar') ? -.31 : ['auto', 'taxi', 'pickup', 'suv'].includes(vehicle) ? -.39 : 0;
       camera.position.set(x + seat * Math.cos(yaw), y + eye, z - seat * Math.sin(yaw));
       const grade = space.ground(x - u, z - v) - space.ground(x, z);
       camera.lookAt(camera.position.x - u, y + eye + grade - Math.tan(.13 + pitch), camera.position.z - v);

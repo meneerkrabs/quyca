@@ -2,7 +2,7 @@ import { step, DT, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
 // Dieper dan dit loopt er water in de motor.
-const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55 };
+const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55, suv: .65, pickup: .62, 'golfkar-lang': .42 };
 // Valpartij op een tweewieler: boven deze snelheid (m/s) tegen iets aan.
 const CRASH = 7, CLINIC = 45000;
 

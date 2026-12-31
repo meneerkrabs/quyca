@@ -2,6 +2,7 @@ import { joinRoom, getRelaySockets } from 'trystero';
 import { accept, interval, packPose, readPose, sample } from './pose.js';
 import { allow, leader, valid } from './protocol.js';
 
+const base = new Map([['suv', 'auto'], ['pickup', 'auto'], ['golfkar-lang', 'golfkar']]);
 const limit = 12 * 1024;
 const encoder = new TextEncoder();
 const now = () => performance.now();
@@ -47,9 +48,10 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     const [kind, x, y, z, mode, label, epoch] = a;
     if (kind === 'p') {
       if (link.start && (epoch < link.start || label !== link.q[0].name)) return;
-      if (!accept(link.q, { ...readPose(x), speed: y, vehicle: z, mode, name: label, t })) return;
+      if (!accept(link.q, { ...readPose(x), speed: y, vehicle: base.get(link.model) === z ? link.model : z, mode, name: label, t })) return;
       link.seen = t; link.start = epoch; elect(t);
-    } else if (link.start && t-link.seen < 4500) {
+    } else if (kind === 'm' && x === 'drive:model') link.model = base.has(y) ? y : null;
+    else if (link.start && t-link.seen < 4500) {
       if (kind === 'm') ctx.bus.emit('net:msg', { from: userId, type: x, data: y });
       if (kind === 'w' && net.hostId === userId) {
         const c = ctx.clock, w = ctx.weather;
@@ -85,11 +87,14 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       if (t-link.seen > 4500) ctx.peers.delete(id);
       else if (link.q.length) ctx.peers.set(id, sample(link.q, t));
       if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
+        // La pose básica sigue siendo legible para clientes anteriores.
+        if (link.last?.vehicle !== p.vehicle && (base.has(p.vehicle) || base.has(link.last?.vehicle)))
+          send(['m', 'drive:model', p.vehicle], [id]);
         link.sent = t; link.last = { ...p }; targets.push(id);
       }
     }
     elect(t); report(t);
-    if (targets.length) send(['p',packPose(p),Math.round(p.speed*10)/10,p.vehicle,p.mode,name,start],targets);
+    if (targets.length) send(['p',packPose(p),Math.round(p.speed*10)/10,base.get(p.vehicle) ?? p.vehicle,p.mode,name,start],targets);
     if (net.host && links.size && t-lastWorld >= 490) {
       lastWorld = t;
       const c = ctx.clock, w = ctx.weather;

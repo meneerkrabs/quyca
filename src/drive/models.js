@@ -5,7 +5,7 @@ import { clamp } from './physics.js';
 
 // Hoogte van de heup boven de oorsprong van een zittend mens.
 const HIP = { ride: .53, drive: .47 };
-const nose = { scooter: .7, motor: .75, golfkar: 1.3, auto: 2.05, taxi: 2.05 };
+const nose = { scooter: .7, motor: .75, golfkar: 1.3, auto: 2.05, taxi: 2.05, suv: 2, pickup: 2, 'golfkar-lang': 1.85 };
 
 export function models(ctx) {
   const { scene, player: p, clock } = ctx;
