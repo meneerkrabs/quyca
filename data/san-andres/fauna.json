@@ -1,0 +1,193 @@
+{
+  "region": "san-andres",
+  "bron": "iNaturalist; SIMAC",
+  "citas": {
+    "iNaturalist": "iNaturalist contributors, iNaturalist (2026). iNaturalist Research-grade Observations. iNaturalist.org. Occurrence dataset https://doi.org/10.15468/ab3s5x accessed via GBIF.org on 2026-12-31.",
+    "SIMAC": "Navas-Camacho R, González-Corredor J D, Acosta-Chaparro A F, Garzón-Ferreira J, Rodríguez-Ramírez A, Reyes-Nivia C, Bejarano S, Zapata F, Gómez-Campo K, Díaz Sánchez C M, Bolaños N, Abril Howard A, Posada S, Zamora-Martínez D L, Montoya-Cadavid J, Meza Prada J F (2022). Sistema de Monitoreo de Arrecifes Coralinos - SIMAC: Abundancia de peces arrecifales. Version 1.3. Instituto de Investigaciones Marinas y Costeras - Invemar. Sampling event dataset https://doi.org/10.15472/geltab accessed via GBIF.org on 2026-12-31."
+  },
+  "consulta": "2026-12-31",
+  "licentie": "CC0 1.0 / CC BY 4.0 según especie",
+  "meses": "Meses con observaciones, no temporada de presencia.",
+  "especies": [
+    {
+      "especie": "Cnemidophorus espeuti",
+      "nombre": "lobito isleño",
+      "habitat": "arena y caminos soleados",
+      "origen": "nativa",
+      "modelo": "lobito",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        2,
+        4,
+        8,
+        11,
+        12
+      ],
+      "licencias": [
+        "CC0 1.0",
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Anolis concolor",
+      "nombre": "anolis de San Andrés",
+      "habitat": "troncos y paredes",
+      "origen": "nativa",
+      "modelo": "anolis",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        3,
+        4,
+        8,
+        10,
+        11,
+        12
+      ],
+      "licencias": [
+        "CC0 1.0",
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Ctenosaura similis",
+      "nombre": "iguana negra",
+      "habitat": "rocas y claros secos",
+      "origen": "nativa",
+      "modelo": "iguanaNegra",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        4,
+        8,
+        11
+      ],
+      "licencias": [
+        "CC0 1.0",
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Iguana iguana",
+      "nombre": "iguana verde",
+      "habitat": "árboles y jardines",
+      "origen": "nativa",
+      "modelo": "leguaan",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        4,
+        10,
+        12
+      ],
+      "licencias": [
+        "CC0 1.0",
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Pelecanus occidentalis",
+      "nombre": "pelícano pardo",
+      "habitat": "bahías y muelles",
+      "origen": "nativa",
+      "modelo": "pelikaan",
+      "fuente": "iNaturalist",
+      "meses": [
+        1
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Fregata magnificens",
+      "nombre": "fragata magnífica",
+      "habitat": "aire sobre la costa",
+      "origen": "nativa",
+      "modelo": "fregatvogel",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        7
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Patagioenas leucocephala",
+      "nombre": "paloma coroniblanca",
+      "habitat": "bosque y manglar",
+      "origen": "nativa",
+      "modelo": "sin modelo",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        4,
+        8
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Coereba flaveola",
+      "nombre": "mielero común",
+      "habitat": "jardines y matorral",
+      "origen": "nativa",
+      "modelo": "sin modelo",
+      "fuente": "iNaturalist",
+      "meses": [
+        1,
+        4
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Cardisoma guanhumi",
+      "nombre": "cangrejo azul",
+      "habitat": "suelo húmedo costero",
+      "origen": "nativa",
+      "modelo": "krab (genérico)",
+      "fuente": "iNaturalist",
+      "meses": [
+        11
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Pterois volitans",
+      "nombre": "pez león",
+      "habitat": "arrecifes",
+      "origen": "introducida",
+      "modelo": "lion",
+      "fuente": "SIMAC",
+      "meses": [
+        8
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    },
+    {
+      "especie": "Oreaster reticulatus",
+      "nombre": "estrella cojín",
+      "habitat": "fondos arenosos",
+      "origen": "nativa",
+      "modelo": "sin modelo",
+      "fuente": "iNaturalist",
+      "meses": [
+        7,
+        12
+      ],
+      "licencias": [
+        "CC BY 4.0"
+      ]
+    }
+  ]
+}
