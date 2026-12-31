@@ -42,8 +42,9 @@ function traffic(rows) {
   if (!Array.isArray(rows) || rows.length > 40) return false;
   const seen = new Set();
   for (const row of rows) {
-    if (!tuple(row,7) || !row.every(Number.isSafeInteger)) return false;
+    if ((!tuple(row,7) && !tuple(row,8)) || !row.every(Number.isSafeInteger)) return false;
     const [id,type,x,z,vx,vz,yaw] = row;
+    if (row.length === 8 && (!range(row[7],0,831) || (row[7]&6) === 6 || (type >= 6 && row[7]))) return false;
     if (id < 0 || seen.has(id) || !range(type,0,9) || Math.abs(x)>2e6 || Math.abs(z)>2e6 ||
         Math.hypot(vx,vz)>3000 || Math.abs(yaw)>315) return false;
     seen.add(id);
