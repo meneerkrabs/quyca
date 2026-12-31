@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import datos from '../data/bogota/hoteles.json' with { type:'json' };
 
-test('Bogotá: coordenadas geográficas, sin duplicados ni registros personales revisados', () => {
+test('Bogotá: coordenadas geográficas, sin duplicados y con exclusiones puntuales por nombre y RNT', () => {
   const filas = datos.hoteles;
   assert.equal(datos.licencia,'CC BY-SA 4.0');
   assert.ok(filas.length > 700 && filas.length < 839);
