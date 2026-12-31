@@ -1,5 +1,9 @@
 export const price = 3143300,
-  deposit = 6000000;
+  deposit = 6000000,
+  helmetPrice = 120000;
+// Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental'];
+export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
     version: 2,
@@ -7,6 +11,7 @@ export function fresh() {
     ledger: [],
     energy: 90,
     ride: 'golfkar',
+    rental: '',
     home: false,
     debt: 0,
     seconds: 0,
@@ -19,6 +24,10 @@ export function fresh() {
     job: null,
     day: 1,
     hours: 9,
+    helmet: false,
+    wear: true,
+    warnings: 0,
+    fines: 0,
   };
 }
 export function restore(raw) {
@@ -29,6 +38,7 @@ export function restore(raw) {
   }
   for (const k of Object.keys(s)) {
     const v = raw[k];
+    if (v === undefined && added.includes(k)) continue;
     check(typeof v === typeof s[k]);
     if (typeof v === 'number')
       check(
@@ -41,6 +51,7 @@ export function restore(raw) {
   }
   check(
     s.version === 2 &&
+      (!s.rental || Object.hasOwn(rentals,s.rental)) &&
       s.story <= 4 &&
       s.hours < 24 &&
       s.day >= 1 &&

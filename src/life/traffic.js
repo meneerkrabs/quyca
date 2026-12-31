@@ -1,3 +1,4 @@
+import { access } from './access.js';
 import { graph, point } from './graph.js';
 
 const kinds=['scooter','motor','scooter','motor','scooter','motor','golfkar','auto','taxi','bus'];
@@ -35,12 +36,71 @@ function dress(c,seed,helmetRate=.5) {
 function pack(c) {
   return +c.helmet | c.passengers<<1 | c.armHelmet<<3 | c.groceries<<4 | Math.round(c.fall*10)<<5;
 }
+// Distancia mínima entre paradas servidas en un sentido; si falta más, el juego añade
+// paradas estimadas (no son de OpenStreetMap) para que el viaje sea jugable.
+export const GAP=2000, DWELL=8;
+// La Vía Circunvalar como polilínea con posición de arco, y las paradas proyectadas en ella.
+export function line(world) {
+  const road=world.roads.find(r=>/Circunvalar/i.test(r.name||''));
+  if(!road) return null;
+  const pts=[], at=[0];
+  for(let i=0;i<road.line.length;i++) {
+    const p=road.line[i];
+    if(i) at.push(at[i-1]+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]));
+    pts.push(p);
+  }
+  function project(x,z) {
+    let best={d:Infinity};
+    for(let i=1;i<pts.length;i++) {
+      const [ax,az]=pts[i-1],[bx,bz]=pts[i],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2));
+      const d=Math.hypot(x-ax-t*dx,z-az-t*dz);
+      if(d<best.d) best={d,i,t,pos:at[i-1]+t*Math.sqrt(l2),dx:dx/Math.sqrt(l2),dz:dz/Math.sqrt(l2)};
+    }
+    return best;
+  }
+  // Derecha del sentido de la vía: (x-ax)*(-dz)+(z-az)*dx > 0 sirve al sentido +.
+  const served={1:[], '-1':[]};
+  for(const s of world.stops??[]) {
+    const q=project(s.x,s.z);
+    if(q.d>16) continue;
+    const [ax,az]=pts[q.i-1];
+    served[q.dx*(s.z-az)-q.dz*(s.x-ax)>0?'1':'-1'].push({...s,pos:q.pos,estimated:false});
+  }
+  // Huecos más largos que GAP, también desde y hasta los extremos de la vía.
+  for(const sign of [1,-1]) {
+    const real=served[sign].sort((a,b)=>a.pos-b.pos), filled=[...real];
+    const bounds=[0,...real.map(s=>s.pos),at[at.length-1]];
+    for(let i=0;i+1<bounds.length;i++) {
+      const from=bounds[i]+(i?GAP/2:0), to=bounds[i+1]-(i+1<bounds.length-1?GAP/2:0);
+      for(let d=from;d<to;d+=GAP) {
+        const k=at.findIndex((v,j)=>j>0&&v>=d);
+        filled.push({id:`est:${sign}:${Math.round(d)}`,kind:'estimada',name:'',x:pts[k-1][0],z:pts[k-1][1],pos:d,estimated:true});
+      }
+    }
+    served[sign]=filled.sort((a,b)=>a.pos-b.pos);
+  }
+  return {pts,at,project,served,length:at[at.length-1]};
+}
+export function stopAhead(l,c) {
+  if(!l) return null;
+  const q=l.project(c.x,c.z);
+  const sign=q.dx*c.dx+q.dz*c.dz>=0?1:-1;
+  let best=null;
+  for(const s of l.served[sign]) {
+    const d=(s.pos-q.pos)*sign;
+    if(d>0.3 && s!==c.cleared && (!best||d<best.d)) best={d,stop:s};
+  }
+  return best;
+}
+
 export function traffic(ctx,rand,visible,seed) {
   const edges=graph(ctx.world.roads), cars=[], {player,dynamic}=ctx;
-  const limit=ctx.quality==='laag'?15:40;
+  const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
   const add=c=>{ cars.push(c); dynamic.set('life:v'+c.id,c); };
   const remove=i=>{ dynamic.delete('life:v'+cars[i].id); cars.splice(i,1); };
+  const boarding=access(ctx,cars,remove);
   ctx.bus.on('hit',({id,speed})=>{
     const c=dynamic.get(id)??cars.find(o=>o.id===id);
     if(ctx.net.host && c?.helmet!==undefined && !c.fall && Math.abs(speed)>4) c.fall=2.5;
@@ -62,13 +122,15 @@ export function traffic(ctx,rand,visible,seed) {
     }
     for(let i=cars.length-1;i>=0;i--) {
       const c=cars[i];
-      if((dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
+      // Un bus con alguien cerca que sube o viaja en él se queda.
+      const riders=c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
+      if(!c.reserved && !riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
     }
     retry-=dt;
     if(retry>0 || !pool.length) return;
     retry=.3;
     for(let tries=0;cars.length<limit && tries<limit*10;tries++) {
-      const bus=tries<limit*3 && ring.length && !cars.some(c=>c.type===9);
+      const bus=tries<limit*3 && ring.length && cars.filter(c=>c.type===9).length<2;
       const list=bus?ring:pool;
       const edge=list[Math.floor(rand()**2*list.length)], s=rand()*edge.length;
       const next=route(edge,bus);
@@ -87,6 +149,19 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const e=c.edge, left=e.length-c.s;
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
+    if(c.type===9) {
+      const ahead=stopAhead(track,c);
+      if(c.dwell>0) speed=0;
+      else if(ahead && ahead.d<=1.4) { c.dwell=DWELL; c.stop=ahead.stop; c.cleared=null; speed=0; }
+      else if(ahead) speed=Math.min(speed,Math.sqrt(2*1.2*(ahead.d-1.4)));
+      if(c.dwell>0) {
+        // Alarga la parada si alguien a pie viene corriendo hacia la puerta, con un máximo.
+        const near=player.mode==='voet'&&!player.busy&&dist(player,c)<14**2;
+        c.waited=(c.waited??0)+dt;
+        if(near && c.dwell<4 && c.waited<20) c.dwell=4;
+        if((c.dwell-=dt)<=0) { c.dwell=0; c.waited=0; c.cleared=c.stop; }
+      }
+    }
     function brake(o,r,end=0,crossing=false) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
       if(gap<=0 || gap>25) return;
@@ -95,8 +170,10 @@ export function traffic(ctx,rand,visible,seed) {
       if(Math.min(Math.abs(side),Math.abs(side+drift))>r+c.r+.24 && side*(side+drift)>0) return;
       speed=Math.min(speed,Math.max(0,(gap-r-end-c.r-c.end-.9)*.85));
     }
-    brake(player,1.3);
-    for(const o of ctx.peers.values()) brake(o,1.3);
+    // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
+    const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
+    if(!riding(player)) brake(player,1.3);
+    for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water) brake(o,o.r,0,true);
     for(const o of cars) {
       if(c===o || dist(c,o)>32**2) continue;
@@ -120,21 +197,42 @@ export function traffic(ctx,rand,visible,seed) {
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
     const playerGap=1.1+c.r;
-    const blocked=dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
+    const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
     if(blocked || cars.some(o=>o!==c && touches(candidate,o))) c.speed=0;
     else Object.assign(c,p,{edge,s,next,prev});
-    c.wait=c.speed<.15?c.wait+dt:0;
+    c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
   }
+  // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
+  function resume(c) {
+    const p=c.target??c;
+    let best=Infinity, edge, s;
+    for(const e of edges) {
+      if(c.type===9 && !e.ring) continue;
+      const x=p.x-e.a.x, z=p.z-e.a.z;
+      const along=Math.max(0,Math.min(e.length,x*e.dx+z*e.dz));
+      const score=(x-along*e.dx+e.offset*e.dz)**2+(z-along*e.dz-e.offset*e.dx)**2+
+        4*(1-e.dx*c.dx-e.dz*c.dz);
+      if(score<best) { best=score; edge=e; s=along; }
+    }
+    if(!edge) return false;
+    Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
+      speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+    return true;
+  }
   function update(dt,walkers) {
+    boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;
-      if(host) { while(cars.length) remove(0); origin=null; }
+      if(host) {
+        for(let i=cars.length-1;i>=0;i--) if(!resume(cars[i])) remove(i);
+        origin=null;
+      }
       else for(let i=cars.length-1;i>=0;i--) if(cars[i].edge) remove(i);
     }
     if(host) {
       populate(dt);
-      for(const c of cars) move(c,dt,walkers);
+      for(const c of cars) if(!c.reserved) move(c,dt,walkers);
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
       c.x+=(c.target.x-c.x)*t; c.z+=(c.target.z-c.z)*t; c.remaining-=dt;
@@ -147,11 +245,15 @@ export function traffic(ctx,rand,visible,seed) {
   }
   function apply(rows) {
     if(ctx.net.host || !Array.isArray(rows)) return;
+    // La elección puede cambiar dos veces entre fotogramas de una pestaña suspendida.
+    host=false;
     const seen=new Set();
     for(const row of rows.slice(0,40)) {
       if(!Array.isArray(row)||(row.length!==7 && row.length!==8)||!row.every(Number.isSafeInteger)) continue;
       const [id,type,x,z,vx,vz,yaw,bits=1]=row;
       if(!kinds[type] || Math.abs(x)>2e6 || Math.abs(z)>2e6 || Math.hypot(vx,vz)>3000) continue;
+      serial=Math.max(serial,id);
+      if(boarding.done.has(id)) continue;
       seen.add(id);
       let c=cars.find(o=>o.id===id);
       const target={x:x/100,z:z/100};
@@ -161,7 +263,7 @@ export function traffic(ctx,rand,visible,seed) {
         armHelmet:!!(bits&8),groceries:!!(bits&16),fall:Math.min(25,bits>>>5)/10});
       Object.assign(c,{vx:vx/100,vz:vz/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100),target,remaining:.1});
     }
-    for(let i=cars.length-1;i>=0;i--) if(!seen.has(cars[i].id)) remove(i);
+    for(let i=cars.length-1;i>=0;i--) if(!cars[i].reserved && !seen.has(cars[i].id)) remove(i);
   }
-  return {cars,update,snapshot,apply};
+  return {...boarding,cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
 }

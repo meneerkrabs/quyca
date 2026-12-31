@@ -169,6 +169,9 @@ export async function people(ctx, max) {
       ? await (loading ??= load()).catch((e) => console.warn('mensen.bin', e))
       : null;
   const mat = data ? material(data.texture) : new T.MeshLambertMaterial();
+  // El pase de profundidad interpola las mismas filas de la textura de poses.
+  const depth = new T.MeshDepthMaterial();
+  depth.onBeforeCompile = mat.onBeforeCompile;
   const batches = [],
     queue = [],
     state = new Map(),
@@ -179,6 +182,10 @@ export async function people(ctx, max) {
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.name = 'people';
+    if (m === mat) {
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = depth;
+    }
     if (data && m === mat)
       for (const key of ['fashion', 'anchor', 'framePair', 'complexion', 'topColor', 'shortsColor', 'hairColor'])
         g.setAttribute(
@@ -193,6 +200,12 @@ export async function people(ctx, max) {
     new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x1c1721, transparent: true, opacity: 0.29, depthWrite: false }),
   );
+  // MeshBasicMaterial no cambia de programa al variar la luz. Consultar la
+  // escena de este pase también permite conservar el contacto en interiores.
+  shadow.onBeforeRender = (renderer, scene) => {
+    const sun = renderer.shadowMap.enabled && scene.children.some(m => m.isDirectionalLight && m.visible && m.castShadow);
+    shadow.geometry.setDrawRange(0, sun ? 0 : Infinity);
+  };
   const bodies = data
     ? data.models.map((m) => m.levels.map((g) => batch(g.clone())))
     : [
@@ -267,8 +280,11 @@ export async function people(ctx, max) {
       // Het accessoire deelt de pose, maar heeft zijn eigen lokale oorsprong.
       put(hats[hat === 3 ? 2 : hat === 4 ? 3 : hat], data.models[model].head, hat === 2);
     }
-    if (!seated || index === 3) {
+    if ((!seated || index === 3) && !p.lying) {
+      // Las personas de tráfico usan la cota del terreno, inferior al asfalto.
       root.position.y += 0.018;
+      if (!far && ctx.drive?.space.at(x, z))
+        root.position.y = Math.max(root.position.y, ctx.world.height(x, z) + .12);
       root.scale.set(0.31, 0.1, 0.22);
       root.updateMatrix();
       shadow.setMatrixAt(shadow.count++, root.matrix);

@@ -7,6 +7,9 @@ export const profiles = {
   motor: profile(115, 7.5, 1.46, .44, .64),
   auto: profile(105, 5.2, 2.58, 1, 1.12),
   taxi: profile(95, 4.6, 2.48, 1, 1.12),
+  suv: profile(110, 4.9, 2.58, 1, 1.06),
+  pickup: profile(98, 4.1, 2.72, 1, 1.12),
+  'golfkar-lang': profile(26, 3.1, 2.56, .81, 1.08),
   voet: profile(18, 12, 0, .32, 0),
 };
 const friction = {

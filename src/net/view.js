@@ -31,6 +31,8 @@ export function view(ctx) {
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
       }
       const s = labels.get(id); p.color = s.userData.tint;
+      s.visible = !ctx.interiors?.visiting(id);
+      if (!s.visible || id === ctx.driver) continue;
       s.position.set(p.x,p.y+2.65,p.z);
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
       if (p.mode === 'voertuig') {
@@ -41,7 +43,7 @@ export function view(ctx) {
         crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
           yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
       } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
-        clip:speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
+        clip:p.mode === 'buszit' ? 'sit' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
     }
     const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;
     crowd?.flush(dt); fleet.flush(dt);

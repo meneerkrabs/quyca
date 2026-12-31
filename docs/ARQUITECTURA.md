@@ -20,9 +20,12 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `props` | mallas propias, añade objetos sólidos a `ctx.trunks` | world, nature |
 | `drive` | `player`, `input`, `camera`, entrada de teclado, táctil y mando | dynamic, weather, world |
 | `water` | nadar, bucear, lancha, pescar; `player` mientras `player.busy` sea `'water'` | sea, world |
+| `bus` | pasajero del bus: `player` y cámara mientras `player.busy` sea `'bus'`; `ctx.busride` (`canBoard`, `board`, `alight`) | life, drive.space, input |
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
 | `net` | `peers`, `net` | player, clock, weather |
-| `game` | misiones, dinero, propiedades, hud, minimapa, radio | todo |
+| `police` | un puesto de control en la Vía Circunvalar, el agente, el panel de papeles; `ctx.police` (`checkpoint`, `control()`; en modo de prueba también `state()`) | player, clock, `ctx.helmet`, `ctx.warnings` |
+| `interiors` | `ctx.interiors`, escena y cámara locales, `player.busy` durante la visita | drive, input, clock, inventory, peers |
+| `game` | misiones, dinero, propiedades, hud, minimapa, radio; `ctx.inventory`, `ctx.helmet` (casco comprado y puesto) y `ctx.warnings` | todo |
 
 ## Eventos en `ctx.bus`
 
@@ -34,24 +37,57 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `teleport` | game, net | `{ x, z, yaw }`: drive mueve al jugador |
 | `notify` | todos | `{ text, kind }`: game muestra un aviso |
 | `money` | game | `{ amount, balance, reason }` |
+| `police` | police | `{ kind: 'warning' }` suma una advertencia; `{ kind: 'fine', amount, reason }` suma una multa y la cobra game con la clave `fine<n>` |
 | `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
 | `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
 | `lang` | context | `'nl'` o `'es'` |
 | `gfx` | main | `ctx.gfx` después de un cambio de nivel |
 
-Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie).
+Vehículos (identificadores del código): `golfkar` (carrito de golf), `scooter`, `motor` (moto), `auto` (carro), `taxi`, `voet` (a pie), `bus` (solo como pasajero; `player.mode` es `'bus'` de pie o `'buszit'` sentado).
 
-`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`) vienen de nature, terrain y life. `ctx.paused` detiene drive, life y water mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game.
+`ctx.trunks` (troncos), `ctx.sea` (altura de las olas y fondo) y `ctx.life` (`near`, `startCrabs`, `snapshot`, `apply`, `next(bus)` para la parada siguiente) vienen de nature, terrain y life. `ctx.paused` detiene drive, life, water, police y bus mientras se juega a solas. Los eventos `earn`, `buy` y `found` van de water a game; `buy` también viene de drive (la clínica después de una caída, solo si hay saldo) y `police` viene de police.
 
-Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú.
+Estado del juego (`src/game/state.js`): además de dinero, trabajo y vivienda guarda `helmet` (casco comprado), `wear` (puesto o guardado), `warnings` y `fines`. Son las claves de `added`: una partida guardada antes de que existieran usa el valor por defecto y sigue funcionando; el resto de las claves sigue siendo obligatorio.
+
+Caídas: en `scooter` o `motor`, un choque a más de 7 m/s contra algo hace caer al conductor. Con casco es un tropiezo de 0,8 s sin coste; sin casco son 2,5 s sin poder acelerar y después la clínica cobra 45.000. Durante la caída `player.fall` es mayor que cero, la entrada se ignora y subir o bajar no funciona; no se envía por la red.
+
+Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento.
+
+Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Ratón: arrastrar con el botón derecho para acelerar, frenar y girar; con el izquierdo para mirar. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
+
+Los perfiles `suv`, `pickup` y `golfkar-lang` se pueden usar también en `stand`. La red anuncia el modelo con `drive:model` antes de la pose compatible (auto o carrito).
+
+A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca el bus). El tráfico usa una reserva por solicitante y vehículo, identificada por anfitrión, solicitante, id, modalidad y turno con inicio aleatorio por sesión:
+
+1. `drive:reserve` abre una solicitud de 4 s. No se usa la operación destructiva anterior. Si el anfitrión no entiende la petición, vence sin efecto.
+2. El anfitrión valida la pose, inmoviliza la fila durante un máximo de 6 s y difunde `drive:hold`. Antes de enviar `drive:offer` exige `drive:ready` del solicitante y de los demás pares compatibles para que el siguiente anfitrión conozca la reserva. Sin respuesta no hay entrega. `drive:deny` rechaza una petición; `drive:cancel` libera la reserva.
+3. Solo el solicitante que aún espera esa oferta puede subir. Si falla, cancela. Si sube, difunde `drive:confirm` y reintenta cada 750 ms hasta `drive:done` o el fin del plazo. Si vence una reserva ya ofrecida, o heredada de otro anfitrión, la fila se retira y no se entrega de nuevo: alguien pudo subir. Una reserva sin oferta o cancelada vuelve al tráfico. La confirmación retira la fila una sola vez; las instantáneas atrasadas no la recrean. Al cambiar de anfitrión se reenvían las confirmaciones propias y se conservan las reservas pendientes mientras se reconstruyen los carriles. El protocolo presupone una sala conectada y no resuelve particiones permanentes entre anfitriones independientes.
+
+`drive:version` 2 anuncia la octava columna de `life.snapshot` (casco, pasajeros, equipaje y caída). Sin anuncio se envían siete columnas. `drive.source` distingue un uso temporal y no sustituye `parked`. Al salir de un vehículo tomado se deja de usar. Solo un peatón a 24 m o menos sin paredes interpuestas genera `police:theft`. Devolución, multa de juego o reclamo ante el agente.
+
+Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Antes de cobrar se comprueba que se puede subir y que el punto está libre y seco, sin contar el propio taxi. El pago es la última condición de entrada; si falla no se inicia la ruta ni se retira el taxi. Al bajar se busca suelo seco en los costados, alrededor o en la vía más próxima. Después de subir, `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
+
+Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
+
+En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. `ride:alive` confirma la entrada y se renueva cada segundo con respuesta del dueño. El viajero espera hasta 4 s y el dueño hasta 7 s; las poses normales no prolongan el permiso. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
+
+## Interiores
+
+`src/interiors/san-andres/tiendas.json` contiene los puntos de © OpenStreetMap contributors (ODbL 1.0) y la configuración ficticia de juego (MIT). Se importa con esbuild para no pedir archivos al entrar. `puerta` es `[x, z, yaw]` sobre la fachada, orientada hacia la calle. En la planta local se entra por `(0, 0)` hacia `-z`. Cada estante es `[x, z, ancho, ...productos]` y reparte el frente en partes iguales. El catálogo define `[nombre, pesos de juego, energía, forma, color]`. El ciclo ficticio de festivos se repite cada 30 días de juego. Los cierres comprobados se anotan en `correcciones-tiendas.json` con `id`, `fuente` y `fecha`.
+
+Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en la puerta. `interiors` dibuja una sola sala, con cámara en primera persona y colisiones independientes de la calidad. Al salir libera sus mallas y texturas, descarta la canasta y pide un `teleport` a la acera, incluso después del cierre. F o X toma o paga; E o Y devuelve el último producto o consume uno comprado. También hay botones y se puede consumir desde la bitácora.
+
+`ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
 
 ## Hud
 
-Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
+Cada módulo pone sus elementos en `ctx.hud` con una clase propia como prefijo (`drive-`, `game-`, `net-`, `water-`, `police-`). Arriba a la izquierda están la calle y el barrio. Arriba a la derecha están el medio de transporte, jugar juntos, el menú, el saldo, la hora y, al conducir, la velocidad. En pantallas táctiles el minimapa pasa de abajo a la izquierda a arriba a la izquierda para dejar libres el volante y los pedales. Abajo en el centro hay como máximo una acción contextual.
+
+Control de policía: un agente de pie en el hombrillo derecho de la Vía Circunvalar, junto al cuartel más cercano (`amenity=police` de `osm.json`). Quien pasa en escúter o moto sin casco a más de 2 m/s dentro de 30 m recibe `¡Alto! Control de policía` y el agente hace señas; si se detiene en 6 s se abre el panel `police-` (siempre en español, como todo lo que se dice en el mundo) con `Mostrar los papeles`; si no, a los 6 s la multa de 180.000 llega por correo. Con casco no hay señal, y parado cerca del agente recibe un `Buen viaje`. A pie, en carrito, carro o taxi no pasa nada. Como máximo un control por minuto. La lógica pura está en `src/police/model.js` y se prueba con `test/police.test.mjs`.
 
 ## Arranque y enlaces
 
-`main.js` empieza con terreno, vías y conducción. El módulo de conducción construye de inmediato el índice de colisiones a partir de los contornos. El worker de `src/buildings/worker.js` crea la geometría visible y devuelve los buffers. Nature entrega después el índice de troncos. El mar y la red se importan solo cuando se usan; en modo de prueba, por adelantado. Las marcas `rijden` y `volledig` miden el primer frame manejable y el primer frame después de todos los pasos de arranque. `node scripts/meet-hud.mjs [carpeta-dist]` mide cinco visitas en frío y en caliente con gzip, 150 ms, 1,6 Mbit/s y CPU 4 veces más lenta en Chrome.
+`main.js` empieza con terreno, vías y conducción. El módulo de conducción construye de inmediato el índice de colisiones a partir de los contornos. El worker de `src/buildings/worker.js` crea la geometría visible y devuelve los buffers. Nature entrega después el índice de troncos. El mar y la red se importan solo cuando se usan; en modo de prueba, por adelantado. Policía arranca justo después de tráfico: es pequeño y no espera a los modelos. Las marcas `rijden` y `volledig` miden el primer frame manejable y el primer frame después de todos los pasos de arranque. `node scripts/meet-hud.mjs [carpeta-dist]` mide cinco visitas en frío y en caliente con gzip, 150 ms, 1,6 Mbit/s y CPU 4 veces más lenta en Chrome.
 
 El script de compilación no modifica los datos de origen y codifica las líneas para distribución como diferencias en decímetros. Solo los archivos con hash pueden entrar en la caché del service worker; las navegaciones van a la red. `?test&sw=1` activa el worker de forma explícita. `test/update.browser.mjs` cambia de publicación dentro de una misma sesión del navegador.
 
@@ -79,4 +115,10 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 
 ## Pruebas
 
-`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`.
+`node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Con `RELEVO=1` se pierde la primera confirmación y sale el anfitrión antes de que se retire la fila en el sucesor. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
+
+`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).
+
+### Sombras al bucear
+
+En escritorio `nature` pone a cero la intensidad de las luces exteriores y pausa `sun.shadow.autoUpdate` bajo el agua. Mantiene las luces y `castShadow` en el programa para no recompilar materiales al entrar o salir. `test/sombras.browser.mjs` cuenta las pasadas de sombra y los programas en los tres modos de profundidad.

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { groundShadows, contact } from '../gfx/contact.js';
 import { centro } from '../buildings/style.js';
 import { drape, length, mix, smoothLine } from '../roads/geometry.js';
 import { lighting, pavement } from '../roads/material.js';
@@ -27,6 +28,7 @@ export function create({ scene, world, player, quality, gfx, clock, t }) {
   const foot = new Set(), estimatedCrossings = [];
   const nodes = new Map(), fixed = new Set(), blocks = new Map();
   const lamps = lighting(), material = pavement(), mesh = new T.Group();
+  groundShadows(material, quality === 'laag' && contact(gfx));
   mesh.name = 'wegen'; scene.add(mesh);
   for (const road of world.roads) for (const p of road.line) {
     const k = p.join();
@@ -129,7 +131,7 @@ export function create({ scene, world, player, quality, gfx, clock, t }) {
     g.setAttribute('color',new T.Uint8BufferAttribute(b.rgb,3,true));
     g.setAttribute('strip',new T.Float32BufferAttribute(b.strip,4)); g.computeVertexNormals();
     g.setAttribute('normal',new T.Int8BufferAttribute(g.attributes.normal.array.map(n => 127*n),3,true));
-    b.road = new T.Mesh(g,material); b.road.userData.static = true; mesh.add(b.road);
+    b.road = new T.Mesh(g,material); b.road.receiveShadow = b.road.userData.static = true; mesh.add(b.road);
     if (b.poles.length) {
       count += b.poles.length; b.lights = lamps.batch(b.poles); mesh.add(b.lights);
     }

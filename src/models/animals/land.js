@@ -202,11 +202,22 @@ function chicken({ oval, tube, point, face }) {
     }
   }
 }
-function iguana({ tube, oval, face, point }) {
-  const green = 0x769849;
+function iguana({ tube, oval, face, point }, negra) {
+  const green = negra ? 0x434143 : 0x769849;
+  if (negra) {
+    // Anillos de escamas espinosas en la cola de Ctenosaura.
+    for (let z=-65;z<-20;z+=4) {
+      const y=6+(z+65)*.11, r=2+(z+65)*.10;
+      for (let i=0;i<7;i++) {
+        const x=Math.cos(i*Math.PI/6), h=Math.sin(i*Math.PI/6);
+        point(0x272632,[x*r,y+h*r,z],[x*(r+1.6),y+h*(r+1.6),z-2],1.2);
+      }
+    }
+  }
   tube(
     2,
-    (i, j) => (j > 4 ? 0xc7c879 : i % 3 ? green : 0x446335),
+    (i, j) => negra ? (j>4 ? 0x938774 : i%2 && i<12 ? 0x282735 : 0x776f66) :
+      (j > 4 ? 0xc7c879 : i % 3 ? green : 0x446335),
     [
       [0, 4, -89, 0.4],
       [0, 5, -76, 1],
@@ -227,9 +238,9 @@ function iguana({ tube, oval, face, point }) {
   );
   for (let z = -46; z < 31; z += 3) {
     const y = z < -12 ? 21 + (z + 12) * 0.31 : 20 + Math.max(z - 12, 0) * 0.4;
-    face(0xa1bf4a, [0, y - 2, z], [0, y - 2, z + 4], [0, y + 5 + z * 0.08, z - 3]);
+    face(negra ? 0x282834 : 0xa1bf4a, [0, y - 2, z], [0, y - 2, z + 4], [0, y + 5 + z * 0.08, z - 3]);
   }
-  tube(
+  if (!negra) tube(
     2,
     0xe5953b,
     [
@@ -240,7 +251,7 @@ function iguana({ tube, oval, face, point }) {
     5,
   );
   for (const s of sides) {
-    oval(0xcbce94, s * 7, 18, 30, 2, 4, 4);
+    oval(negra ? 0x52494b : 0xcbce94, s * 7, 18, 30, 2, 4, 4);
     oval(gold, s * 7, 23, 36, 1.7, 2, 2);
     oval(black, s * 8, 23, 36, 1, 1, 1);
     for (const f of sides) {
@@ -258,7 +269,7 @@ function iguana({ tube, oval, face, point }) {
         id,
       );
       for (let j = -2; j <= 2; j++)
-        point(0x516d36, [18 * s, 2, z + 2], [s * (22 + j * 2), 0.4, z + 9 - j * j], 1, id);
+        point(negra ? black : 0x516d36, [18 * s, 2, z + 2], [s * (22 + j * 2), 0.4, z + 9 - j * j], 1, id);
     }
   }
 }
@@ -471,7 +482,7 @@ function distant({ tube, face, point }, kind) {
 export function model(k) {
   return sculpt((p) => {
     // Contact shadow belongs to the same batch and triangle budget.
-    const footprint = { kat: [16, 34], hond: [16, 34], kip: [12, 14], krab: [20, 14], leguaan: [16, 33] }[k];
+    const footprint = { kat: [16, 34], hond: [16, 34], kip: [12, 14], krab: [20, 14], leguaan: [16, 33], iguanaNegra: [16, 33] }[k];
     if (footprint) {
       const edge = (a) => [footprint[0] * Math.cos(a), 0.12, footprint[1] * Math.sin(a)];
       for (let i = 0; i < 10; i++)
@@ -484,7 +495,8 @@ export function model(k) {
       case 'kip':
         return chicken(p);
       case 'leguaan':
-        return iguana(p);
+      case 'iguanaNegra':
+        return iguana(p, k === 'iguanaNegra');
       case 'krab':
         return crab(p);
       case 'pelikaan':

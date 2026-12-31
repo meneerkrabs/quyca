@@ -1,0 +1,218 @@
+import { people } from '../models/people.js';
+import { shops, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
+import { facade, room, dispose } from '../interiors/scene.js';
+
+const money = n => '$' + n.toLocaleString('es-CO');
+const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
+
+export function create(ctx) {
+  const { THREE:T, player, input, drive, clock, bus, t } = ctx;
+  const drawOutside = ctx.draw;
+  const visitors = new Map();
+  const coarse = matchMedia('(pointer:coarse)');
+  let active, lastSent = 0, release = false;
+  for (const shop of shops) ctx.scene.add(facade(shop,drive.space));
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #hud:has(.interiors-hud:not([hidden])) :is(.game-chart,.game-task,.game-address,.game-stats,.game-context,.drive-extra,.game-car){display:none}
+    #hud:has(.interiors-hud:not([hidden])) .drive-pad{display:flex}
+    #hud:has(.interiors-hud:not([hidden])) .game-toast:not(:has(output:empty)){top:auto;bottom:212px;max-width:75vw}
+    .interiors-info,.interiors-act,.interiors-use,.interiors-back{position:absolute;color:white;background:#102e37ed;
+      font:600 14px system-ui;border:0;border-radius:16px;padding:11px 16px;line-height:1.45}
+    .interiors-info{top:14px;left:14px;white-space:pre-line;border-left:4px solid #ffd361;max-width:48vw}
+    .interiors-act{bottom:138px;left:50%;transform:translateX(-50%);background:#ffd361;color:#11373c;width:max-content;max-width:90vw}
+    .interiors-use,.interiors-back{left:14px;top:108px;background:#136855}
+    .interiors-back{background:#613a33}
+    #hud:has(.game-panel:not([hidden]),.net-panel>div:not([hidden])) .interiors-hud{display:none}
+    @media(pointer:coarse){.interiors-act{bottom:154px}.interiors-info{font-size:12px}}
+  `;
+  ctx.hud.append(style);
+  const hud = document.createElement('div');
+  hud.className = 'interiors-hud';
+  hud.hidden = true;
+  ctx.hud.append(hud);
+  function element(name,click) {
+    const el = document.createElement(click ? 'button':'div');
+    el.className = 'interiors-'+name;
+    if (click) el.onclick = click;
+    hud.append(el);
+    return el;
+  }
+  const info = element('info'), act = element('act',action), use = element('use',secondary), back = element('back',secondary);
+  const item = () => edible(ctx.inventory.items);
+  const eat = id => ctx.inventory.change(s => consume(s,id),'Consumo');
+  const notify = text => bus.emit('notify',{text});
+  function near() {
+    if (player.busy || player.mode !== 'voet' || ctx.paused || ctx.netOpen) return;
+    return shops.find(({puerta:[x,z,yaw]}) => distance(player,x,z)<2.35 &&
+      (player.x-x)*Math.sin(yaw)+(player.z-z)*Math.cos(yaw)>0);
+  }
+  function label() {
+    const shop = near();
+    return openAt(shop,clock) ? t('Naar binnen','Entrar')+' · '+shop.nombre :
+      t('Gesloten','Cerrado')+' · '+hours(shop,clock).join(':00 - ')+':00';
+  }
+  function enter() {
+    const shop = near();
+    if (!shop) return;
+    if (!openAt(shop,clock)) return notify(label());
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(68,1,.045,32);
+    const light = new T.DirectionalLight(0xfff4de,1.65);
+    light.position.set(3,6,4);
+    scene.add(room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
+    const visit = active = { shop,scene,camera,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
+    people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
+      if (active === visit) visit.crowd = crowd;
+      else dispose(scene);
+    });
+    player.busy = 'interior';
+    player.speed = 0;
+    ctx.draw = () => {
+      if (!ctx.renderer.info.autoReset) ctx.renderer.info.reset();
+      ctx.renderer.render(scene,camera);
+    };
+    hud.hidden = false;
+    lastSent = 0;
+    frame(0);
+  }
+  function exit() {
+    const {scene,shop} = active;
+    const [x,z,yaw] = shop.puerta;
+    active = null;
+    hud.hidden = true;
+    ctx.draw = drawOutside;
+    dispose(scene);
+    scene.clear();
+    player.busy = false;
+    bus.emit('teleport',{x:x+1.65*Math.sin(yaw),z:z+1.65*Math.cos(yaw),yaw:yaw+Math.PI});
+    ctx.net.send('interior',null);
+    release = true;
+  }
+
+  // La posición pública queda en la puerta. Nunca se recibe dinero ni inventario por la red.
+  bus.on('net:msg',({from,type,data}) => {
+    if (type !== 'interior' || !ctx.peers.has(from)) return;
+    if (!data) return visitors.delete(from);
+    const [id,x,z,yaw] = Array.isArray(data) ? data : [];
+    const shop = shops.find(s => s.id === id);
+    if (!shop || ![x,z,yaw].every(Number.isFinite) || Math.abs(yaw)>7 || !clear(shop,x,z)) return;
+    visitors.set(from,{shop,x,z,yaw,time:performance.now()});
+  });
+  function frame(dt) {
+    const {camera,shop,x,z,yaw,pitch,crowd,basket} = active;
+    if (camera.aspect !== ctx.camera.aspect) {
+      camera.aspect = ctx.camera.aspect;
+      camera.fov = camera.aspect < 1 ? 104 : 73;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(x,1.58,z);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
+    if (ctx.peers.size && performance.now()-lastSent >= 110) {
+      lastSent = performance.now();
+      ctx.net.send('interior',[shop.id,x,z,yaw]);
+    }
+    if (crowd) {
+      const [u,v] = shop.caja;
+      crowd.add({x:u,y:0,z:v-1,look:4,id:'caja'});
+      shop.clientes.forEach(([x,z,yaw],i) => crowd.add({x,y:0,z,yaw,look:i+6,id:'fila'+i}));
+      for (const [id,p] of visitors) if (p.shop === shop && distance(p,x,z)>.42) {
+        const look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0);
+        crowd.add({id,look,x:p.x,y:0,z:p.z,yaw:p.yaw+Math.PI,shirt:ctx.peers.get(id)?.color});
+      }
+      crowd.flush(dt);
+    }
+    display(shop,basket);
+  }
+  function display(shop,basket) {
+    const {inventory} = ctx;
+    const text = shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
+      '\n'+(openAt(shop,clock) ? t('Spelprijzen','Precios de juego') : t('Gesloten · uitgang vrij','Cerrado · salida libre'));
+    if (info.textContent !== text) info.textContent = text;
+    const option = target();
+    act.hidden = !option;
+    const suffix = coarse.matches ? '' : ' · F / X';
+    const title = option ? option.label+suffix : '';
+    if (act.textContent !== title) act.textContent = title;
+    back.hidden = !basket.length;
+    use.hidden = !!basket.length || !item();
+    const key = suffix ? ' · E / Y' : '';
+    const secondaryText = basket.length ? t('Terugleggen','Devolver')+' · '+products[basket.at(-1)][0]+key :
+      item() ? t('Gebruik','Usar')+' · '+item().name+key : '';
+    const button = basket.length ? back : use;
+    if (button.textContent !== secondaryText) button.textContent = secondaryText;
+  }
+  function target() {
+    const {shop,x,z,basket} = active;
+    if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:t('Naar buiten','Salir')};
+    const [u,v,width] = shop.caja;
+    if (Math.abs(x-u)<width/2+.16 && Math.abs(z-v)<1.8)
+      return {pay:true,label:basket.length ? t('Betalen','Pagar')+' · '+money(total(basket)) : t('Leeg mandje','Canasta vacía')};
+    for(const [a,b,w,...ids] of shop.estantes) {
+      if (Math.abs(x-a)>w/2+.15 || Math.abs(z-b)>1.8) continue;
+      const id = ids[Math.min(ids.length-1,Math.max(0,Math.floor(((x-a)/w+.5)*ids.length)))];
+      const [name,cost] = products[id];
+      return {id,label:(shop.mostrador?t('Vragen','Pedir'):t('Pakken','Tomar'))+' · '+name+' · '+money(cost)};
+    }
+  }
+  function action() {
+    if (!active || ctx.paused || ctx.netOpen) return;
+    const option = target();
+    if (!option) return;
+    if (option.exit) return exit();
+    const {inventory} = ctx;
+    const {basket,token} = active;
+    if (option.pay) {
+      if (!basket.length) return;
+      if (inventory.cash < total(basket)) return notify(t('Te weinig geld','Saldo insuficiente'));
+      if (!inventory.change(s => checkout(s,token,basket),'Mercado')) return;
+      notify(t('Bewaard','Guardado')+' · '+money(total(basket)));
+      basket.length = 0;
+      active.token = null;
+    } else if (basket.length < 30) {
+      active.token ??= crypto.getRandomValues(new Uint32Array(4)).join('.');
+      basket.push(option.id);
+    } else notify(t('Mandje vol','Canasta llena'));
+  }
+  function secondary() {
+    if (!active || ctx.paused || ctx.netOpen) return;
+    if (active.basket.length) active.basket.pop();
+    else if (item()) eat(item().id);
+  }
+  function update(dt) {
+    for (const [id,p] of visitors)
+      if (!ctx.peers.has(id) || performance.now()-p.time>1800) visitors.delete(id);
+    if (ctx.paused || ctx.netOpen) {
+      if (active && ctx.peers.size) frame(dt);
+      return;
+    }
+    if (!active) {
+      if (!input.throttle) release = false;
+      const shop = near();
+      if (shop && !release && input.throttle && openAt(shop,clock)) {
+        const [x,z,yaw] = shop.puerta;
+        if (distance(player,x,z)<1 && Math.cos(player.yaw-yaw)>.65) enter();
+      }
+      return;
+    }
+    const p = active;
+    p.yaw = (p.yaw-input.steer*dt*2.3-input.lookX)%(2*Math.PI);
+    p.pitch = Math.min(.6,Math.max(-1,p.pitch-input.lookY));
+    const step = (input.throttle-input.brake)*Math.min(.1,dt)*2.35;
+    const x = p.x-step*Math.sin(p.yaw), z = p.z-step*Math.cos(p.yaw);
+    if (Math.abs(x)<.83 && z>-.38) return exit();
+    if (clear(p.shop,x,p.z)) p.x = x;
+    if (clear(p.shop,p.x,z)) p.z = z;
+    if (input.action) action();
+    else if (input.enter) secondary();
+    if (active) frame(dt);
+  }
+  function destination(place) {
+    const shop = shops.find(s => s.id === place.id);
+    if (!shop) return place;
+    const [x,z] = shop.puerta;
+    return { ...place,x,z,name:shop.nombre,door:true };
+  }
+  return { update, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+    get visit() { return ctx.test ? active : undefined; } };
+}

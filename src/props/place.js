@@ -303,5 +303,48 @@ export function place(world, trunks = [], lamps = []) {
       beside('fence', -3.84);
     }
   }
+  // Paradas del bus de la vía circunvalar: un poste con letrero junto a la vía, mirando a la calzada.
+  // Un poste fino puede estar en una pendiente, pero no en la calzada ni dentro de un edificio.
+  const pole = (kind, x, z, yaw) => {
+    // El letrero mide 0,84 m de ancho: se pide sitio para el poste y el cartel.
+    const r = 0.45;
+    if (!clear(x, z, r)) return false;
+    const item = { kind, x, y: world.height(x, z), z, yaw, r, water: false, solid: 0.07, estimated: true, d: Infinity };
+    reserve(item);
+    items.push(item);
+    return true;
+  };
+  const ring = world.roads.find((r) => /Circunvalar/i.test(r.name || ''));
+  for (const s of world.stops ?? []) {
+    if (!ring) break;
+    let best;
+    for (let i = 1; i < ring.line.length; i++) {
+      const [ax, az] = ring.line[i - 1], [bx, bz] = ring.line[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.z - az) * dz) / l2));
+      const px = ax + t * dx, pz = az + t * dz, d = Math.hypot(s.x - px, s.z - pz);
+      if (d < 30 && (!best || d < best.d)) best = { d, px, pz };
+    }
+    if (best) {
+      const dx = best.px - s.x,
+        dz = best.pz - s.z,
+        l = Math.hypot(dx, dz) || 1,
+        yaw = Math.atan2(dx, dz);
+      // Mirando a la calzada; busca sitio alrededor de la parada, primero a un lado de la vía,
+      // luego más lejos, en cualquier dirección hasta 7 m.
+      const toward = Math.atan2(dx, dz);
+      let done = false;
+      outer: for (const r of [0.9, 1.8, 3, 4.5, 6, 7])
+        for (let k = 0; k < 12; k++) {
+          const a = toward + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6),
+            x = s.x + Math.sin(a) * r,
+            z = s.z + Math.cos(a) * r;
+          if (Math.hypot(x - best.px, z - best.pz) < 1.2) continue;
+          if (pole('signparada', x, z, yaw)) {
+            done = true;
+            break outer;
+          }
+        }
+    }
+  }
   return items;
 }

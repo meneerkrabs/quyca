@@ -2,33 +2,91 @@ import { step, DT, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
 // Dieper dan dit loopt er water in de motor.
-const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55 };
+const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55, suv: .65, pickup: .62, 'golfkar-lang': .42 };
+// Valpartij op een tweewieler: boven deze snelheid (m/s) tegen iets aan.
+const CRASH = 7, CLINIC = 45000;
 
-export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t, sea }) {
+export function controller(ctx) {
+  const { world, dynamic, trunks, player: p, bus, input, weather, t, sea } = ctx;
   const space = makeSpace(world, dynamic, trunks, sea?.bed);
   let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0, soaked = 0;
+  let fallCost = false, serial = 0;
+  const session = ctx.test ? 'test' : (globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
   const height = (x, z) => space.ground(x, z) + (space.at(x, z) ? .13 : .015);
   function place(pos) {
     if (!pos || p.busy) return;
-    Object.assign(p, pos, { speed: 0, steer: 0 });
+    Object.assign(p, pos, { speed: 0, steer: 0, fall: 0 });
     p.y = height(p.x, p.z);
     rebound = 0;
   }
-  const reset = () => { if (!p.busy) place(space.nearest(p)); };
+  const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
   place(space.nearest(p, true));
+  // El vehículo propio sigue estacionado mientras se usa uno temporal.
+  let source = null, route;
+  function start(kind, {x,z,yaw,vehicle}, pay) {
+    if (source || p.busy || p.mode !== 'voet' || !Object.hasOwn(profiles,vehicle) || vehicle === 'voet') return false;
+    // Última condición síncrona: no hay operaciones que puedan rechazar el viaje después del cobro.
+    if (pay && !pay()) return false;
+    source = kind;
+    place({x,z,yaw,vehicle,mode:'voertuig'});
+    bus.emit('enter', {vehicle});
+    return true;
+  }
+  function leave(pos) {
+    const vehicle = p.vehicle, previous = source;
+    if (!source) parked = { ...p, speed:0, steer:0 };
+    source = route = null;
+    p.passenger = false;
+    place(pos);
+    bus.emit('exit', {vehicle, source:previous});
+  }
   function exit() {
     for (const side of [-1, 1, 0]) {
       const d = side * (profiles[p.vehicle].radius + .78);
       const x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d;
       const pos = { x, z, yaw: p.yaw, vehicle: 'voet', mode: 'voet' };
-      if (!space.free(pos)) continue;
-      parked = { ...p, speed: 0, steer: 0 };
-      place(pos);
-      bus.emit('exit', { vehicle: parked.vehicle });
+      if (!(source ? space.dry(pos) : space.free(pos))) continue;
+      leave(pos);
       return;
     }
+    if (!source) return;
+    const foot = {yaw:p.yaw,vehicle:'voet',mode:'voet'};
+    for (let r=2; r<=16; r+=2) for (let i=0; i<12; i++) {
+      const pos = {...foot,x:p.x+r*Math.cos(i*Math.PI/6),z:p.z+r*Math.sin(i*Math.PI/6)};
+      if (space.dry(pos)) return leave(pos);
+    }
+    const safe = space.nearest({...p,vehicle:'voet'});
+    if (safe) leave({...foot,...safe});
+  }
+  function taxi(path, car, pay) {
+    if (path.length < 2) return false;
+    const pos = {...path[0],yaw:Math.atan2(path[0].x-path[1].x,path[0].z-path[1].z),vehicle:'taxi'};
+    if (!space.dry(pos,car) || !start('taxi',pos,pay)) return false;
+    route = path.slice().reverse();
+    p.passenger = true;
+    return true;
+  }
+  function travel(dt) {
+    p.speed = Math.min(11,p.speed+3*dt);
+    let remaining = dt*p.speed;
+    while (route.length) {
+      const {x,z} = route.at(-1), dx = x-p.x, dz = z-p.z, d = Math.hypot(dx,dz);
+      if (d > .001) p.yaw = Math.atan2(-dx,-dz);
+      if (d > remaining) {
+        p.x += dx*remaining/d;
+        p.z += dz*remaining/d;
+        p.y = height(p.x,p.z);
+        return;
+      }
+      p.x = x; p.z = z;
+      remaining -= d;
+      route.pop();
+    }
+    exit();
+    bus.emit('notify',{text:'¡Llegamos! Gracias por viajar conmigo.'});
   }
   function drown() {
+    if (source) return exit();
     const vehicle = p.vehicle;
     parked = { ...p, speed: 0, steer: 0, wet: true };
     const side = profiles[vehicle].radius + .78;
@@ -48,8 +106,9 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     if (pos) Object.assign(parked, pos, { y: height(pos.x, pos.z) });
   }
   function toggle() {
-    if (p.busy) return;
+    if (p.busy || p.fall > 0) return;
     if (p.mode !== 'voet') return exit();
+    if (ctx.lent) return;
     if (!parked || Math.hypot(parked.x - p.x, parked.z - p.z) > 4) {
       bus.emit('notify', { kind: 'info', text: t('Loop naar je voertuig', 'Acércate a tu vehículo') });
       return;
@@ -65,11 +124,12 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     bus.emit('enter', { vehicle });
   }
   bus.on('vehicle', ({ vehicle }) => {
-    if (p.busy || !Object.hasOwn(profiles, vehicle)) return;
+    if (ctx.lent || p.busy || !Object.hasOwn(profiles, vehicle)) return;
     if (vehicle === 'voet') {
       if (p.mode !== 'voet') exit();
       return;
     }
+    if (source) exit();
     parked = null;
     place({ vehicle, mode: 'voertuig' });
     if (!space.dry(p)) reset();
@@ -86,7 +146,8 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const { dx, dz } = step(p, rebound > 0 ? {} : input, { grade, surface, wet: weather.wet });
+    const { dx, dz } = step(p, rebound > 0 || p.fall > 0 ? {} : input, { grade, surface, wet: weather.wet });
+    if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));
     if (wet) p.speed *= Math.exp(-DT * wet * (p.mode === 'voet' ? .8 : 2.6));
@@ -107,6 +168,13 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
         cooldown = .45;
         bus.emit('hit', { kind: hit.kind, id: hit.id, speed });
       }
+      // Hard tegen iets aan op een tweewieler: met casco een struikeling, zonder een val.
+      if (p.fall <= 0 && speed > CRASH && (p.vehicle === 'scooter' || p.vehicle === 'motor')) {
+        fallCost = !ctx.helmet;
+        p.fall = fallCost ? 2.5 : .8;
+        p.speed = 0;
+        p.steer = 0;
+      }
     }
     if (p.busy) return;
     p.y = height(p.x, p.z);
@@ -114,13 +182,43 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
   }
   function update(dt) {
     tow(dt);
-    if (p.busy) { suspended = true; return; }
+    if (p.fall > 0 && (p.fall -= dt) <= 0) {
+      p.fall = 0;
+      // Zonder casco is de val duurder; de kliniek rekent alleen af als er geld is.
+      if (fallCost)
+        bus.emit('buy', {
+          id: `clinic:${session}:${++serial}`,
+          amount: CLINIC,
+          reason: t('Kliniek na val zonder helm', 'Clínica por caída sin casco'),
+          done: (ok) => {
+            if (!ok)
+              bus.emit('notify', {
+                kind: 'info',
+                text: t('Val zonder helm. De kliniek kon niets rekenen.', 'Caída sin casco. La clínica no pudo cobrar.'),
+              });
+          },
+        });
+      fallCost = false;
+    }
+    if (p.busy) {
+      if (source) leave({});
+      suspended = true;
+      return;
+    }
     if (suspended) {
       if (p.mode === 'voet') p.vehicle = 'voet';
       suspended = false;
       rebound = 0;
     }
     if (input.enter) toggle();
+    if (source === 'guest') {
+      const other = ctx.peers.get(ctx.driver);
+      if (other?.mode !== 'voertuig' || other.vehicle !== p.vehicle) return exit();
+      const {x,y,z,yaw,speed} = other;
+      Object.assign(p,{x,y,z,yaw,speed});
+      return;
+    }
+    if (route) return travel(dt);
     if (input.reset) reset();
     elapsed += dt;
     const { x, z } = p;
@@ -136,5 +234,5 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { update, toggle, space, get parked() { return parked; } };
+  return { update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
 }
