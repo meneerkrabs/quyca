@@ -210,6 +210,10 @@ export function controller(ctx) {
       suspended = false;
       rebound = 0;
     }
+    if (source === 'loan' && !ctx.loanValid?.()) {
+      p.speed = p.steer = elapsed = rebound = 0;
+      return;
+    }
     if (input.enter) toggle();
     if (source === 'guest') {
       const other = ctx.peers.get(ctx.driver);
