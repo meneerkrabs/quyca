@@ -61,11 +61,12 @@ export function create(ctx) {
     stop: t('Stoppen', 'Parar'),
     calibrate: t('Vertraging meten', 'Calibrar retraso'),
     delay: t('Vertraging', 'Retraso'),
-    askWho: t('Wie vraag je?', 'A quién invitas?'),
-    nobody: t('Er is niemand in de buurt. Nodig iemand uit via Samen spelen.', 'No hay nadie cerca. Invita con Jugar juntos.'),
+    askWho: t('Wie vraag je?', '¿A quién invitas?'),
+    nobody: t('Er is niemand in de buurt. Nodig iemand uit via Samen spelen.', 'No hay nadie cerca. Invita a alguien desde «Jugar juntos».'),
     fictional: t('personage, fictief', 'personaje ficticio'),
     waiting: (name) => t(`Wachten op ${name}…`, `Esperando a ${name}…`),
     cancel: t('Annuleren', 'Cancelar'),
+    done: t('Klaar', 'Listo'),
     invite: (name, kind) => t(`${name} vraagt je om ${kind} te dansen.`, `${name} te invita a bailar ${kind}.`),
     yes: t('Ja', 'Sí'),
     no: t('Nee', 'No'),
@@ -232,6 +233,8 @@ export function create(ctx) {
       });
     });
   }
+  // Un sí vale solo si va dirigido a mí y trae un ritmo que existe.
+  const accepts = (d) => d.to === ctx.net.id && !!RHYTHMS[d.kind];
   function incoming(msg) {
     const d = msg.data ?? {};
     if (msg.type === 'dance:ask') {
@@ -255,12 +258,14 @@ export function create(ctx) {
           hide();
         });
       });
-    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who) {
+    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && accepts(d) && d.kind === pending.kind && performance.now() - pending.at < 15000) {
+      // Solo un sí a mi invitación abierta: el mismo ritmo, dirigido a mí y dentro de plazo.
       pending = null;
       peerDance.set(msg.from, d.kind);
       hide();
       start(d.kind, d.group ? 'grupo' : 'pareja', { peer: msg.from });
-    } else if (msg.type === 'dance:yes' && dancing() && mode.how === 'grupo' && RHYTHMS[d.kind]) {
+    } else if (msg.type === 'dance:yes' && dancing() && mode.how === 'grupo' && accepts(d) && d.kind === mode.kind) {
+      // Al corro solo se suma quien acepta la invitación del ritmo que está sonando.
       peerDance.set(msg.from, d.kind);
       mode.group.push(msg.from);
     } else if (msg.type === 'dance:no' && pending && msg.from === pending.who) {
@@ -268,10 +273,11 @@ export function create(ctx) {
       pending = null;
       hide();
     } else if (msg.type === 'dance:start' && RHYTHMS[d.kind]) peerDance.set(msg.from, d.kind);
-    else if (msg.type === 'dance:stop' && dancing() && (mode.partner?.peer === msg.from || mode.group.includes(msg.from))) {
+    else if (msg.type === 'dance:stop') {
+      // Si era mi pareja se acaba para las dos; del corro sale quien para.
       peerDance.delete(msg.from);
-      if (mode.partner?.peer === msg.from) stop(w().left(ctx.peers.get(msg.from)?.name ?? '?'));
-      else mode.group = mode.group.filter((id) => id !== msg.from);
+      if (dancing() && mode.partner?.peer === msg.from) stop(w().left(ctx.peers.get(msg.from)?.name ?? mode.partner.name ?? '?'));
+      else if (dancing()) mode.group = mode.group.filter((id) => id !== msg.from);
     }
   }
   ctx.bus.on('net:msg', incoming);
@@ -315,6 +321,7 @@ export function create(ctx) {
     const pos = position(how, partner);
     Object.assign(p, pos, { busy: 'baile', mode: 'baile', vehicle: 'voet', speed: 0 });
     p.y = ctx.drive.space.ground(p.x, p.z) + 0.14;
+    if (partner.peer) partner.name = ctx.peers.get(partner.peer)?.name ?? '?';
     mode = {
       kind, how, partner, group: [], game: new Game(notes, offset), t0: performance.now() / 1000 + LEAD,
       bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null, face: pos.face,
@@ -349,7 +356,8 @@ export function create(ctx) {
     if (!mode || mode.done) return;
     const now = en ?? performance.now() / 1000 - mode.t0;
     mode.game.hit(lane, now);
-    if (mode.calibrating) mode.taps.push(now + offset);
+    // La calibración mide el retraso real del dispositivo: sin sumar el retraso que ya estaba guardado.
+    if (mode.calibrating) mode.taps.push(now);
   }
   addEventListener('keydown', (e) => {
     if (!mode || e.repeat || e.metaKey || e.altKey) return;
@@ -371,12 +379,15 @@ export function create(ctx) {
     p.y = ctx.drive.space.ground(p.x, p.z);
     stage.classList.add('on');
     infoTitle.textContent = w().tap;
-    stopButton.textContent = w().cancel;
+    // El botón guarda la medición; Esc cancela sin guardar.
+    stopButton.textContent = w().done;
     const t0 = performance.now() / 1000 + LEAD;
+    beatShown = -1;
     mode = { kind: 'cumbia', how: 'solo', partner: {}, group: [], calibrating: true, taps: [], beats: Array.from({ length: beats }, (_, i) => i * beat), t0, bpm: 100, beat, game: new Game([]), npc: null, face: 0, title: w().tap };
     stopButton.onclick = () => {
+      const saved = mode.taps.length >= 4;
       const ms = Math.round(measure(mode.taps, mode.beats) * 1000);
-      if (mode.taps.length >= 4) {
+      if (saved) {
         offset = Math.max(-0.25, Math.min(0.25, ms / 1000));
         saveOffset();
       }
@@ -384,7 +395,7 @@ export function create(ctx) {
       stage.classList.remove('on');
       Object.assign(p, { busy: false, mode: 'voet' });
       open();
-      notify(w().calibrated(ms));
+      if (saved) notify(w().calibrated(ms));
     };
   }
   function results() {
@@ -452,7 +463,8 @@ export function create(ctx) {
     }
     if (mode.calibrating) {
       const beat = Math.floor(now / mode.beat);
-      if (beat !== beatShown && beat < mode.beats.length) {
+      // El metrónomo no hace clic antes del tiempo cero, durante la entrada.
+      if (beat !== beatShown && beat >= 0 && beat < mode.beats.length) {
         beatShown = beat;
         music.click();
       }
@@ -500,7 +512,16 @@ export function create(ctx) {
   }
   function update(dt) {
     place.update(camera);
+    // Una invitación sin respuesta se cierra a los quince segundos.
+    if (pending && performance.now() - pending.at > 15000) {
+      pending = null;
+      hide();
+      notify(w().noAnswer);
+    }
     if (!mode) return;
+    // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
+    if (mode.partner?.peer && !ctx.peers.has(mode.partner.peer)) return stop(w().left(mode.partner.name ?? '?'));
+    if (mode.group.length) mode.group = mode.group.filter((id) => ctx.peers.has(id));
     const now = performance.now() / 1000 - mode.t0;
     pad();
     const phase = (((now + offset) / mode.beat) % 1 + 1) % 1;
@@ -577,6 +598,11 @@ export function create(ctx) {
     },
     get offset() {
       return offset;
+    },
+    // El paso de quien baila, para que la vista de red lo dibuje cuando yo no bailo.
+    peerStep(id) {
+      const kind = peerDance.get(id);
+      return RHYTHMS[kind] ? { clip: kind, tempo: RHYTHMS[kind].bpm / 120 } : null;
     },
     ...(ctx.test
       ? {

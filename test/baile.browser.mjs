@@ -134,6 +134,23 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x, z: modules.baile.spot.z, y: ctx.player.y });
+      modules.baile.start('cumbia', 'pareja', { peer: 'luz' });
+    });
+    await page.waitForTimeout(300);
+    assert.equal((await state())?.partner?.peer, 'luz');
+    await page.evaluate(() => quyca.ctx.peers.delete('luz'));
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'sin la pareja se acaba la ronda');
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    assert.ok((await page.evaluate(() => document.querySelector('#hud').textContent)).includes('Luz dejó de bailar'));
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
+    });
     // En grupo: quien dice que sí se suma al corro.
     await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; modules.baile.open(); });
     await page.waitForTimeout(100);
@@ -144,11 +161,44 @@ for (const mobile of [false, true]) {
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data: { kind: 'vallenato', to: 'ik', group: true } }));
     await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz']);
+    // Un sí de otro ritmo, o de alguien que no aceptó esta invitación, no se suma al corro.
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'otro', type: 'dance:yes', data: { kind: 'salsa', to: 'ik', group: true } }));
+    await page.waitForTimeout(100);
+    assert.deepEqual((await state()).group, ['luz'], 'un sí de otro ritmo no entra al corro');
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
+    // Presupuesto del teléfono con el corro lleno.
+    if (mobile) {
+      const m = await page.evaluate(() => {
+        const { ctx } = quyca;
+        ctx.renderer.render(ctx.scene, ctx.camera);
+        return { calls: ctx.renderer.info.render.calls, tris: ctx.renderer.info.render.triangles };
+      });
+      assert.ok(m.calls <= 120 && m.tris <= 600000, `presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
+    }
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
+    // Un espectador que no baila ve a quien baila: la vista de red lo dibuja con el paso del ritmo.
+    const spot = await page.evaluate(() => ({ ...quyca.modules.baile.spot }));
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 1, z: modules.baile.spot.z, y: ctx.player.y, speed: 0 });
+      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'salsa' } });
+    });
+    // La vista de red solo se dibuja con una sesión abierta; aquí la llama la prueba.
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) quyca.step(1 / 60); quyca.modules.net.draw(); });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => quyca.modules.baile.peerStep('luz')), { clip: 'salsa', tempo: 1.5 });
+    const donde = await page.evaluate(() => {
+      const s = quyca.ctx.scene.children.find((o) => o.userData?.tint && o.userData.look !== undefined);
+      return s && { x: s.position.x, z: s.position.z };
+    });
+    assert.ok(donde && Math.abs(donde.x - (spot.x + 1)) < 0.01 && Math.abs(donde.z - spot.z) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-espectador.png` });
+    // Al parar vuelve a caminar y se olvida su paso.
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
+    assert.equal(await page.evaluate(() => quyca.modules.baile.peerStep('luz')), null);
     assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
   } finally { await close(); }
 }
