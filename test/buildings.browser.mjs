@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { open } from './browser.mjs';
+
+const dir = process.env.SCREENS || 'dist/schermen';
+await mkdir(dir,{ recursive:true });
+for (const quality of ['laag','hoog']) {
+  const { page, errors, close } = await open({ query:`test&kwaliteit=${quality}` });
+  try {
+    page.on('console',m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.evaluate(() => window.quyca.ctx.renderer.setAnimationLoop(null));
+    let day;
+    for (const [name,x,z,dx,dz] of [
+      ['centro',1894,-4758,-1,.3], ['luis',691,1050,1,-.7], ['loma',-200,-2500,1,.4], ['sur',-1577.8,6573.8,-1,-.1],
+      ['carrera',2021.1,-4943.1,.95,.34], ['blum',2107,-4855,.87,-.5], ['pista',1417,-5412,-.86,.5], ['hotel',0,0,0,0], ['barrack',-151,-2476.4,.46,-1], ['calle',710.3,1028.1,.58,.82], ['noche',-151,-2476.4,.46,-1],
+    ]) {
+      const result = await page.evaluate(({x,z,dx,dz,name}) => {
+        const game = window.quyca, { ctx, modules } = game;
+        const { world, camera, renderer, scene } = ctx;
+        if (name === 'hotel') {
+          const s = modules.buildings.styleOf(647), a = s.outline[s.front], b = s.outline[(s.front+1)%s.outline.length];
+          const w = Math.hypot(a[0]-b[0],a[1]-b[1]);
+          dx = (a[1]-b[1])/w; dz = (b[0]-a[0])/w;
+          x = (a[0]+b[0])/2-11*dx; z = (a[1]+b[1])/2-11*dz;
+        }
+        Object.assign(ctx.player,{x:x-dx*45,z:z-dz*45}); ctx.clock.hours = name === 'noche' ? 21 : 10;
+        game.step(0);
+        Object.assign(ctx.player,{x,z}); modules.buildings.update(); modules.roads.update();
+        const h = world.height(x,z)+1.85;
+        camera.position.set(x,h,z); camera.lookAt(x+dx,h+.025,z+dz);
+        renderer.render(scene,camera);
+        let bytes = 0, textures = 0;
+        const seen = new Set();
+        scene.traverse(o => {
+          const map = o.material?.map;
+          if (map && !seen.has(map)) {
+            seen.add(map);
+            textures += Math.ceil(map.image.width*map.image.height*4*(map.generateMipmaps ? 4/3 : 1));
+          }
+          bytes += o.instanceMatrix?.array.byteLength || 0;
+          const g = o.geometry;
+          if (!g || seen.has(g)) return;
+          seen.add(g); bytes += g.index?.array.byteLength || 0;
+          for (const a of Object.values(g.attributes)) bytes += a.array.byteLength;
+        });
+        return { bytes,textures,...game.info, errors:game.errors, count:modules.buildings.heights.length,
+          crossings:modules.roads.estimatedCrossings?.length, lamps:modules.roads.lamps?.count, image:renderer.domElement.toDataURL('image/jpeg',.91).split(',')[1] };
+      },{ x,z,dx,dz,name });
+      const { image, ...stats } = result;
+      console.log(quality,name,stats.calls,stats.triangles,stats.lamps,stats.crossings,stats.bytes,stats.textures);
+      if (name === 'barrack') day = image;
+      if (name === 'noche') assert.notEqual(image,day);
+      await writeFile(`${dir}/${quality}-${name}.jpg`,Buffer.from(image,'base64'));
+      assert.deepEqual([...errors,...stats.errors],[]);
+      assert.equal(stats.count,20924); assert.ok(stats.lamps>0); assert.ok(stats.crossings>0);
+      if (quality === 'laag') assert.ok(stats.calls<=120 && stats.triangles<=600000 && stats.bytes+stats.textures<=250e6);
+    }
+  } finally { await close(); }
+}
