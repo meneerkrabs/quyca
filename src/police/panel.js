@@ -14,6 +14,14 @@ export function panel(ctx) {
 .police-panel button:is(:hover,:focus-visible){background:#176253;outline:2px solid #83f4dc}
 .police-panel button[hidden]{display:none}
 @media (pointer:coarse),(max-width:900px){.police-panel{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 168px);font-size:15px}}
+.police-options:not(:empty){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.police-options button{margin:0;padding:7px;min-width:0}
+.police-options button:nth-child(2){grid-column:1/-1;grid-row:2}
+#hud:has(.police-options:not(:empty)) .game-context{display:none}
+@media(min-width:901px){.police-panel:has(.police-options:not(:empty)){left:auto;right:20px;transform:none;width:min(36vw,380px)}}
+@media(max-width:900px) and (orientation:portrait){
+.police-panel:has(.police-options:not(:empty)){bottom:auto;top:calc(166px + env(safe-area-inset-top));font-size:14px;padding:12px 15px}
+#hud:has(.police-options:not(:empty)) :is(.game-task,.game-toast){display:none}}
 `;
   const card = document.createElement('section');
   card.className = 'police-panel';
@@ -36,13 +44,38 @@ export function panel(ctx) {
     close();
     after?.();
   };
-  card.append(title, officer, result, show, done);
+  const choices = document.createElement('div');
+  choices.className = 'police-options';
+  card.append(title, officer, result, choices, show, done);
   root.append(style, card);
   ctx.hud.append(root);
   function close() {
     card.hidden = true;
+    choices.replaceChildren();
   }
+  let held = [];
   return {
+    choose(text, options) {
+      this.open(text);
+      done.hidden = true;
+      for (const [label, fn] of options) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.onclick = () => { if (!card.hidden && fn() !== false) close(); };
+        choices.append(b);
+      }
+      choices.firstChild.focus();
+    },
+    message(text) { result.textContent = text; },
+    pad() {
+      const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
+      const edge = i => buttons[i]?.pressed && !held[i];
+      const all = [...choices.children];
+      const i = all.indexOf(document.activeElement);
+      if (edge(0) && i >= 0) all[i].click();
+      else if (edge(12) || edge(13)) all[(i + (edge(12) ? -1 : 1) + all.length) % all.length]?.focus();
+      held = buttons.map(b => b.pressed);
+    },
     open(text, action, onAction, onDone) {
       officer.textContent = text;
       result.textContent = '';

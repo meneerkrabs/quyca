@@ -53,7 +53,17 @@ Caídas: en `scooter` o `motor`, un choque a más de 7 m/s contra algo hace caer
 
 Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento.
 
-Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
+Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Ratón: arrastrar con el botón derecho para acelerar, frenar y girar; con el izquierdo para mirar. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
+
+Los perfiles `suv`, `pickup` y `golfkar-lang` se pueden usar también en `stand`. La red anuncia el modelo con `drive:model` antes de la pose compatible (auto o carrito).
+
+A pie, F abre las opciones del vehículo a 4,5 m o menos (máximo 1 m/s, nunca el bus). `drive:take` lleva id, anfitrión y turno; solo el anfitrión comprueba la pose, retira la fila y responde `drive:taken`. Al cambiar de anfitrión se reconstruye el carril más cercano según el sentido y se conserva el máximo id; la pose del nuevo conductor es independiente del tráfico. Se envían las siete columnas compatibles; la octava de `life.snapshot` es local. `drive.source` distingue un uso temporal y no sustituye `parked`. Al salir de un vehículo tomado se deja de usar. Solo un peatón a 24 m o menos sin paredes interpuestas genera `police:theft`. Devolución, multa de juego o reclamo ante el agente.
+
+Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `game/mobility.js` calcula las rutas por la red vial y enseña el precio de juego antes de confirmar. Una transacción al subir; `drive` sigue los puntos de la ruta, deja libre la cámara y permite bajar antes con E sin nuevo cobro.
+
+Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
+
+En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
 
 ## Interiores
 
@@ -98,5 +108,7 @@ En cada frame: registrar todo con `add` y después llamar una vez a `flush`. Sol
 Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga.
 
 ## Pruebas
+
+`node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
 
 `?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).

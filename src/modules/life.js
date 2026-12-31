@@ -16,11 +16,11 @@ export function create(ctx,seed=ctx.seed??715) {
     ctx.camera.updateMatrixWorld();
     fauna.update(dt,fleet.cars);
     fleet.update(dt,fauna.actors);
-    render(dt,fleet.cars,fauna.actors);
+    render(dt,fleet.cars,fleet.drivers.length ? fauna.actors.concat(fleet.drivers) : fauna.actors);
   }
   function near(x,z,r,kind) {
     return [...ctx.dynamic.values()].filter(a=>(!kind||a.kind===kind)&&(a.x-x)**2+(a.z-z)**2<=r*r);
   }
-  return {update,near,startCrabs:fauna.startCrabs,snapshot:fleet.snapshot,apply:fleet.apply,next:fleet.next,
+  return {take:fleet.take,update,near,startCrabs:fauna.startCrabs,snapshot:fleet.snapshot,apply:fleet.apply,next:fleet.next,
     ...(ctx.test?{line:fleet.line}: {})};
 }
