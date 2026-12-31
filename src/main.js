@@ -5,6 +5,7 @@ import * as terrain from './modules/terrain.js';
 import * as roads from './modules/roads.js';
 import * as buildings from './modules/buildings.js';
 import * as nature from './modules/nature.js';
+import * as props from './modules/props.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
 import * as water from './modules/water.js';
@@ -31,7 +32,7 @@ try {
 
   // Volgorde telt: rijden zet de speler, daarna volgen wereld, verkeer, netwerk en spel.
   const running = [], errors = [];
-  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, drive, life, water, net, game })) {
+  for (const [name, m] of Object.entries({ terrain, roads, buildings, nature, props, drive, life, water, net, game })) {
     status.textContent = `${ctx.t('Laden', 'Cargando')}: ${name}`;
     try {
       const made = await m.create(ctx);
