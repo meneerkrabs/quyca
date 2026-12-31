@@ -130,7 +130,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       if (near || inside(x, z, ring)) return { kind: 'building', id, ...near };
     }
   }
-  function contact(p, x, z) {
+  function contact(p, x, z, ignore) {
     const { radius, span } = profiles[p.vehicle];
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
@@ -142,7 +142,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
     for (const [id, other] of dynamic) {
       // Una lagartija se aparta: no frena ni tumba a nadie.
-      if (other.small) continue;
+      if (other === ignore || other.small) continue;
       const ox = x - other.x, oz = z - other.z;
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;
@@ -162,7 +162,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     return d && d < Infinity ? Math.max(0, y * (1 - d / 4)) - depth(d) : y;
   }
   const free = p => !contact(p, p.x, p.z);
-  const dry = p => !shore(p.x, p.z) && free(p);
+  const dry = (p, ignore) => !shore(p.x, p.z) && !contact(p, p.x, p.z, ignore);
   // Kleinere stappen dan de kleinste straal. Probeer de tangentiële beweging
   // opnieuw tegen alle muren, ook wanneer twee gebouwen elkaar overlappen.
   function move(p, dx, dz) {

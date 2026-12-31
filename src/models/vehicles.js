@@ -3,6 +3,33 @@ import { build, specs } from './vehicles/body.js';
 
 // Joint xyz = local pivot, w = fixed, rear axle, front axle, bars or steering wheel.
 // Keep the moving parts in the same draw as the body, including at mixed LODs.
+const joints = `
+ vec3 localPos=position-joint.xyz;
+ if(joint.w==1. || joint.w==2.) {
+ mat2 spin=turn(state.x); localPos.yz=spin*localPos.yz; objectNormal.yz=spin*objectNormal.yz;
+ }
+ if(joint.w==2. || joint.w==3.) {
+ mat2 steer=turn(state.y); localPos.xz=steer*localPos.xz; objectNormal.xz=steer*objectNormal.xz;
+ }
+ if(joint.w==4.) {
+ mat2 steer=turn(-3.*state.y); localPos.xy=steer*localPos.xy; objectNormal.xy=steer*objectNormal.xy;
+ }
+`;
+const attributes = `attribute vec4 joint, state;
+ attribute float surface;
+ mat2 turn(float a){float c=cos(a),s=sin(a); return mat2(c,s,-s,c);}`;
+
+function depthMaterial() {
+  const depth = new T.MeshDepthMaterial();
+  depth.onBeforeCompile = s => {
+    s.vertexShader = attributes + '\n' + s.vertexShader.replace('#include <begin_vertex>', `
+      vec3 objectNormal = normal;
+      ${joints}
+      vec3 transformed = surface >= 5. ? vec3(0.) : localPos + joint.xyz;`);
+  };
+  return depth;
+}
+
 function finish() {
   const mat = new T.MeshPhongMaterial({
     vertexColors: true,
@@ -14,10 +41,8 @@ function finish() {
   mat.forceSinglePass = true;
   mat.onBeforeCompile = (s) => {
     s.vertexShader =
-      `attribute vec4 joint, state;
- attribute float surface;
+      `${attributes}
  varying vec3 glow;
- mat2 turn(float a){float c=cos(a),s=sin(a); return mat2(c,s,-s,c);}
  ` +
       s.vertexShader
         .replace(
@@ -36,19 +61,13 @@ function finish() {
           '#include <beginnormal_vertex>',
           `
  #include <beginnormal_vertex>
- vec3 localPos=position-joint.xyz;
- if(joint.w==1. || joint.w==2.) {
- mat2 spin=turn(state.x); localPos.yz=spin*localPos.yz; objectNormal.yz=spin*objectNormal.yz;
- }
- if(joint.w==2. || joint.w==3.) {
- mat2 steer=turn(state.y); localPos.xz=steer*localPos.xz; objectNormal.xz=steer*objectNormal.xz;
- }
- if(joint.w==4.) {
- mat2 steer=turn(-3.*state.y); localPos.xy=steer*localPos.xy; objectNormal.xy=steer*objectNormal.xy;
- }
+ ${joints}
  `,
         )
-        .replace('#include <begin_vertex>', 'vec3 transformed=localPos+joint.xyz;');
+        .replace('#include <begin_vertex>', `vec3 transformed=localPos+joint.xyz;
+          #ifdef USE_SHADOWMAP
+            if(surface==6.) transformed=vec3(0.);
+          #endif`);
     s.vertexShader = 'uniform float blink;\n' + s.vertexShader;
     s.uniforms.blink = mat.userData.blink;
     s.fragmentShader =
@@ -64,6 +83,7 @@ export function vehicles(ctx, max) {
   if (ctx.gfx && max === 15) max = 40;
   const batches = new Map(),
     material = finish(),
+    depth = depthMaterial(),
     pose = new T.Object3D(),
     color = new T.Color();
   const history = new Map();
@@ -80,6 +100,8 @@ export function vehicles(ctx, max) {
       );
       const mesh = new T.InstancedMesh(g, material, max);
       mesh.name = 'vehicles:' + key;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = depth;
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.visible = false;

@@ -1,3 +1,4 @@
+import { mobility } from '../game/mobility.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -73,6 +74,8 @@ export function create(ctx) {
     toast = 5;
   }
   bus.on('notify', (e) => notify(e.text));
+  // Borrar la llave no requiere espacio libre, incluso si ya no cabe la partida.
+  const roomKey = stay => key+'.stay.'+stay.id;
   function save() {
     s.hours = clock.hours;
     s.day = clock.day;
@@ -86,6 +89,12 @@ export function create(ctx) {
   try {
     const raw = localStorage.getItem(key);
     if (raw) s = restore(JSON.parse(raw));
+    if (s.stay?.marked && !localStorage.getItem(roomKey(s.stay))) s.stay = null;
+    if (s.stay && !s.stay.marked) {
+      localStorage.setItem(roomKey(s.stay),'1');
+      s.stay.marked = true;
+      localStorage.setItem(key,JSON.stringify(s));
+    }
   } catch {
     notify(t('Ongeldig spelbestand', 'Partida no válida'));
   }
@@ -113,16 +122,34 @@ export function create(ctx) {
       ),
     );
   addEventListener('pagehide', save);
+  bus.on('interiors:morning',save);
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
+    get stay() { return s.stay; },
+    expireStay() {
+      const stay = s.stay;
+      s.stay = null;
+      try { localStorage.removeItem(roomKey(stay)); } catch { /* Intentar guardar sin la reserva. */ }
+      return save();
+    },
     get items() { return s.found; },
     get cash() { return s.cash; },
     change(apply, reason) {
       const previous = s;
       const next = { ...s, ledger: s.ledger.slice(), found: s.found.slice() };
       if (!apply(next)) return false;
+      const booked = next.stay && !previous.stay;
+      if (booked) {
+        try { localStorage.setItem(roomKey(next.stay),'1'); }
+        catch { notify(t('Opslaan mislukt', 'No se pudo guardar')); return false; }
+      }
       s = next;
-      if (!save()) { s = previous; return false; }
+      if (!save()) {
+        s = previous;
+        if (booked) localStorage.removeItem(roomKey(next.stay));
+        return false;
+      }
+      if (previous.stay && !next.stay) localStorage.removeItem(roomKey(previous.stay));
       const amount = s.cash - previous.cash;
       if (amount) bus.emit('money', { amount, balance: s.cash, reason });
       return true;
@@ -577,11 +604,8 @@ export function create(ctx) {
     } else {
       text(t('Schuld', 'Deuda') + ' ' + money(s.debt) + ' · ' + t('Kluis', 'Caja fuerte') + ' ' + money(s.stash));
       button(t('Slaap tot 07:00', 'Dormir hasta las 07:00'), () => {
-        if (clock.hours >= 7) clock.day++;
-        clock.hours = 7;
-        s.energy = 100;
-        save();
         close();
+        ctx.interiors.sleep();
       });
       buy(t('In kluis', 'Guardar'), 10000, () => (s.stash += 10000));
       if (s.stash)
@@ -725,6 +749,7 @@ export function create(ctx) {
     file(t('Spel vervangen uit bestand', 'Reemplazar partida desde archivo'), '.json', async (f) => {
       if (f.size > 3000000) throw Error();
       const data = restore(JSON.parse(await f.text()));
+      if (data.stay) localStorage.setItem(roomKey(data.stay),'1');
       localStorage.setItem(key, JSON.stringify(data));
       s = data;
       clock.hours = s.hours;
@@ -767,6 +792,7 @@ export function create(ctx) {
       show(t('Werk', 'Trabajo'));
       work();
     });
+    rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
     button(shareLabel(), () => share(p));
     if (!p.busy)
@@ -786,6 +812,12 @@ export function create(ctx) {
         'F: acción · Esc: volver · M: mapa. Las tareas, los personajes y los puestos de venta son ficticios.',
       ),
     );
+    const lodging = ctx.interiors?.returnPoint(s.returnTo);
+    if (lodging && !p.busy && !p.passenger)
+      button(t('Terug · ', 'Volver · ')+lodging.nombre, () => {
+        close();
+        ctx.interiors.resume(lodging);
+      });
     if (s.home)
       button(t('Terug naar huis', 'Volver a casa'), () => {
         close();
@@ -794,11 +826,15 @@ export function create(ctx) {
     button(t('Verder', 'Continuar'), close);
   }
 
+  const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
+  const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   function action() {
+    if (hotelJob()) return complete();
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego el baile.
     if (ctx.interiors?.near()) return ctx.interiors.enter();
     if (ctx.busride?.canBoard()) return ctx.busride.board();
     if (ctx.baile?.near()) return ctx.baile.open();
+    if (rides.open()) return;
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -911,10 +947,11 @@ export function create(ctx) {
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
+    rides.update();
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
     if (screen) return;
-    if (!s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
+    if (!ctx.drive.source && !s.job && !focus && !crabTime && !ctx.netOpen) ctx.trackSpot();
     if (s.job) s.job.time += dt;
     if (s.home) {
       s.seconds += dt;
@@ -944,7 +981,7 @@ export function create(ctx) {
 
     if ((refresh -= dt) > 0) return;
     refresh = 0.15;
-    const v = target(),
+    const v = rides.destination ?? target(),
       route = draw(u.mini, v, false, [], zoom),
       aim = route.find((n) => distance(p, n) > 32) ?? v;
     const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + p.yaw;
@@ -984,7 +1021,9 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
-      if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
+      if (p.passenger) hint(t('Uitstappen','Bajar'), 'E', ctx.drive.toggle);
+      else if (hotelJob()) hint(s.job.loaded ? t('Afleveren','Entregar') : t('Ophalen','Recoger'), 'F', action);
+      else if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
       else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(
           [shop, home, stall].includes(v)
@@ -1001,11 +1040,12 @@ export function create(ctx) {
         );
       else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
       else if (ctx.baile?.near()) hint(t('Dansen', 'Bailar'), 'F', ctx.baile.open);
+      else if (rides.nearby()) hint(t('Voertuig', 'Vehículo'), 'F', action);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }
     const j = s.job;
-    const title = focus
+    const title = rides.destination ? 'Taxi · '+v.name : focus
       ? t('Op weg', 'En ruta')
       : j
         ? jobName(j) + ' · ' + (j.loaded ? '2/2' : '1/2') + ' · ' + Math.floor(j.time) + ' s'
@@ -1029,11 +1069,9 @@ export function create(ctx) {
     get balance() {
       return s.cash;
     },
+    get state() { return ctx.test ? s : undefined; },
     ...(ctx.test
       ? {
-          get state() {
-            return s;
-          },
           target,
           action,
           menu,

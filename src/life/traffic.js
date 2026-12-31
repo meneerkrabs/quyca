@@ -1,3 +1,4 @@
+import { access } from './access.js';
 import { graph, point } from './graph.js';
 
 const kinds=['scooter','motor','scooter','motor','scooter','motor','golfkar','auto','taxi','bus'];
@@ -99,6 +100,7 @@ export function traffic(ctx,rand,visible,seed) {
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
   const add=c=>{ cars.push(c); dynamic.set('life:v'+c.id,c); };
   const remove=i=>{ dynamic.delete('life:v'+cars[i].id); cars.splice(i,1); };
+  const boarding=access(ctx,cars,remove);
   ctx.bus.on('hit',({id,speed})=>{
     const c=dynamic.get(id)??cars.find(o=>o.id===id);
     if(ctx.net.host && c?.helmet!==undefined && !c.fall && Math.abs(speed)>4) c.fall=2.5;
@@ -122,7 +124,7 @@ export function traffic(ctx,rand,visible,seed) {
       const c=cars[i];
       // Un bus con alguien cerca que sube o viaja en él se queda.
       const riders=c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
-      if(!riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
+      if(!c.reserved && !riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
     }
     retry-=dt;
     if(retry>0 || !pool.length) return;
@@ -201,15 +203,36 @@ export function traffic(ctx,rand,visible,seed) {
     c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
   }
+  // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
+  function resume(c) {
+    const p=c.target??c;
+    let best=Infinity, edge, s;
+    for(const e of edges) {
+      if(c.type===9 && !e.ring) continue;
+      const x=p.x-e.a.x, z=p.z-e.a.z;
+      const along=Math.max(0,Math.min(e.length,x*e.dx+z*e.dz));
+      const score=(x-along*e.dx+e.offset*e.dz)**2+(z-along*e.dz-e.offset*e.dx)**2+
+        4*(1-e.dx*c.dx-e.dz*c.dz);
+      if(score<best) { best=score; edge=e; s=along; }
+    }
+    if(!edge) return false;
+    Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
+      speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+    return true;
+  }
   function update(dt,walkers) {
+    boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;
-      if(host) { while(cars.length) remove(0); origin=null; }
+      if(host) {
+        for(let i=cars.length-1;i>=0;i--) if(!resume(cars[i])) remove(i);
+        origin=null;
+      }
       else for(let i=cars.length-1;i>=0;i--) if(cars[i].edge) remove(i);
     }
     if(host) {
       populate(dt);
-      for(const c of cars) move(c,dt,walkers);
+      for(const c of cars) if(!c.reserved) move(c,dt,walkers);
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
       c.x+=(c.target.x-c.x)*t; c.z+=(c.target.z-c.z)*t; c.remaining-=dt;
@@ -222,11 +245,15 @@ export function traffic(ctx,rand,visible,seed) {
   }
   function apply(rows) {
     if(ctx.net.host || !Array.isArray(rows)) return;
+    // La elección puede cambiar dos veces entre fotogramas de una pestaña suspendida.
+    host=false;
     const seen=new Set();
     for(const row of rows.slice(0,40)) {
       if(!Array.isArray(row)||(row.length!==7 && row.length!==8)||!row.every(Number.isSafeInteger)) continue;
       const [id,type,x,z,vx,vz,yaw,bits=1]=row;
       if(!kinds[type] || Math.abs(x)>2e6 || Math.abs(z)>2e6 || Math.hypot(vx,vz)>3000) continue;
+      serial=Math.max(serial,id);
+      if(boarding.done.has(id)) continue;
       seen.add(id);
       let c=cars.find(o=>o.id===id);
       const target={x:x/100,z:z/100};
@@ -236,7 +263,7 @@ export function traffic(ctx,rand,visible,seed) {
         armHelmet:!!(bits&8),groceries:!!(bits&16),fall:Math.min(25,bits>>>5)/10});
       Object.assign(c,{vx:vx/100,vz:vz/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100),target,remaining:.1});
     }
-    for(let i=cars.length-1;i>=0;i--) if(!seen.has(cars[i].id)) remove(i);
+    for(let i=cars.length-1;i>=0;i--) if(!cars[i].reserved && !seen.has(cars[i].id)) remove(i);
   }
-  return {cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
+  return {...boarding,cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
 }

@@ -1,7 +1,7 @@
 import { ORIGIN } from '../world.js';
 const KX = 108680,
   KZ = -110630;
-const modes = ['voet', 'auto', 'scooter', 'motor', 'golfkar', 'taxi'];
+const modes = ['voet', 'auto', 'scooter', 'motor', 'golfkar', 'taxi', 'suv', 'pickup', 'golfkar-lang'];
 
 export function readSpot(q) {
   if (!q.has('plek')) return null;

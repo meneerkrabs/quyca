@@ -1,5 +1,6 @@
 import { packet } from '../world.js';
 import * as T from 'three';
+import { contact, foundations, paintContact } from '../gfx/contact.js';
 import { facade, signAtlas } from '../buildings/material.js';
 
 function geometry({ attrs, index, sphere }) {
@@ -26,6 +27,7 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
   const far = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const atlas = signAtlas(signs.length);
   // Publicar solo lotes completos, con onUpload instalado antes del primer render.
+  const mask = low && contact(gfx);
   const meshes = [];
   let start = performance.now();
   const pause = async () => {
@@ -37,8 +39,10 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
     if (performance.now() - start > 4) await pause();
   }
   for (const b of blocks.values()) {
+    if (mask) b.path = foundations(b.far);
     b.near = new T.Mesh(geometry(b.near), close);
     b.far = new T.Mesh(geometry(b.far), far);
+    b.near.castShadow = b.near.receiveShadow = true;
     b.near.userData.static = b.far.userData.static = true;
     meshes.push(b.near, b.far);
     if (performance.now() - start > 4) await pause();
@@ -54,6 +58,7 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
       b.near.visible = d < (low ? 110 : 205) ** 2;
       b.far.visible = !b.near.visible && d < (low ? 690 : 1800) ** 2;
     }
+    if (mask) paintContact(mask, blocks, player);
   }
   update();
   return { update, heights, styleOf: (id) => styles[id] };
