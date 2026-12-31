@@ -39,6 +39,26 @@ try {
       baile.stop();
       panel.hidden = true; ctx.paused = false;
     }
+    // El reloj puede vencer entre dos cuadros, antes de procesar la respuesta.
+    let pregunta;
+    ctx.net.send = (type, d) => { if (type === 'dance:ask') pregunta = d; };
+    for (const caso of ['tarde en grupo', 'última salida']) {
+      ctx.peers.set('luz', luz);
+      baile.open(); click('Salsa'); click('En grupo');
+      if (!panel.querySelector('button').disabled) fallos.push('inicio sin votos');
+      if (caso === 'última salida') ctx.peers.clear();
+      else {
+        ms += 15000;
+        ctx.bus.emit('net:msg', { type: 'dance:yes', from: 'luz', data: { ...pregunta, to: ctx.net.id } });
+      }
+      step(0);
+      if (baile.dancing) fallos.push(caso);
+      if (caso === 'tarde en grupo') {
+        if (!panel.innerText.includes('Nadie se apuntó')) fallos.push(caso);
+        click('Cancelar');
+      }
+      if (!panel.hidden || ctx.paused) fallos.push(caso);
+    }
     delete performance.now;
     return fallos;
   });
