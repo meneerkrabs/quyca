@@ -3,7 +3,7 @@ import { makeSpace } from './space.js';
 
 export function controller({ world, dynamic, trunks, player: p, bus, input, weather, t }) {
   const space = makeSpace(world, dynamic, trunks);
-  let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false;
+  let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0;
   const height = (x, z) => world.height(x, z) + (space.at(x, z) ? .13 : .015);
   function place(pos) {
     if (!pos || p.busy) return;
@@ -92,11 +92,18 @@ export function controller({ world, dynamic, trunks, player: p, bus, input, weat
     if (input.enter) toggle();
     if (input.reset) reset();
     elapsed += dt;
+    const { x, z } = p;
     while (elapsed + 1e-10 >= DT && !p.busy) {
       elapsed -= DT;
       tick();
     }
     if (p.busy) { suspended = true; elapsed = 0; }
+    // Wie gas geeft maar niet van zijn plek komt, krijgt eenmaal per keer een tip.
+    if (Math.max(input.throttle, input.brake) < .3 || Math.hypot(p.x - x, p.z - z) > dt * .3) stuck = 0;
+    else if ((stuck += dt) >= 3 && stuck - dt < 3) {
+      const touch = globalThis.matchMedia?.('(pointer: coarse)').matches;
+      bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
+    }
   }
   return { update, space, get parked() { return parked; } };
 }

@@ -177,3 +177,17 @@ test('een boomstam houdt het voertuig tegen', () => {
   assert.ok(p.z > -10);
   assert.ok(!space.wall(0, -10, .5));
 });
+
+test('wie klem zit krijgt één tip en geen herhaling', () => {
+  let tips = 0;
+  // Overal zee, dus geen enkele beweging lukt.
+  const ctx = {
+    world: { roads: [], areas: [], buildings: [], height: () => 1, onLand: () => false },
+    dynamic: new Map(), weather: { wet: 0 }, input: { throttle: 1, brake: 0, steer: 0 }, t: a => a,
+    player: { x: 0, y: 1, z: 0, yaw: 0, speed: 0, mode: 'voertuig', vehicle: 'golfkar', busy: false },
+    bus: { on() {}, emit(type) { tips += type === 'notify'; } },
+  };
+  const drive = controller(ctx);
+  for (let i = 0; i < 600; i++) { ctx.player.speed = 0; drive.update(1 / 60); }
+  assert.equal(tips, 1);
+});

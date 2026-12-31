@@ -36,7 +36,15 @@ try {
         keys.forEach(k => key(k, false));
         for (const obj of [ctx.clock, ctx.input, ctx.weather, ctx.camera.position, ...ctx.dynamic.values()]) check(obj);
         if (second % 15 === 14) {
-          if (!(distance > 1)) throw Error(`Vast: ${minute}:${second}`);
+          // Tegen een muur of de zee duwen mag; R moet je dan weer op weg helpen.
+          if (!(distance > 1)) {
+            key('KeyR', true); step(1 / 60); key('KeyR', false);
+            const { x, z } = player;
+            key('ArrowUp', true);
+            for (let i = 0; i < 180; i++) step(1 / 60);
+            key('ArrowUp', false);
+            if (Math.hypot(player.x - x, player.z - z) < 1) throw Error(`Vast: ${minute}:${second}`);
+          }
           distance = 0;
         }
       }
