@@ -13,11 +13,17 @@ try {
     await page.evaluate(() => {
       const {ctx} = quyca;
       ctx.setLang('es');
-      ctx.bus.on('net:msg',({type,data}) => {
-        if (type==='interior' && data) window.poses++;
+      ctx.bus.on('net:msg',({from,type,data}) => {
+        if (type==='interior' && data && ctx.peers.get(from)?.name==='Mar') window.poses++;
       });
       window.poses = 0;
     });
+    await page.evaluate(([x,z,yaw]) => {
+      const {ctx} = quyca;
+      ctx.bus.emit('vehicle',{vehicle:'voet'});
+      ctx.bus.emit('teleport',{x:x+1.65*Math.sin(yaw),z:z+1.65*Math.cos(yaw),yaw});
+      ctx.interiors.enter();
+    },hotels[0].puerta);
     await page.locator('.game-net').click();
     await page.getByLabel('Nombre',{exact:true}).fill(name);
     await page.getByText('Conectar',{exact:true}).click();
@@ -31,12 +37,6 @@ try {
   assert.ok(await a.evaluate(()=>quyca.ctx.net.host));
   await a.evaluate(()=>{quyca.ctx.clock.hours=22;});
   await all(p => p.waitForFunction(()=>quyca.ctx.clock.hours>=22));
-  await b.evaluate(([x,z,yaw]) => {
-    const {ctx} = quyca;
-    ctx.bus.emit('vehicle',{vehicle:'voet'});
-    ctx.bus.emit('teleport',{x:x+1.65*Math.sin(yaw),z:z+1.65*Math.cos(yaw),yaw});
-    ctx.interiors.enter();
-  },hotels[0].puerta);
   const walk = async () => {
     await b.keyboard.down('w');
     await b.waitForFunction(()=>quyca.ctx.interiors.visit.z < -2.1);
@@ -47,6 +47,7 @@ try {
   await b.locator('.interiors-act').dblclick();
   await b.waitForFunction(()=>quyca.ctx.interiors.visit.privateRoom);
   await walk();
+  await all(p=>p.waitForFunction(()=>quyca.ctx.peers.size===2));
   const poses = await c.evaluate(()=>window.poses);
   const agree = p => p.locator('.interiors-night button').first().click({timeout:8000});
   const sleep = p => p.evaluate(()=>quyca.ctx.interiors.sleep());
