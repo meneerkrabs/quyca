@@ -11,6 +11,29 @@ for (const mobile of [false,true]) {
       await page.evaluate(() => { const {ctx}=quyca; ctx.renderer.render(ctx.scene,ctx.camera); });
       await page.screenshot({path:`${folder}/${name}-${mobile?'movil':'pc'}.png`});
     };
+    const initial = await page.evaluate(() => {
+      const {ctx}=quyca;
+      ctx.renderer.setAnimationLoop(null);
+      ctx.bus.emit('vehicle',{vehicle:'golfkar-lang'});
+      return {...ctx.player};
+    });
+    if (!mobile) {
+      await page.mouse.move(660,440);
+      await page.mouse.down({button:'right'});
+      await page.mouse.move(705,340);
+      const speed = await page.evaluate(()=>{
+        for(let i=0;i<30;i++) quyca.modules.drive.update(1/60);
+        return quyca.ctx.player.speed;
+      });
+      await page.mouse.up({button:'right'});
+      assert.ok(speed>1,String(speed));
+    }
+    await page.evaluate(initial=>{
+      const {ctx,step}=quyca;
+      ctx.bus.emit('teleport',initial);
+      for (let i=0;i<15;i++) step(1/60);
+    },initial);
+    await shot('carrito');
     const result = await page.evaluate(() => {
       const {ctx,step,modules} = quyca, {player:p,drive,dynamic} = ctx;
       ctx.renderer.setAnimationLoop(null);
@@ -28,6 +51,10 @@ for (const mobile of [false,true]) {
     });
     assert.deepEqual(result,['theft',true,false,true]);
     await shot('reporte');
+    assert.ok(await page.evaluate(()=>{
+      const rect = document.querySelector('.police-panel').getBoundingClientRect();
+      return rect.bottom < innerHeight*.51 || rect.left > innerWidth*.58;
+    }), 'El panel no debe cubrir el vehículo');
     await page.locator('.police-panel button:visible').first().click();
     assert.equal(await page.evaluate(()=>quyca.ctx.player.mode),'voet');
     const trip = await page.evaluate(() => {

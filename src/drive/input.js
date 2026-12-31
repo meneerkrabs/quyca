@@ -101,14 +101,24 @@ export function controls(ctx) {
     held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code));
-  addEventListener('blur', () => { held.clear(); taps.clear(); pointers.clear(); });
+  // Arrastrar con el botón derecho: palanca virtual. El izquierdo conserva la cámara.
+  let origin, gas = 0, turn = 0;
+  function release() { origin = null; gas = turn = 0; }
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', () => { release(); held.clear(); taps.clear(); pointers.clear(); });
   canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button === 2) origin = e;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
   });
   canvas.addEventListener('pointermove', e => {
     const last = pointers.get(e.pointerId);
     if (!last) return;
+    if (origin?.pointerId === e.pointerId) {
+      gas = clamp((origin.clientY-e.clientY)/80,-1,1);
+      turn = clamp((e.clientX-origin.clientX)/90,-1,1);
+      return;
+    }
     if (pointers.size === 2) {
       const before = spread();
       pointers.set(e.pointerId, e);
@@ -119,7 +129,10 @@ export function controls(ctx) {
     my += (e.clientY - last.clientY) * .005;
     pointers.set(e.pointerId, e);
   });
-  canvas.addEventListener('lostpointercapture', e => pointers.delete(e.pointerId));
+  canvas.addEventListener('lostpointercapture', e => {
+    if (origin?.pointerId === e.pointerId) release();
+    pointers.delete(e.pointerId);
+  });
   return dt => {
     const gp = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
     const axis = i => Math.abs(gp?.axes[i]) > .13 ? gp.axes[i] : 0;
@@ -127,9 +140,9 @@ export function controls(ctx) {
     const edge = i => button(i) > .5 && !previous[i];
     const key = (...codes) => Number(codes.some(c => held.has(c)));
     Object.assign(ctx.input, {
-      throttle: Math.max(key('KeyW', 'ArrowUp'), button(7), -axis(1)),
-      brake: Math.max(key('KeyS', 'ArrowDown'), button(6), axis(1)),
-      steer: pad(ctx.player.mode) || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
+      throttle: Math.max(gas, key('KeyW', 'ArrowUp'), button(7), -axis(1)),
+      brake: Math.max(-gas, key('KeyS', 'ArrowDown'), button(6), axis(1)),
+      steer: pad(ctx.player.mode) || turn || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
       handbrake: held.has('Space') || !!button(0),
       run: !!key('ShiftLeft', 'ShiftRight') || !!button(4),
       up: held.has('Space') || !!button(0), down: !!key('ControlLeft', 'ControlRight', 'KeyQ') || !!button(1),

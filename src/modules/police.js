@@ -90,7 +90,7 @@ export function create(ctx) {
       }],
       [t('Boete betalen','Pagar multa')+' · '+money(45000), () => {
         if (ctx.inventory.cash < 45000) {
-          bus.emit('notify',{text:t('Onvoldoende saldo','Saldo insuficiente')});
+          ui.message(t('Onvoldoende saldo','Saldo insuficiente'));
           return false;
         }
         bus.emit('police',{kind:'fine', amount:45000, reason:t('Diefstal','Robo')});
