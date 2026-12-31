@@ -1,0 +1,113 @@
+import { joinRoom, getRelaySockets } from 'trystero';
+import { accept, interval, packPose, readPose, sample } from './pose.js';
+import { allow, leader, valid } from './protocol.js';
+
+const limit = 12 * 1024;
+const encoder = new TextEncoder();
+const now = () => performance.now();
+
+export function connect(ctx, hash, name, turn, blocked, status) {
+  const params = new URLSearchParams(hash.slice(1));
+  const room = joinRoom({ appId: 'meneerkrabs/quyca/v1', password: params.get('sleutel'),
+    maxUsers: 20, maxReceiveBytes: limit, turnConfig: turn, identity: 'local' }, params.get('wereld'));
+  const channel = room.makeAction('quyca1');
+  const links = new Map(), started = now();
+  let self, closed = false, start = Date.now(), lastTick = started, lastWorld = -Infinity, problem;
+  const net = ctx.net;
+  function elect(t) {
+    const next = leader(self, start, links, t);
+    net.hostId = next;
+    if (net.host === (next === self)) return;
+    net.host = next === self;
+    ctx.bus.emit('net:host', { host: net.host });
+  }
+  function remove(id) {
+    if (closed) return;
+    links.delete(id); ctx.peers.delete(id); elect(now());
+  }
+  room.onError(({code}) => {
+    if (code !== 'relay-failed') problem = code;
+  });
+  room.onUserJoin(({userId}) => {
+    if (closed || blocked.has(userId) || links.size >= 19) return;
+    links.set(userId, { q: [], sent: -Infinity, seen: now(), meter: {} });
+    problem = null;
+  });
+  room.onUserLeave(({userId}) => remove(userId));
+  channel.onReceive(({userId, byteLength, metadata}) => {
+    const link = links.get(userId);
+    return !!link && !closed && metadata == null && byteLength <= limit && allow(link.meter, now(), byteLength);
+  });
+  channel.onMessage((raw, {userId}) => {
+    const link = links.get(userId), t = now();
+    if (!link || closed || typeof raw !== 'string' || raw.length > limit) return;
+    let a;
+    try { a = JSON.parse(raw); } catch { return; }
+    if (!valid(a)) return;
+    const [kind, x, y, z, mode, label, epoch] = a;
+    if (kind === 'p') {
+      if (link.start && (epoch < link.start || label !== link.q[0].name)) return;
+      if (!accept(link.q, { ...readPose(x), speed: y, vehicle: z, mode, name: label, t })) return;
+      link.seen = t; link.start = epoch; elect(t);
+    } else if (link.start && t-link.seen < 4500) {
+      if (kind === 'm') ctx.bus.emit('net:msg', { from: userId, type: x, data: y });
+      if (kind === 'w' && net.hostId === userId) {
+        const c = ctx.clock, w = ctx.weather;
+        [c.hours,c.day,c.rate] = x;
+        [w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog,w.storm] = y;
+        if (z !== null) ctx.life?.apply?.(z);
+      }
+    }
+  });
+  function send(a, target = [...links.keys()]) {
+    if (closed || !target.length || !valid(a)) return false;
+    const raw = JSON.stringify(a);
+    if (encoder.encode(raw).length > limit) return false;
+    channel.send(raw, {target}).catch(() => { problem = 'peer-error'; });
+    return true;
+  }
+  function report(t) {
+    if (!navigator.onLine) return status('offline');
+    if (problem === 'room-full') return status(links.size ? 'ok' : problem);
+    if (t-started > 8000 && !Object.values(getRelaySockets()).some(s => s.readyState === 1)) return status('relay');
+    if (problem && (!ctx.peers.size || problem === 'peer-connect-failed')) return status(problem);
+    status(ctx.peers.size ? 'ok' : t-started > 25000 ? 'waiting' : 'search');
+  }
+  function update() {
+    if (closed || !self) return;
+    const t = now();
+    // Een hervatte tab sluit achteraan aan en verdringt de nieuwe host niet.
+    // Reken ook met de laatste (maximaal één seconde oude) stilstandsmelding.
+    if (t-lastTick > 3200) start = Math.max(Date.now(), start+1);
+    lastTick = t;
+    const targets = [], p = ctx.player;
+    for (const [id, link] of links) {
+      if (t-link.seen > 4500) ctx.peers.delete(id);
+      else if (link.q.length) ctx.peers.set(id, sample(link.q, t));
+      if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
+        link.sent = t; link.last = { ...p }; targets.push(id);
+      }
+    }
+    elect(t); report(t);
+    if (targets.length) send(['p',packPose(p),Math.round(p.speed*10)/10,p.vehicle,p.mode,name,start],targets);
+    if (net.host && links.size && t-lastWorld >= 490) {
+      lastWorld = t;
+      const c = ctx.clock, w = ctx.weather;
+      const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.() ?? null];
+      if (!send(a) && a[3] !== null) send([...a.slice(0,3), null]);
+    }
+  }
+  room.getSelf().then(({userId}) => {
+    if (!closed) { self = net.id = userId; net.send = (type,data) => send(['m',type,data]); elect(now()); }
+  }).catch(() => { if (!closed) status('offline'); });
+  return {
+    update,
+    block(id) { blocked.add(id); remove(id); },
+    async leave() {
+      closed = true; links.clear(); ctx.peers.clear();
+      net.send = () => false; self = net.id = 'ik'; elect(now());
+      await room.leave();
+    },
+    ...(ctx.test ? { room, channel } : {}),
+  };
+}

@@ -1,0 +1,69 @@
+import { readPose } from './pose.js';
+
+export function invite(hash) {
+  if (/^#wereld=[a-f0-9-]{36}&sleutel=[a-f0-9-]{36}$/.test(hash)) return hash;
+  return `#wereld=${crypto.randomUUID()}&sleutel=${crypto.randomUUID()}`;
+}
+
+export function leader(id, start, peers, now) {
+  for (const [key, p] of peers) {
+    if (!p.start || now - p.seen > 4500) continue;
+    if (p.start < start || (p.start === start && key < id)) {
+      id = key; start = p.start;
+    }
+  }
+  return id;
+}
+
+export function allow(meter, now, size = 0) {
+  if (!(now < meter.end)) { meter.end = now + 1000; meter.count = meter.bytes = 0; }
+  meter.bytes += size;
+  return ++meter.count <= 40 && meter.bytes <= 48 * 1024;
+}
+
+const range = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
+const tuple = (a,n) => Array.isArray(a) && a.length === n;
+export const goodName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,19}$/u.test(s);
+const vehicles = ['golfkar','scooter','motor','auto','taxi','voet'];
+function bounded(v, depth = 0) {
+  if (depth > 6) return false;
+  if (v === null || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return range(v,-1e15,1e15);
+  if (typeof v === 'string') return v.length <= 256 && !/[\p{Cc}\p{Cf}<>]/u.test(v);
+  if (Array.isArray(v)) return v.length <= 1024 && v.every(x => bounded(x,depth+1));
+  return typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype &&
+    Object.keys(v).length <= 64 && Object.entries(v).every(([k,x]) =>
+      /^[\w:.-]{1,48}$/.test(k) && !['__proto__','prototype','constructor'].includes(k) && bounded(x,depth+1));
+}
+
+// life.snapshot: id, voertuigtype, x/z in cm, vx/vz in cm/s en hoek in honderdsten.
+function traffic(rows) {
+  if (rows === null) return true;
+  if (!Array.isArray(rows) || rows.length > 40) return false;
+  const seen = new Set();
+  for (const row of rows) {
+    if (!tuple(row,7) || !row.every(Number.isSafeInteger)) return false;
+    const [id,type,x,z,vx,vz,yaw] = row;
+    if (id < 0 || seen.has(id) || !range(type,0,9) || Math.abs(x)>2e6 || Math.abs(z)>2e6 ||
+        Math.hypot(vx,vz)>3000 || Math.abs(yaw)>315) return false;
+    seen.add(id);
+  }
+  return true;
+}
+
+export function valid(a) {
+  if (!Array.isArray(a)) return false;
+  const [kind, x, y, z] = a;
+  switch (kind) {
+    case 'p': return a.length === 7 && !!readPose(x) && range(y,-80,80) && vehicles.includes(z) &&
+      ['voet','voertuig'].includes(a[4]) && goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
+    case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
+      bounded(y) && JSON.stringify(a).length <= 2048;
+    case 'w': return a.length === 4 && tuple(x,3) && range(x[0],0,24) && Number.isInteger(x[1]) &&
+      range(x[1],0,1e7) && range(x[2],0,86400) && tuple(y,8) && range(y[0],0,1) && range(y[1],0,1) &&
+      range(y[2],0,250) && range(y[3],-360,360) && range(y[4],0,1) && typeof y[5] === 'boolean' &&
+      range(y[6],0,1) && typeof y[7] === 'boolean' &&
+      traffic(z);
+    default: return false;
+  }
+}

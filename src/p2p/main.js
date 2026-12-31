@@ -1,29 +1,26 @@
-import { join } from '../net.js';
+import { makeContext } from '../context.js';
+import { create } from '../modules/net.js';
 
-const q = new URLSearchParams(location.hash.slice(1));
-const world = q.get('wereld') || 'proef';
-const password = q.get('sleutel') || undefined;
-const others = new Map();
-const status = document.querySelector('#status');
-const canvas = document.querySelector('canvas');
-const g = canvas.getContext('2d');
-const me = { x: 200 + Math.random() * 200, y: 0, z: 150 + Math.random() * 100, yaw: 0 };
-
-function draw() {
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  const dot = (p, c) => { g.fillStyle = c; g.beginPath(); g.arc(p.x, p.z, 9, 0, 7); g.fill(); };
-  for (const p of others.values()) dot(p, '#2b7a78');
-  dot(me, '#d99a1c');
-  status.textContent = `Andere spelers: ${others.size}`;
+const q = new URLSearchParams(location.search);
+const ctx = makeContext({ roads:[{kind:'trunk',line:Array(4).fill([200,150])}], height:()=>0 },
+  { test:q.has('test'), lang:q.get('taal') });
+if (q.get('taal') === 'es') ctx.setLang('es');
+const net = create(ctx), canvas = document.querySelector('canvas'), g = canvas.getContext('2d');
+const move = (x,z) => Object.assign(ctx.player,{x,z});
+canvas.addEventListener('pointermove', e => move(e.offsetX,e.offsetY));
+const lab = { ctx, net, move, messages:[], paused:false };
+if (ctx.test) {
+  window.lab = lab;
+  ctx.life = { snapshot:() => [[1,3,Math.round(ctx.player.x*100),15000,0,0,0]], apply:s => { lab.traffic = s[0]?.[2]; } };
+  ctx.bus.on('net:msg', msg => lab.messages.push(msg));
 }
-
-const net = join({
-  world, password,
-  onPose: (id, p) => { others.set(id, p); draw(); },
-  onLeave: (id) => { others.delete(id); draw(); },
-  onError: (e) => console.warn('p2p', e?.code ?? e),
-});
-const move = (x, z) => { me.x = x; me.z = z; net.move(me); draw(); };
-canvas.addEventListener('pointermove', (e) => move(e.offsetX, e.offsetY));
-move(me.x, me.z);
-window.lab = { move, others };
+function draw() {
+  if (!lab.paused) net.update?.();
+  g.clearRect(0,0,canvas.width,canvas.height);
+  for (const p of [ctx.player,...ctx.peers.values()]) {
+    g.fillStyle = p.color || '#d99a1c'; g.beginPath(); g.arc(p.x,p.z,9,0,7); g.fill();
+    if (p.name) g.fillText(p.name,p.x,p.z-12);
+  }
+  requestAnimationFrame(draw);
+}
+draw();
