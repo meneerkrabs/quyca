@@ -41,7 +41,7 @@ export function view(ctx) {
         crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
           yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
       } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
-        clip:speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
+        clip:p.mode === 'buszit' ? 'sit' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
     }
     const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;
     crowd?.flush(dt); fleet.flush(dt);

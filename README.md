@@ -10,8 +10,10 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
+- Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Empezar un misterio que lleva a Bogotá.
+- Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. Los demás jugadores te ven dentro.
 - Jugar con otras personas mediante un enlace de invitación.
 
 ## Cómo funciona
@@ -47,7 +49,7 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 | Archivo | Fuente | Licencia |
 |---|---|---|
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
-| `data/san-andres/osm.json` | © OpenStreetMap contributors | ODbL 1.0 |
+| `data/san-andres/osm.json` | © OpenStreetMap contributors (caminos, lugares, paradas de bus del PBF del 30 de diciembre de 2026) | ODbL 1.0 |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
 | `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | Condiciones de Copernicus |
@@ -60,4 +62,4 @@ Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm 
 | `data/teselas/t-754_46.tesela` | Tesela de muestra del Nevado del Tolima (0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
 | `data/teselas/t-756_104.tesela` | Tesela de muestra de Cartagena (0,1°): © OpenStreetMap contributors; Copernicus DEM GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, marco COPERNICUS, Unión Europea y ESA); recortada y cuantizada con `scripts/data/teselas.py` | ODbL 1.0, condiciones de Copernicus |
 
-Los datos se recortaron, simplificaron y convirtieron con `scripts/data/san-andres.py` y `scripts/data/diepte.py`; las teselas de muestra, con `scripts/data/teselas.py` (ver [docs/TESELAS.md](docs/TESELAS.md)). El tiempo actual viene de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). El código tiene licencia MIT.
+Los datos se recortaron, simplificaron y convirtieron con `scripts/data/san-andres.py`, `scripts/data/paradas.py` y `scripts/data/diepte.py`. Las paradas estimadas que rellenan huecos largos de la vía circunvalar no son de OpenStreetMap: el juego las marca como estimadas. Las teselas de muestra, con `scripts/data/teselas.py` (ver [docs/TESELAS.md](docs/TESELAS.md)). El tiempo actual viene de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). El código tiene licencia MIT.

@@ -21,5 +21,6 @@ export function create(ctx,seed=ctx.seed??715) {
   function near(x,z,r,kind) {
     return [...ctx.dynamic.values()].filter(a=>(!kind||a.kind===kind)&&(a.x-x)**2+(a.z-z)**2<=r*r);
   }
-  return {update,near,startCrabs:fauna.startCrabs,snapshot:fleet.snapshot,apply:fleet.apply};
+  return {update,near,startCrabs:fauna.startCrabs,snapshot:fleet.snapshot,apply:fleet.apply,next:fleet.next,
+    ...(ctx.test?{line:fleet.line}: {})};
 }

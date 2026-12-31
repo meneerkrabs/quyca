@@ -214,7 +214,12 @@ body {
   stroke-linejoin: round;
 }
 .game-stats {
-  margin-top: 6px;
+  width: fit-content;
+  margin: 12px 0 4px auto;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #073442b8;
+  font-variant-numeric: tabular-nums;
   white-space: pre-line;
 }
 .game-speed {

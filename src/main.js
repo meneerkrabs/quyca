@@ -11,6 +11,7 @@ import * as nature from './modules/nature.js';
 import * as props from './modules/props.js';
 import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
+import * as police from './modules/police.js';
 import { locate } from './game/plek.js';
 import * as game from './modules/game.js';
 
@@ -123,6 +124,7 @@ try {
   ctx.scene.background = new THREE.Color(0x90d2ef);
   let ready = false,
     interactive = false;
+  let coach = null;
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
@@ -134,7 +136,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -152,10 +154,29 @@ try {
       }
     }
   };
+  // El bus se carga cuando hay una parada o un bus cerca, o al primer intento de subir.
+  const loadBus = () =>
+    (coach ??= import('./modules/bus.js')
+      .then((m) => start('bus', m))
+      .then((m) => (ctx.busride = m))
+      .catch((e) => {
+        coach = null;
+        throw e;
+      }));
+  ctx.openBus = () => loadBus().catch(() => failed());
+  let checked = 0;
+  const busNear = (t) => {
+    if (coach || t - checked < 1000 || !ctx.life) return;
+    checked = t;
+    const p = ctx.player;
+    if (ctx.world.stops.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 80) || ctx.life.near(p.x, p.z, 120, 'bus').length)
+      loadBus().catch(() => {});
+  };
   gl.setAnimationLoop((t) => {
     if (test && !ready) return;
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
+    busNear(t);
     step(dt);
     if (ready) render(t);
     else ctx.draw();
@@ -172,8 +193,13 @@ try {
     errors.push(e.message);
     console.error(e);
   });
-  const labels = { nature: ['Natuur', 'Naturaleza'], props: ['Straten', 'Calles'], life: ['Verkeer', 'Tráfico'] };
-  for (const [name, module] of Object.entries({ nature, props, life })) {
+  const labels = {
+    nature: ['Natuur', 'Naturaleza'],
+    props: ['Straten', 'Calles'],
+    life: ['Verkeer', 'Tráfico'],
+    police: ['Policía', 'Policía'],
+  };
+  for (const [name, module] of Object.entries({ nature, props, life, police })) {
     await nextFrame();
     if (name === 'nature') ctx.scene.remove(daylight);
     await start(name, module);
@@ -224,6 +250,7 @@ try {
   if (test) {
     await loadSea();
     await loadNet();
+    await loadBus();
   }
   await nextFrame();
   await start('game', game);

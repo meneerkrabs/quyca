@@ -100,6 +100,7 @@ export function create(ctx) {
   return {
     toggle: () => open.click(),
     get session() { return ctx.test ? session : undefined; },
+    ...(ctx.test ? { draw } : {}),
     update() {
       if (!session) return;
       session.update(); draw();
