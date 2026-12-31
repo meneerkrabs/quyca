@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Lokaal onderzoek en code of data van derden horen niet in deze openbare repo
+analyse/
+portle-afgeleid/
+*.pbf
+*.tif
+.env*
