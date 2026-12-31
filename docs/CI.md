@@ -29,6 +29,7 @@ python scripts/data/proef.py check
 ```
 
 Los modelos de personas se regeneran con `node scripts/data/mensen.mjs` (descarga los cuatro GLB de Poly Pizza; el resultado descomprimido es idéntico byte a byte entre ejecuciones) e incluyen los ciclos de baile propios.
+Las paradas de bus se añaden aparte, porque vienen del PBF y no del JSON de la isla: `python scripts/data/paradas.py co.osm.pbf data/san-andres/osm.json` (necesita `osmium`, `pip install osmium`; medio minuto para todo Colombia). Solo cambia la clave `paradas`.
 
 `kaart.yml` hace manualmente un solo GET del [archivo abierto Copernicus GLO-30](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N13_00_W082_00_DEM/Copernicus_DSM_COG_10_N13_00_W082_00_DEM.tif), verifica la suma de comprobación fija y lo comparte mediante el artefacto `dem` (un día). Las cuatro tareas paralelas leen cada una una ventana del ráster. Los artefactos `tegel-0` a `tegel-3` (NO, NE, SO, SE; tres días) contienen hoogte.bin y metadatos con fuente y condiciones de uso. La tarea final compara los bordes compartidos y comprueba la altura máxima. Solo altura; no pretende ser un mundo jugable.
 

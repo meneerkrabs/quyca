@@ -141,6 +141,8 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };
     }
     for (const [id, other] of dynamic) {
+      // Una lagartija se aparta: no frena ni tumba a nadie.
+      if (other.small) continue;
       const ox = x - other.x, oz = z - other.z;
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;

@@ -1,5 +1,5 @@
 import { spotURL } from '../game/plek.js';
-import { fresh, restore, pay, instalment, price, deposit } from '../game/state.js';
+import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
 import { sound } from '../game/audio.js';
 import { ui, element } from '../game/ui.js';
@@ -10,7 +10,8 @@ export function create(ctx) {
   const u = ui(ctx),
     audio = sound(ctx),
     panel = u.panel;
-  const money = (n) => '$' + n.toLocaleString('es-CO');
+  // En Colombia el signo menos va delante: -$180.000, no $-180.000.
+  const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-CO');
   ctx.soundOn = () => audio.enabled;
   const place = (id) => world.places.find((v) => v.id === id);
   const named = (x, z, name) => ({ x, z, name });
@@ -54,7 +55,8 @@ export function create(ctx) {
       color: v.kind.endsWith('marina') ? '#f88aff' : v.kind.endsWith('fishing') ? '#bdff50' : '#64faff',
     }));
   water.push({ ...spots[2], color: '#bdff50' });
-  const draw = atlas(ctx, [...sites, ...world.places.filter((v) => v.kind === 'amenity=restaurant')]);
+  const places = world.places.map((v) => ctx.interiors?.destination(v) ?? v);
+  const draw = atlas(ctx, [...sites, ...places.filter((v) => v.kind === 'amenity=restaurant' || v.door)]);
   let s = fresh(),
     focus = null,
     screen = null,
@@ -76,6 +78,7 @@ export function create(ctx) {
     s.day = clock.day;
     try {
       localStorage.setItem(key, JSON.stringify(s));
+      return true;
     } catch {
       notify(t('Opslaan mislukt', 'No se pudo guardar'));
     }
@@ -88,6 +91,18 @@ export function create(ctx) {
   }
   clock.day = s.day;
   clock.hours = s.hours;
+  // Andere modules lezen de helm en de waarschuwingen; de staat blijft van deze module.
+  Object.defineProperty(ctx, 'helmet', { get: () => s.helmet && s.wear });
+  Object.defineProperty(ctx, 'warnings', { get: () => s.warnings });
+  bus.on('police', ({ kind, amount, reason } = {}) => {
+    if (kind === 'warning') s.warnings++;
+    else if (kind === 'fine' && Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000) {
+      s.fines++;
+      if (!book('fine' + s.ledger.length, -amount, String(reason)))
+        notify(t('Multa niet geïnd: te weinig geld', 'Multa no cobrada: saldo insuficiente'));
+    } else return;
+    save();
+  });
   const vehicle = () => bus.emit('vehicle', { vehicle: s.ride });
   if (!ctx.spot && p.vehicle !== s.ride) vehicle();
   if (ctx.spot?.invalid)
@@ -98,6 +113,21 @@ export function create(ctx) {
       ),
     );
   addEventListener('pagehide', save);
+  // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
+  ctx.inventory = {
+    get items() { return s.found; },
+    get cash() { return s.cash; },
+    change(apply, reason) {
+      const previous = s;
+      const next = { ...s, ledger: s.ledger.slice(), found: s.found.slice() };
+      if (!apply(next)) return false;
+      s = next;
+      if (!save()) { s = previous; return false; }
+      const amount = s.cash - previous.cash;
+      if (amount) bus.emit('money', { amount, balance: s.cash, reason });
+      return true;
+    },
+  };
   function book(id, amount, reason) {
     if (!pay(s, id, amount)) return false;
     save();
@@ -154,6 +184,8 @@ export function create(ctx) {
   });
   const near = (v) => distance(p, v) < 75;
   const jobName = (j) => (j.kind === 'taxi' ? 'Taxi' : j.sunday ? 'Rondón' : 'Pescado con arroz de coco');
+  const helmetLabel = () =>
+    !s.helmet ? t('Geen helm', 'Sin casco') : s.wear ? t('Helm: op', 'Casco: puesto') : t('Helm: opgeborgen', 'Casco: guardado');
   function legs(j) {
     return j.kind === 'meal' ? [kitchen, spots[4]] : s.story ? [spots[4], hotel] : [hotel, airport];
   }
@@ -428,7 +460,12 @@ export function create(ctx) {
         element(panel, 'img').src = s.photos[id];
       }
     }
-    for (const f of s.found) text(f.name + ' · ' + f.kind);
+    for (const f of s.found) {
+      if (f.id.startsWith('mercado:')) button(t('Gebruik', 'Usar') + ' · ' + f.name, () => {
+        if (ctx.interiors.eat(f.id)) album();
+      });
+      else text(f.name + ' · ' + f.kind);
+    }
     if (s.photos.animal) element(panel, 'img').src = s.photos.animal;
     button(t('Dier fotograferen', 'Fotografiar fauna'), () => {
       const a = typeof ctx.life?.near === 'function' ? ctx.life.near(p.x, p.z, 40) : ctx.life?.near;
@@ -509,11 +546,13 @@ export function create(ctx) {
             s.ride = ride;
             vehicle();
           });
-      else
+      else {
         button(t('Eigen voertuig ophalen', 'Recoger vehículo propio'), () => {
           vehicle();
           close();
         });
+        if (!s.helmet) buy('Casco', helmetPrice, () => (s.helmet = true));
+      }
     } else if (v === stall) {
       const food = [
         ['Empanada de cangrejo', 9000, 20],
@@ -573,7 +612,7 @@ export function create(ctx) {
     input.ariaLabel = input.placeholder = t('Naam van een plek', 'Nombre de un lugar');
     input.oninput = () => {
       results.replaceChildren();
-      for (const v of [...sites, ...world.places]
+      for (const v of [...sites, ...places]
         .filter((v) => v.name?.toLowerCase().includes(input.value.toLowerCase()))
         .slice(0, 20))
         element(results, 'button', v.name, () => go(v));
@@ -640,6 +679,12 @@ export function create(ctx) {
         t('Cyaan: duiken · Roze: havens · Groen: vissen (spel)', 'Cian: buceo · Rosa: marinas · Verde: pesca (juego)'),
       );
     for (const v of sites) button(v.name, () => go(v));
+    // Las paradas del bus de la vía circunvalar, la más cercana primero.
+    const stops = (ctx.world.stops ?? [])
+      .filter((s) => distance(p, s) < 3000)
+      .sort((a, b) => distance(p, a) - distance(p, b))
+      .slice(0, 4);
+    for (const s of stops) button(t('Parada', 'Parada') + ' · ' + (s.name || districts.reduce((a, b) => (!a || distance(s, b) < distance(s, a) ? b : a), null)?.name || '?') + ' · ' + Math.round(distance(p, s)) + ' m', () => go(s));
   }
   function settings() {
     show(t('Instellingen', 'Ajustes'));
@@ -663,6 +708,12 @@ export function create(ctx) {
       audio.toggle();
       settings();
     });
+    if (s.helmet)
+      button(helmetLabel(), () => {
+        s.wear = !s.wear;
+        save();
+        settings();
+      });
     button(t('Exporteren', 'Exportar'), () => {
       save();
       const link = document.createElement('a');
@@ -706,6 +757,7 @@ export function create(ctx) {
           : s.ride === 'motor'
             ? t('Motor', 'Moto')
             : t('Scooter', 'Escúter')) +
+        (s.ride === 'golfkar' ? '' : ' · ' + helmetLabel()) +
         ' · ' +
         s.count +
         ' ' +
@@ -743,6 +795,9 @@ export function create(ctx) {
   }
 
   function action() {
+    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego el baile.
+    if (ctx.interiors?.near()) return ctx.interiors.enter();
+    if (ctx.busride?.canBoard()) return ctx.busride.board();
     if (ctx.baile?.near()) return ctx.baile.open();
     const v = target();
     if (focus && !near(v)) {
@@ -929,7 +984,8 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
-      if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
+      if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
+      else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
         hint(
           [shop, home, stall].includes(v)
             ? t('Kopen', 'Comprar')
@@ -943,6 +999,7 @@ export function create(ctx) {
           'F',
           action,
         );
+      else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
       else if (ctx.baile?.near()) hint(t('Dansen', 'Bailar'), 'F', ctx.baile.open);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);

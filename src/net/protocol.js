@@ -24,7 +24,7 @@ export function allow(meter, now, size = 0) {
 const range = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const tuple = (a,n) => Array.isArray(a) && a.length === n;
 export const goodName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,19}$/u.test(s);
-const vehicles = ['golfkar','scooter','motor','auto','taxi','voet'];
+const vehicles = ['golfkar','scooter','motor','auto','taxi','voet','bus'];
 function bounded(v, depth = 0) {
   if (depth > 6) return false;
   if (v === null || typeof v === 'boolean') return true;
@@ -56,7 +56,9 @@ export function valid(a) {
   const [kind, x, y, z] = a;
   switch (kind) {
     case 'p': return a.length === 7 && !!readPose(x) && range(y,-80,80) && vehicles.includes(z) &&
-      ['voet','voertuig','baile'].includes(a[4]) && (a[4] === 'baile' ? z === 'voet' : true) && goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
+      ['voet','voertuig','baile','bus','buszit'].includes(a[4]) &&
+      (a[4] === 'baile' ? z === 'voet' : true) && (z === 'bus') === (a[4] === 'bus' || a[4] === 'buszit') &&
+      goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
     case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
       bounded(y) && JSON.stringify(a).length <= 2048;
     case 'w': return a.length === 4 && tuple(x,3) && range(x[0],0,24) && Number.isInteger(x[1]) &&

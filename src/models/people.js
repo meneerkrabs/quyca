@@ -272,7 +272,7 @@ export async function people(ctx, max) {
       // Het accessoire deelt de pose, maar heeft zijn eigen lokale oorsprong.
       put(hats[hat === 3 ? 2 : hat === 4 ? 3 : hat], data.models[model].head, hat === 2);
     }
-    if (!seated || index === 3) {
+    if ((!seated || index === 3) && !p.lying) {
       root.position.y += 0.018;
       root.scale.set(0.31, 0.1, 0.22);
       root.updateMatrix();

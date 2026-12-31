@@ -213,3 +213,12 @@ test('je rijdt het ondiepe water in, de motor slaat af en lopend ga je zwemmen',
   assert.ok(p.z >= -12.1);
   assert.ok(drive.parked.z > 0, 'voertuig staat weer op de weg');
 });
+
+test('una lagartija no detiene a nadie, un perro sí', () => {
+  const space = makeSpace({ ...world, buildings: [] }, new Map([['a', { kind: 'lobito', small: true, x: 0, z: -2, r: .075 }]]));
+  const p = { x: 0, z: 0, yaw: 0, vehicle: 'scooter' };
+  assert.equal(space.move(p, 0, -3), undefined);
+  assert.ok(Math.abs(p.z + 3) < 1e-9);
+  const dog = makeSpace({ ...world, buildings: [] }, new Map([['a', { kind: 'hond', x: 0, z: -2, r: .26 }]]));
+  assert.equal(dog.move({ x: 0, z: 0, yaw: 0, vehicle: 'scooter' }, 0, -3)?.kind, 'hond');
+});

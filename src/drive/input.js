@@ -68,7 +68,7 @@ function touch({ hud, t, bus, player }, held, taps) {
   const hand = button(extra, 'hand', 'Slip', 'Mano', 'Space');
   return mode => {
     const water = mode === 'duik' || mode === 'zwem';
-    const onFoot = water || mode === 'voet';
+    const onFoot = water || mode === 'voet' || mode === 'bus';
     const forward = onFoot ? '↑' : t('Gas', 'Gas');
     if (gas.textContent !== forward) {
       gas.textContent = forward;
@@ -76,7 +76,7 @@ function touch({ hud, t, bus, player }, held, taps) {
     }
     pad.classList.toggle('drive-busy', !!player.busy);
     up.hidden = down.hidden = !water;
-    hand.hidden = water || mode === 'voet';
+    hand.hidden = water || mode === 'voet' || mode === 'bus';
     shift.hidden = mode !== 'voet';
     return steer;
   };

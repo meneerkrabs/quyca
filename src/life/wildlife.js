@@ -1,7 +1,8 @@
+import { perchas, carrera } from '../models/animals/habitat.js';
 import { inside } from '../world.js';
 
 const distance=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2);
-const ground=['hond','kat','kip','leguaan'];
+const ground=['hond','kat','kip','leguaan','iguanaNegra'];
 const birds=['fregatvogel','pelikaan'];
 const swimmers=['rog','rifvis','rifvis','rifvis'];
 export function wildlife(ctx,rand,visible) {
@@ -28,7 +29,7 @@ export function wildlife(ctx,rand,visible) {
       if(inside(x,z,ring)) beaches.push({x,z,dx:1,dz:0,beach:true});
     }
   }
-  let serial=0, anchor, sites, ocean, cooldown=0, lastNight=-1, nextCheck=0;
+  let serial=0, lizard=0, anchor, sites, ocean, cooldown=0, lastNight=-1, nextCheck=0;
   function seaFrom(p) {
     let d=Infinity,x,z;
     for(const [a,b] of shore) {
@@ -39,9 +40,11 @@ export function wildlife(ctx,rand,visible) {
     return {x,z,dx:(x-p.x)/d,dz:(z-p.z)/d,d};
   }
   function spawn(kind,p,dx,dz,r) {
-    const id='life:a'+ ++serial;
-    const a={id,kind,x:p.x,z:p.z,dx,dz,r,vx:0,vz:0,home:p,age:0,phase:rand()*6.28,
-      variant:serial%4,air:birds.includes(kind),water:swimmers.includes(kind),jump:0};
+    // No consumir el azar compartido con el tráfico para las lagartijas.
+    const small=kind==='lobito' || kind==='anolis';
+    const id=small ? 'life:l'+ ++lizard : 'life:a'+ ++serial;
+    const a={id,kind,small,x:p.x,z:p.z,dx,dz,r,vx:0,vz:0,home:p,age:0,phase:small ? Math.abs(p.x+p.z)%6.28 : rand()*6.28,
+      variant:small ? 2 : serial%4,air:birds.includes(kind),water:swimmers.includes(kind),jump:0};
     actors.push(a); dynamic.set(id,a); return a;
   }
   function drop(i) { dynamic.delete(actors[i].id); actors.splice(i,1); }
@@ -74,6 +77,16 @@ export function wildlife(ctx,rand,visible) {
       sites.sort((a,b)=>distance(a,player)-distance(b,player));
       // Zonas de reserva (ctx.quiet: {x,z,r}): locales con pista de baile; nadie aparece ni pasea dentro.
       sites=sites.filter(p=>!quiet().some(q=>distance(p,q)<q.r));
+      for(const p of perchas(ctx)) if(!actors.some(a=>a.perch && distance(a,p)<2))
+        spawn('anolis',p,p.dx,p.dz,.04).perch=1.15;
+      let n=0;
+      for(const p of sites) {
+        if(!p.beach && !['footway','pedestrian'].includes(p.road.kind)) continue;
+        if(distance(player,p)<3 || distance(player,p)>36 || actors.some(a=>a.home===p || distance(a,p)<2)) continue;
+        if(ctx.drive?.space.shore(p.x,p.z) || ctx.drive?.space.wall(p.x,p.z,.08)) continue;
+        spawn('lobito',p,p.dx,p.dz,.075);
+        if(++n===2) break;
+      }
     }
     const day=clock.hours>=6 && clock.hours<21;
     const busy=sites.some(p=>p.beach) || shops.some(p=>distance(p,player)<120) || player.z < -4200;
@@ -81,14 +94,15 @@ export function wildlife(ctx,rand,visible) {
     let people=0,animals=0,air=0,water=0;
     for(let i=actors.length-1;i>=0;i--) {
       const a=actors[i];
+      if(a.small) { if(distance(player,a)>55) drop(i); continue; }
       if((distance(player,a)>200 && (reset||!visible(a))) || (a.kind==='mens' && people>=count && !visible(a)) || quiet().some(q=>distance(a.home??a,q)<q.r)) { drop(i); continue; }
       if(a.kind==='mens') people++; else if(a.air) air++; else if(a.water) water++; else if(a.kind!=='krab') animals++;
     }
     for(let i=0;sites.length && i<120 && (people<count || animals<(low?8:18));i++) {
       const p=sites[Math.floor(rand()**1.65*sites.length)];
-      if(distance(player,p)<3 || (!reset && visible(p)) || actors.some(a=>distance(a,p)<2)) continue;
+      if(distance(player,p)<3 || (!reset && visible(p)) || actors.some(a=>!a.small && distance(a,p)<2)) continue;
       const human=people<count && (animals>=(low?8:18)||rand()<.72);
-      const a=spawn(human?'mens':ground[animals%4],p,p.dx,p.dz,human?.34:.26);
+      const a=spawn(human?'mens':ground[animals%ground.length],p,p.dx,p.dz,human?.34:.26);
       if(human) people++; else animals++;
       a.sit=human && rand()<(p.beach?.48:.12);
       a.pace=a.sit?0:human?.7+rand()*.7:.25+rand()*.45;
@@ -110,6 +124,7 @@ export function wildlife(ctx,rand,visible) {
     }
     for(let i=actors.length-1;i>=0;i--) {
       const a=actors[i], h=a.home, t=(a.age+=dt)+a.phase;
+      if(a.perch) continue;
       let speed=a.pace;
       if(a.air || a.water) {
         const angle=t*(a.air?.23:.55);
@@ -123,6 +138,10 @@ export function wildlife(ctx,rand,visible) {
           const d=(c.x-a.x)**2+(c.z-a.z)**2;
           if(d<range*range && d<25) { range=Math.sqrt(d); threat=c; }
           if(a.kind==='hond' && c.kind==='scooter' && d<144 && c.speed>2 && Math.sin(t*.6)>0) chase=c;
+        }
+        if(a.kind==='lobito') {
+          speed=carrera(a,dt,t,range,threat,ctx.drive?.space);
+          a.vx=a.dx*speed; a.vz=a.dz*speed; a.x+=dt*a.vx; a.z+=dt*a.vz; continue;
         }
         a.jump=Math.max(0,a.jump-dt);
         if(range<2.8 && !a.jump) { a.jump=.55; a.escape=[(a.x-threat.x)/(range||1),(a.z-threat.z)/(range||1)]; }
