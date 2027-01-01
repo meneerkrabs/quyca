@@ -28,7 +28,8 @@ export function models(ctx) {
     const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
-  const draw = (dt, parked, first) => {
+  const draw = (dt, parked, first, jugador = p) => {
+    const p = jugador;
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
       const speed = Math.abs(p.speed);

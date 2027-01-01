@@ -24,7 +24,8 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     return {most,cut};
   }
-  return dt => {
+  return (dt, jugador = p) => {
+    const p = jugador;
     if (input.zoom) {
       // Uitzoomen vanuit de cabine brengt je weer naar buiten.
       if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
