@@ -59,11 +59,19 @@ export function tramo(ctx,c,e,o,desde,hasta) {
   return puntos;
 }
 
+export function ejes(ruta,d,c) {
+  const q=pose(ruta,d), a=pose(ruta,d-c.end), b=pose(ruta,d+c.end);
+  const l=Math.hypot(b.x-a.x,b.z-a.z)||1;
+  q.dx=(b.x-a.x)/l; q.dz=(b.z-a.z)/l; q.r=c.r; q.end=c.end;
+  q.pitch=-Math.atan2(b.y-a.y,l); q.volante=Math.atan2(a.dz*b.dx-a.dx*b.dz,a.dx*b.dx+a.dz*b.dz);
+  return q;
+}
+
 // Reservar el desvío completo, incluso si el obstáculo ocupa varios arcos.
 function rodear(ctx,c,ruta) {
   const p=ctx.player;
   if(ctx.sinJugador || Math.abs(p.speed)>.4) return ruta;
-  const toca=q=>Math.abs(q.y-p.y)<2.8 && ocupa(q,p);
+  const toca=q=>distancia2(q,p)<81 && Math.abs(q.y-p.y)<2.8 && ocupa({...q,r:q.r+.22},p);
   const i=ruta.findIndex(toca);
   if(i<0) return ruta;
   const j=ruta.findLastIndex(toca), entrada=ruta[i].d-1,salida=ruta[j].d+1;
@@ -86,7 +94,8 @@ function rodear(ctx,c,ruta) {
       if(b) q.d=b.d+Math.sqrt(distancia2(q,b));
       desvio.push(q);
     }
-    if(desvio.length===ruta.length) return desvio;
+    if(desvio.length===ruta.length && desvio.every(q=>distancia2(q,p)>81 ||
+      Math.abs(q.y-p.y)>=2.8 || !ocupa(ejes(desvio,q.d,c),p))) return desvio;
   }
 }
 

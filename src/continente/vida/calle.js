@@ -1,5 +1,5 @@
 import { anden } from './anden.js';
-import { itinerario, pose } from './carriles.js';
+import { itinerario, pose, ejes } from './carriles.js';
 import { ocupa, touches } from '../../drive/cuerpo.js';
 import { point } from '../../life/graph.js';
 import { redLocal, distancia2, permitido, frente } from './red.js';
@@ -185,10 +185,7 @@ export function calle(ctx,semilla=715) {
     const meta=Math.min(c.limite,Math.sqrt(7*Math.max(0,espacio)));
     const v=c.fall?0:Math.min(meta,c.speed+2.6*dt);
     const d=c.avance+Math.min(v*dt,Math.max(0,espacio));
-    const q=pose(c.ruta,d), a=pose(c.ruta,d-c.end), b=pose(c.ruta,d+c.end);
-    const l=Math.hypot(b.x-a.x,b.z-a.z)||1;
-    q.dx=(b.x-a.x)/l; q.dz=(b.z-a.z)/l; q.r=c.r; q.end=c.end;
-    q.pitch=-Math.atan2(b.y-a.y,l); q.volante=Math.atan2(a.dz*b.dx-a.dx*b.dz,a.dx*b.dx+a.dz*b.dz);
+    const q=ejes(c.ruta,d,c);
     const otro=cars.find(o=>o!==c && touches(q,o))??peatones.find(o=>ocupa(q,o));
     const jugador=!ctx.sinJugador && Math.abs(q.y-p.y)<2.8 && ocupa(q,p);
     if(jugador || otro || !world.listo(q.x,q.z)) {
