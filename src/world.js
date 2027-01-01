@@ -79,7 +79,7 @@ export function unpackWorld([map, blocks, h], base) {
   const areas = osm.vlakken.map((a) => ({ kind: a.k, name: a.n, ring: pairs(a.p) }));
   for (const { ring } of areas) if (ring.length > 32) indexRing(ring);
   return {
-    crossings:base==='./data/san-andres/'?cruces:[],
+    crossings:base==='./data/san-andres/'?cruces.puntos:[],
     base, raw, NX, NZ, STEP, X0, Z0, land,
     height: makeHeight(raw),
     onLand: (x, z) => land.some((r) => inside(x, z, r)),

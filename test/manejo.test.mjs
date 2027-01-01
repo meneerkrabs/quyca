@@ -126,3 +126,14 @@ test('un peatón bordea el carro estacionado sin quedarse en la calzada',async()
   }
   assert.equal(a.z,-4);
 });
+test('las únicas cebras del conjunto tienen vía y orientación',async()=>{
+  const {default:datos}=await import('../data/san-andres/cruces.json',{with:{type:'json'}});
+  const {orientar}=await import('../src/life/cruces.js');
+  const {pairs}=await import('../src/world.js');
+  const {readFileSync}=await import('node:fs');
+  const osm=JSON.parse(readFileSync(new URL('../data/san-andres/osm.json',import.meta.url)));
+  const vias=osm.wegen.map(r=>({kind:r.k,width:r.w,line:pairs(r.p)}));
+  assert.equal(datos.puntos?.length,40);
+  assert.deepEqual(orientar(vias,datos.puntos).filter(p=>p.marked).map(p=>p.id),
+    [9438099430,9438099432,9438099435,9438099456]);
+});

@@ -8,7 +8,7 @@ const osm = JSON.parse(data('osm.json'));
 const land = osm.land.map(pairs);
 const world = {
   roads: osm.wegen.map(r => ({ kind:r.k, width:r.w, name:r.n, line:pairs(r.p), oneway:r.o, bridge:r.b })),
-  crossings:JSON.parse(data('cruces.json')),
+  crossings:JSON.parse(data('cruces.json')).puntos,
   land, height:makeHeight(new Int16Array(data('hoogte.bin'))), onLand:(x,z)=>land.some(r=>inside(x,z,r)),
   places:osm.plekken, areas:osm.vlakken.map(a=>({kind:a.k, ring:pairs(a.p)})),
 };
@@ -27,6 +27,9 @@ function overlapBox(a,b) {
 // Un episodio por contacto continuo. Separación neta en el mismo tramo y sentido.
 function medir(seed,quality='hoog',n=36000) {
   const ctx=makeContext(world,{quality}), life=create(ctx,seed), tiempos=[], v=[], h=[], l=[];
+  // Vista fija a pie de calle, no la cámara por defecto a kilómetros del tráfico.
+  const {x,y,z}=ctx.player;
+  ctx.camera.position.set(x+4,y+3,z+7); ctx.camera.lookAt(x,y,z);
   let anteriores=new Set(), roces=0, paradas=0, espera=0, pitos=0;
   const pasos={}, grupos={}, cruces={};
   ctx.bus.on('traffic:horn',()=>pitos++);
