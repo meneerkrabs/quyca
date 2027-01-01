@@ -1,4 +1,5 @@
 import { mobility } from '../game/mobility.js';
+import { acceso } from '../bogota/acceso.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -7,6 +8,7 @@ import { ui, element } from '../game/ui.js';
 
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
+  const plaza = acceso(ctx);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),
     audio = sound(ctx),
@@ -341,6 +343,7 @@ export function create(ctx) {
   }
   let returnFocus;
   function close() {
+    plaza.cancelar();
     screen = null;
     u.overlay.hidden = true;
     returnFocus?.focus();
@@ -350,6 +353,7 @@ export function create(ctx) {
     refresh = 0;
   }
   function show(title) {
+    plaza.cancelar();
     if (!screen) {
       returnFocus = document.activeElement;
       u.notice.textContent = '';
@@ -830,6 +834,21 @@ export function create(ctx) {
     });
     rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
+    if (plaza.disponible()) {
+      const entrada = button('Bogotá · Plaza de Bolívar', async () => {
+        entrada.disabled = true;
+        try {
+          const foco = returnFocus;
+          await plaza.entrar(close, () => {
+            held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
+            (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
+          });
+        } catch (error) {
+          console.warn(error);
+          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
+        } finally { entrada.disabled = false; }
+      });
+    }
     button(shareLabel(), () => share(p));
     if (!p.busy)
       button(t('Zee · B', 'Mar · B'), () => {
@@ -935,6 +954,10 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.plaza) {
+        if (e.code === 'Escape' && !e.repeat) ctx.plaza.salir();
+        return;
+      }
       if (ctx.netOpen) {
         if (e.code === 'Escape') ctx.openNet();
         return;
