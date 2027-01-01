@@ -39,3 +39,23 @@ La fuente aprobada sustituye cualquier nombre personal o dudoso de una consulta 
 La prueba de memoria exige ≤205 MB para el parque, ≤215 MB para los otros centros y ≤120 llamadas en móvil. Los anillos que se recuperan exactamente en décimas de metro desde el origen usan enteros de 32 bits en el trabajador; los demás conservan la precisión original. Las claves viales se reconstruyen al recibir los bloques sin modificar la línea ni el perfil. Se conserva el índice de calles con árboles para despejar el frente visible y volver a colocar las copas al descargarlo; la colisión omite el mismo tronco.
 
 Para la galería, ejecutar primero `node estaciones.mjs "$JUEGO" "$T"` en el repositorio de datos y pasar `ESTACIONES="$T/estaciones.json"` junto con `GALERIA=1`. La comprobación nacional usa relieve, vías y huellas de referencia. No asigna un surtidor donde no hay un volumen; la decisión se vuelve a comprobar en tiempo de juego con las colisiones y pendientes cargadas. El total por variante es una estimación geométrica, no un inventario de instalaciones reales.
+## Usar la búsqueda como fuente sin iniciar la escena
+
+El punto de entrada de la interfaz es `fuente(url, firma).consultar(texto)`, de `src/lugares/carga.js`. Instanciar una fuente por componente y reutilizarla. La URL es la raíz versionada, no la del archivo. Usar la misma firma SHA-256 que `visitas` en `src/lugares/inicio.js`. Si la URL está vacía, omitir esta fuente. No hace falta crear una escena, llamar a `ver` ni abrir una tesela.
+
+```js
+import { fuente } from '../lugares/carga.js';
+
+export function buscador(url, firma) {
+  const capa = url ? fuente(url, firma) : null;
+  let turno = 0;
+  return async (texto) => {
+    const actual = ++turno;
+    if (!capa || !texto.trim()) return [];
+    const filas = await capa.consultar(texto);
+    return actual === turno ? filas : [];
+  };
+}
+```
+
+La función pura `buscar(filas, texto)` acepta filas regionales ya descomprimidas. `consultar` la llama por región y devuelve hasta 30 objetos `{nombre, formato, municipio, x, z, restringido, estado, red, id}`. Los términos se combinan sin distinguir tildes ni mayúsculas. `x,z` son metros del mundo continental. No sugerir entrada ni viaje directo para sitios restringidos. Mostrar el nombre con `textContent`. Descartar respuestas obsoletas y distinguir el rechazo por red o firma de una consulta sin coincidencias. No cargar un segundo catálogo al abrir el mapa.
