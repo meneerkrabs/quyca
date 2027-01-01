@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { foundation, random } from './style.js';
+import { sections, drape } from '../roads/geometry.js';
+import { distance2, foundation, random } from './style.js';
 
 const timber = [0xff955d,0x20b9b1,0xffcc47,0x80cf77,0xee758c,0x50a9e6,0x9e91e1,0x40c1da];
 const stone = [0xece1c9,0xfff5de,0xf0cfa8,0xd8dfdb,0xe3a992,0xf2d990,0xb6d5dd];
@@ -12,19 +13,32 @@ const length = ([x,z],[u,v]) => Math.hypot(x-u,z-v);
 // Index sampled road positions once, so doors and shop signs face the street.
 export function streetFronts(styles, roads, height, step) {
   const grid = new Map(), key = (x,z) => Math.floor(x/40)*1000+Math.floor(z/40);
-  for (const {line,width} of roads) {
+  const fixed = new Set(), nodes = new Set();
+  for (const road of roads) for (const p of road.line) {
+    const k = p.join();
+    if (nodes.has(k)) fixed.add(k);
+    nodes.add(k);
+  }
+  for (const {line,width,kind} of roads) {
     if (width < 3 || width > 10) continue;
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i-1], b = line[i], n = Math.ceil(length(a,b)/6);
+    const rows = sections(line,fixed,false);
+    for (let i = 1; i < rows.length; i++) {
+      const l = rows[i-1], r = rows[i];
+      const a = l.p, b = r.p, n = Math.ceil(length(a,b)/6);
+      // La cápsula incluye el inglete de ambas secciones y las tapas de los cruces.
+      const radius = width/2*Math.max(1,Math.hypot(l.nx,l.nz),Math.hypot(r.nx,r.nz));
+      const segment = {a,b,width,radius,kind};
+      let last;
       for (let j = 0; j <= n; j++) {
         const p = mix(a,b,j/(n || 1)), k = key(...p);
         if (!grid.has(k)) grid.set(k,[]);
-        grid.get(k).push({a,b,width});
+        if (k !== last) grid.get(k).push(segment);
+        last = k;
       }
     }
   }
   for (const s of styles) {
-    let street, edge, best = Infinity;
+    let street, nearest, best = Infinity;
     const k = key(s.x,s.z);
     for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
       for (const seg of grid.get(k+i*1000+j) || []) {
@@ -32,23 +46,24 @@ export function streetFronts(styles, roads, height, step) {
         const t = ((s.x-a[0])*dx+(s.z-a[1])*dz)/(dx*dx+dz*dz || 1);
         const p = mix(a,b,Math.max(0,Math.min(1,t)));
         const d = (p[0]-s.x)**2+(p[1]-s.z)**2;
-        if (d < best) { street = p; best = d; edge = seg.width/2; }
+        if (d < best) { street = p; best = d; nearest = seg; }
       }
     }
-    // Correct modest footprint/road mismatches with an affine setback.
-    // Do not move the rear wall or mutate the shared collision data.
-    const dist = Math.sqrt(best);
-    if (street && dist > 0 && dist < s.radius+edge+2) {
-      const dx = (s.x-street[0])/dist, dz = (s.z-street[1])/dist;
-      const depths = s.outline.map(([x,z]) => (x-street[0])*dx+(z-street[1])*dz);
-      const min = Math.min(...depths), max = Math.max(...depths);
-      const shift = edge+.45-min;
-      if (shift > 0 && shift < .44*(max-min)) {
-        s.outline = s.outline.map(([x,z],i) => {
-          const move = shift*(max-depths[i])/(max-min);
-          return [x+dx*move,z+dz*move];
+    // Solo un contorno sin despejar que realmente corta una calzada recta.
+    // Recortar contra el borde, nunca comprimir un edificio ya despejado.
+    if (nearest && best>0 && best<(s.radius+nearest.width/2)**2 && !/^(footway|pedestrian|track|path)$/.test(nearest.kind)) {
+      const {a,b,width} = nearest, w = length(a,b);
+      const nx = (b[1]-a[1])/w, nz = (a[0]-b[0])/w;
+      const side = Math.sign((s.x-a[0])*nx+(s.z-a[1])*nz);
+      if (s.outline.some(p => distance2(...p,a,b)<(width/2-.35)**2)) {
+        const clip = s.outline.map(([x,z]) => {
+          const gap = Math.max(0,width/2+.1-side*((x-a[0])*nx+(z-a[1])*nz));
+          return [x+side*nx*gap,z+side*nz*gap];
         });
-        if (height) Object.assign(s,foundation(s.outline,height,step));
+        if (new Set(clip.map(p=>p.join())).size===clip.length) {
+          s.outline = clip;
+          if (height) Object.assign(s,foundation(clip,height,step));
+        }
       }
     }
     const ring = s.outline;
@@ -62,7 +77,18 @@ export function streetFronts(styles, roads, height, step) {
     if (height) {
       const a = ring[s.front], b = ring[(s.front+1)%ring.length];
       const mid = mix(a,b,.5);
-      s.clearance = street ? length(mid,street)-edge : Infinity;
+      s.clearance = 4;
+      const span = Math.ceil((length(a,b)/2+18)/40), cell = key(...mid);
+      for (let i=-span;i<=span;i++) for (let j=-span;j<=span;j++) {
+        for (const {a:c,b:d,radius} of grid.get(cell+i*1000+j) || []) {
+          const dist = Math.min(distance2(...a,c,d),distance2(...b,c,d),distance2(...c,a,b),distance2(...d,a,b));
+          s.clearance = Math.min(s.clearance, Math.sqrt(dist)-radius-.08);
+        }
+      }
+      if (s.notice && (s.clearance<.2 || s.clearance>=4 || length(a,b)<3)) {
+        delete s.notice;
+        s.opening = 'reja';
+      }
       s.ground = height(...mid);
     }
   }
@@ -84,21 +110,32 @@ export function makeBlock(styles, detail, sign) {
     const wood = kind === 'wood', shed = kind === 'shed', h = shed ? 2.35 : 3.3;
     const top = floor + levels*h + (detail ? 0 : rise*.45), palette = wood ? timber : stone;
     const wall = palette[Math.floor(random(id,3)*palette.length)];
-    const roof = rise || shed ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
+    const roof = s.roof==='zinc' ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
     const raised = detail && s.support === 'pilotes';
     const bottom = raised ? floor-.14 : base;
     if (raised) face(r.map(a => point(a,bottom)),0x654334);
     for (let i=0;i<r.length;i++) {
       const a = r[i], b = r[(i+1)%r.length], w = length(a,b);
       if (!w) continue;
-      const front = i === (s.front ?? 0), bays = Math.floor(w/3.2);
-      const u = (Math.max(1,bays) | 1)/2, v = (bottom-floor)/h;
+      const front = i === (s.front ?? 0);
+      const u = (Math.max(1,Math.floor(w/2.65)) | 1)/2, v = (bottom-floor)/h;
       const bare = !front && (s.side === 'bloque' || s.side === 'ladrillo');
       const type = (wood ? 1 : 3) + Number(front);
       // Las unidades de muro visto son metros. Las ventanas usan crujías y pisos.
       const pattern = s.opening === 'reja' || s.notice ? 1+s.grille : 0;
-      const code = type + 8*pattern + (front && s.frontFinish === 'baldosa' ? 32 : 0) + (front && s.notice ? 64 : 0);
-      face([point(a,bottom),point(a,top),point(b,top),point(b,bottom)],bare ? (s.side==='bloque'?0xa39f96:0xc46f50) : wall,
+      const code = type + 8*pattern + (front && s.frontFinish === 'baldosa' ? 32 : 0) + (front && s.notice ? 64 : 0)
+        + (s.addition==='segundo' ? 128 : 0);
+      let l = a, right = b;
+      if (detail && !front && w>5 && (s.addition==='bloque' || s.addition==='zinc')) {
+        // La pieza ocupa el último tercio del volumen, no amplía la colisión.
+        const last = i === (s.front+1)%r.length;
+        const cut = mix(a,b,last?.66:.34), p = last ? cut : a, q = last ? b : cut;
+        const zinc = s.addition==='zinc';
+        face([point(p,bottom),point(p,top),point(q,top),point(q,bottom)],zinc ? 0x98acac : 0xaba499,
+          zinc ? 5 : 6,[0,v*h,0,levels*h,w*.34,levels*h,w*.34,v*h]);
+        if (last) right=cut; else l=cut;
+      }
+      face([point(l,bottom),point(l,top),point(right,top),point(right,bottom)],bare ? (s.side==='bloque'?0xa39f96:0xc46f50) : wall,
         bare ? (s.side==='bloque'?6:7) : shed || w<1.75 ? 0 : code,
         bare ? [0,v*h,0,levels*h,w,levels*h,w,v*h] : [-u,v,-u,levels,u,levels,u,v]);
       if (!detail) continue;
@@ -109,7 +146,7 @@ export function makeBlock(styles, detail, sign) {
         face([at(t-q,y,d),at(t-q,z,d),at(t+q,z,d),at(t+q,y,d)],c);
         face([at(t,y,d-e),at(t,z,d-e),at(t,z,d+e),at(t,y,d+e)],c);
       }
-      if (raised) for (let j=0;j<Math.ceil(w/4);j++) post((j*4+.13)/w,-.11,base-floor,-.12,.21,0x775642);
+      if (raised) for (let j=0;j<Math.ceil(w/4);j++) post(.03+.94*j/Math.ceil(w/4),-.11,base-floor,-.12,.21,0x775642);
       if (s.rebar && w>3) {
         const y = levels*h;
         face([at(0,y,0),at(0,y+.26,0),at(1,y+.26,0),at(1,y,0)],0xc2baab);
@@ -126,10 +163,10 @@ export function makeBlock(styles, detail, sign) {
         }
         face(lid,0x17252c);
       }
-      if (s.tank && w>5 && r.length===4) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
-      const porch = !s.signs.length && wood && w > 3 && w < 20 && s.clearance > 1.6;
+      if (s.tank && w>5 && r.length===4 && s.area/w>3) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
+      const porch = !s.signs.length && wood && w > 3.8 && w < 20 && s.clearance > 2.05;
       const drop = floor-s.ground;
-      if (drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .55)) {
+      if (drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .36)) {
         const n = Math.min(9,Math.ceil(drop/.21)), step = Math.min(.3,(s.clearance-(porch ? 1.45 : .1))/n);
         const l = .5-.82/w, r = .5+.82/w;
         for (let j=0;j<n;j++) {
@@ -194,7 +231,9 @@ export function makeBlock(styles, detail, sign) {
     } else {
       const y = top;
       for (const tri of T.ShapeUtils.triangulateShape(r.map(p => new T.Vector2(...p)),[])) {
-        face(tri.map(i => point(r[i],y)),roof);
+        const zinc = detail && s.roof==='zinc';
+        face(tri.map(i => point(r[i],y)),roof,zinc ? 5 : 0,
+          zinc ? tri.flatMap(i => [r[i][0]-s.x,(r[i][1]-s.z)/s.radius*.5+.5]) : []);
       }
     }
   }

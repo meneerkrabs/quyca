@@ -7,7 +7,7 @@ export function random(id, salt = 0) {
   return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
 }
 
-function distance2(x, z, [a,b], [c,d]) {
+export function distance2(x, z, [a,b], [c,d]) {
   const u = c-a, v = d-b;
   const t = Math.max(0, Math.min(1, ((x-a)*u + (z-b)*v) / (u*u + v*v || 1)));
   return (x-a-u*t)**2 + (z-b-v*t)**2;
@@ -54,8 +54,8 @@ function finishes(s, region) {
   const zone = centro(x,z) ? region.centro : region.isla;
   const home = !s.signs.length && (kind === 'wood' || kind === 'concrete');
   const wood = kind === 'wood', slab = home && !wood && !s.rise;
-  const shop = home && !wood && area > 18 && random(id,8) < zone.tienda;
-  const raised = home && wood && outline.length === 4 && random(id,9) < .52;
+  const shop = home && !wood && area > 18 && area<225 && levels<=2 && random(id,8) < zone.tienda;
+  const raised = home && wood && outline.length === 4 && s.floor-s.base < 2.8 && random(id,9) < .42;
   s.support = raised ? 'pilotes' : 'base';
   if (raised) s.floor += .38 + random(id,10)*.36;
   s.frontFinish = wood ? 'madera' : home && random(id,11)<.36 ? 'baldosa' : 'pintura';
@@ -63,6 +63,8 @@ function finishes(s, region) {
   s.roof = s.rise || wood || kind === 'shed' ? 'zinc' : 'placa';
   s.opening = shop ? 'cortina' : home && (!wood || random(id,11)<.45) ? 'reja' : 'marco';
   s.grille = Math.floor(random(id,13)*3);
+  s.addition = home && levels===2 && !wood && random(id,15)<.45 ? 'segundo'
+    : home && wood && area>36 && random(id,15)<.34 ? (random(id,16)<.5 ? 'zinc' : 'bloque') : null;
   s.rebar = slab && levels <= 2 && random(id,12)<.36;
   s.tank = slab && area>36 && random(id,10)<.52;
   if (shop) s.notice = region.avisos[Math.floor(random(id,14)*region.avisos.length)];
@@ -102,6 +104,6 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     if (nearest.kind !== 'shed' && p.kind === 'tourism=hotel') { nearest.kind = 'hotel'; nearest.rise = 0; }
     if (nearest.kind !== 'shed' && p.kind === 'amenity=place_of_worship') nearest.kind = 'church';
   }
-  for (const s of styles) if (Math.hypot(s.x+150,s.z+2476)<50) finishes(s,region);
+  for (const s of styles) finishes(s,region);
   return styles;
 }

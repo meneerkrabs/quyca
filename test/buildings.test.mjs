@@ -82,3 +82,28 @@ test('Barrack: pilotes abiertos, placa con esperas y tienda sin reemplazar aviso
   assert.deepEqual(real[2].signs, ['Libros']);
   assert.notEqual(real[2].opening, 'cortina');
 });
+
+import { unpackWorld } from '../src/world.js';
+test('En toda la isla coinciden los muros y las colisiones; hay ampliaciones y variedad regional', () => {
+  const world = unpackWorld(['osm.json','gebouwen.json','hoogte.bin'].map((f,i) => {
+    const b = readFileSync('data/san-andres/'+f);
+    return i===2 ? b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) : String(b);
+  }));
+  const styles = describeBuildings(world);
+  streetFronts(styles,world.roads,world.height,world.STEP);
+  const phases = new Set(), patterns = new Set();
+  for (const s of styles) {
+    assert.ok(s.outline.every(p => world.buildings[s.id].ring.includes(p)), String(s.id));
+    assert.ok(s.roof && s.support && s.side && s.frontFinish && s.opening);
+    if (s.signs.length) assert.ok(!s.notice);
+    phases.add(s.addition);
+    if (s.opening==='reja') patterns.add(s.grille);
+  }
+  for (const phase of ['zinc','bloque','segundo']) assert.ok(phases.has(phase));
+  assert.equal(patterns.size,3);
+  const north = styles.filter(s=>s.z < -3700 && s.x>600);
+  const south = styles.filter(s=>s.z>0);
+  for (const group of [north,south]) assert.ok(group.some(s=>s.notice));
+  const share = group => group.filter(s=>s.kind==='wood').length/group.length;
+  assert.ok(share(south)>share(north));
+});

@@ -62,6 +62,11 @@ export function facade(night) {
             float aa = clamp(fwidth(v)*10.,.01,.40);
             paint *= .74+.26*smoothstep(.015,.045+aa,seam);
           }
+          if(code>=128. && v>=1.) {
+            vec2 m = vec2(u*8.+.5*mod(floor(v*16.),2.),v*16.);
+            float junta = max(raya(m.x,.022,pixel.x*8.),raya(m.y,.04,pixel.y*16.));
+            paint = vec3(.36,.35,.33)*(1.-.45*junta*cerca);
+          }
           paint *= .78+.22*smoothstep(0.,.18,v);
           paint *= 1.-.32*smoothstep(.80,.96,y);
           if (y>.966 || (!wood && y<.065)) paint = cream;
@@ -69,7 +74,7 @@ export function facade(night) {
             float junta=max(raya(u*12.,.03,pixel.x*12.),raya(v*14.,.03,pixel.y*14.));
             paint = mix(vec3(.047,.26,.28),cream,junta*cerca*.73);
           }
-          if (code>=64. && abs(u)<.42 && v<.68) {
+          if (mod(code,128.)>=64. && abs(u)<.42 && v<.68) {
             paint = vec3(.13,.18,.19);
             if(abs(u)<.39 && v<.65) paint = vec3(.45,.51,.51)*(.96-.42*cerca*raya(v*32.,.15,pixel.y*32.));
           } else if (door) {
@@ -95,7 +100,7 @@ export function facade(night) {
                 totalEmissiveRadiance += night*lit*detail*(1.-reja)*vec3(1.,.58,.19);
               }
             }
-          } else if (!door && x<.24 && y>.25 && y<.285) paint = cream;
+          } else if (!(baseType==2. || baseType==4. ? abs(u)<.5 && v<1. : false) && x<.24 && y>.25 && y<.285) paint = cream;
         }
       }
       diffuseColor.rgb = mix(diffuseColor.rgb,paint,detail);`);
@@ -103,15 +108,22 @@ export function facade(night) {
   return mat;
 }
 
-export function signAtlas(count) {
+export function signAtlas(signs) {
+  const cells = new Map();
+  const key = (names,painted) => (painted ? 'p:' : 'n:')+names.join(' · ');
+  for (const [,names,painted] of signs) cells.set(key(names,painted),null);
+  const count = cells.size;
   const rows = Math.max(1,Math.ceil(count/8));
   const canvas = document.createElement('canvas');
   canvas.width = 2048; canvas.height = rows*48;
   const g = canvas.getContext('2d'), pos = [], uv = [];
-  let i = 0;
+  let next = 0;
   return {
     add(points,names,pintado) {
+      const label = key(names,pintado), index = cells.get(label), i = index ?? next++;
       const x = (i%8)*256, y = Math.floor(i/8)*48;
+      if (index===null) {
+        cells.set(label,i);
       g.fillStyle = '#ffefc4'; g.fillRect(x,y,256,48);
       g.fillStyle = ['#106168','#ae4736','#213858'][i%3]; g.fillRect(x+3,y+3,250,42);
       g.fillStyle = '#fff5db'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -122,10 +134,11 @@ export function signAtlas(count) {
       } else {
         g.font = 'bold 27px sans-serif'; g.fillText(names.join(' · '),x+128,y+25,236);
       }
+      }
       for (const k of [0,1,2,0,2,3]) {
         pos.push(...points[k]); uv.push((x+(k<2 ? 255 : 1))/canvas.width,1-(y+(k===1 || k===2 ? 1 : 47))/canvas.height);
       }
-      i++;
+
     },
     mesh() {
       const geo = new T.BufferGeometry(), map = new T.CanvasTexture(canvas);

@@ -25,7 +25,7 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
     night = { value: 0 },
     close = facade(night);
   const far = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const atlas = signAtlas(signs.length);
+  const atlas = signAtlas(signs);
   // Publicar solo lotes completos, con onUpload instalado antes del primer render.
   const mask = low && contact(gfx);
   const meshes = [];
