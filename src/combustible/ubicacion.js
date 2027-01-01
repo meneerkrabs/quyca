@@ -11,10 +11,13 @@ export function medir(p,ground) {
   const [a,b]=p.via, largo=Math.hypot(p.x-a,p.z-b), n=Math.ceil(largo/.2);
   let salto=0, pendiente=0, desnivel=0;
   for (const sentido of [1,-1]) {
-    let previo, inicial;
+    let previo, inicial, nivel;
     for (let i=0;i<=n;i++) {
       const f=sentido>0 ? i/n : 1-i/n;
-      const y=ground(a+(p.x-a)*f,b+(p.z-b)*f,previo,p);
+      const x=a+(p.x-a)*f,z=b+(p.z-b)*f;
+      const y=ground(x,z,nivel,p);
+      // El salto se mide en el suelo, pero el selector recibe la Y del vehículo.
+      nivel=ground.nivel?.(x,z,y,nivel) ?? y;
       if (i===0) inicial=y;
       else salto=Math.max(salto,Math.abs(y-previo));
       previo=y;

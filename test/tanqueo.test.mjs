@@ -37,7 +37,7 @@ test('saldo justo, reintento y fallo de disco', () => {
   s.cash = 90000;
   assert.equal(cobrar(() => true),false);
 });
-import { ubicar } from '../src/combustible/ubicacion.js';
+import { ubicar, medir } from '../src/combustible/ubicacion.js';
 test('parada fuera de vía y sin invadir zonas', () => {
   const mundo = { roads:[{kind:'primary',width:8,line:[[-50,0],[50,0]]}],
     buildings:[], areas:[], ground:()=>0, onLand:(x,z) => z > -2 };
@@ -130,4 +130,10 @@ test('rescate sin compra ni recorrido al quedar bajo tierra o con dos cuadros ne
   r.despues(1000);
   assert.ok(r.antes());
   assert.equal(player.x,0);
+});
+test('Pereira: el nivel que decide el siguiente tramo incluye el realce del vehículo',()=>{
+  const ground=(x,z,nivel)=>x>.3 && x<.5 && nivel>10.1 ? 10.011 : 10;
+  ground.nivel=(x,z,y)=>y+.13;
+  const perfil=medir({via:[0,0],x:1,z:0},ground);
+  assert.ok(perfil.pendiente>.04);
 });

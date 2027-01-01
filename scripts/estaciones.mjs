@@ -52,6 +52,9 @@ for (const [id,t] of Object.entries(indices[3])) {
     conductor.yaw=p ? Math.atan2(-p.dx,-p.dz) : undefined;
     return altura ? altura(x,z,false,nivel) : dem.height(x,z);
   }
+  // Igual que height en drive/control.js. En Pereira, incluso en la misma
+  // vía, 13 cm pueden cambiar qué segmento gana en una curva.
+  if (altura) ground.nivel=(x,z,y,nivel)=>y+(altura.via(x,z,nivel) ? .13 : .015);
   const piso=altura && malla(dem,(x,z)=>{conductor.yaw=undefined;return altura(x,z,true);});
   const adicionales=e && await edificiosExtra(leer(1,e),e.edificios,true);
   const onLand=(x,z)=>x>=dem.X0 && z>=dem.Z0 && x<dem.X0+ancho && z<dem.Z0+alto && dem.tierra(x,z);
