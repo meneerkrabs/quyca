@@ -6,7 +6,7 @@ import { makeContext } from '../context.js';
 import { create } from '../modules/drive.js';
 import { fresh, restore } from '../game/state.js';
 import { mundo, idEn, origen } from './mundo.js';
-import { transporte } from './red.js';
+import { transporte, MAPA } from './red.js';
 import { carga } from './carga.js';
 import { panel, destinos } from './mapa.js';
 
@@ -18,7 +18,7 @@ export async function iniciar(q, status) {
     : 'Voorlopige versie · Alleen spelen. Op het platteland ontbreken huizen.';
   const test = q.has('test'),
     key = test ? 'quyca.test.game' : 'quyca.game';
-  const traer = transporte(q.get('mapa')),
+  const traer = transporte(q.get('mapa') || (test ? null : MAPA)),
     indice = await traer(null, new AbortController().signal);
   const lugares = destinos(indice),
     id = q.get('lugar');
