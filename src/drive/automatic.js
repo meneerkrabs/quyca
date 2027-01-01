@@ -112,6 +112,8 @@ export function automatic(ctx,source) {
     if(left<remaining-.8) { remaining=left; blocked=0; }
     else blocked+=DT;
     if((left<1.4 || blocked>17) && Math.abs(p.speed)<.01) {
+      // Esperar a que termine de pasar la fila antes de dar por libre el destino.
+      if(left<1.4 && blocked<3 && !free(p)) return {handbrake:true};
       stop(blocked>17 || !free(p)?t('Route geblokkeerd','Ruta bloqueada'):arrival());
       hold=true;
       return {handbrake:true};
@@ -138,7 +140,7 @@ export function automatic(ctx,source) {
       }
       if(turn) {
         const dir=turn.reverse?-1:1,steer=dir*turn.sign;
-        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<5+(o.r??1)+spanOf(o);
+        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<r+end+1.6+(o.r??1)+spanOf(o)+Math.min(3,Math.hypot(o.vx||0,o.vz||0));
         if(steer*p.steer<.57 || p.speed*dir<-.01 || near(ctx.drive?.parked) ||
           [...ctx.dynamic.values(),...ctx.peers.values()].some(near)) return {handbrake:true,steer};
         const pedal=clamp(1.6-p.speed*dir,0,1);
