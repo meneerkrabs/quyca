@@ -113,6 +113,7 @@ export function traffic(ctx,rand,visible,seed) {
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
   }
+  const riders=c=>c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
   function populate(dt) {
     if(!origin || dist(origin,player)>60**2) {
       first=!origin || dist(origin,player)>450**2;
@@ -124,8 +125,7 @@ export function traffic(ctx,rand,visible,seed) {
     for(let i=cars.length-1;i>=0;i--) {
       const c=cars[i];
       // Un bus con alguien cerca que sube o viaja en él se queda.
-      const riders=c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
-      if(!c.reserved && !riders && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
+      if(!c.reserved && !riders(c) && (dist(c,player)>380**2 || c.wait>20) && (first||!visible(c))) remove(i);
     }
     retry-=dt;
     if(retry>0 || !pool.length) return;
@@ -277,7 +277,11 @@ export function traffic(ctx,rand,visible,seed) {
       c.stop=track.served[sign].find(o=>Math.abs(o.pos-c.stopPos)<.02);
       if(!c.dwell) c.cleared=c.stop;
     }
-    if(c.pass && c.pass.end<=edge.length && c.pass.start<=s+.1 && c.pass.end>=s-.1) {
+    // El plan recibido solo vale si cabe en esta calzada y explica la posición actual.
+    const lado=edge.offset+(p.x-edge.a.x)*edge.dz-(p.z-edge.a.z)*edge.dx;
+    const cabe=v=>v>-.1 && v<=edge.offset*2+.1;
+    if(c.pass && cabe(c.pass.initial) && cabe(c.pass.width) && Math.abs(lateral(c.pass,s)-lado)<.5 &&
+      c.pass.end<=edge.length && c.pass.start<=s+.1 && c.pass.end>=s-.1) {
       const target=c.pass.obstacle;
       c.pass.obstacle=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>
         o && o!==c && stationary(o) && dist(o,target)<.25) ?? target;
@@ -321,7 +325,8 @@ export function traffic(ctx,rand,visible,seed) {
   // Centimeters, inclusief snelheidsvector. Geen afhankelijkheid van lokale graaf-ID's.
   function snapshot() {
     const cm=x=>Math.round(x*100);
-    return cars.filter(c=>dist(c,player)<=400**2).map(c=>{
+    // El bus con pasajeros viaja siempre, aunque el anfitrión esté lejos.
+    return cars.filter(c=>riders(c) || dist(c,player)<=400**2).sort((a,b)=>riders(b)-riders(a)).map(c=>{
       const row=[c.id,c.type,...[c.x,c.z,c.vx,c.vz,Math.atan2(c.dx,c.dz)].map(cm),c.type<6?pack(c):0];
       const p=c.pass;
       if(p || c.dwell || c.stop) row.push(1,...[c.dwell||0,c.waited||0,c.stop?.pos??-1].map(cm),

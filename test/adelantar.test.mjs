@@ -226,3 +226,26 @@ test('el relevo al salir reconoce el obstáculo original entre los pares',()=>{
   b.paso(5);
   assert.ok(b.c.pass && !b.c.pass.retreat && b.c.x>a.c.x);
 });
+for (const [caso, cambia] of [['ancho imposible', r => { r[15] = 2000; }], ['desvío inicial imposible', r => { r[14] = -1500; r[16] = r[13] + 1; }],
+  ['plan que no coincide con la posición', r => { r[14] = 0; r[15] = 1; }]]) test('el relevo descarta un plan ajeno a la vía: ' + caso, () => {
+  const a = tramo();
+  for (let i = 0; i < 200 && a.c.z > -.5; i++) a.paso();
+  const filas = JSON.parse(JSON.stringify(a.f.snapshot()));
+  cambia(filas[0]);
+  const b = tramo(7, 8, filas);
+  let { x, z } = b.c;
+  for (let i = 0; i < 200; i++) {
+    b.paso();
+    assert.ok(Math.abs(b.c.z) < 3.2, `fuera de la calzada: ${b.c.z}`);
+    assert.ok(Math.hypot(b.c.x - x, b.c.z - z) < .6, `salto de ${Math.hypot(b.c.x - x, b.c.z - z)}`);
+    ({ x, z } = b.c);
+  }
+});
+test('un anfitrión lejano sigue enviando el bus que lleva a otra persona', () => {
+  const { ctx, f, paso } = tramo(9, 8, [[2, 9, 0, 200, 0, 0, 157, 0], [3, 7, 3000, 200, 0, 0, 157, 0]]);
+  ctx.player.x = 0; ctx.player.z = 600;
+  ctx.peers.set('pasajera', { x: 0, z: 2, mode: 'bus', vehicle: 'bus', speed: 0 });
+  assert.deepEqual(f.snapshot().map(r => r[0]), [2]);
+  ctx.peers.clear();
+  assert.deepEqual(f.snapshot(), []);
+});
