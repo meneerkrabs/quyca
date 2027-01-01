@@ -1,3 +1,5 @@
+import { paisaje } from './paisaje.js';
+
 // El diálogo se instala antes de los controles del mundo, también al entrar por enlace.
 export function protegerTeclas() {
   for (const tipo of ['keydown','keyup','keypress']) addEventListener(tipo,e => {
@@ -40,7 +42,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
   const panel=activo=document.createElement('dialog');
   panel.className='inicio';
   document.body.append(panel);
-  let volver, anterior, revision=0;
+  let volver, anterior, liberar, revision=0;
   panel.oncancel=e=>{e.preventDefault();panel.volver();};
   panel.volver=()=>volver?.();
   function cerrar() {
@@ -64,6 +66,8 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     const b=crear('button',texto,padre); b.onclick=fn; return b;
   }
   function pagina(titulo,atras) {
+    liberar?.(); liberar=null;
+    panel.classList.remove('portada');
     revision++;
     panel.replaceChildren(); volver=atras;
     panel.ariaLabel=titulo;
@@ -86,10 +90,14 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     url.hash='';
     for (const k of ['plek','stand','kijk','lugar','regreso','visita','plaza','grupo','wereld','sleutel','inicio','evento','sitio']) q.delete(k);
     if (!l) q.set('regreso','1');
-    else if (l.id==='88001') q.set('visita','1');
+    else if (l.id==='88001') {
+      q.set('visita','1');
+      if (l.playa) q.set('plek','12.58635,-81.69721');
+    }
     else q.set('lugar',/^\d{5}$/.test(l.id)?`${l.lat},${l.lon}`:l.id);
     if (l?.sitio) q.set('sitio',l.sitio.slice(0,80));
     if (l) try {sessionStorage.setItem(key+'.destino',JSON.stringify([url.href,l.id]));} catch {}
+    liberar?.();
     location.assign(url);
   }
   function confirmar(l) {
@@ -105,12 +113,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     pagina(inicio?'Quyca':t('Menu','Menú'),inicio?null:cerrar);
     if (inicio) {
       crear('small','COLOMBIA');
-      const arte=crear('div'); arte.className='cordillera'; arte.ariaHidden='true';
-      arte.innerHTML=`<svg viewBox="0 0 400 78" fill="none"><circle cx="270" cy="35" r="27" fill="#ffc874"/>
-        <path fill="#36857f" d="M0 62L42 47 56 50 104 14 142 39 190 9 247 50 306 30 338 42 400 25V78H0Z"/>
-        <path fill="#b3ded1" d="M156 30L190 9 218 29 193 20 185 24 180 20Z"/>
-        <path fill="#17535a" d="M0 40L88 63 159 38 202 59 260 42 281 46 333 26 400 54V78H0Z"/>
-        <path fill="#092f3c" d="M0 47Q90 65 174 68T400 44V78H0Z"/></svg>`;
+      panel.classList.add('portada');
     }
     const historia=boton(partida||!inicio?t('Verdergaan met het verhaal','Continuar la historia'):t('Verhaal','Historia'),()=>confirmar());
     // Los valores 0 a 4 son pasos del primer capítulo, no capítulos distintos.
@@ -121,6 +124,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     }
     boton(t('Naar een locatie','Ir a un lugar'),buscar);
     historia.focus();
+    if (inicio) liberar=paisaje(panel,t,confirmar);
   }
   async function buscar() {
     pagina(t('Naar een locatie','Ir a un lugar'),busqueda?cerrar:portada);

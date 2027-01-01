@@ -39,6 +39,8 @@ await build({ ...options, entryPoints: { 'p2p/main': 'src/p2p/main.js' } });
 await cp('src/p2p/index.html', 'dist/p2p/index.html');
 await cp('data', 'dist/data', { recursive: true });
 await cp('src/ico.svg', 'dist/ico.svg');
+// Fuera de las precargas y del inventario del trabajador: solo a petición de la portada.
+await cp('tomas', 'dist/tomas', { recursive: true });
 const manifest = JSON.parse(await readFile('src/app.webmanifest', 'utf8'));
 for (const lang of ['es', 'nl'])
   await writeFile(`dist/app${lang === 'es' ? '' : '-nl'}.webmanifest`, JSON.stringify({ ...manifest, lang }));
