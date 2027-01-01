@@ -1,3 +1,4 @@
+import { orientar } from '../life/cruces.js';
 import { models } from '../life/models.js';
 import { traffic } from '../life/traffic.js';
 import { wildlife } from '../life/wildlife.js';
@@ -9,6 +10,7 @@ export function create(ctx,seed=ctx.seed??715) {
     v.set(p.x,ctx.world.height(p.x,p.z)+1,p.z).project(ctx.camera);
     return v.z<1 && v.z>0 && Math.abs(v.x)<1.2 && Math.abs(v.y)<1.3;
   }
+  ctx.cruces=orientar(ctx.world.roads,ctx.world.crossings);
   const render=models(ctx);
   const fleet=traffic(ctx,rand,visible,seed), fauna=wildlife(ctx,rand,visible);
   function update(dt) {

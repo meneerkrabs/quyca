@@ -87,3 +87,32 @@ test('dos sentidos se abren en el estrechamiento',()=>{
   const {f,paso}=calle([fila(1,7,-3,0,1),[2,7,300,-100,0,0,-157,0]],715,4);
   paso(240); assert.ok(f.cars[0].x>3 && f.cars[1].x< -3);
 });
+test('la cebra ayuda sin garantizar el paso y una persona delante siempre cuenta',()=>{
+  function frenan(z,marcada,mano=false) {
+    let n=0;
+    for(let id=1;id<=40;id++) {
+      const {ctx,c,paso}=calle([fila(id,7,-20,8)]);
+      ctx.world.crossings=[{x:0,z:0,marked:marcada}];
+      Object.assign(ctx.player,{mode:'voet',vehicle:'voet',z});ctx.input.horn=mano;
+      for(let i=0;i<130;i++) { paso(); if(c.speed<.15 && c.x<0) { n++; break; } }
+    }
+    return n;
+  }
+  const libre=frenan(4.4,false), cebra=frenan(4.4,true);
+  assert.ok(libre>0 && libre<cebra && cebra<40);
+  assert.ok(frenan(4.4,true,true)>cebra);
+  assert.equal(frenan(2,false),40);
+});
+test('un peatón espera antes de la primera calzada y comprueba la segunda',async()=>{
+  const {cruzar}=await import('../src/life/cruces.js');
+  const a={x:0,z:4.75,home:{x:0,z:4.75,w:4.75,dx:1,dz:0},phase:1,r:.34};
+  const o={x:-6,z:2,dx:1,dz:0,speed:6,r:.88,end:1.13};
+  const paso=()=>cruzar(a,[o],.05);
+  paso(); assert.equal(a.z,4.75);
+  Object.assign(o,{x:6,z:-2,dx:-1});
+  for(let i=0;i<80;i++) paso();
+  assert.ok(Math.abs(a.z)<.1);
+  o.x=-50;
+  for(let i=0;i<80 && a.z> -4.75;i++) paso();
+  assert.equal(a.z,-4.75);
+});

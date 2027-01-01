@@ -1,4 +1,5 @@
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
+import { negociar } from './cruces.js';
 import { conductor } from './conductores.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
@@ -169,7 +170,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(c.duda<0) speed=.85;
       if(c.duda< -1.25) c.duda=17+c.driver.phase*2;
     }
-    if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input.horn) {
+    if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input?.horn) {
       const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
       if(d>0 && d<24 && lado>1.5 && lado<5) {
         speed=Math.min(speed,Math.sqrt(8*Math.max(0,d-1)));
@@ -273,6 +274,8 @@ export function traffic(ctx,rand,visible,seed) {
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
+    if(player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
+    else c.encuentro=null;
     if(!riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
@@ -349,7 +352,11 @@ export function traffic(ctx,rand,visible,seed) {
     } else lado=0;
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
-    const playerGap=1.1+c.r;
+    const playerGap=(player.mode==='voet'?.38:1.1)+c.r;
+    const frente=(player.x-candidate.x)*p.dx+(player.z-candidate.z)*p.dz;
+    const peligro=player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
+      Math.abs((player.x-p.x)*p.dz-(player.z-p.z)*p.dx)<playerGap;
+    if(peligro && c.speed>4 && Math.abs(player.speed)>1) ctx.bus.emit('traffic:fall');
     const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
     const closer=o=>o && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
       dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
@@ -360,7 +367,7 @@ export function traffic(ctx,rand,visible,seed) {
       // No cerrar el hueco de la moto que sigue al lado al volver al centro.
       p.x+=(lado-previo)*e.dz; p.z-=(lado-previo)*e.dx; lado=previo;
     }
-    if(blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
+    if(peligro || blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
       c.speed=0;
       if(c.pass) c.pass.merge=previousMerge;
     }
@@ -425,12 +432,12 @@ export function traffic(ctx,rand,visible,seed) {
   }
   function update(dt,walkers) {
     hora+=dt;
-    if(ctx.input.horn && !pulsado && player.mode==='voertuig' && !player.busy) {
+    if(ctx.input?.horn && !pulsado && player.mode==='voertuig' && !player.busy) {
       pitar(player,'jugador','corto');
       const vecino=cars.find(o=>dist(player,o)<18**2 && o.driver.gap>1 && !o.pass);
       if(vecino) vecino.cortesia=1.6;
     }
-    pulsado=ctx.input.horn;
+    pulsado=ctx.input?.horn;
     boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;
