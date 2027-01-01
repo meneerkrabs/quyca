@@ -177,6 +177,7 @@ export async function iniciar(q, status) {
     }
     // Hasta aquí el viaje se puede cancelar sin tocar al jugador ni a su escena.
     if(p.bote) {p.busy=false;p.bote=null;}
+    ctx.drive.auto.stop();
     gestor.dispose();
     scene.remove(grupo);
     activo = nuevo;

@@ -37,7 +37,7 @@ export function automatic(ctx,source) {
     edges=pass=waiting=null;
     if(message) notify(message);
   }
-  let destination,endpoint;
+  let destination,endpoint,calles;
   const spanOf=o=>o.end??(o.kind==='mens' || o.mode==='voet'?0:1);
   function free(q) {
     const {radius,span}=profiles[p.vehicle];
@@ -62,7 +62,10 @@ export function automatic(ctx,source) {
   function start(goal) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
-    plan??=network(ctx.world.roads);
+    if (!plan || calles!==ctx.world.roads) {
+      calles=ctx.world.roads;
+      plan=network(calles);
+    }
     const path=goal?plan(p,goal,true):[];
     destination=goal && {...goal};
     if(path.length && distance(p,goal)<=5 && Math.abs(p.speed)<.1 && ctx.drive.space.at(p.x,p.z) && free(p)) {
@@ -170,7 +173,7 @@ export function automatic(ctx,source) {
       speed=Math.min(speed,Math.max(0,Math.min(flow+(gap-margin)*.85,Math.sqrt(flow*flow+Math.max(0,7*(gap-margin))))));
       if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
     }
-    for(const o of ctx.dynamic.values()) avoid(o);
+    for(const o of ctx.dynamic.values()) if (!ctx.world.blocks || !(Math.abs(o.y-p.y)>2.8)) avoid(o);
     for(const o of ctx.peers.values()) avoid(o);
     avoid(ctx.drive?.parked);
     if(!sameObstacle(waiting,obstacle)) { waiting=obstacle; delay=0; }
