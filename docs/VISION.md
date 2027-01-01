@@ -38,6 +38,7 @@ La minga es trabajo comunitario de origen andino: caminos, puentes, casas y cose
 - La pobreza y el riesgo se muestran con dignidad y no se borran. El barrio de alguien no dice quién es.
 - Un desconocido nunca puede tocar tu dinero, tus cosas ni tu partida.
 - El juego completo funciona a solas.
+- Tras el terremoto del 10 de agosto de 2026, el mapa general muestra los lugares como estaban antes, con fecha. En lugares conocidos se cuentan los daños y la recuperación solo con fuentes confiables. La tragedia no es un minijuego. [#187](https://github.com/meneerkrabs/quyca/issues/187)
 - Quyca no es comercial.
 - Muchas consecuencias con pocos botones valen más que muchos minijuegos sueltos.
 
