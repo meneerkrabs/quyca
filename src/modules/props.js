@@ -17,7 +17,7 @@ export function create(ctx) {
         lamps.push(new T.Vector3().setFromMatrixPosition(matrix));
       }
   });
-  const items = place(ctx.world, ctx.trunks, lamps),
+  const items = place(ctx.world, ctx.trunks, lamps, ctx.reserved),
     blocks = new Map();
   for (const p of items) {
     if (p.solid) ctx.trunks.push({ x: p.x, z: p.z, r: p.solid });

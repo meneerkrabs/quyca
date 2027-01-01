@@ -126,10 +126,11 @@ test('El antejardín se detiene también ante una vía lateral y no ocupa el niv
   }
 });
 import { shops } from '../src/interiors/rules.js';
+import { plaza } from '../src/interiors/plaza.js';
 import { hotels } from '../src/interiors/stay.js';
 import { distance2 } from '../src/buildings/style.js';
 
-test('Las seis entradas conservan su orientación y un solo aviso, el de interiores', () => {
+test('Las entradas conservan su orientación y un solo aviso, el de interiores', () => {
   const world = unpackWorld(['osm.json','gebouwen.json','hoogte.bin'].map((f,i) => {
     const b = readFileSync('data/san-andres/'+f);
     return i===2 ? b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) : String(b);
@@ -151,7 +152,7 @@ test('Las seis entradas conservan su orientación y un solo aviso, el de interio
     assert.ok(!space.wall((a[0]+b[0])/2,(a[1]+b[1])/2,.32),`Portón bloqueado: ${id}`);
   }
   assert.equal(shops.length+hotels.length,6);
-  for (const {id,puerta:[x,z,yaw]} of [...shops,...hotels]) {
+  for (const {id,puerta:[x,z,yaw]} of [...shops,...hotels,plaza]) {
     const name = world.places.find(p=>p.id===id).name;
     const s = styles.find(s=>s.signs.includes(name));
     const a = s.outline[s.front], b = s.outline[(s.front+1)%s.outline.length];

@@ -2,10 +2,19 @@ export const prepared = new WeakMap();
 export const kinds = ['palm', 'mango', 'breadfruit', 'mangrove', 'bush'];
 
 // Las primeras celdas corresponden a árboles del mapa; después viene la cuadrícula de 10 m.
-export function decodePlants(bytes, world, random) {
+// `reserved` son zonas del juego ({ x, z, r }); las plantas dentro se omiten (la cancha de fútbol).
+export function decodePlants(bytes, world, random, reserved = []) {
   const plants = [];
-  for (const p of plantsFrom(bytes, world, random)) plants.push(p);
+  for (const p of plantsFrom(bytes, world, random)) if (!inside(p, reserved)) plants.push(p);
   return plants;
+}
+export function inside(p, reserved) {
+  return reserved.some((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < q.r * q.r);
+}
+// Quita de la lista ya preparada las plantas de una zona reservada.
+export function keepOut(world, reserved) {
+  const plants = prepared.get(world);
+  if (plants) prepared.set(world, plants.filter((p) => !inside(p, reserved)));
 }
 export function* plantsFrom(bytes, world, random) {
   let offset = 0, cell = -1;

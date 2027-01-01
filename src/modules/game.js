@@ -1,4 +1,7 @@
+import { celular } from '../game/celular.js';
 import { mobility } from '../game/mobility.js';
+import { acceso } from '../bogota/acceso.js';
+import { abordar } from '../flight/visit.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -7,6 +10,7 @@ import { ui, element } from '../game/ui.js';
 
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
+  const plaza = acceso(ctx);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),
     audio = sound(ctx),
@@ -124,10 +128,15 @@ export function create(ctx) {
   addEventListener('pagehide', save);
   bus.on('interiors:morning',save);
   bus.on('interiors:dorm',()=>{ if (focus?.id==='segunda-almohada') focus=null; });
+  bus.on('interiors:mesa',()=>{ if (focus?.id==='olla-azul') focus=null; });
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
     get stay() { return s.stay; },
     get dorm() { return s.dorm; },
+    get mesa() { return s.mesa; },
+    get delivery() { return s.delivery; },
+    get pendingDeliveries() { return s.pendingDeliveries; },
+    has: id => s.ledger.includes(id),
     get audible() { return audio.enabled; },
     expireStay() {
       const stay = s.stay;
@@ -154,6 +163,7 @@ export function create(ctx) {
       }
       if (previous.stay && !next.stay) localStorage.removeItem(roomKey(previous.stay));
       const amount = s.cash - previous.cash;
+      if (amount && screen) displayStats();
       if (amount) bus.emit('money', { amount, balance: s.cash, reason });
       return true;
     },
@@ -341,6 +351,7 @@ export function create(ctx) {
   }
   let returnFocus;
   function close() {
+    plaza.cancelar();
     screen = null;
     u.overlay.hidden = true;
     returnFocus?.focus();
@@ -350,6 +361,7 @@ export function create(ctx) {
     refresh = 0;
   }
   function show(title) {
+    plaza.cancelar();
     if (!screen) {
       returnFocus = document.activeElement;
       u.notice.textContent = '';
@@ -473,13 +485,40 @@ export function create(ctx) {
         save();
         story();
       });
-    } else
-      text(
-        t(
-          'Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado\nWordt vervolgd',
-          'Expediente SJ-17 guardado\nBillete ADZ → BOG · Bogotá El Dorado\nContinuará',
-        ),
-      );
+    } else {
+      text(t('Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado',
+        'Expediente SJ-17 guardado\nTiquete ADZ → BOG · Bogotá El Dorado'));
+      const reanudar = s.vuelo === 'asiento';
+      if (!reanudar && !near(airport)) return button(airport.name, () => go(airport));
+      if (!plaza.disponible()) return text(t('Reis alleen en rond eerst je activiteit af.',
+        'Viaja en solitario y termina primero la actividad en curso.'));
+      const anterior = s.vuelo === 'bogota' ? 'bogota' : '';
+      function guardar(etapa) {
+        const previa = s.vuelo;
+        s.vuelo = etapa || anterior;
+        if (save()) return true;
+        s.vuelo = previa;
+        return false;
+      }
+      const entrada = button(reanudar ? t('Vlucht hervatten','Reanudar vuelo') :
+        t('Instappen voor Bogotá','Abordar vuelo a Bogotá'), () => {
+        if (!entrada.isConnected || !plaza.disponible() || s.story !== 4 || (!reanudar && !near(airport))) return;
+        if (!guardar('asiento')) {
+          entrada.textContent = t('Opslaan mislukt · Opnieuw','No se pudo guardar · Reintentar');
+          return;
+        }
+        const volver = retorno();
+        close();
+        abordar(ctx,plaza,guardar,volver,reanudar);
+      });
+    }
+  }
+  function retorno() {
+    const foco = returnFocus;
+    return () => {
+      held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
+      (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
+    };
   }
   function album() {
     show(t('Spotboek', 'Bitácora'));
@@ -829,7 +868,19 @@ export function create(ctx) {
       work();
     });
     rides.menu();
+    if (!p.busy) button(t('Telefoon · ', 'Celular · ')+phone.label,phone.menu);
     button(t('Kaart', 'Mapa') + ' · M', map);
+    if (plaza.disponible()) {
+      const entrada = button('Bogotá · Plaza de Bolívar', async () => {
+        entrada.disabled = true;
+        try {
+          await plaza.entrar(close, retorno());
+        } catch (error) {
+          console.warn(error);
+          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
+        } finally { entrada.disabled = false; }
+      });
+    }
     button(shareLabel(), () => share(p));
     if (!p.busy)
       button(t('Zee · B', 'Mar · B'), () => {
@@ -849,6 +900,8 @@ export function create(ctx) {
       ),
     );
     const dorm = ctx.interiors?.returnPoint('segunda-almohada');
+    const local=ctx.interiors?.restaurant;
+    if (local && !p.busy) button(t('Route · ','Ruta · ')+local.nombre+' · Corrientazo',()=>go(ctx.interiors.destination(local)));
     if (dorm && !p.busy) button(t('Route · ','Ruta · ')+dorm.nombre+' · $12.000', () => go(ctx.interiors.destination(dorm)));
     const lodging = ctx.interiors?.returnPoint(s.returnTo);
     if (lodging && !p.busy && !p.passenger)
@@ -865,13 +918,25 @@ export function create(ctx) {
   }
 
   const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
+  function showPhone(title) {
+    show(title);
+    // Al volver a conducir, espacio frena en vez de pulsar de nuevo el botón del HUD.
+    // El panel de juego no añade una parada al tabulador; sus botones siguen accesibles.
+    if (returnFocus?.matches('button') && u.root.contains(returnFocus)) {
+      u.root.tabIndex=-1;
+      returnFocus=u.root;
+    }
+  }
+  const phone = celular(ctx,{stall,show:showPhone,button,text,money,go,notify,visible:title=>screen===title});
   const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   // Teclado, mando y botón táctil consultan la misma prioridad.
   function interaction() {
+    if (focus?.delivery && distance(p,focus)<9) return {label:phone.label,run:phone.menu};
     const jobLabel = () => s.job.loaded ? t('Afleveren', 'Entregar') : t('Ophalen', 'Recoger');
     if (hotelJob()) return { label: jobLabel(), run: complete };
     if (ctx.interiors?.near()) return { label: ctx.interiors.label(), run: () => ctx.interiors.enter() };
     if (ctx.busride?.canBoard()) return { label: t('In de bus stappen', 'Subir al bus'), run: () => ctx.busride.board() };
+    if (ctx.futbol?.near()) return { label: t('Voetballen', 'Jugar fútbol'), run: () => ctx.futbol.open() };
     if (ctx.baile?.near()) return { label: t('Dansen', 'Bailar'), run: () => ctx.baile.open() };
     if (rides.nearby()) return { label: t('Voertuig', 'Vehículo'), run: rides.open };
     const v = target();
@@ -935,12 +1000,17 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.plaza || ctx.vuelo) {
+        if (e.code === 'Escape' && !e.repeat) (ctx.plaza || ctx.vuelo).salir();
+        if (e.code === 'KeyB') e.stopImmediatePropagation();
+        return;
+      }
       if (ctx.netOpen) {
         if (e.code === 'Escape') ctx.openNet();
         return;
       }
       // Bailando, Esc deja de bailar; el módulo de baile se encarga.
-      if (ctx.player.busy === 'baile') return;
+      if (ctx.player.busy === 'baile' || ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) return;
       if (e.code === 'Escape' && document.querySelector('#water-close')) {
         document.querySelector('#water-close').click();
         return;
@@ -987,6 +1057,12 @@ export function create(ctx) {
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => !!buttons[i]?.pressed && !held[i];
+    if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) {
+      confirmPilot = null;
+      ctx.futbol.pad(edge);
+      held = buttons.map(b => b.pressed);
+      return;
+    }
     // A también es el freno de mano: confirmar el piloto al soltar, no al pulsar.
     if (confirmPilot && !buttons[0]?.pressed) {
       if (screen && document.activeElement===confirmPilot) confirmPilot.click();
@@ -1008,11 +1084,20 @@ export function create(ctx) {
         el.oninput();
       }
     } else if (edge(15)) pilot();
-    else if (edge(2) && !ctx.player.busy) action();
+    else if (edge(2) && !ctx.player.busy) {
+      ctx.input.action = false;
+      action();
+    }
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  function displayStats() {
+    u.stats.textContent = money(s.cash) + ' · ' + two(clock.hours) + ':' + two((clock.hours % 1) * 60) +
+      (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
+  }
   function update(dt) {
+    phone.update();
+    if (focus?.delivery && !s.delivery) focus=null;
     if(bound && bound===auto.destination && distance(bound,target())>.1) auto.park();
     halt.hidden=!auto.active || !!screen;
     if(!halt.hidden) {
@@ -1071,13 +1156,7 @@ export function create(ctx) {
     u.street.textContent = road?.name || 'San Andrés';
     u.district.textContent = district?.name === u.street.textContent ? '' : district?.name || 'San Andrés';
     u.map.ariaLabel = t('Kaart', 'Mapa');
-    u.stats.textContent =
-      money(s.cash) +
-      ' · ' +
-      two(clock.hours) +
-      ':' +
-      two((clock.hours % 1) * 60) +
-      (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
+    displayStats();
     u.speed.textContent = p.mode === 'voertuig' ? String(Math.round(Math.abs(p.speed) * 3.6)) : '';
     const coast = () =>
       p.mode === 'voet' && [
@@ -1128,6 +1207,7 @@ export function create(ctx) {
     ...(ctx.test
       ? {
           target,
+          plaza,
           action,
           menu,
           story,

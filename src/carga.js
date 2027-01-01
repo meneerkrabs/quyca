@@ -11,7 +11,7 @@ export async function forestData() {
 // El mismo módulo de colocación corre en paralelo con la geometría de los edificios.
 // Las posiciones de las lámparas vienen de las matrices Float32 de las vías reales.
 const pending = new WeakMap();
-export function streets({ THREE, scene, world }, bytes) {
+export function streets({ THREE, scene, world, reserved }, bytes) {
   const lamps = [], matrix = new THREE.Matrix4();
   scene.getObjectByName('wegen')?.traverse((m) => {
     if (!m.isInstancedMesh) return;
@@ -24,7 +24,7 @@ export function streets({ THREE, scene, world }, bytes) {
   const result = new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => { pending.set(world, data); resolve(); };
     worker.onerror = (e) => reject(Error(e.message));
-    worker.postMessage({ files: packet(world), bytes, lamps });
+    worker.postMessage({ files: packet(world), bytes, lamps, reserved: reserved ?? [] });
   }).finally(() => worker.terminate());
   return result;
 }

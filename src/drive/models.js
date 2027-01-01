@@ -2,6 +2,7 @@ import * as T from 'three';
 import { people, PLAYER } from '../models/people.js';
 import { vehicles } from '../models/vehicles.js';
 import { clamp } from './physics.js';
+import { shirtColor } from '../interiors/plaza.js';
 
 // Hoogte van de heup boven de oorsprong van een zittend mens.
 const HIP = { ride: .53, drive: .47 };
@@ -14,6 +15,7 @@ export function models(ctx) {
   // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
   const body = new T.Object3D(), back = new T.Quaternion(), side = new T.Vector3(1, 0, 0);
   let avatar, lean = 0;
+  let items, shirt;
   people(ctx, 2).then(value => { avatar = value; });
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
   root.add(beam, beam.target);
@@ -27,7 +29,12 @@ export function models(ctx) {
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
       const speed = Math.abs(p.speed);
+      if (items!==ctx.inventory?.items) {
+        items=ctx.inventory?.items;
+        shirt=shirtColor(items??[]);
+      }
       avatar?.add({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
+        shirt,
         clip: p.fall>0?'fall':ctx.input.horn?'wave':speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;
