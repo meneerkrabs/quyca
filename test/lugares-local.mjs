@@ -24,6 +24,8 @@ const ciudades = [
   'Montería',
   'Valledupar',
   'Santa Marta',
+  'Inírida',
+  'Bahía Solano (Mutis)',
   'Leticia',
   'Quibdó',
 ];
@@ -103,10 +105,13 @@ try {
       s.url +
       '?test&lugar=continuar&nivel=laag&mapa=/fuente/mapa/&edificios=/fuente/edificios/&lugares=/fuente/lugares/';
     await page.goto(s.url + '?test&lugar=bogota');
-    for (const ciudad of ciudades.slice(0, Number(process.env.CIUDADES) || (mobile ? 20 : 10))) {
+    const seleccion = process.env.MUNICIPIOS?.split(';') ?? ciudades.slice(0, mobile ? 22 : 10);
+    const completas = new Set();
+    for (const ciudad of seleccion) {
+      let visitas = 0;
       const locales = candidatos.get(ciudad) ?? [];
       const lista = [];
-      for (const f of formatos) {
+      for (const f of process.env.MUNICIPIOS ? formatos.slice(0,5) : formatos) {
         if ((!mobile || formatos.indexOf(f) >= 5) && vistos.has(f) && lista.length) continue;
         const opciones = locales.filter((l) => l.formato === f);
         if (!opciones.length) continue;
@@ -174,6 +179,7 @@ try {
         if (!vistos.has(l.formato))
           await page.screenshot({ path: resolve(dir, 'sala-' + l.formato + '.jpg') });
         vistos.add(l.formato);
+        if (formatos.slice(0,5).includes(l.formato)) visitas++;
         primer = false;
         await page.keyboard.press('Escape');
         assert.ok(await page.evaluate(() => !quyca.ctx.lugares.dentro && !quyca.ctx.player.busy));
@@ -204,7 +210,10 @@ try {
           assert.ok(resultado.some((l) => l.nombre === 'D1'));
         }
       }
+      if (visitas === 5) completas.add(ciudad);
     }
+    if (mobile) assert.ok(completas.size >= (process.env.MUNICIPIOS ? seleccion.length : 20));
+    if (!process.env.MUNICIPIOS) assert.equal(vistos.size, formatos.length);
     await page.close();
   }
   assert.deepEqual(errores, []);
