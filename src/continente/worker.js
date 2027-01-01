@@ -100,7 +100,8 @@ self.onmessage = async ({ data }) => {
         g.preparado = true;
       }
       lotes.push(calles(mapa, g, x, z), casas(mapa, g, x, z, nivel === 2));
-      if (nivel === 2) datos = { roads: g.roads, buildings: g.buildings, trees: g.trees };
+      if (nivel === 2) datos = { roads: g.roads, buildings: g.buildings, trees: g.trees,
+        areas: g.areas.filter(a => /water|military|private|restricted|prison/.test(a.kind)) };
     }
     const transfer = lotes.filter(Boolean).flatMap((l) =>
       Object.values(l)
