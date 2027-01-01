@@ -831,6 +831,8 @@ export function create(ctx) {
   function action() {
     if (hotelJob()) return complete();
     // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego la cancha y el baile.
+    if (ctx.interiors?.near()) return ctx.interiors.enter();
+    if (ctx.busride?.canBoard()) return ctx.busride.board();
     if (ctx.futbol?.near()) return ctx.futbol.open();
     if (ctx.baile?.near()) return ctx.baile.open();
     if (rides.open()) return;
