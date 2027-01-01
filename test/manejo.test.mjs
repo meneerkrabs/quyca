@@ -166,3 +166,16 @@ test('al lado izquierdo de un carro parado no intenta atravesarlo para salir',()
   }
   assert.ok(f.cars[0].x>5);
 });
+test('la moto avisa por la derecha sin repetir el pito en la misma zona',()=>{
+  const {ctx,paso}=calle([fila(10,1,-11,8),fila(20,6,0,4)]);
+  const avisos=[]; ctx.bus.on('traffic:horn',e=>avisos.push(e));
+  paso(110);
+  assert.equal(avisos.length,1);
+  assert.equal(avisos[0].motivo,'derecha');
+  assert.equal(avisos[0].kind,'motor');
+});
+test('un aviso sin coordenadas de otra fuente no interrumpe la simulación',async()=>{
+  const {engine}=await import('../src/drive/audio.js');
+  const {ctx}=calle([]);ctx.test=true;
+  engine(ctx);ctx.bus.emit('traffic:horn');
+});

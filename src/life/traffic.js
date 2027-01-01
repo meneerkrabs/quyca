@@ -212,7 +212,13 @@ export function traffic(ctx,rand,visible,seed) {
         const d=o.s-c.s;
         if(d< -o.end-4 || d>15 || d>0 && o.speed>c.cruise-1.4) continue;
         const borde=(o.z-e.a.z)*e.dx-(o.x-e.a.x)*e.dz+o.r+c.r+.28-e.offset;
-        if(borde<=margen) lado=Math.max(lado,borde);
+        if(borde<=margen) {
+          lado=Math.max(lado,borde);
+          if(d>0 && d<6 && c.speed>o.speed+1 && c.lado>.45 && c.avisoDerecha!==o.id && c.driver.horn>.45) {
+            c.avisoDerecha=o.id;
+            pitar(c,'derecha',c.driver.gap>1?'doble':'corto');
+          }
+        }
       }
       lado*=Math.min(1,left/7,c.s/5);
     }
