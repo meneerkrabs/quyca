@@ -43,7 +43,7 @@ export function models(ctx) {
     const bike=c.r<.6, seats=fleet.seats(kind);
     const hours=clock?.hours??12;
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
-      speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
+      steer:c.volante,speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
       paint:kind==='bus'?0x09a992:shirts[c.id%4]});
     if(c.cortesia>0 && time%.5<.25) for(const s of sides)
       box(cream,s*c.r*.7,.65,c.end+c.r,.25,.13,.12);
@@ -90,7 +90,7 @@ export function models(ctx) {
       const lift=car?.15:.025;
       const y=a.air?14+6*Math.sin(t*.17):a.water?.06:world.height(a.x,a.z)+lift;
       root.position.set(a.x,y+(a.jump?.58*Math.sin(a.jump*Math.PI/.55):0),a.z);
-      root.rotation.set(0,Math.atan2(a.dx,a.dz),0); root.updateMatrix();
+      root.rotation.set(0,Math.atan2(a.dx,a.dz),a.inclinacion||0,'YXZ'); root.updateMatrix();
       if(!car && a.kind!=='mens') { fauna.add(a,root.position.y); continue; }
       if(a.fall>0) {
         const lean=Math.min(1,(2.5-a.fall)/.38,a.fall/.68);

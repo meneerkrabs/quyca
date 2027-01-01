@@ -58,6 +58,8 @@ export function conducir(c,lado,dt,retroceso) {
   const avance=(p.x-c.x)*e.dx+(p.z-c.z)*e.dz;
   // Sobre el arco de un cruce el avance proyectado puede anularse.
   p.avance=pass || viaje<0?avance:Math.max(avance,viaje*.55);
-  p.volante=viaje?Math.atan(giro/viaje*(c.end*2+.2)):0;
+  p.volante=viaje?limitar(-Math.atan(giro/viaje*(c.end*2+.2)),.55):0;
+  const inclinacion=c.type<6?limitar(-giro*c.speed/(dt*9.81),.14):0;
+  p.inclinacion=inclinacion+((c.inclinacion||0)-inclinacion)*Math.exp(-9*dt);
   return p;
 }
