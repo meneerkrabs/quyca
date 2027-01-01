@@ -165,7 +165,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol', 'baile'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {

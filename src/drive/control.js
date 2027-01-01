@@ -135,7 +135,9 @@ export function controller(ctx) {
     if (!space.dry(p)) reset();
   });
   bus.on('teleport', ({ x, z, yaw = p.yaw }) => {
-    if (p.busy || ![x, z, yaw].every(Number.isFinite)) return;
+    if (![x, z, yaw].every(Number.isFinite)) return;
+    if (p.busy === 'baile') ctx.baile?.stop();
+    if (p.busy) return;
     if (p.mode === 'voet') p.vehicle = 'voet';
     const dest = { x, z, yaw, vehicle: p.vehicle };
     place(space.dry(dest) ? dest : space.nearest(dest));

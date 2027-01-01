@@ -828,14 +828,27 @@ export function create(ctx) {
 
   const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
   const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
+  // Teclado, mando y botón táctil consultan la misma prioridad.
+  function interaction() {
+    const jobLabel = () => s.job.loaded ? t('Afleveren', 'Entregar') : t('Ophalen', 'Recoger');
+    if (hotelJob()) return { label: jobLabel(), run: complete };
+    if (ctx.interiors?.near()) return { label: ctx.interiors.label(), run: () => ctx.interiors.enter() };
+    if (ctx.busride?.canBoard()) return { label: t('In de bus stappen', 'Subir al bus'), run: () => ctx.busride.board() };
+    if (ctx.futbol?.near()) return { label: t('Voetballen', 'Jugar fútbol'), run: () => ctx.futbol.open() };
+    if (ctx.baile?.near()) return { label: t('Dansen', 'Bailar'), run: () => ctx.baile.open() };
+    if (rides.nearby()) return { label: t('Voertuig', 'Vehículo'), run: rides.open };
+    const v = target();
+    let label;
+    if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen)) {
+      label = [shop, home, stall].includes(v) ? t('Kopen', 'Comprar')
+        : s.job ? jobLabel() : spots.includes(v) ? t('Foto maken', 'Tomar foto') : t('Praten', 'Hablar');
+    }
+    return { label, run: objective };
+  }
   function action() {
-    if (hotelJob()) return complete();
-    // Mismo orden que el aviso en pantalla: primero la puerta, después el bus, luego la cancha y el baile.
-    if (ctx.interiors?.near()) return ctx.interiors.enter();
-    if (ctx.busride?.canBoard()) return ctx.busride.board();
-    if (ctx.futbol?.near()) return ctx.futbol.open();
-    if (ctx.baile?.near()) return ctx.baile.open();
-    if (rides.open()) return;
+    return interaction().run();
+  }
+  function objective() {
     const v = target();
     if (focus && !near(v)) {
       map();
@@ -890,13 +903,11 @@ export function create(ctx) {
         return;
       }
       // Bailando, Esc deja de bailar; el módulo de baile se encarga.
-      if (ctx.player.busy === 'baile') return;
+      if (ctx.player.busy === 'baile' || ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) return;
       if (e.code === 'Escape' && document.querySelector('#water-close')) {
         document.querySelector('#water-close').click();
         return;
       }
-      // Jugando fútbol, Esc deja la cancha; el módulo de fútbol se encarga.
-      if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) return;
       if (e.target.tagName === 'INPUT' && !['Escape', 'Tab'].includes(e.code) && e.target.type !== 'range') return;
       if (screen && e.code === 'Tab') {
         e.preventDefault();
@@ -920,7 +931,7 @@ export function create(ctx) {
         return;
       }
       if (e.repeat) return;
-      if (e.code === 'Escape') toggle();
+      if (e.code === 'Escape') ctx.baile?.escape?.() || toggle();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;
@@ -934,10 +945,11 @@ export function create(ctx) {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => buttons[i]?.pressed && !held[i];
     if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) {
+      ctx.futbol.pad(edge);
       held = buttons.map(b => b.pressed);
       return;
     }
-    if (edge(9)) toggle();
+    if (edge(9)) ctx.baile?.escape?.() || toggle();
     else if (edge(8)) screen ? close() : map();
     else if (screen) {
       if (edge(1)) close();
@@ -1031,27 +1043,9 @@ export function create(ctx) {
     };
     u.context.hidden = true;
     if (!p.busy) {
+      const choice = p.passenger ? null : interaction();
       if (p.passenger) hint(t('Uitstappen','Bajar'), 'E', ctx.drive.toggle);
-      else if (hotelJob()) hint(s.job.loaded ? t('Afleveren','Entregar') : t('Ophalen','Recoger'), 'F', action);
-      else if (ctx.interiors?.near()) hint(ctx.interiors.label(), 'F', action);
-      else if (near(v) && (sites.includes(v) || s.job || v === hotel || v === kitchen))
-        hint(
-          [shop, home, stall].includes(v)
-            ? t('Kopen', 'Comprar')
-            : s.job
-              ? s.job.loaded
-                ? t('Afleveren', 'Entregar')
-                : t('Ophalen', 'Recoger')
-              : spots.includes(v)
-                ? t('Foto maken', 'Tomar foto')
-                : t('Praten', 'Hablar'),
-          'F',
-          action,
-        );
-      else if (ctx.busride?.canBoard()) hint(t('In de bus stappen', 'Subir al bus'), 'F', ctx.busride.board);
-      else if (ctx.futbol?.near()) hint(t('Voetballen', 'Jugar fútbol'), 'F', ctx.futbol.open);
-      else if (ctx.baile?.near()) hint(t('Dansen', 'Bailar'), 'F', ctx.baile.open);
-      else if (rides.nearby()) hint(t('Voertuig', 'Vehículo'), 'F', action);
+      else if (choice.label) hint(choice.label, 'F', action);
       else if (canEnter) hint(t('Instappen', 'Subir'), 'E', ctx.drive.toggle);
       else if (coast()) hint(t('Duiken', 'Bucear'), 'B', ctx.openSea);
     }

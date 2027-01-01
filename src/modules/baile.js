@@ -24,7 +24,7 @@ const css = `
 .baile-info b{color:#ffce7a;flex:none;font-variant-numeric:tabular-nums}
 .baile-stop{pointer-events:auto;flex:none;background:#742e35d9;border:1px solid #ffffff40;border-radius:14px;padding:7px 12px;min-height:38px;color:#fff;font:700 15px/1.3 system-ui;cursor:pointer}
 #hud:has(.baile-stage.on) :is(.drive-pad,.game-context),#hud:has(.baile-panel:not([hidden])) :is(.drive-pad,.game-context){visibility:hidden}
-body:has(.baile-stage.on) #bronnen{display:none}
+body:has(.baile-stage.on) :is(#bronnen,.game-toast){display:none}
 `;
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 },
   PAD = [2, 3, 0, 1],
@@ -65,6 +65,8 @@ export function create(ctx) {
     nobody: t('Er is niemand in de buurt. Nodig iemand uit via Samen spelen.', 'No hay nadie cerca. Invita a alguien desde «Jugar juntos».'),
     fictional: t('personage, fictief', 'personaje ficticio'),
     waiting: (name) => t(`Wachten op ${name}…`, `Esperando a ${name}…`),
+    begin: t('Beginnen', 'Empezar'),
+    alone: t('Niemand doet mee. Alleen dansen?', 'Nadie se apuntó. ¿Bailas solo?'),
     cancel: t('Annuleren', 'Cancelar'),
     done: t('Klaar', 'Listo'),
     invite: (name, kind) => t(`${name} vraagt je om ${kind} te dansen.`, `${name} te invita a bailar ${kind}.`),
@@ -124,6 +126,7 @@ export function create(ctx) {
     pending = null,
     dialog = null,
     lastFocus = null,
+    savedRate = null,
     offset = 0,
     party = null,
     beatShown = -1,
@@ -151,11 +154,17 @@ export function create(ctx) {
   const dancing = () => mode !== null;
 
   function show(build) {
-    if (panel.hidden) lastFocus = document.activeElement;
+    if (panel.hidden) {
+      lastFocus = document.activeElement;
+      if (ctx.net.host && !ctx.peers.size) {
+        savedRate = ctx.clock.rate;
+        ctx.clock.rate = 0;
+      }
+    }
     panel.hidden = false;
     card.replaceChildren();
     ctx.paused = true;
-    if (ctx.net.host && !ctx.peers.size) ctx.clock.rate = 0;
+
     build();
     card.focus();
   }
@@ -163,6 +172,8 @@ export function create(ctx) {
     panel.hidden = true;
     dialog = null;
     ctx.paused = false;
+    if (savedRate !== null && ctx.net.host) ctx.clock.rate = savedRate;
+    savedRate = null;
     lastFocus?.focus?.();
     lastFocus = null;
   }
@@ -225,103 +236,130 @@ export function create(ctx) {
     });
     setTimeout(() => start(kind, 'pareja', { npc: g.name }), ctx.test ? 0 : 1200);
   }
-  function invite(kind, who, group = false) {
-    if (!ctx.peers.size) {
-      notify(w().nobody);
-      return;
-    }
-    // Cada invitación lleva su identificador: un sí o un no solo valen para esa invitación.
-    const id = Math.random().toString(36).slice(2, 8);
-    if (!group) pending = { who, kind, at: performance.now(), id };
-    const sent = ctx.net.send('dance:ask', { kind, to: who ?? null, group, spot: [Math.round(spot.x), Math.round(spot.z)], id });
-    if (sent === false) {
-      pending = null;
-      notify(w().nobody);
-      return;
-    }
-    if (group) return start(kind, 'grupo');
-    const name = ctx.peers.get(who)?.name ?? '?';
+  function alone(kind) {
     show(() => {
-      heading(NAME);
-      text(w().waiting(name));
-      button(w().cancel, () => {
-        pending = null;
-        hide();
-      });
+      heading(w().alone);
+      button(w().solo, () => start(kind, 'solo'));
+      button(w().cancel, hide);
     });
   }
-  // Un sí vale solo si va dirigido a mí y trae un ritmo que existe.
-  const accepts = (d) => d.to === ctx.net.id && !!RHYTHMS[d.kind];
-  function incoming(msg) {
-    const d = msg.data ?? {};
-    if (msg.type === 'dance:ask') {
-      if (d.to && d.to !== ctx.net.id) return;
-      if (p.busy || Math.hypot(p.x - spot.x, p.z - spot.z) > 25) return ctx.net.send('dance:no', { to: msg.from, id: d.id });
-      const name = ctx.peers.get(msg.from)?.name ?? '?';
-      dialog = msg.from;
+  function cancel() {
+    if (pending) ctx.net.send('dance:cancel', { id: pending.id });
+    const wait = accepted ?? dialog;
+    if (wait) ctx.net.send('dance:no', { to: wait.from, id: wait.id });
+    pending = accepted = null;
+    hide();
+  }
+  function invite(kind, who, group = false) {
+    const id = Math.random().toString(36).slice(2, 10);
+    const votes = group ? new Map([...ctx.peers.keys()].map(key => [key, null])) : null;
+    pending = { who, kind, id, votes, until: performance.now() + 15000 };
+    if (!ctx.peers.size || ctx.net.send('dance:ask', { kind, to: who, group, spot: [Math.round(spot.x), Math.round(spot.z)], id }) === false) {
+      pending = null;
+      return group ? alone(kind) : notify(w().nobody);
+    }
+    show(() => {
+      heading(NAME);
+      if (votes) {
+        pending.list = text('');
+        pending.begin = button(w().begin, () => checkGroup(true));
+        checkGroup();
+      } else text(w().waiting(ctx.peers.get(who)?.name ?? '?'));
+      button(w().cancel, cancel);
+    });
+  }
+  function checkGroup(early = false) {
+    const { votes, kind, id, until, list, begin } = pending;
+    for (const key of votes.keys()) if (!ctx.peers.has(key)) votes.delete(key);
+    const yes = [...votes.keys()].filter(key => votes.get(key));
+    if (performance.now() < until && [...votes.values()].includes(null) && !(early && yes.length)) {
+      list.textContent = [...votes].map(([key, vote]) => `${ctx.peers.get(key).name}: ${vote === null ? '…' : vote ? w().yes : w().no}`).join('\n');
+      begin.disabled = !yes.length;
+      return;
+    }
+    pending = null;
+    if (!yes.length) {
+      ctx.net.send('dance:cancel', { id });
+      hide();
+      if (votes.size) alone(kind);
+      else notify(w().noAnswer);
+      return;
+    }
+    // Una sola señal para todo el corro. La cuenta atrás absorbe el tiempo de transporte.
+    const round = { kind, id, group: true, members: [ctx.net.id, ...yes], inicio: Date.now() + LEAD * 1000 };
+    ctx.net.send('dance:start', round);
+    start(kind, 'grupo', round);
+  }
+  function incoming({ type, from, data }) {
+    const d = data ?? {};
+    if (!ctx.peers.has(from)) return;
+    const wait = accepted ?? dialog;
+    if (type === 'dance:ask') {
+      if ((d.to && d.to !== ctx.net.id) || !d.id || !Object.hasOwn(RHYTHMS, d.kind)) return;
+      if (ctx.paused || p.busy || p.mode !== 'voet' || Math.hypot(p.x - spot.x, p.z - spot.z) > 25)
+        return ctx.net.send('dance:no', { to: from, id: d.id });
+      const name = ctx.peers.get(from).name;
+      dialog = { from, id: d.id, kind: d.kind, group: !!d.group, until: performance.now() + 15000 };
       show(() => {
         heading(NAME);
-        text(w().invite(name, RHYTHMS[d.kind]?.name ?? d.kind));
+        text(w().invite(name, RHYTHMS[d.kind].name));
         button(w().yes, () => {
-          const from = dialog;
+          if (!dialog || expired(dialog)) return cancel();
+          // El grupo puede decidir justo al vencer el plazo. Se reserva tiempo para la entrega.
+          accepted = { ...dialog, until: dialog.group ? dialog.until + 5000 : performance.now() + 5000 };
           dialog = null;
-          peerDance.set(from, d.kind);
           ctx.net.send('dance:yes', { kind: d.kind, to: from, group: !!d.group, id: d.id });
-          if (d.group) return start(d.kind, 'grupo');
-          // En pareja no arranca hasta que la otra persona confirma esta invitación.
-          accepted = { from, kind: d.kind, id: d.id, at: performance.now() };
           show(() => {
             heading(NAME);
             text(w().waiting(name));
-            button(w().cancel, () => {
-              accepted = null;
-              ctx.net.send('dance:no', { to: from, id: d.id });
-              hide();
-            });
+            button(w().cancel, cancel);
           });
         });
-        button(w().no, () => {
-          ctx.net.send('dance:no', { to: msg.from, id: d.id });
-          dialog = null;
-          hide();
-        });
+        button(w().no, cancel);
       });
-    } else if (msg.type === 'dance:start' && accepted && d.to === ctx.net.id && d.id === accepted.id && d.kind === accepted.kind) {
-      // Confirmación de mi sí: ahora sí bailamos.
-      const { from, kind } = accepted;
+    } else if (type === 'dance:cancel' && wait?.from === from && wait.id === d.id) {
       accepted = null;
       hide();
-      start(kind, 'pareja', { peer: from, follower: true });
-    } else if (msg.type === 'dance:yes' && pending && msg.from === pending.who && accepts(d) && d.id === pending.id && d.kind === pending.kind && performance.now() - pending.at < 15000) {
-      // Solo un sí a mi invitación abierta: mismo identificador, mismo ritmo, dirigido a mí y en
-      // plazo. Confirmo con dance:start a esa persona y ella arranca al recibirlo.
-      const id = pending.id;
-      pending = null;
-      peerDance.set(msg.from, d.kind);
-      hide();
-      if (start(d.kind, 'pareja', { peer: msg.from })) ctx.net.send('dance:start', { kind: d.kind, to: msg.from, id });
-    } else if (msg.type === 'dance:yes' && dancing() && mode.how === 'grupo' && accepts(d) && d.group && d.kind === mode.kind && performance.now() - mode.at < 15000 && !mode.group.includes(msg.from)) {
-      // Al corro solo se suma quien acepta la invitación del ritmo que suena, y una sola vez.
-      peerDance.set(msg.from, d.kind);
-      mode.group.push(msg.from);
-    } else if (msg.type === 'dance:no' && pending && msg.from === pending.who && d.id === pending.id) {
-      notify(w().declined(ctx.peers.get(msg.from)?.name ?? '?'));
-      pending = null;
-      hide();
-    } else if (msg.type === 'dance:start' && RHYTHMS[d.kind]) peerDance.set(msg.from, d.kind);
-    else if (msg.type === 'dance:stop') {
-      // Si era mi pareja se acaba para las dos; del corro sale quien para.
-      peerDance.delete(msg.from);
-      if (accepted?.from === msg.from) {
+    } else if (type === 'dance:start' && Object.hasOwn(RHYTHMS, d.kind)) {
+      if (!d.to) peerDance.set(from, d.kind);
+      if (wait?.from !== from || d.id !== wait.id || d.kind !== wait.kind || expired(wait)) return;
+      if (wait.group && d.group && Array.isArray(d.members) && d.members[0] === from && Number.isFinite(d.inicio)) {
         accepted = null;
-        hide();
-        notify(w().noAnswer);
+        if (wait === dialog || !d.members.includes(ctx.net.id)) return hide();
+        start(wait.kind, 'grupo', d);
+      } else if (accepted && !wait.group && !d.group && d.to === ctx.net.id) {
+        accepted = null;
+        peerDance.set(from, d.kind);
+        start(d.kind, 'pareja', { peer: from, follower: true });
       }
-      if (dancing() && mode.partner?.peer === msg.from) stop(w().left(ctx.peers.get(msg.from)?.name ?? mode.partner.name ?? '?'));
-      else if (dancing()) mode.group = mode.group.filter((id) => id !== msg.from);
+    } else if ((type === 'dance:yes' || type === 'dance:no') && pending && d.to === ctx.net.id && d.id === pending.id && performance.now() < pending.until) {
+      const yes = type === 'dance:yes';
+      if (yes && (d.kind !== pending.kind || !!d.group !== !!pending.votes)) return;
+      if (pending.votes) {
+        if (!pending.votes.has(from) || (yes && pending.votes.get(from) !== null)) return;
+        pending.votes.set(from, yes);
+        checkGroup();
+      } else if (pending.who === from) {
+        pending = null;
+        if (!yes) {
+          hide();
+          return notify(w().declined(ctx.peers.get(from).name));
+        }
+        peerDance.set(from, d.kind);
+        if (start(d.kind, 'pareja', { peer: from })) ctx.net.send('dance:start', { kind: d.kind, to: from, id: d.id });
+      }
+    } else if (type === 'dance:stop') {
+      peerDance.delete(from);
+      if (wait?.from === from || pending?.who === from) cancel();
+      if (mode?.partner.peer === from) stop(w().left(mode.partner.name));
+      else if (mode) mode.group = mode.group.filter(id => id !== from);
     }
   }
-  ctx.bus.on('net:msg', incoming);
+  bus.on('net:msg', incoming);
+  bus.on('police', ({ kind } = {}) => {
+    if (kind === 'arrest') stop();
+  });
+  addEventListener('pagehide', () => stop());
 
   // Posiciones en la tarima: sola en el centro mirando al público; en pareja cara a cara;
   // en grupo, un corro alrededor del centro.
@@ -346,9 +384,8 @@ export function create(ctx) {
       return { x: spot.x, z: spot.z, yaw: gameYaw(face), face };
     }
     // En grupo con otras personas conectadas, cada cual ocupa un sitio distinto del corro.
-    const id = ctx.net.id ?? 'ik';
-    const shared = [...ctx.peers.values()].some((o) => o.mode === 'baile'),
-      angle = shared ? ((Array.from(id).reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 360, 0) + 30) * Math.PI) / 180 : (circle()[0] * Math.PI) / 180,
+    const members = partner.members ?? [ctx.net.id];
+    const angle = (circle()[0] / 180 + 2 * members.indexOf(ctx.net.id) / members.length) * Math.PI,
       R = ringR();
     const x = spot.x + Math.sin(angle) * R, z = spot.z + Math.cos(angle) * R;
     return { x, z, yaw: gameYaw(facing({ x, z }, spot)), face: facing({ x, z }, spot) };
@@ -356,7 +393,9 @@ export function create(ctx) {
   function start(kind, how, partner = {}) {
     if (!RHYTHMS[kind]) return false;
     // En modo test la ronda arranca con el reloj quieto: solo avanza cuando la prueba lo mande.
-    if (ctx.test) reloj = performance.now() / 1000;
+    reloj = ctx.test ? performance.now() / 1000 : null;
+    const delay = (partner.inicio - Date.now()) / 1000;
+    const lead = delay >= 0 && delay <= LEAD ? delay : LEAD;
     const r = round(kind),
       notes = r.notes.map((n) => ({ ...n, t: n.t + COUNT_IN * r.beat }));
     const pos = position(how, partner);
@@ -364,7 +403,7 @@ export function create(ctx) {
     p.y = ctx.drive.space.ground(p.x, p.z) + 0.14;
     if (partner.peer) partner.name = ctx.peers.get(partner.peer)?.name ?? '?';
     mode = {
-      kind, how, partner, group: [], game: new Game(notes, offset), t0: ahora() + LEAD,
+      kind, how, partner, group: partner.members?.filter(id => id !== ctx.net.id) ?? [], game: new Game(notes, offset), t0: ahora() + lead,
       at: performance.now(),
       audio: false,
       bpm: r.bpm, beat: r.beat, npc: partner.npc ? GUESTS.find((g) => g.name === partner.npc) : null, face: pos.face,
@@ -377,7 +416,7 @@ export function create(ctx) {
     infoTitle.textContent = mode.title;
     stopButton.textContent = w().stop;
     stopButton.onclick = () => stop(w().stopped);
-    mode.audio = music.start(kind, r.bpm, LEAD);
+    mode.audio = music.start(kind, r.bpm, lead);
     if (ctx.peers.size) ctx.net.send('dance:start', { kind });
     beatShown = -1;
     return true;
@@ -389,7 +428,7 @@ export function create(ctx) {
     party = null;
     stage.classList.remove('on');
     music.stop();
-    Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
+    if (p.busy === 'baile') Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
     if (ctx.peers.size) ctx.net.send('dance:stop', { to: partner?.peer ?? null });
     if (reason) notify(reason);
   }
@@ -438,22 +477,14 @@ export function create(ctx) {
         offset = Math.max(-0.25, Math.min(0.25, med));
         saveOffset();
       }
-      mode = null;
-      stage.classList.remove('on');
-      Object.assign(p, { busy: false, mode: 'voet' });
+      stop();
       open();
-      notify(saved ? w().calibrated(ms) : w().unreliable);
+      text(saved ? w().calibrated(ms) : w().unreliable);
     };
   }
   function results() {
-    const g = mode.game;
-    stage.classList.remove('on');
-    music.stop();
-    Object.assign(p, { busy: false, mode: 'voet', vehicle: 'voet', speed: 0 });
-    if (ctx.peers.size) ctx.net.send('dance:stop', { to: mode.partner?.peer ?? null });
-    const kind = mode.kind;
-    mode = null;
-    party = null;
+    const { game: g, kind } = mode;
+    stop();
     show(() => {
       heading(w().result(RHYTHMS[kind].name, g.percent) + ' · ' + t('combo', 'combo') + ' ' + g.maxCombo);
       text(w().resultText(g.percent));
@@ -557,16 +588,19 @@ export function create(ctx) {
       c.globalAlpha = 1;
     }
   }
+  const expired = wait => performance.now() >= wait.until || !ctx.peers.has(wait.from);
   function update(dt) {
     place.update(camera);
     // Una invitación sin respuesta se cierra a los quince segundos o cuando la otra persona se va;
     // un sí mío sin confirmación, a los cinco.
-    if (pending && (performance.now() - pending.at > 15000 || !ctx.peers.has(pending.who))) {
+    if (pending?.votes) {
+      if (performance.now() >= pending.until || [...pending.votes.keys()].some(id => !ctx.peers.has(id))) checkGroup();
+    } else if (pending && (performance.now() >= pending.until || !ctx.peers.has(pending.who))) {
       pending = null;
       hide();
       notify(w().noAnswer);
     }
-    if (accepted && (performance.now() - accepted.at > 5000 || !ctx.peers.has(accepted.from))) {
+    if ((dialog && expired(dialog)) || (accepted && expired(accepted))) {
       accepted = null;
       hide();
       notify(w().noAnswer);
@@ -579,6 +613,7 @@ export function create(ctx) {
       }
       return;
     }
+    if (p.busy !== 'baile' || p.mode !== 'baile' || p.fall > 0) return stop();
     // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
     if (mode.partner?.peer && !ctx.peers.has(mode.partner.peer)) return stop(w().left(mode.partner.name ?? '?'));
     if (mode.group.length) mode.group = mode.group.filter((id) => ctx.peers.has(id));
@@ -589,10 +624,10 @@ export function create(ctx) {
     const base = ctx.drive.space.ground(spot.x, spot.z) + 0.14,
       portrait = camera.aspect < 0.8,
       grupo = mode.how === 'grupo',
-      dist = grupo ? (portrait ? 6.5 : 7.3) : portrait ? 4.6 : 3.8;
+      dist = grupo ? (portrait ? 6.5 : 7.3) : portrait ? 5 : 4.8;
     // Cámara a la altura del público: los pies del bailarín quedan justo encima del tablero de notas.
     const halfH = dist * Math.tan((camera.fov * Math.PI) / 360),
-      lookY = base + (grupo && !portrait ? -0.15 : 0.1) * halfH,
+      lookY = base + (grupo ? -0.05 : 0.14) * halfH,
       me = position(mode.how, mode.partner);
     let toward = me,
       side = 0,
@@ -615,7 +650,7 @@ export function create(ctx) {
     } else if (grupo) {
       // Vista algo elevada del corro, mirando al centro.
       toward = spot;
-      rise = portrait ? 2.4 : 3.2;
+      rise = portrait ? 2.5 : 3.4;
     }
     camera.position.set(toward.x + side + Math.sin((now / mode.beat) * Math.PI) * 0.04, lookY + rise + 0.03 * Math.max(0, 1 - phase), toward.z + depth);
     camera.lookAt(toward.x, lookY, toward.z);
@@ -649,6 +684,8 @@ export function create(ctx) {
     update,
     near,
     open,
+    // Escape durante una invitación la cancela; no abre el menú general por encima.
+    escape: () => !panel.hidden && !mode && (cancel(), true),
     start,
     stop,
     spot,
@@ -665,7 +702,7 @@ export function create(ctx) {
     },
     ...(ctx.test
       ? {
-          state: () => mode && ({ kind: mode.kind, how: mode.how, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: nowOf(mode), next: mode.game.next(nowOf(mode) + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
+          state: () => mode && ({ kind: mode.kind, how: mode.how, inicio: mode.partner.inicio, partner: mode.partner, group: mode.group, score: mode.game.score, percent: mode.game.percent, count: mode.game.count, done: mode.game.done, now: nowOf(mode), next: mode.game.next(nowOf(mode) + offset), pending: mode.game.notes.filter((n) => !n.state).slice(0, 4).map((n) => ({ t: n.t, lane: n.lane })), calibrating: !!mode.calibrating, taps: mode.taps?.length ?? 0 }),
           hit: strike,
           avanzar: (s) => {
             reloj = ahora() + s;
