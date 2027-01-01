@@ -28,3 +28,8 @@ test('fuente de sitios: omitir predios restringidos y convertir metros nacionale
   assert.equal(filas.length,1);
   assert.equal(filas[0].id,'4.500000,-74.000000');
 });
+
+test('las partículas de los nombres van en minúscula', () => {
+  for (const [, nombre, departamento] of datos)
+    assert.doesNotMatch(nombre + '|' + departamento, / (De|Del) | de (La|Las|Los|El) /);
+});

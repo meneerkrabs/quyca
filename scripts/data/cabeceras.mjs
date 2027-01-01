@@ -7,7 +7,8 @@ const fuente = id => obtener(`https://www.datos.gov.co/resource/${id}.json?$limi
 const [centros, municipios, mapa] = await Promise.all([fuente('xaxy-8nri'), fuente('gdxc-w37w'), obtener(MAPA+'indice.json')]);
 const indice = leerIndice(mapa);
 const numero = s => Number(s.replace(',', '.'));
-const titulo = s => s.toLowerCase().replace(/(^|[ -])\p{L}/gu, l => l.toUpperCase()).replace('D.c.', 'D.C.');
+const titulo = s => s.toLowerCase().replace(/(^|[ -])\p{L}/gu, l => l.toUpperCase()).replace('D.c.', 'D.C.')
+  .replace(/(?<= )(De|Del)(?= )/g, l => l.toLowerCase()).replace(/(?<= de )(La|Las|Los|El)(?= )/g, l => l.toLowerCase());
 const filas = centros.filter(c => c.tipo_centro_poblado === 'CM').map(c => {
   const id = c.codigo_municipio;
   // La cabecera de Medellín tiene dos comas en la latitud. Usar el mismo punto de la tabla municipal.
