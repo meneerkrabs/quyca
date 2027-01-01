@@ -89,10 +89,10 @@ export function stopAhead(l,c) {
   return best;
 }
 
-export function traffic(ctx,rand,visible,seed,barrio) {
-  const edges=barrio?[]:graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
+export function traffic(ctx,rand,visible,seed) {
+  const edges=graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
   ramales(edges);
-  const limit=ctx.quality==='laag'?15:40, track=barrio?null:line(ctx.world);
+  const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   const local=!!ctx.localTraffic, simular=()=>local || ctx.net.host;
   let serial=0, origin, pool, ring, first=true, host=simular(), retry=0;
   let hora=0, pulsado=false, ultimo=-10;
@@ -102,7 +102,6 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const zona=Math.floor(c.x/80)+':'+Math.floor(c.z/80);
     if(c!==player && (hora-ultimo<5 || hora-(zonas.get(zona)??-10)<9)) return;
     if(c===player && hora-ultimo<.4) return;
-    if(barrio && zonas.size>32) zonas.clear();
     ultimo=hora; zonas.set(zona,hora);
     ctx.bus.emit('traffic:horn',{x:c.x,z:c.z,kind:c.kind??c.vehicle,motivo,toque});
   }
@@ -121,23 +120,12 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const salidas=options.filter(o=>o.b!==e.a);
     const libres=salidas.filter(o=>o.ramal===e.ramal || admitir(o,bus,cars));
     const ahead=libres.length?libres:salidas;
-    if(!ahead.length) return barrio?barrio.final(e,options[0]):options[0];
-    if(barrio) return barrio.salida(e,bus)??ahead[0];
+    if(!ahead.length) return options[0];
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
   }
   const riders=c=>c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
-  function incorporar(edge,s,tipo,modelo) {
-    const next=route(edge,tipo===9);
-    if(!next || next===edge) return;
-    const c=vehicle(++serial,tipo);
-    if(tipo<6) dress(c,seed,ctx.helmetRate);
-    Object.assign(c,point(edge,s,edge,next),{dx:edge.dx,dz:edge.dz,edge,s,next,prev:edge,speed:3,modelo});
-    add(c);
-    return c;
-  }
   function populate(dt) {
-    if(barrio) return barrio.poblar(dt,cars,incorporar,remove);
     if(!origin || dist(origin,player)>60**2) {
       first=!origin || dist(origin,player)>450**2;
       origin={x:player.x,z:player.z}; retry=0;
@@ -168,28 +156,24 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     }
     first=false;
   }
-  function move(c,dt,walkers,cars) {
-    if(barrio) c.causa='maniobra';
-    const comparte=!barrio || barrio.mismoNivel(c,player);
+  function move(c,dt,walkers) {
     if(c.fall>0) {
       c.fall=Math.max(0,c.fall-dt); c.speed=c.vx=c.vz=0; return;
     }
     const e=c.edge, left=e.length-c.s;
-    if(barrio && (c.next===e || !barrio.vigente(c.next))) c.next=route(e,c.type===9)??e;
     const final=fondo(c), espacio=reserva(c);
     if(c.cambio>0) { c.cambio-=dt; c.speed=c.vx=c.vz=0; return; }
     if(c.retorno || final && left<=espacio && !c.pass && !c.dwell) return retornar(c,dt,ctx,cars,walkers,route);
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
     const curva=e.dx*c.next.dx+e.dz*c.next.dz;
     if(final) speed=Math.min(speed,Math.sqrt(4+9*Math.max(0,left-espacio)));
-    if(barrio) speed=Math.min(speed,barrio.limite(c,left));
     if(curva<.8) speed=Math.min(speed,Math.sqrt(9+10*Math.max(0,left-6)));
     if(c.type===6) {
       c.duda=(c.duda??(10+c.driver.phase))-dt;
       if(c.duda<0) speed=.85;
       if(c.duda< -1.25) c.duda=17+c.driver.phase*2;
     }
-    if(comparte && c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input?.horn) {
+    if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input?.horn) {
       const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
       if(d>0 && d<24 && lado>1.5 && lado<5) {
         speed=Math.min(speed,Math.sqrt(8*Math.max(0,d-1)));
@@ -244,7 +228,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
     const pasado=(c.x-player.x)*e.dx+(c.z-player.z)*e.dz-c.end-4;
-    if(comparte && !e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
+    if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
         pasado<10) {
       const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
       if(Math.abs(centro)<c.r+1.5) {
@@ -272,10 +256,10 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     if(!c.pass && e.offset && margen>0 && c.wait>1 && cars.some(o=>
         o!==c && dist(c,o)<8**2 && o.dx*c.dx+o.dz*c.dz<-.25)) c.abrir=3;
     const frenteJugador=e.dx*Math.sin(player.yaw)+e.dz*Math.cos(player.yaw);
-    const opuesto=comparte && e.offset && player.mode==='voertuig' && frenteJugador>.5 && dist(c,player)<30**2;
+    const opuesto=e.offset && player.mode==='voertuig' && frenteJugador>.5 && dist(c,player)<30**2;
     if(opuesto && !c.pass) lado=Math.max(lado,margen);
     if(c.abrir>0) { lado=margen; c.abrir-=dt; }
-    if(comparte && moto && player.mode==='voet' && dist(c,player)<18**2) {
+    if(moto && player.mode==='voet' && dist(c,player)<18**2) {
       const peaton=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz-e.offset;
       if(peaton>1) lado=Math.min(lado,peaton-(e.offset<=2?1.42:1.13));
     }
@@ -306,32 +290,14 @@ export function traffic(ctx,rand,visible,seed,barrio) {
       const stopped=!crossing && (o.fall || o.type==null && stationary(o));
       if(stopped && !(o===player && opuesto) && gap<nearest) { obstacle=o; nearest=gap; }
       const room=gap-r-end-c.r-c.end;
-      const antes=speed;
       const follow=o.edge && !stopped && o.edge.dx*e.dx+o.edge.dz*e.dz>.85;
       speed=Math.min(speed,Math.max(0,follow?(room-.65)/c.driver.headway:(room-(stopped && e.offset>=1.25 && !opuesto?10:.9))*.85));
-      if(barrio && speed<antes) c.causa=o===player?'jugador':o.id??'otro';
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
-    if(comparte && player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
+    if(player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
     else c.encuentro=null;
-    // En las calles partidas en arcos cortos el desvío no cabe en un solo
-    // arco. Conservar el costado elegido mientras quede espacio en la vía.
-    let rodear=false;
-    if(barrio && comparte && player.mode==='voertuig' && stationary(player) && !c.pass &&
-        dist(c,player)<24**2 && pasado<7 && curva>.88) {
-      const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
-      const ancho=1.32+1.25*Math.sqrt(Math.max(0,1-frenteJugador**2))+c.r;
-      const borde=e.road.width/2-c.r-.12;
-      if(Math.abs(centro-e.offset)<ancho && Math.abs(centro)+borde>=ancho) {
-        const meta=centro+(centro>=0?-ancho:ancho);
-        const t=Math.max(0,pasado/7);
-        lado=(meta-e.offset)*(1-t*t*(3-2*t));
-        speed=Math.min(speed,4);
-        rodear=true;
-      }
-    }
-    if(comparte && !riding(player) && !rodear) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
+    if(!riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water && dist(o,c)<32**2) brake(o,o.r,0,true);
@@ -457,12 +423,6 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const p=conducir(c,lado,dt,c.pass?.retreat?c.pass.start:c.preparar);
     let edge=e, s=c.s+p.avance, prev=c.prev, next=c.next;
     if(!c.pass && p.avance>0) s=Math.max(s,(p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz);
-    // En la bisectriz la nueva calzada ya puede quedar más cerca aunque
-    // la proyección sobre el eje anterior aún no llegue hasta el vértice.
-    if(barrio && !c.pass && !final && c.speed>0 && next!==e && s<e.length && left<espacio) {
-      const u=(p.x-e.b.x)*next.dx+(p.z-e.b.z)*next.dz;
-      if(u>e.length-s && u<next.length && p.dx*next.dx+p.dz*next.dz>0) s=e.length+u;
-    }
     while(s>=edge.length && next) {
       s-=edge.length; prev=edge; edge=next; next=route(edge,c.type===9);
     }
@@ -481,17 +441,16 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const fuera=(p.x-edge.a.x-tramo*edge.dx)**2+(p.z-edge.a.z-tramo*edge.dz)**2>(edge.road.width/2)**2;
     const playerGap=(player.mode==='voet'?.38:1.1)+c.r;
     const frente=(player.x-candidate.x)*p.dx+(player.z-candidate.z)*p.dz;
-    const peligro=comparte && player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
+    const peligro=player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
       Math.abs((player.x-p.x)*p.dz-(player.z-p.z)*p.dx)<playerGap;
     if(peligro && c.speed>4 && Math.abs(player.speed)>1) ctx.bus.emit('traffic:fall');
     const riesgo=o=>o && dist(candidate,o)<81 && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
       ocupa(candidate,o) && (!ocupa(c,o) || dist(candidate,o)<=dist(c,o));
-    const blocked=(comparte && riesgo(player)) || riesgo(ctx.drive?.parked) || walkers.some(riesgo);
+    const blocked=riesgo(player) || riesgo(ctx.drive?.parked) || walkers.some(riesgo);
     let unsafe=muro(candidate,ctx.drive?.space?.wall);
     for(const o of ctx.peers.values()) if(riesgo(o)) unsafe=true;
     const choque=o=>o!==c && touches(candidate,o);
-    if(fuera || peligro || blocked || unsafe || cars.some(choque) || barrio && !barrio.paso(c,p,edge,s)) {
-      if(barrio) c.causa=fuera?'geometría':unsafe?'muro':riesgo(player)?'jugador':walkers.find(riesgo)?.id??cars.find(choque)?.id??'borde';
+    if(fuera || peligro || blocked || unsafe || cars.some(choque)) {
       c.speed=0;
     }
     else {
@@ -587,10 +546,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     }
     if(host) {
       populate(dt);
-      for(const c of cars) if(!c.reserved) {
-        if(barrio) move(c,dt,barrio.vecinos(c,walkers,0),barrio.vecinos(c,cars,1));
-        else move(c,dt,walkers,cars);
-      }
+      for(const c of cars) if(!c.reserved) move(c,dt,walkers);
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
       const giro=Math.atan2(c.target.dx*c.dz-c.target.dz*c.dx,c.target.dx*c.dx+c.target.dz*c.dz)*t;
