@@ -177,3 +177,11 @@ test('la salida comprueba también el primer paso corto tras una pausa',()=>{
   for(let i=0;i<600;i++) paso(.05,[e],1,false,[]);
   assert.ok(Math.hypot(a.x-x,a.z-z)>.5);
 });
+test('el andén conserva su rasante aunque otro sendero quede por debajo',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:20,dx:1,dz:0,road:{width:6},y0:11,y1:12};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  assert.ok(Math.abs(a.y-(11+a.s/20))<.001);
+});

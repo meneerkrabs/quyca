@@ -1,5 +1,5 @@
 import { cuerpo, ocupa } from '../../drive/cuerpo.js';
-import { distancia2, permitido, frente } from './red.js';
+import { distancia2, permitido, frente, altura } from './red.js';
 
 // El catálogo expone formato y frente, no un horario comprobado por puerta.
 export function afluencia(formato,{hours:h,day}) {
@@ -17,6 +17,13 @@ export function anden(ctx,lista,azar) {
     const via=ctx.drive.space.at?.(x,z);
     return cruce && !via?.bridge && !via?.tunnel || !via || ['footway','pedestrian','path','steps'].includes(via.kind);
   };
+  // La franja dibujada pertenece a la vía, no a un sendero vecino más bajo.
+  function piso({e,x,z}) {
+    const u=x-e.a.x,v=z-e.a.z,s=u*e.dx+v*e.dz;
+    if(Number.isFinite(e.y0) && s>=0 && s<=e.length && Math.abs(v*e.dx-u*e.dz)<=e.road.width/2+1.55)
+      return altura(e,s);
+    return world.height(x,z);
+  }
   function poblacion(muestra,meta,inicio,cars) {
     for (let i=lista.length-1;i>=0;i--) {
       const a=lista[i], d=distancia2(a,p);
@@ -25,17 +32,17 @@ export function anden(ctx,lista,azar) {
       }
     }
     for(let j=0;j<(inicio?380:15) && muestra.length && lista.length<meta;j++) {
-      const cerca=inicio && meta>6 && j<130 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
+      const cerca=inicio && meta>6 && j<110 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
       const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.045+azar()**1.55*1.415);
       const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
       if (distancia2(q,p)<2.5**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
-          !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?1.72:1.6)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
+          !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?2.35:1.8)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
       // Descartar huecos aislados entre dos fachadas o árboles.
       const salida=signo=>[.45,.9,1.4].every(t=>libre(x+signo*t*dx,z+signo*t*dz));
       if(!salida(1) && !salida(-1)) continue;
-      const id='vida:p'+(++serie), y=world.height(x,z);
+      const id='vida:p'+(++serie), y=piso({e,x,z});
       const signo=azar()<.5?-1:1;
       const a={id,kind:'mens',r:.32,x,y,z,dx:dx*signo,dz:dz*signo,vx:0,vz:0,e,w,s,signo,phase:azar()*6,
         ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,ancla:q,quieto:0,desvio:null,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
@@ -48,7 +55,7 @@ export function anden(ctx,lista,azar) {
     a.decidir=3+azar()*7;
     let mejor=0;
     for (const l of ctx.lugares?.calle?.()??[]) {
-      if (!l.frente || lista.some(o=>o.destino===l)) continue;
+      if (!l.frente || lista.some(o=>o.destino && (o.destino===l || l.id && o.destino.id===l.id))) continue;
       const d=distancia2(l.frente,a), peso=afluencia(l.formato,ctx.clock)/(1+d);
       if (d<100 && peso>mejor && (l.frente.x-a.x)*Math.sin(l.frente.yaw)+(l.frente.z-a.z)*Math.cos(l.frente.yaw)<0) {
         mejor=peso; a.destino=l;
@@ -183,7 +190,7 @@ export function anden(ctx,lista,azar) {
       if(a.desvio) {
         const b=a.desvio,t=Math.min(b.t,dt*a.ritmo),x=a.x+t*b.dx,z=a.z+t*b.dz;
         if(libre(x,z) && !ocupado(a,x,z,cars)) {
-          mover(a,x,z,dt); a.y=world.height(x,z); b.t-=t;
+          mover(a,x,z,dt); a.y=piso({e,x,z}); b.t-=t;
           a.s=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz;
           a.w=(z-e.a.z)*e.dx-(x-e.a.x)*e.dz;
           if(!b.t) a.desvio=null;
@@ -192,7 +199,7 @@ export function anden(ctx,lista,azar) {
         a.desvio=null;
       }
       if(!a.destino && a.accion!=='cruzar' && apartarse(a,dt,cars)) {
-        a.y=world.height(a.x,a.z); continue;
+        a.y=piso(a); continue;
       }
       if ((a.pausa-=dt)>0) continue;
       if(!a.destino && a.accion!=='cruzar') { a.accion='andar'; a.wave=false; }
@@ -235,7 +242,7 @@ export function anden(ctx,lista,azar) {
         mover(a,x,z,dt);
       }
       a.s=(a.x-e.a.x)*e.dx+(a.z-e.a.z)*e.dz;
-      a.y=world.height(a.x,a.z);
+      a.y=piso(a);
     }
   };
 }
