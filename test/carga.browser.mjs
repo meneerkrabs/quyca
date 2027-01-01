@@ -16,9 +16,11 @@ for (const mobile of [true, false]) {
         collisions: ctx.trunks.map(({ x, z, r }) => [x, z, r]) };
     });
     const expected = place(world, trunks, lamps);
-    assert.deepEqual(items, expected.map(({ kind, x, z }) => [kind, x, z]));
+    // Node y el navegador difieren en el último bit de seno y coseno: basta una milésima de milímetro.
+    const fine = rows => rows.map(r => r.map(v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v));
+    assert.deepEqual(fine(items), fine(expected.map(({ kind, x, z }) => [kind, x, z])));
     for (const { x, z, solid } of expected) if (solid) trunks.push({ x, z, r: solid });
-    assert.deepEqual(collisions, trunks.map(({ x, z, r }) => [x, z, r]));
+    assert.deepEqual(fine(collisions), fine(trunks.map(({ x, z, r }) => [x, z, r])));
     assert.deepEqual(errors, []);
   } finally {
     await close();
