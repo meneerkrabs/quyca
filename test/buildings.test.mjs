@@ -53,11 +53,11 @@ test('vloeiende bocht, vaste knopen en exacte terreinvlakken', () => {
 });
 
 import { streetFronts } from '../src/buildings/block.js';
-test('kleine overlap met rijbaan: achtergevel en brondata blijven vast', () => {
+test('Incluso con una vía superpuesta coinciden todos los vértices con la colisión', () => {
   const ring = [[-5,2], [5,2], [5,12], [-5,12]];
   const styles = describeBuildings({ buildings:[{id:0,levels:1,ring}], places:[], height:()=>0 });
   streetFronts(styles,[{ width:6.5,line:[[-12,0],[12,0]] }]);
-  assert.ok(styles[0].outline[0][1] > 3.25);
+  assert.deepEqual(styles[0].outline, [[-5,2],[5,2],[5,12],[-5,12]]);
   assert.deepEqual(styles[0].outline[2],[5,12]);
   assert.equal(ring[0][1],2);
 });
@@ -123,5 +123,28 @@ test('El antejardín se detiene también ante una vía lateral y no ocupa el niv
     mesh.computeBoundingBox();
     assert.ok(mesh.boundingBox.min.z >= (detail ? 6.5 : 7));
     assert.ok(mesh.boundingBox.max.x <= (detail ? 5.5 : 5));
+  }
+});
+import { shops } from '../src/interiors/rules.js';
+import { hotels } from '../src/interiors/stay.js';
+import { distance2 } from '../src/buildings/style.js';
+
+test('Las seis entradas conservan su orientación y un solo aviso, el de interiores', () => {
+  const world = unpackWorld(['osm.json','gebouwen.json','hoogte.bin'].map((f,i) => {
+    const b = readFileSync('data/san-andres/'+f);
+    return i===2 ? b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) : String(b);
+  }));
+  const styles = describeBuildings(world);
+  streetFronts(styles,world.roads,world.height,world.STEP);
+  assert.equal(shops.length+hotels.length,6);
+  for (const {id,puerta:[x,z,yaw]} of [...shops,...hotels]) {
+    const name = world.places.find(p=>p.id===id).name;
+    const s = styles.find(s=>s.signs.includes(name));
+    const a = s.outline[s.front], b = s.outline[(s.front+1)%s.outline.length];
+    assert.ok(distance2(x,z,a,b)<.5**2,name);
+    assert.ok(((b[1]-a[1])*Math.sin(yaw)-(b[0]-a[0])*Math.cos(yaw))/Math.hypot(b[0]-a[0],b[1]-a[1])>.999,name);
+    assert.equal(s.entrance,id);
+    assert.notEqual(s.opening,'cortina');
+    makeBlock([s],true,()=>assert.fail(name),world.height);
   }
 });

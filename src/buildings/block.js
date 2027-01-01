@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { sections, drape } from '../roads/geometry.js';
-import { distance2, foundation, random } from './style.js';
+import { distance2, random } from './style.js';
 
 const timber = [0xff955d,0x20b9b1,0xffcc47,0x80cf77,0xee758c,0x50a9e6,0x9e91e1,0x40c1da];
 const stone = [0xece1c9,0xfff5de,0xf0cfa8,0xd8dfdb,0xe3a992,0xf2d990,0xb6d5dd];
@@ -11,7 +11,7 @@ const mix = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t);
 const length = ([x,z],[u,v]) => Math.hypot(x-u,z-v);
 
 // Index sampled road positions once, so doors and shop signs face the street.
-export function streetFronts(styles, roads, height, step) {
+export function streetFronts(styles, roads, height) {
   const grid = new Map(), key = (x,z) => Math.floor(x/40)*1000+Math.floor(z/40);
   const fixed = new Set(), nodes = new Set();
   for (const road of roads) for (const p of road.line) {
@@ -38,7 +38,7 @@ export function streetFronts(styles, roads, height, step) {
     }
   }
   for (const s of styles) {
-    let street, nearest, best = Infinity;
+    let street, best = Infinity;
     const k = key(s.x,s.z);
     for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
       for (const seg of grid.get(k+i*1000+j) || []) {
@@ -46,24 +46,7 @@ export function streetFronts(styles, roads, height, step) {
         const t = ((s.x-a[0])*dx+(s.z-a[1])*dz)/(dx*dx+dz*dz || 1);
         const f = Math.max(0,Math.min(1,t)), x = a[0]+dx*f, z = a[1]+dz*f;
         const d = (x-s.x)**2+(z-s.z)**2;
-        if (d < best) { street = [x,z]; best = d; nearest = seg; }
-      }
-    }
-    // Solo un contorno sin despejar que realmente corta una calzada recta.
-    // Recortar contra el borde, nunca comprimir un edificio ya despejado.
-    if (nearest && best>0 && best<(s.radius+nearest.width/2)**2 && !/^(footway|pedestrian|track|path)$/.test(nearest.kind)) {
-      const {a,b,width} = nearest, w = length(a,b);
-      const nx = (b[1]-a[1])/w, nz = (a[0]-b[0])/w;
-      const side = Math.sign((s.x-a[0])*nx+(s.z-a[1])*nz);
-      if (s.outline.some(p => distance2(...p,a,b)<(width/2-.35)**2)) {
-        const clip = s.outline.map(([x,z]) => {
-          const gap = Math.max(0,width/2+.1-side*((x-a[0])*nx+(z-a[1])*nz));
-          return [x+side*nx*gap,z+side*nz*gap];
-        });
-        if (new Set(clip.map(p=>p.join())).size===clip.length) {
-          s.outline = clip;
-          if (height) Object.assign(s,foundation(clip,height,step));
-        }
+        if (d < best) { street = [x,z]; best = d; }
       }
     }
     const ring = s.outline;
@@ -71,7 +54,12 @@ export function streetFronts(styles, roads, height, step) {
     ring.forEach((a,i) => {
       const b = ring[(i+1)%ring.length], w = length(a,b);
       const facing = street ? ((b[1]-a[1])*(street[0]-s.x)-(b[0]-a[0])*(street[1]-s.z))/(w*Math.sqrt(best) || 1) : 0;
-      const rank = facing + Math.min(w,9)*.06 - (w < 2.5 ? 1 : 0);
+      let rank = facing + Math.min(w,9)*.06 - (w < 2.5 ? 1 : 0);
+      if (s.puerta && w) {
+        const [x,z,yaw] = s.puerta;
+        const normal = ((b[1]-a[1])*Math.sin(yaw)-(b[0]-a[0])*Math.cos(yaw))/w;
+        rank = normal - distance2(x,z,a,b);
+      }
       if (rank > score) { score = rank; s.front = i; }
     });
     if (height) {
@@ -133,7 +121,7 @@ export function makeBlock(styles, detail, sign, height) {
       const front = i === (s.front ?? 0);
       const u = (Math.max(1,Math.floor(w/2.65)) | 1)/2, v = (bottom-floor)/h;
       const bare = !front && (s.side === 'bloque' || s.side === 'ladrillo');
-      const type = (wood ? 1 : 3) + Number(front);
+      const type = (wood ? 1 : 3) + Number(front && !s.entrance);
       // Las unidades de muro visto son metros. Las ventanas usan crujías y pisos.
       const pattern = s.opening === 'reja' || s.notice ? 1+s.grille : 0;
       const code = type + 8*pattern + (front && s.frontFinish === 'baldosa' ? 32 : 0) + (front && s.notice ? 64 : 0)
@@ -152,7 +140,7 @@ export function makeBlock(styles, detail, sign, height) {
         bare ? (s.side==='bloque'?6:7) : shed || w<1.75 ? 0 : code,
         bare ? [0,v*h,0,levels*h,w,levels*h,w,v*h] : [-u,v,-u,levels,u,levels,u,v]);
       const at = (t,y,d) => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w, floor+y, a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
-      if (sign && front && (s.signs.length || s.notice)) {
+      if (sign && front && !s.entrance && (s.signs.length || s.notice)) {
         const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
         sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
       }
@@ -183,7 +171,7 @@ export function makeBlock(styles, detail, sign, height) {
       if (s.tank && w>5 && r.length===4 && s.area/w>3) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
       const porch = !s.signs.length && wood && w > 3.8 && w < 20 && s.clearance > 2.05;
       const drop = floor-s.ground;
-      if (drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .36)) {
+      if (!s.entrance && drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .36)) {
         const n = Math.min(9,Math.ceil(drop/.21)), step = Math.min(.3,(s.clearance-(porch ? 1.45 : .1))/n);
         const l = .5-.82/w, r = .5+.82/w;
         for (let j=0;j<n;j++) {

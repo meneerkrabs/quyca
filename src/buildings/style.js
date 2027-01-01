@@ -1,3 +1,5 @@
+import { shops } from '../interiors/rules.js';
+import { hotels } from '../interiors/stay.js';
 import { inside } from '../world.js';
 
 export const centro = (x, z) => z < -3700 && x > 600;
@@ -104,6 +106,11 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     }
     if (!nearest) continue;
     nearest.signs.push(p.name);
+    const local = shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
+    if (local) {
+      nearest.entrance = p.id;
+      nearest.puerta = local.puerta;
+    }
     if (nearest.kind !== 'shed' && p.kind === 'tourism=hotel') { nearest.kind = 'hotel'; nearest.rise = 0; }
     if (nearest.kind !== 'shed' && p.kind === 'amenity=place_of_worship') nearest.kind = 'church';
   }
