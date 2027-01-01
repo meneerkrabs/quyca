@@ -3,6 +3,13 @@ export function enRed(ctx) {
   return ctx.netOpen || ctx.net.enSala?.() || ctx.net.id !== 'ik' || ctx.peers.size > 0;
 }
 
+// La ruta y la velocidad de la isla no se reanudan al salir de otra escena.
+export function aparcar({drive,player}) {
+  if (player.mode!=='voertuig') return;
+  drive.auto.park();
+  player.speed=player.steer=0;
+}
+
 export function acceso(ctx, cargar = () => import('./visita.js').then(m => m.preparar(ctx))) {
   let carga, turno = 0;
   function disponible() {
@@ -21,6 +28,7 @@ export function acceso(ctx, cargar = () => import('./visita.js').then(m => m.pre
       carga ??= cargar().catch(error => { carga = null; throw error; });
       const abrir = await carga;
       if (ticket !== turno || !disponible()) return;
+      aparcar(ctx);
       cerrar();
       abrir(volver);
     },

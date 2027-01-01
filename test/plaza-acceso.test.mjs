@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { acceso } from '../src/bogota/acceso.js';
 
-const partida = () => ({ player:{ mode:'voertuig' }, drive:{source:'rental'}, net:{ id:'ik' }, peers:new Map() });
+const partida = () => ({ player:{ mode:'voertuig',speed:5 }, drive:{source:'rental',auto:{active:true,park(){this.active=false;}}}, net:{ id:'ik' }, peers:new Map() });
 
 test('una sesión sin identidad, caída, préstamo u otra escena impiden el acceso', () => {
   const ctx = partida(), puerta = acceso(ctx);
@@ -32,6 +32,8 @@ test('cancelar una carga lenta no abre una visita al volver al menú', async () 
   await segunda;
   assert.deepEqual([entradas,cierres],[0,0]);
   ctx.net.enSala = ()=>false;
+  assert.deepEqual([ctx.drive.auto.active,ctx.player.speed],[true,5]);
   await Promise.all([entrar(),entrar()]);
   assert.deepEqual([entradas,cierres],[1,1]);
+  assert.deepEqual([ctx.drive.auto.active,ctx.player.speed],[false,0]);
 });
