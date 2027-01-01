@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { horario, viaje, transbordo } from './viaje.js'
+import { horario, viaje, transbordo, estaciones } from '../src/transmilenio/viaje.js'
 
 test('franjas en Bogotá, festivo prevalece incluso el sábado', () => {
   for (const [dia, festivo, inicio, fin] of [[1,false,240,1380],[6,false,240,1380],[6,true,270,1320],[0,false,270,1320]]) {
@@ -8,8 +8,8 @@ test('franjas en Bogotá, festivo prevalece incluso el sábado', () => {
     const abrir = minuto => viaje(new Map(), {dia, festivo, minuto}).estado().fase
     assert.equal(abrir(inicio-1), 'cerrado')
     assert.equal(abrir(inicio), 'anden')
-    assert.equal(abrir(fin-10), 'anden')
-    assert.equal(abrir(fin-9), 'cerrado')
+    assert.equal(abrir(fin-14), 'anden')
+    assert.equal(abrir(fin-13), 'cerrado')
     assert.equal(abrir(fin-1), 'cerrado') // no cabe la escena completa
     assert.equal(abrir(fin), 'cerrado')
   }
@@ -23,6 +23,13 @@ function hacer(v, ...acciones) {
   return v.estado()
 }
 const abordar = ['esperar','subir','salir']
+test('Parque queda entre Biblioteca y el portal y no habilita el cable', () => {
+  assert.deepEqual(estaciones,['Santa Lucía','Biblioteca','Parque','Portal Tunal'])
+  const v = viaje(new Map())
+  const s = hacer(v,...abordar,'avanzar','salir','avanzar','bajar')
+  assert.equal(estaciones[s.estacion],'Parque')
+  assert.equal(transbordo(s),null)
+})
 test('empezar a vender tarde no duplica el cliente', () => {
   const v = viaje(new Map())
   hacer(v,...abordar,'avanzar','salir','vender')
@@ -47,6 +54,8 @@ test('una decisión, una pérdida por viaje y enlace solo tras bajar', () => {
   const w = viaje(m)
   for (const a of ['seguir','comprar','rechazar','vender','bajar']) assert.ok(!w.actuar(a,w.estado().revision))
   assert.equal(transbordo(hacer(w,'avanzar','salir','avanzar')),null)
+  assert.equal(hacer(w,'salir','avanzar').minuto,613)
+  assert.equal(transbordo(w.estado()),null)
   assert.equal(transbordo(hacer(w,'bajar')).desde,'Portal Tunal')
   assert.equal(viaje(m).estado().fichas,1)
   const nuevo = hacer(w,'repetir')
@@ -73,6 +82,8 @@ test('venta atómica, duplicado, vista antigua, dos clientes, protección', () =
   assert.equal(s.arepas,0)
   assert.ok(!v.actuar('vender',s.revision))
   assert.deepEqual(viaje(m).estado(),s)
+  hacer(v,'avanzar','salir')
+  assert.ok(!v.actuar('vender',v.estado().revision))
 })
 
 test('rechazar no cobra, datos dañados no se sustituyen', () => {

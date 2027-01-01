@@ -146,6 +146,7 @@ try {
     frames = 0;
   const step = (dt) => {
     ctx.linea?.tick(Math.round(dt*1000));
+    if (ctx.transmilenio) return modules.net?.update?.(dt);
     if (ctx.cable) {
       modules.net?.update?.(dt);
       return ctx.cable.update(dt);
@@ -212,7 +213,7 @@ try {
       }
       step(dt);
       }
-    if (!ctx.cable) {
+    if (!ctx.cable && !ctx.transmilenio) {
       if (ready) render(t);
       else ctx.draw();
     }

@@ -40,6 +40,7 @@ export function create(ctx, alCerrar) {
     let enlace = null
     const d = document.createElement('dialog')
     d.className = 'tm3'
+    d.onkeydown = d.onkeyup = e => e.stopPropagation()
     d.setAttribute('aria-label','TransMilenio · 3')
     d.innerHTML = `<style>${estilo}</style><header><strong>TransMilenio · 3</strong><button type="button"></button></header>
       <div role="status" aria-atomic="true"></div><div class="vista"></div><div class="opciones"></div><div role="alert"></div>`
@@ -101,7 +102,6 @@ export function create(ctx, alCerrar) {
               if (!v.actuar(id,s.revision)) { aviso.textContent = error; return }
             } catch { aviso.textContent = error; return }
             aviso.textContent = ''
-            enlace = transbordo(v.estado())
             pintar(id)
             if (id === 'recitar') narrar()
           }
@@ -132,6 +132,16 @@ export function create(ctx, alCerrar) {
         linea(s.riesgo === 'guardar' ? t('Tas dicht.','Maleta cerrada.') : s.riesgo ? t('Eén fiche kwijt.','Perdiste una ficha.') :
           t('Iemand trekt aan de rits van je tas.','Alguien está abriendo la cremallera de tu maleta.'))
         fila('guardar','seguir')
+      }
+      if (transbordo(s)) {
+        const ir = document.createElement('button')
+        ir.textContent = t('Naar TransMiCable','Ir a TransMiCable')
+        ir.onclick = () => {
+          if (!d.open || !ir.isConnected) return
+          enlace = transbordo(v.estado())
+          d.close()
+        }
+        opciones.append(ir)
       }
       fila('bajar','salir','avanzar','repetir')
       const siguiente = { levantar:'ventana', ventana:'levantar', interior:'levantar', pedir:'comprar',

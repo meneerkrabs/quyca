@@ -1,6 +1,7 @@
-export const estaciones = Object.freeze(['Santa Lucía', 'Biblioteca', 'Portal Tunal'])
+export const estaciones = Object.freeze(['Santa Lucía', 'Biblioteca', 'Parque', 'Portal Tunal'])
 export const ejemplo = Object.freeze({ dia: 2, festivo: false, minuto: 600 })
-const tiempos = [0, 1, 2, 5, 6, 9] // minutos ficticios desde el comienzo de la escena
+const tiempos = [0, 1, 2, 5, 6, 9, 10, 13] // minutos ficticios desde el comienzo de la escena
+const terminal = estaciones.length - 1
 
 export function horario({ dia, festivo }) {
   if (!Number.isInteger(dia) || dia < 0 || dia > 6 || typeof festivo !== 'boolean') throw Error('Calendario incompleto')
@@ -17,7 +18,7 @@ function inicio(calendario) {
 }
 
 export function transbordo(s) {
-  return s.fase === 'fuera' && s.estacion === 2 ? { desde: 'Portal Tunal', destino: 'TransMiCable' } : null
+  return s.fase === 'fuera' && s.estacion === terminal ? { desde: 'Portal Tunal', destino: 'TransMiCable' } : null
 }
 
 export function acciones(s) {
@@ -27,7 +28,7 @@ export function acciones(s) {
     case 'abierto': return ['subir']
     case 'abordo': return ['salir']
     case 'parada':
-      return [...(pie ? ['bajar'] : ['levantar']), ...(s.estacion === 1 ? ['salir'] : [])]
+      return [...(pie ? ['bajar'] : ['levantar']), ...(s.estacion < terminal ? ['salir'] : [])]
     case 'fuera': return ['repetir']
     case 'marcha': {
       const lista = pie ? ['ventana','interior'] : ['levantar']
@@ -73,7 +74,7 @@ function paso(s, a, minuto) {
 // Un diario por pestaña. Reconstruir en vez de confiar en saldos serializados.
 export function viaje(almacen, calendario = ejemplo) {
   const base = inicio(calendario)
-  const clave = `quyca:tm:1:${calendario.dia}:${calendario.festivo}:${base.minuto}`
+  const clave = `quyca:tm:2:${calendario.dia}:${calendario.festivo}:${base.minuto}`
   let anterior = almacen.get(clave)
   let { revision, pasos } = anterior == null ? { revision: 0, pasos: [] } : JSON.parse(anterior)
   if (!Array.isArray(pasos) || !Number.isSafeInteger(revision) || revision < pasos.length || pasos.includes('repetir')) throw Error('Viaje inválido')

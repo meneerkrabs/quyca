@@ -877,9 +877,10 @@ export function create(ctx) {
       });
     }
     if (puedeEntrar()) {
+      const bus3 = button('Bogotá · TransMilenio', () => entrarTroncal(bus3));
       const entrada = button('Bogotá · TransMiCable', () => entrarCable(entrada));
     } else if (p.mode === 'voertuig' && !p.busy) {
-      text(t('TransMiCable: stap eerst uit.', 'TransMiCable: baja primero del vehículo.'));
+      text(t('TransMilenio / TransMiCable: stap eerst uit.', 'TransMilenio / TransMiCable: baja primero del vehículo.'));
     }
     button(shareLabel(), () => share(p));
     if (!p.busy)
@@ -976,7 +977,33 @@ export function create(ctx) {
   u.map.onclick = map;
   function puedeEntrar() {
     return p.mode==='voet' && !p.busy && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
-      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !ctx.transmilenio && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+  }
+  async function entrarTroncal(entrada) {
+    if (!puedeEntrar()) return;
+    entrada.disabled = true;
+    try {
+      const { create } = await import('../transmilenio/index.js');
+      if (!screen || !entrada.isConnected || !puedeEntrar()) return;
+      const volver = retorno(), anterior = p.busy;
+      function salir(enlace) {
+        ctx.transmilenio = null;
+        p.busy = anterior;
+        ctx.drive.resetInput();
+        volver();
+        if (enlace?.desde === 'Portal Tunal' && !screen && puedeEntrar())
+          bus.emit('transmilenio:anden', { portal: 'Tunal' });
+      }
+      close();
+      ctx.drive.resetInput();
+      p.speed = 0;
+      p.busy = 'transmilenio';
+      try { ctx.transmilenio = create(ctx, salir).open(); }
+      catch (error) { salir(null); throw error; }
+    } catch (error) {
+      console.warn(error);
+      entrada.textContent = t('Opnieuw laden','Reintentar') + ' · TransMilenio';
+    } finally { entrada.disabled = false; }
   }
   async function entrarCable(entrada) {
     if(!puedeEntrar()) return;
@@ -1010,6 +1037,7 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.transmilenio) return;
       if (ctx.cable) {
         if(e.code==='Escape') {
           e.preventDefault();
