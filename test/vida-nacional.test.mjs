@@ -227,3 +227,12 @@ test('nadie empieza una conversación en la calzada de una transversal',()=>{
 test('a mediodía una zona urbana tiene más peatones incluso en celular',()=>{
   assert.ok(demanda(contexto()).gente>17);
 });
+test('el automático no frena ante un vecino paralelo con separación real',()=>{
+  const ctx=contexto();ctx.input={};ctx.t=(_,es)=>es;ctx.weather={wet:0};
+  Object.assign(ctx.player,{mode:'voertuig',vehicle:'auto',yaw:-Math.PI/2,speed:0,z:0});
+  Object.assign(ctx.drive.space,{at:()=>true,shore:()=>0,free:()=>true,dry:()=>true});
+  const auto=automatic(ctx,()=>null);
+  ctx.dynamic.set(2,{x:1,z:1.95,dx:1,dz:0,r:.88,end:1.13,kind:'auto',edge:{},speed:0});
+  assert.ok(auto.start({x:90,z:0}));
+  assert.ok(auto.controls().throttle>0);
+});

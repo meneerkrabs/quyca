@@ -168,6 +168,12 @@ export function automatic(ctx,source) {
         if(saliente>.4 && espacio>width+r) resguardo=Math.max(resguardo,Math.min(width+r+saliente+.35-espacio,e.offset-r-.16));
       }
       if(side*(side+drift)>0 && Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.22) return;
+      // Dos filas paralelas pueden arrancar sin esperar una a la otra.
+      // Contar el saliente de la carrocería y conservar el freno en diagonal.
+      if(ctx.world.blocks && o.edge && Math.abs(p.speed)<1.5 && aim===e && gap<8 && side*(side+drift)>0 &&
+          Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.05+Math.abs(dx*o.dz-dz*o.dx)*(width+o.end)) {
+        speed=Math.min(speed,1.4); return;
+      }
       const stopped=stationary(o), margin=width+r+end+spanOf(o)+(stopped?6:1);
       const flow=Math.max(0,vx*dx+vz*dz);
       speed=Math.min(speed,Math.max(0,Math.min(flow+(gap-margin)*.85,Math.sqrt(flow*flow+Math.max(0,7*(gap-margin))))));
