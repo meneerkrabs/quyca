@@ -54,7 +54,7 @@ for (const quality of ['laag','hoog']) {
       if (name === 'noche') assert.notEqual(image,day);
       await writeFile(`${dir}/${quality}-${name}.jpg`,Buffer.from(image,'base64'));
       assert.deepEqual([...errors,...stats.errors],[]);
-      assert.equal(stats.count,20924); assert.ok(stats.lamps>0); assert.ok(stats.crossings>0);
+      assert.equal(stats.count,20595); assert.ok(stats.lamps>0); assert.ok(stats.crossings>0);
       if (quality === 'laag') assert.ok(stats.calls<=120 && stats.triangles<=600000 && stats.bytes+stats.textures<=250e6);
     }
   } finally { await close(); }

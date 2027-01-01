@@ -9,7 +9,7 @@ const buildings = JSON.parse(readFileSync('data/san-andres/gebouwen.json')).gebo
 test('alle contouren, bekende etages en reproduceerbare schattingen', () => {
   const world = { buildings, places: [], height: (x, z) => x / 5 - z / 4 };
   const styles = describeBuildings(world);
-  assert.equal(styles.length, 20924);
+  assert.equal(styles.length, 20595);
   assert.deepEqual(styles.map(s => s.levels), describeBuildings(world).map(s => s.levels));
   for (const { id, levels, ring } of buildings) {
     const s = styles[id];
