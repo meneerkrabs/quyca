@@ -52,6 +52,18 @@ test('Índice fijado, perfil ausente, cancelado o intercambiado sin depender de 
   modo='ausente';await assert.rejects(leer(f,c.signal),/404/);
   modo='lento';const pendiente=leer(f,c.signal);c.abort();await assert.rejects(pendiente,{name:'AbortError'});
 });
+test('El pretil impide saltar a la calzada inferior, sin bloquear el paso por debajo', () => {
+  const w=mundo({x:10,z:10});
+  const superior={id:1,bridge:true,line:[[1,10],[30,10]],width:8,cotas:[107,107]};
+  const inferior={id:2,line:[[10,1],[10,30]],width:8,cotas:[100,100]};
+  w.tiles.set('-819_134',{relieve:{height:()=>100,tierra:()=>true}});
+  w.blocks.set(0,{x:0,z:0,key:0,datos:{roads:[superior,inferior],buildings:[],trees:[]}});
+  for(const y of [107,100]){
+    const p={x:10,z:13.9,y,speed:2},d={dx:0,dz:.3};
+    w.actualizar(p);w.limitar(p,d);
+    assert.equal(d.dz,y===107?0:.3);
+  }
+});
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
 test('Perfil milimétrico sin inclinación transversal', () => {

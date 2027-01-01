@@ -60,6 +60,13 @@ export function mundo(spawn) {
     distancia: (x, z) => buscar(x, z)?.distancia(x, z),
     limitar(p, d) {
       if (limitar(p, d, listo)) aviso = performance.now() + 1800;
+      if (!localAltura || !(d.dx || d.dz)) return;
+      const x=p.x+d.dx,z=p.z+d.dz;
+      const a=localAltura.via(p.x,p.z,nivel), b=localAltura.via(x,z,nivel);
+      if (a===b || !(a?.bridge || a?.tunnel || b?.bridge || b?.tunnel)) return;
+      // No confundir una salida lateral con una boca o una junta de la obra.
+      const salto=Math.abs(world.height(p.x,p.z)-world.height(x,z));
+      if (salto>.45+.21*Math.hypot(d.dx,d.dz)) p.speed=d.dx=d.dz=0;
     },
     get esperando() {
       return performance.now() < aviso;
