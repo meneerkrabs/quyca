@@ -143,3 +143,10 @@ test('revisa el sitio de parada si se libera durante el viaje',()=>{
   assert.ok(drive.auto.start(meta)); avanzar(60); ctx.dynamic.clear();
   avanzar(420); assert.ok(!drive.auto.active && p.x>98 && !p.speed);
 });
+test('la moto deja un metro de margen sin asignar carrocería al peatón',()=>{
+  const {ctx,drive,p,meta,avanzar}=recta();
+  ctx.bus.emit('vehicle',{vehicle:'motor'});
+  ctx.dynamic.set('persona',{kind:'mens',x:30,z:2,r:.34,vx:0,vz:0});
+  assert.ok(drive.auto.start(meta)); avanzar(300);
+  assert.ok(p.x>27 && p.x<27.6 && !p.speed,`${p.x}`);
+});

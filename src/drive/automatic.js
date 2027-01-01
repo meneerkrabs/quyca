@@ -38,10 +38,11 @@ export function automatic(ctx,source) {
     if(message) notify(message);
   }
   let destination,endpoint;
+  const spanOf=o=>o.end??(o.kind==='mens' || o.mode==='voet'?0:1);
   function free(q) {
     const {radius,span}=profiles[p.vehicle];
     const near=o=>o && o!==p && !o.small && !o.air && !o.water &&
-      distance(q,o)<radius+span+(o.r??1)+(o.end??1)+.5;
+      distance(q,o)<radius+span+(o.r??1)+spanOf(o)+.5;
     return ctx.drive.space.dry(q) && !near(ctx.drive.parked) &&
       ![...ctx.dynamic.values(),...ctx.peers.values()].some(near);
   }
@@ -136,7 +137,7 @@ export function automatic(ctx,source) {
       }
       if(turn) {
         const dir=turn.reverse?-1:1,steer=dir*turn.sign;
-        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<5+(o.r??1)+(o.end??1);
+        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<5+(o.r??1)+spanOf(o);
         if(steer*p.steer<.57 || p.speed*dir<-.01 || near(ctx.drive?.parked) ||
           [...ctx.dynamic.values(),...ctx.peers.values()].some(near)) return {handbrake:true,steer};
         const pedal=clamp(1.6-p.speed*dir,0,1);
@@ -153,7 +154,7 @@ export function automatic(ctx,source) {
       const drift=(vx*dz-vz*dx)*clamp(gap/(p.speed+1),0,1.4);
       const width=o.r??1.1;
       if(side*(side+drift)>0 && Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.22) return;
-      const stopped=stationary(o), margin=width+r+end+(o.end??1)+(stopped?6:1);
+      const stopped=stationary(o), margin=width+r+end+spanOf(o)+(stopped?6:1);
       const flow=Math.max(0,vx*dx+vz*dz);
       speed=Math.min(speed,Math.max(0,Math.min(flow+(gap-margin)*.85,Math.sqrt(flow*flow+Math.max(0,7*(gap-margin))))));
       if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
