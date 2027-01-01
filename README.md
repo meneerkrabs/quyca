@@ -10,6 +10,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
+- Desde la plaza, abrir **Ciclovía** para [pedalear por la Séptima](docs/CICLOVIA.md), parchar una llanta o vender jugo los domingos y festivos de 07:00 a 14:00.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
@@ -67,6 +68,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 | `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | Condiciones de Copernicus |
 | `data/bogota/plaza.json` | [Recorte y remuestreo de alturas](docs/PLAZA.md) de Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | [Licencia, atribución y exención](docs/PLAZA.md#condiciones-del-relieve) |
 | `data/bogota/cable.json` | TRANSMILENIO S.A., Bogotá: [estaciones](https://datosabiertos.bogota.gov.co/dataset/estaciones-cable), [pilonas](https://datosabiertos.bogota.gov.co/dataset/pilona-cable) y [trazados](https://datosabiertos.bogota.gov.co/dataset/trazados-cable). [Selección y transformación](docs/CABLE.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `data/bogota/ciclovia.json` | Instituto Distrital de Recreación y Deporte (IDRD), [Ciclovía. Bogotá D.C.](https://datosabiertos.bogota.gov.co/dataset/ciclovia-bogota-d-c-area-urbana), [recorte de TRM08](docs/CICLOVIA.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/san-andres/rif.png` | © Allen Coral Atlas Partnership y Arizona State University | CC BY 4.0 |
 | `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
 | `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |

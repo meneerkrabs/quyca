@@ -3,6 +3,7 @@ import { people } from '../models/people.js';
 import { escenario } from './escena.js';
 import { excursion } from './cerro.js';
 import { taller } from './muro.js';
+import { ciclovia } from '../ciclovia/visita.js';
 import { enRed } from './acceso.js';
 import { altura, inicio, paso, saludo, suelo, vecinos, venta } from './plaza.js';
 
@@ -23,35 +24,42 @@ export async function preparar(ctx) {
     .plaza-voz:empty{display:none}
     .plaza-cerro{position:absolute;top:calc(100% + 8px);left:0}
     .plaza-muro{position:absolute;top:calc(100% + 8px);right:0}
-    @media(max-width:370px){.plaza-muro{top:calc(100% + 60px);left:0;right:auto}}
-  </style><header>Plaza de Bolívar<br><small></small></header><button class="plaza-volver"></button><output class="plaza-voz"></output><button class="plaza-cerro"></button><button class="plaza-muro"></button>`;
+    .plaza-bici{position:absolute;top:calc(100% + 62px);left:0}
+    @media(max-width:370px){.plaza-muro{top:calc(100% + 60px);left:0;right:auto}.plaza-bici{top:calc(100% + 114px)}}
+  </style><header>Plaza de Bolívar<br><small></small></header><button class="plaza-volver"></button><output class="plaza-voz"></output><button class="plaza-cerro"></button><button class="plaza-muro"></button><button class="plaza-bici">Ciclovía</button>`;
   const volver = panel.querySelector('button'), cota = panel.querySelector('small'), voz = panel.querySelector('output');
   const traslado = panel.querySelector('.plaza-cerro');
   const pintar = panel.querySelector('.plaza-muro');
+  const bici = panel.querySelector('.plaza-bici');
   pintar.textContent=t('Oefenmuur','Pintar muro');
   function persona(look,x,z,yaw,clip='idle') {
     gente.add({id:look,look,x,y:suelo(x,z),z,yaw,clip,speed:1.35});
   }
   return function entrar(alVolver) {
     const dibujar = ctx.draw, anterior = player.busy, p = inicio();
-    let tiempo = 0, cerro, muro;
+    let tiempo = 0, cerro, muro, ciclo;
     function regresar() {
-      const origen=muro ? pintar : traslado;
-      (muro || cerro).quitar();
-      muro = cerro = null;
+      const origen=ciclo ? bici : muro ? pintar : traslado;
+      (ciclo || muro || cerro).quitar();
+      ciclo = muro = cerro = null;
       ctx.drive.resetInput();
       origen.focus({preventScroll:true});
     }
+    const libre=()=>!ciclo && !muro && !cerro && ctx.plaza?.p===p && !enRed(ctx);
+    bici.onclick=()=>{
+      if (libre()) ciclo=ciclovia(ctx,panel,regresar);
+    };
     pintar.onclick=()=>{
-      if (!muro && !cerro && ctx.plaza?.p===p && !enRed(ctx)) muro=taller(ctx,panel,regresar);
+      if (libre()) muro=taller(ctx,panel,regresar);
     };
     traslado.textContent = t('Naar de voet van Monserrate','Ir al pie de Monserrate')+' · F';
     traslado.onclick = () => {
-      if (!muro && !cerro && ctx.plaza?.p===p && !enRed(ctx)) cerro = excursion(ctx,panel,regresar);
+      if (libre()) cerro = excursion(ctx,panel,regresar);
     };
     function salir() {
       if (ctx.plaza?.p !== p) return;
       cerro?.quitar();
+      ciclo?.quitar();
       muro?.quitar();
       panel.remove();
       ctx.draw = dibujar;
@@ -62,7 +70,8 @@ export async function preparar(ctx) {
     }
     function update(dt) {
       if (enRed(ctx)) return salir();
-      if (ctx.input.enter) return cerro || muro ? regresar() : salir();
+      if (ctx.input.enter) return ciclo || cerro || muro ? regresar() : salir();
+      if (ciclo) return ciclo.actualizar(dt);
       if (muro) return;
       if (cerro) return cerro.actualizar(dt);
       if (ctx.input.action) return traslado.click();
@@ -96,8 +105,9 @@ export async function preparar(ctx) {
     volver.onclick = salir;
     hud.append(panel);
     player.busy = 'plaza';
-    ctx.plaza = {p,camera,update,salir:()=>cerro || muro ? regresar() : salir()};
+    ctx.plaza = {p,camera,update,salir:()=>ciclo || cerro || muro ? regresar() : salir()};
     ctx.draw = () => {
+      if (ciclo) return ciclo.dibujar();
       if (cerro) {
         renderer.info.reset();
         return cerro.dibujar();
