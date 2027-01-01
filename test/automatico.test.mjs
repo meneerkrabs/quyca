@@ -123,3 +123,17 @@ test('el final ocupado se desplaza a una plaza libre',()=>{
   assert.ok(drive.auto.endpoint?.x<96);
   avanzar(500); assert.ok(p.x<96 && !p.speed);
 });
+test('la SUV mantiene el asfalto en el giro cerrado hacia Calle 6',()=>{
+  const roads=[{kind:'trunk',name:'Circunvalar',width:9,line:[[481.2,-5625.6],[504,-5647.5],[519.6,-5664.5],[526.3,-5672.4],[567.9,-5722.1]]},
+    {kind:'residential',name:'Calle 6',width:5,line:[[567.9,-5722.1],[637.5,-5595.3]]}];
+  const ctx=makeContext({roads,height:()=>0,onLand:()=>true,buildings:[],areas:[]});
+  const drive=ctx.drive=controller(ctx),p=ctx.player;
+  ctx.bus.emit('vehicle',{vehicle:'suv'});
+  ctx.bus.emit('teleport',{x:482.76,z:-5623.98,yaw:-.80553});
+  assert.ok(drive.auto.start({x:637.5,z:-5595.3}));
+  for(let i=0;i<1000 && drive.auto.active;i++) {
+    drive.update(.05);
+    assert.ok(drive.space.at(p.x,p.z),`${p.x},${p.z}`);
+  }
+  assert.ok(!drive.auto.active && p.x>630);
+});

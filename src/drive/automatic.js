@@ -166,7 +166,10 @@ export function automatic(ctx,source) {
         aim=e;
       }
     }
-    const u=e.s+s+(pass?.retreat?-3.2:look)-aim.s;
+    // En un giro agudo la entrada del carril siguiente queda incluso detrás
+    // del eje delantero. Mirar más allá evita girar primero al lado equivocado.
+    const tight=aim!==e && e.dx*aim.dx+e.dz*aim.dz<-.2;
+    const u=Math.max(tight?wheelbase*2: -Infinity,e.s+s+(pass?.retreat?-3.2:look)-aim.s);
     const offset=aim.offset-(pass?lateral(pass,u):0);
     const x=aim.a.x+u*aim.dx-offset*aim.dz-p.x,z=aim.a.z+u*aim.dz+offset*aim.dx-p.z;
     const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
