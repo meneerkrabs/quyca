@@ -1,4 +1,4 @@
-import {leerIndice, cabecera} from '../teselas.js';
+import { leerIndice, cabecera } from '../teselas.js';
 
 export async function limitado(res, max) {
   if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max) {
@@ -9,52 +9,67 @@ export async function limitado(res, max) {
   let n = 0;
   for await (const parte of res.body) {
     if (n + parte.length > max) throw Error('Descarga demasiado grande');
-    bytes.set(parte,n);
+    bytes.set(parte, n);
     n += parte.length;
   }
-  return n === max ? bytes.buffer : bytes.buffer.slice(0,n);
+  return n === max ? bytes.buffer : bytes.buffer.slice(0, n);
 }
 
-export async function validar(b,t) {
+export async function validar(b, t) {
   if (b.byteLength !== t.bytes) throw Error('Longitud incorrecta');
-  const {ix,iz} = cabecera(b);
+  const { ix, iz } = cabecera(b);
   if (ix !== t.ix || iz !== t.iz) throw Error('Tesela distinta');
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',b));
-  if (Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('') !== t.sha256) throw Error('SHA-256 incorrecto');
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', b));
+  if (Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('') !== t.sha256)
+    throw Error('SHA-256 incorrecto');
   return b;
 }
 
 // La caché es opcional. No compartir la caducidad de los recursos de la aplicación.
 export function transporte(base) {
-  const raiz = new URL((base || './data/teselas').replace(/\/?$/, '/'),location.href);
-  const disco = globalThis.caches?.open('quyca-qts1-v2').catch(()=>null);
-  async function traer(t,signal) {
-    const url = new URL(t?.archivo ?? 'indice.json',raiz);
-    const clave = t ? new URL('./qts/'+t.sha256,location.href) : url;
+  const raiz = new URL((base || './data/teselas').replace(/\/?$/, '/'), location.href);
+  const disco = globalThis.caches?.open('quyca-qts1-v2').catch(() => null);
+  async function traer(t, signal) {
+    const url = new URL(t?.archivo ?? 'indice.json', raiz);
+    const clave = t ? new URL('./qts/' + t.sha256, location.href) : url;
     const cache = await disco;
     async function leer(res) {
-      const b = await limitado(res,t?.bytes ?? 6000000);
-      const valor = t ? await validar(b,t) : leerIndice(JSON.parse(new TextDecoder().decode(b)));
-      return {b,valor};
+      const b = await limitado(res, t?.bytes ?? 6000000);
+      const valor = t ? await validar(b, t) : leerIndice(JSON.parse(new TextDecoder().decode(b)));
+      return { b, valor };
     }
     async function guardado() {
       try {
         const res = await cache?.match(clave);
         if (res) return (await leer(res)).valor;
-      } catch { await cache?.delete(clave).catch(()=>{}); }
+      } catch {
+        await cache?.delete(clave).catch(() => {});
+      }
     }
-    const hit = t && await guardado();
+    const hit = t && (await guardado());
     if (hit) return hit;
     try {
-      const res = await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(25000)]),cache:'no-store',credentials:'omit'});
-      const {b,valor} = await leer(res);
-      if (cache) try {
-        await cache.put(clave,new Response(b));
-        for (const k of (await cache.keys()).slice(0,-16)) await cache.delete(k);
-      } catch { /* Sin cuota: jugar sin caché. */ }
+      const res = await fetch(url, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+        cache: 'no-store',
+        credentials: 'omit',
+      });
+      const { b, valor } = await leer(res);
+      if (cache)
+        try {
+          await cache.put(clave, new Response(b));
+          for (const k of (await cache.keys()).slice(0, -16)) await cache.delete(k);
+        } catch {
+          /* Sin cuota: jugar sin caché. */
+        }
       return valor;
     } catch (e) {
-      if (!t && !signal.aborted && e.name !== 'SyntaxError' && (e instanceof TypeError || e.name==='TimeoutError')) {
+      if (
+        !t &&
+        !signal.aborted &&
+        e.name !== 'SyntaxError' &&
+        (e instanceof TypeError || e.name === 'TimeoutError')
+      ) {
         const previo = await guardado();
         if (previo) return previo;
       }

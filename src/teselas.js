@@ -13,7 +13,8 @@ export function leerIndice(json) {
   const mapa = new Map();
   for (const t of json.teselas) {
     const id = `${t?.ix}_${t?.iz}`;
-    if (!t || !nacional(t.ix, t.iz) || mapa.has(id) || t.id !== id || t.archivo !== `t${id}.tesela` ||
+    if (!t || !nacional(t.ix, t.iz) || mapa.has(id) || t.id !== id || typeof t.archivo !== 'string' ||
+        !new RegExp(`^(?:[a-zA-Z0-9_-]+/)?t${id}\\.tesela$`).test(t.archivo) ||
         !Number.isInteger(t.bytes) || t.bytes <= CABECERA || t.bytes >= LIMITE ||
         typeof t.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(t.sha256) ||
         !Array.isArray(t.alturas_m) || t.alturas_m.length !== 2 || !t.alturas_m.every(Number.isFinite) ||
