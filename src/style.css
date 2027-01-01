@@ -159,6 +159,7 @@ body {
   --right: max(16px, env(safe-area-inset-right));
   --bottom: max(16px, env(safe-area-inset-bottom));
 }
+button[data-domi]:focus,
 :focus-visible {
   outline: 3px solid var(--sun) !important;
   outline-offset: 2px;

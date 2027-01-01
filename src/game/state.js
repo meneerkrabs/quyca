@@ -1,9 +1,10 @@
+import { validDelivery } from './domicilio.js';
 import { validMeal } from '../interiors/mesa.js';
 export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
 // Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
-export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo', 'mesa'];
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo', 'mesa', 'delivery', 'pendingDeliveries'];
 export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
@@ -17,6 +18,8 @@ export function fresh() {
     stay: null,
     dorm: null,
     mesa: null,
+    delivery: null,
+    pendingDeliveries: [],
     returnTo: '',
     debt: 0,
     seconds: 0,
@@ -82,6 +85,18 @@ export function restore(raw) {
       s.found.every((f) => f && ['id', 'kind', 'name'].every((k) => typeof f[k] === 'string' && f[k].length <= 120)),
   );
   if (s.mesa !== null) check(validMeal(s.mesa,s.ledger));
+  if (s.delivery !== null) check(validDelivery(s.delivery,s.ledger));
+  check(Array.isArray(s.pendingDeliveries));
+  // Antes, la solicitud de cierre ocupaba el único turno hasta recibir respuesta.
+  if (s.delivery?.phase==='return') {
+    s.pendingDeliveries=[...s.pendingDeliveries,s.delivery];
+    s.delivery=null;
+  }
+  const orders=new Set([s.delivery?.id]);
+  for (const d of s.pendingDeliveries) {
+    check(d?.phase==='return' && validDelivery(d,s.ledger) && !orders.has(d.id));
+    orders.add(d.id);
+  }
   if (s.stay !== null) {
     const {id,hotel,unit,until} = s.stay;
     check([id,hotel,unit].every(v => typeof v === 'string' && v.length <= 64) &&

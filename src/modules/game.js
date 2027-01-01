@@ -1,3 +1,4 @@
+import { celular } from '../game/celular.js';
 import { mobility } from '../game/mobility.js';
 import { acceso } from '../bogota/acceso.js';
 import { abordar } from '../flight/visit.js';
@@ -133,6 +134,9 @@ export function create(ctx) {
     get stay() { return s.stay; },
     get dorm() { return s.dorm; },
     get mesa() { return s.mesa; },
+    get delivery() { return s.delivery; },
+    get pendingDeliveries() { return s.pendingDeliveries; },
+    has: id => s.ledger.includes(id),
     get audible() { return audio.enabled; },
     expireStay() {
       const stay = s.stay;
@@ -159,6 +163,7 @@ export function create(ctx) {
       }
       if (previous.stay && !next.stay) localStorage.removeItem(roomKey(previous.stay));
       const amount = s.cash - previous.cash;
+      if (amount && screen) displayStats();
       if (amount) bus.emit('money', { amount, balance: s.cash, reason });
       return true;
     },
@@ -863,6 +868,7 @@ export function create(ctx) {
       work();
     });
     rides.menu();
+    if (!p.busy) button(t('Telefoon · ', 'Celular · ')+phone.label,phone.menu);
     button(t('Kaart', 'Mapa') + ' · M', map);
     if (plaza.disponible()) {
       const entrada = button('Bogotá · Plaza de Bolívar', async () => {
@@ -912,9 +918,20 @@ export function create(ctx) {
   }
 
   const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
+  function showPhone(title) {
+    show(title);
+    // Al volver a conducir, espacio frena en vez de pulsar de nuevo el botón del HUD.
+    // El panel de juego no añade una parada al tabulador; sus botones siguen accesibles.
+    if (returnFocus?.matches('button') && u.root.contains(returnFocus)) {
+      u.root.tabIndex=-1;
+      returnFocus=u.root;
+    }
+  }
+  const phone = celular(ctx,{stall,show:showPhone,button,text,money,go,notify,visible:title=>screen===title});
   const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   // Teclado, mando y botón táctil consultan la misma prioridad.
   function interaction() {
+    if (focus?.delivery && distance(p,focus)<9) return {label:phone.label,run:phone.menu};
     const jobLabel = () => s.job.loaded ? t('Afleveren', 'Entregar') : t('Ophalen', 'Recoger');
     if (hotelJob()) return { label: jobLabel(), run: complete };
     if (ctx.interiors?.near()) return { label: ctx.interiors.label(), run: () => ctx.interiors.enter() };
@@ -1074,7 +1091,13 @@ export function create(ctx) {
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  function displayStats() {
+    u.stats.textContent = money(s.cash) + ' · ' + two(clock.hours) + ':' + two((clock.hours % 1) * 60) +
+      (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
+  }
   function update(dt) {
+    phone.update();
+    if (focus?.delivery && !s.delivery) focus=null;
     if(bound && bound===auto.destination && distance(bound,target())>.1) auto.park();
     halt.hidden=!auto.active || !!screen;
     if(!halt.hidden) {
@@ -1133,13 +1156,7 @@ export function create(ctx) {
     u.street.textContent = road?.name || 'San Andrés';
     u.district.textContent = district?.name === u.street.textContent ? '' : district?.name || 'San Andrés';
     u.map.ariaLabel = t('Kaart', 'Mapa');
-    u.stats.textContent =
-      money(s.cash) +
-      ' · ' +
-      two(clock.hours) +
-      ':' +
-      two((clock.hours % 1) * 60) +
-      (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
+    displayStats();
     u.speed.textContent = p.mode === 'voertuig' ? String(Math.round(Math.abs(p.speed) * 3.6)) : '';
     const coast = () =>
       p.mode === 'voet' && [
