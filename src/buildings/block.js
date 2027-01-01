@@ -151,8 +151,12 @@ export function makeBlock(styles, detail, sign, height) {
       face([point(l,bottom),point(l,top),point(right,top),point(right,bottom)],bare ? (s.side==='bloque'?0xa39f96:0xc46f50) : wall,
         bare ? (s.side==='bloque'?6:7) : shed || w<1.75 ? 0 : code,
         bare ? [0,v*h,0,levels*h,w,levels*h,w,v*h] : [-u,v,-u,levels,u,levels,u,v]);
-      if (!detail) continue;
       const at = (t,y,d) => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w, floor+y, a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
+      if (sign && front && (s.signs.length || s.notice)) {
+        const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
+        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
+      }
+      if (!detail) continue;
       // Dos caras cruzadas por poste; comparten el lote de la fachada.
       function post(t,d,y,z,width,c) {
         const q = width/(2*w), e = width/2;
@@ -246,10 +250,7 @@ export function makeBlock(styles, detail, sign, height) {
           }
         }
       }
-      if (s.signs.length || s.notice) {
-        const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
-        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
-      } else if (porch) {
+      if (porch) {
         face([at(.03,2.9,0),at(.03,2.56,1.45),at(.97,2.56,1.45),at(.97,2.9,0)],roof,5,[0,0,0,1,w,1,w,0]);
         panel(.03,.97,2.43,2.56,1.45,white);
         face([at(.04,.06,0),at(.04,.06,1.4),at(.96,.06,1.4),at(.96,.06,0)],0xbb875c);

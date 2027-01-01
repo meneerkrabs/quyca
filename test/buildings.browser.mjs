@@ -9,12 +9,29 @@ for (const quality of ['laag','hoog']) {
   try {
     page.on('console',m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.evaluate(() => window.quyca.ctx.renderer.setAnimationLoop(null));
+    await page.evaluate(async () => {
+      const {ctx,modules} = window.quyca, casas = modules.buildings;
+      const cerca = () => ctx.scene.children.filter(m=>m.name==='casas-cerca');
+      if (!cerca().length || cerca().length>20) throw Error('Se cargaron barrios fuera de alcance');
+      const anteriores = cerca();
+      let bajas = 0;
+      for (const m of anteriores) m.geometry.addEventListener('dispose',()=>bajas++);
+      Object.assign(ctx.player,{x:1894,z:-4758});
+      casas.update();
+      if (!ctx.scene.children.some(m=>m.name==='casas-lejos' && m.visible && m.geometry.boundingSphere.center.z< -4200))
+        throw Error('Falta el respaldo al viajar');
+      for (let i=0;i<120 && (casas.pending || bajas<anteriores.length);i++) {
+        await new Promise(requestAnimationFrame);
+        casas.update();
+      }
+      if (bajas!==anteriores.length || !cerca().some(m=>m.visible)) throw Error('No cambió el barrio');
+    });
     let day;
     for (const [name,x,z,dx,dz] of [
       ['centro',1894,-4758,-1,.3], ['luis',691,1050,1,-.7], ['loma',-200,-2500,1,.4], ['sur',-1577.8,6573.8,-1,-.1],
       ['carrera',2021.1,-4943.1,.95,.34], ['blum',2107,-4855,.87,-.5], ['pista',1417,-5412,-.86,.5], ['hotel',0,0,0,0], ['barrack',-151,-2476.4,.46,-1], ['calle',710.3,1028.1,.58,.82], ['noche',-151,-2476.4,.46,-1],
     ]) {
-      const result = await page.evaluate(({x,z,dx,dz,name}) => {
+      const result = await page.evaluate(async ({x,z,dx,dz,name}) => {
         const game = window.quyca, { ctx, modules } = game;
         const { world, camera, renderer, scene } = ctx;
         if (name === 'hotel') {
@@ -26,9 +43,16 @@ for (const quality of ['laag','hoog']) {
         Object.assign(ctx.player,{x:x-dx*45,z:z-dz*45}); ctx.clock.hours = name === 'noche' ? 21 : 10;
         game.step(0);
         Object.assign(ctx.player,{x,z}); modules.buildings.update(); modules.roads.update();
+        for (let i=0;i<180 && modules.buildings.pending;i++) {
+          await new Promise(requestAnimationFrame);
+          modules.buildings.update();
+        }
+        if (modules.buildings.pending) throw Error('El detalle no llegó');
         const h = world.height(x,z)+1.85;
         camera.position.set(x,h,z); camera.lookAt(x+dx,h+.025,z+dz);
         renderer.render(scene,camera);
+        if (!scene.children.some(m=>m.name==='casas-cerca' && m.visible && m.geometry.attributes.surface.array===null))
+          throw Error('No se liberó la copia de CPU');
         let bytes = 0, textures = 0;
         // Reken met het type als de kopie in de browser al is vrijgegeven.
         const size = a => a.array?.byteLength ?? a.count*a.itemSize*(a.normalized ? 1 : 4);

@@ -97,7 +97,7 @@ try {
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   async function start(name, module) {
     const count = ctx.trunks?.length ?? 0;
-    const made = await module.create(ctx);
+    const made = await module.create(ctx, name === 'buildings' ? upload : undefined);
     if (name === 'roads' || name === 'buildings') ctx.scene.traverse(upload);
     if (name === 'props') ctx.drive.space.addTrees(ctx.trunks.slice(count));
     modules[name] = made;
