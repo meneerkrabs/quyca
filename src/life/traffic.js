@@ -288,8 +288,10 @@ export function traffic(ctx,rand,visible,seed) {
         const turno=left-c.speed*.35+(e.dx*c.next.dx+e.dz*c.next.dz)*.1;
         const otro=d-o.speed*.35+(o.edge.dx*o.next.dx+o.edge.dz*o.next.dz)*.1;
         if(turno<otro || turno===otro && c.id<o.id) continue;
-        if(d<14 && d<Math.max(5,o.speed*c.driver.gap+3)) {
-          speed=Math.min(speed,Math.max(0,left-3-c.end-c.driver.gap));
+        // El borde del corredor se desplaza al rodear un obstáculo en la esquina.
+        const borde=Math.abs(o.lado||0);
+        if(d<14 && d<Math.max(5+borde,o.speed*c.driver.gap+3)) {
+          speed=Math.min(speed,Math.max(0,left-3-borde-c.end-c.driver.gap));
         }
       }
       if(o.dx*c.dx+o.dz*c.dz<-.25 && !c.pass &&
