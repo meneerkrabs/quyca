@@ -249,3 +249,12 @@ test('Pasto: recuperar espacio si el capó queda contra una fachada al girar',()
   }
   assert.ok(retrocede);
 });
+import { ocupadoAlCargar } from '../src/lugares/obstaculos.js';
+test('Salento: no montar una fachada ni un paradero encima de quien ya camina',()=>{
+  const gente=[{x:4,z:3.35,r:.32}];
+  const l={frente:{x:4,z:4,yaw:0,ancho:5}};
+  assert.ok(ocupadoAlCargar(l,gente));
+  assert.ok(ocupadoAlCargar({x:4,z:3.5},gente));
+  gente[0].x+=4;
+  assert.ok(!ocupadoAlCargar(l,gente));
+});

@@ -4,6 +4,7 @@ import { mover, barreras } from './paseo.js';
 import { efectuar } from './compra.js';
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
+import { ocupadoAlCargar } from './obstaculos.js';
 import { fuente } from './carga.js';
 import { FIRMA_LUGARES } from './publicado.js';
 import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
@@ -263,11 +264,15 @@ export function visitas(
         if (world.parque?.dentro(l.x, l.z) || world.parque?.dentro(x, z)) continue;
         dentro.push(l);
       }
-    const lista = visibles(dentro, casas, p);
-    dibujados = lista;
-    for (const l of lista)
+    const candidatos = visibles(dentro, casas, p);
+    for (const l of candidatos)
       if (l.formato === 'gasolinera' && l.frente)
         l.isla = isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+    const gente = ctx.vida?.peatones?.() ?? [];
+    const lista = candidatos.filter((l) =>
+      dibujados.some((o) => o.id === l.id && o.isla === l.isla && o.frente?.x === l.frente?.x && o.frente?.z === l.frente?.z) ||
+      !ocupadoAlCargar(l, gente));
+    dibujados = lista;
     const nueva = [
       ctx.origen.x,
       ctx.origen.z,

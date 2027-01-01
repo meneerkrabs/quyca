@@ -30,3 +30,18 @@ export function mobiliario() {
   }
   return {agregar,toca,piezas};
 }
+// Llegan teselas de lugares con gente ya en pantalla. Esperar a que pase
+// antes de montar la fachada, sin mover ni retirar al caminante.
+export function ocupadoAlCargar(l,gente) {
+  const f=l.frente;
+  if(!f) {
+    const [x,z]=l.puerta??[l.x,l.z];
+    return gente.some(a=>(a.x-x)**2+(a.z-z)**2<(a.r+.08)**2);
+  }
+  const u=Math.cos(f.yaw),v=Math.sin(f.yaw);
+  const fondo=l.isla?2.15:['templo','museo'].includes(l.formato)?-.46:-.68;
+  return gente.some(a=>{
+    const x=a.x-f.x,z=a.z-f.z,d=x*v+z*u;
+    return Math.abs(x*u-z*v)<f.ancho/2+a.r+.08 && d>=-1.4-a.r && d<fondo+a.r+.04;
+  });
+}
