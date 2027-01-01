@@ -34,6 +34,7 @@ function medir(seed,quality='hoog',n=36000) {
   let anteriores=new Set(), roces=0, paradas=0, espera=0, pitos=0;
   const pasos={}, grupos={}, cruces={};
   let minimo=Infinity,maximo=0;
+  const intentos=new WeakMap(), peatones={intentos:0,duracionMax:0,esperaMax:0};
   const grupo=k=>grupos[k]??={v:[],h:[],paradas:0};
   ctx.bus.on('traffic:horn',()=>pitos++);
   for(let i=0;i<n;i++) {
@@ -42,6 +43,13 @@ function medir(seed,quality='hoog',n=36000) {
     if(coste) {
       if(i<500 || coches.length!==(quality==='laag'?15:40)) tiempos.pop();
       continue;
+    }
+    for(const a of ctx.dynamic.values()) {
+      const t=a.travesia;
+      if(!t) continue;
+      if(!intentos.has(t)) { intentos.set(t,i); peatones.intentos++; }
+      peatones.duracionMax=Math.max(peatones.duracionMax,(i-intentos.get(t)+1)/20);
+      peatones.esperaMax=Math.max(peatones.esperaMax,Math.round(t.espera*20)/20);
     }
     minimo=Math.min(minimo,coches.length); maximo=Math.max(maximo,coches.length);
     for(const c of coches) {
@@ -87,7 +95,7 @@ function medir(seed,quality='hoog',n=36000) {
     return;
   }
   for(const g of Object.values(grupos)) { g.v=pct(g.v); g.h=pct(g.h); }
-  console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos,cruces}));
+  console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,peatones,grupos,cruces}));
 }
 if(coste) {
   for(const quality of ['laag','hoog']) medir(715,quality,6500);

@@ -221,3 +221,16 @@ test('un conductor dispuesto a ceder responde al pito y vuelve a acelerar',()=>{
   assert.ok(c.cortesia>0 && c.speed<=2);
   paso(60);assert.ok(c.speed>4 && c.cortesia<=0);
 });
+test('no camina por el eje a la misma velocidad que el carro que intenta ceder',async()=>{
+  const {cruzar}=await import('../src/life/cruces.js');
+  const a={x:0,z:0,home:{x:0,z:5.25,w:5.25,dx:1,dz:0},phase:5,r:.34,
+    travesia:{avance:5.25,meta:5.25,espera:9,quieto:1.5}};
+  const c={x:-5,z:0,dx:1,dz:0,r:.88,end:1.13,speed:1.65};
+  for(let i=0;i<500 && a.travesia;i++) {
+    cruzar(a,[c],.05);
+    c.speed=Math.max(0,(a.x-c.x-4.9)*16.5);
+    c.x+=.05*c.speed;
+    assert.ok(Math.abs(a.x)<4);
+  }
+  assert.equal(a.z,-5.25);
+});

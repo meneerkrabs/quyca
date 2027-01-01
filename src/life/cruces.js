@@ -69,7 +69,11 @@ export function cruzar(a,cars,dt,player) {
       return lado>-.5 && lado<w+.5 && d> -o.end-o.r && d<o.end+o.r+.7+Math.max(0,o.speed)*(w/ritmo+.45);
     };
     if(cars.some(peligro)) {
-      if(t.espera>8 && t.avance) bordear();
+      // No huir longitudinalmente ante un carro que intenta ceder. Al parar,
+      // el conductor puede terminar de frenar y dejar libre la segunda mitad.
+      const sigue=o=>peligro(o) && o.speed>.4 && Math.abs(o.dx*dx+o.dz*dz)<.2 &&
+        Math.abs((o.x-a.x)*dx+(o.z-a.z)*dz)<o.r+.45;
+      if(t.espera>8 && t.avance && !cars.some(sigue)) bordear();
       if(t.espera>18 && !t.avance) { a.travesia=null; a.wave=false; }
       return;
     }
