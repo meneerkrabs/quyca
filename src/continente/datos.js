@@ -100,6 +100,8 @@ export async function vectores(b, o, publicar = () => {}) {
       kind,
       width,
       oneway: sentido !== 0,
+      sentido: sentido === 255 ? -1 : sentido,
+      tunnel: !!(flags & 2),
       bridge: !!(flags & 1),
       surface: suelos[r.u8()],
       name: nombres[r.u16()],
