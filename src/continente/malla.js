@@ -30,7 +30,7 @@ function lote() {
     }),
   };
 }
-export function terreno(t, i, j, fino, areas = []) {
+export function terreno(t, i, j, fino, areas = [], densidad) {
   const { cara, fin } = lote(),
     x = t.X0 + i * W,
     z = t.Z0 + j * H;
@@ -47,7 +47,10 @@ export function terreno(t, i, j, fino, areas = []) {
         c = punto(u + paso, v + paso),
         d = punto(u + paso, v);
       const h = a[1],
-        urbano = t.ix === -741 && h < 2700;
+        X = x + (u + paso / 2) * t.dx,
+        Z = z + (v + paso / 2) * t.dz,
+        dens = densidad?.(X, Z) ?? 0,
+        urbano = dens >= 3;
       let color =
         h > 4810
           ? 0xf2f8fc
@@ -55,13 +58,16 @@ export function terreno(t, i, j, fino, areas = []) {
             ? 0x898581
             : h > 3550
               ? 0x999253
-              : h < 2
-                ? 0xe0c68f
-                : urbano
-                  ? 0xaa9c89
+              : urbano
+                ? dens >= 6
+                  ? 0xaaa599
+                  : 0xb49c7e
+                : h < 2
+                  ? 0xe0c68f
                   : 0x78954c;
       for (const area of areas)
-        if (inside(x + a[0], z + a[2], area.ring)) {
+        if (inside(X, Z, area.ring) && !area.holes?.some((r) => inside(X, Z, r))) {
+          if (/residential|commercial|industrial|retail/.test(area.kind)) color = 0xaaa599;
           if (/forest|wood|park|grass/.test(area.kind)) color = 0x548445;
           if (/water/.test(area.kind)) color = 0x4e939b;
         }
@@ -85,9 +91,23 @@ export function terreno(t, i, j, fino, areas = []) {
 }
 // Índice de lotes: los objetos completos se dibujan una vez, la consulta física cubre también su margen.
 export function dividir(t, v) {
+  // Misma retícula que el DEM, compartida entre los 324 bloques de la tesela.
+  const conteo = new Uint8Array(360 * 360);
+  function marcar(x, z, peso) {
+    const i = Math.floor((x - t.X0) / t.dx),
+      j = Math.floor((z - t.Z0) / t.dz);
+    for (let a = Math.max(0, i - 1); a <= Math.min(359, i + 1); a++)
+      for (let b = Math.max(0, j - 1); b <= Math.min(359, j + 1); b++) {
+        const k = a + 360 * b;
+        conteo[k] = Math.min(255, conteo[k] + peso);
+      }
+  }
+  const densidad = (x, z) => conteo[Math.floor((x - t.X0) / t.dx) + 360 * Math.floor((z - t.Z0) / t.dz)] ?? 0;
+  for (const b of v.buildings) marcar(...b.ring[0], 1);
   const bloques = Array.from({ length: N * N }, () => ({
     roads: [],
     tramos: [],
+    densidad,
     buildings: [],
     trees: [],
     areas: [],
@@ -108,6 +128,10 @@ export function dividir(t, v) {
       for (let m = 1; m <= n; m++) {
         const fin = a.map((c, l) => c + ((b[l] - c) * m) / n);
         const g = bloque((prev[0] + fin[0]) / 2, (prev[1] + fin[1]) / 2);
+        if (/^(residential|living_street)$/.test(r.kind)) {
+          for (let h = 0; h <= 3; h++)
+            marcar(prev[0] + ((fin[0] - prev[0]) * h) / 3, prev[1] + ((fin[1] - prev[1]) * h) / 3, 3);
+        }
         g.tramos.push([r, prev, fin]);
         visitados.add(g);
         prev = fin;
@@ -116,7 +140,7 @@ export function dividir(t, v) {
     for (const g of visitados) g.roads.push(r);
   }
   for (const a of v.areas) {
-    if (!/forest|wood|park|grass|water/.test(a.kind)) continue;
+    if (!/forest|wood|park|grass|water|residential|commercial|industrial|retail/.test(a.kind)) continue;
     let l = N,
       r = 0,
       u = N,
@@ -163,6 +187,16 @@ export function calles(t, g, x, z) {
           ),
       );
     }
+    // Una banda inferior deja libres las bocacalles.
+    if (
+      !tierra &&
+      !r.bridge &&
+      !r.tunnel &&
+      r.width >= 3 &&
+      /^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(r.kind) &&
+      g.densidad?.((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) >= 3
+    )
+      cinta(r.width / 2 + 1.55, 0, 0xbfb9ad, 0.052);
     cinta(
       r.width / 2,
       0,

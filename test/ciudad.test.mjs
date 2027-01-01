@@ -29,3 +29,36 @@ test('Materiales regionales y acceso bajo en la fachada de la ladera', () => {
   assert.ok(s.rise > 0);
   assert.ok(s.floor + s.levels * 3.3 > 104);
 });
+import { dividir, terreno, calles } from '../src/continente/malla.js';
+import { W, H } from '../src/continente/mundo.js';
+test('Suelo urbano, andenes a ambos lados y parque con prioridad', () => {
+  const t = { X0: 0, Z0: 0, dx: W / 20, dz: H / 20, height: () => 500 };
+  const r = {
+    kind: 'residential',
+    line: [
+      [1, 15],
+      [90, 15],
+    ],
+    width: 5,
+  };
+  const [g] = dividir(t, { roads: [r], buildings: [], trees: [], areas: [] });
+  const color = (areas) => terreno(t, 0, 0, true, areas, g.densidad).color.slice(0, 3);
+  const campo = terreno(t, 0, 0, true).color.slice(0, 3);
+  assert.notDeepEqual(color([]), campo);
+  assert.notDeepEqual(
+    color([
+      {
+        kind: 'park',
+        ring: [
+          [0, 0],
+          [40, 0],
+          [40, 40],
+          [0, 40],
+        ],
+      },
+    ]),
+    color([]),
+  );
+  const z = calles(t, g, 0, 0).position.filter((_, i) => i % 3 === 2);
+  assert.ok(Math.min(...z) < 12 && Math.max(...z) > 18);
+});

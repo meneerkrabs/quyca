@@ -19,7 +19,7 @@ self.onmessage = async ({ data }) => {
       g = bloques[i + j * N],
       x = t.X0 + i * W,
       z = t.Z0 + j * H;
-    const lotes = [terreno(t, i, j, nivel > 0, g.areas)];
+    const lotes = [terreno(t, i, j, nivel > 0, g.areas, g.densidad)];
     let datos;
     if (nivel) {
       if (!g.preparado) {
