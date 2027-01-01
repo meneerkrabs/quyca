@@ -2,8 +2,8 @@ import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
   const ciudades = [
-    ['simon-bolivar', 'Parque Simón Bolívar', -74.09393973, 4.65895125],
     ['bogota', 'Bogotá', -74.073, 4.596],
+    ['simon-bolivar', 'Parque Simón Bolívar', -74.09393973, 4.65895125],
     ['medellin', 'Medellín', -75.568, 6.248],
     ['cali', 'Cali', -76.532, 3.451],
     ['barranquilla', 'Barranquilla', -74.781, 10.968],
@@ -35,7 +35,7 @@ export function destinos(indice) {
     ...ciudades.map(([id, nombre, lon, lat]) => ({
       id,
       nombre,
-      yaw: id === 'tolima' ? 2.5 : id === 'simon-bolivar' ? 1.98 : 0,
+      yaw: id === 'tolima' ? 2.5 : id === 'simon-bolivar' ? 2.37 : 0,
       x: (lon + 81.9) * 110585.9,
       z: (13.5 - lat) * 111195.1,
       f: indice.teselaEn(lon, lat),

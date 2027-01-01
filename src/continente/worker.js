@@ -8,8 +8,11 @@ import { parque } from './parque.js';
 let t, bloques, adicionales, jardin;
 self.onmessage = async ({ data }) => {
   try {
-    if (data.retirarParque) { jardin=undefined; return; }
-    if (data.parque) jardin=parque(data.parque);
+    if (data.retirarParque) {
+      jardin = undefined;
+      return;
+    }
+    if (data.parque) jardin = parque(data.parque);
     if (data.extra) {
       adicionales = await edificiosExtra(data.extra, data.cantidad);
       postMessage({ adicional: true });
@@ -23,12 +26,14 @@ self.onmessage = async ({ data }) => {
       const v = await vectores(data.buffer, o, (roads) => postMessage({ vias: roads.length }));
       if (data.perfil) {
         try {
-          aplicar(data.perfil,data.fuente,v.roads);
-        } catch { /* La tesela conserva todas sus vías originales. */ }
-        const altura = plataforma(v.roads,t.height);
+          aplicar(data.perfil, data.fuente, v.roads);
+        } catch {
+          /* La tesela conserva todas sus vías originales. */
+        }
+        const altura = plataforma(v.roads, t.height);
         if (altura) {
           t.plataforma = altura;
-          t.height = (x,z) => altura(x,z,true);
+          t.height = (x, z) => altura(x, z, true);
         }
       }
       bloques = dividir(t, v);
@@ -39,15 +44,28 @@ self.onmessage = async ({ data }) => {
       base = bloques[i + j * N],
       x = t.X0 + i * W,
       z = t.Z0 + j * H;
-    const cerca=jardin && Math.abs(x+W/2-jardin.d.origen[0])<W/2+900 && Math.abs(z+H/2-jardin.d.origen[1])<H/2+960;
-    const g=cerca ? {...base,trees:base.trees.filter(a=>!jardin.dentro(a.x,a.z)),
-      roads:base.roads.filter(r=>!jardin.vias.has(String(r.id)) && !r.line.every(p=>jardin.dentro(...p))),
-      buildings:base.buildings.filter(b=>!jardin.dentro(...b.ring[0]))} : base;
-    const mapa=cerca ? {...t,height:(x,z)=>jardin.altura(x,z,t.height(x,z))} : t;
+    const cerca =
+      jardin &&
+      Math.abs(x + W / 2 - jardin.d.origen[0]) < W / 2 + 900 &&
+      Math.abs(z + H / 2 - jardin.d.origen[1]) < H / 2 + 960;
+    const g = cerca
+      ? {
+          ...base,
+          tramos: base.tramos.filter(([r]) => !jardin.vias.has(String(r.id))),
+          trees: base.trees.filter((a) => !jardin.dentro(a.x, a.z)),
+          roads: base.roads.filter(
+            (r) => !jardin.vias.has(String(r.id)) && !r.line.every((p) => jardin.dentro(...p)),
+          ),
+          buildings: base.buildings.filter((b) => !jardin.dentro(...b.ring[0])),
+        }
+      : base;
+    const mapa = cerca ? { ...t, height: (x, z) => jardin.altura(x, z, t.height(x, z)) } : t;
     if (data.ampliar) {
       const grupo = {
         ...g,
-        buildings: adicionales(i + j * N, data.protegidos[0]).filter((b) => (!cerca || !jardin.dentro(...b.ring[0])) && permitido([caja(b)], ...data.protegidos)),
+        buildings: adicionales(i + j * N, data.protegidos[0]).filter(
+          (b) => (!cerca || !jardin.dentro(...b.ring[0])) && permitido([caja(b)], ...data.protegidos),
+        ),
       };
       retiro(grupo);
       const lote = casas(mapa, grupo, x, z, true);
@@ -57,7 +75,16 @@ self.onmessage = async ({ data }) => {
       );
       return;
     }
-    const lotes = [terreno(cerca ? {...t,height:(x,z)=>jardin.terreno(x,z,t.height(x,z))} : t, i, j, nivel > 0, g.areas, g.densidad)];
+    const lotes = [
+      terreno(
+        cerca ? { ...t, height: (x, z) => jardin.terreno(x, z, t.height(x, z)) } : t,
+        i,
+        j,
+        nivel > 0,
+        g.areas,
+        g.densidad,
+      ),
+    ];
     let datos;
     if (nivel) {
       if (!g.preparado) {

@@ -15,7 +15,9 @@ export function models(ctx) {
   // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
   const body = new T.Object3D(), back = new T.Quaternion(), side = new T.Vector3(1, 0, 0);
   let avatar, lean = 0;
-  people(ctx, 2).then(value => { avatar = value; });
+  // En el continente el avatar ya llega en coordenadas del origen visual.
+  // No compararlo con una cámara en metros nacionales: quedaría siempre fuera.
+  people(ctx.origen ? {scene, quality:ctx.quality, gfx:ctx.gfx} : ctx, 2).then(value => { avatar = value; });
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {

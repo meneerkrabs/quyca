@@ -70,7 +70,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     descargas++;
     try {
       const buffer = await traer(f, t.control.signal);
-      const perfil = traer.perfil && await traer.perfil(f,t.control.signal).catch(() => undefined);
+      const perfil = traer.perfil && (await traer.perfil(f, t.control.signal).catch(() => undefined));
       if (tiles.get(f.id) !== t) return;
       const worker = (t.worker = crear());
       worker.onerror = (e) => fallo(t, e.message);
@@ -95,17 +95,18 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           cola.push([t, d]);
         }
       };
-      worker.postMessage({ buffer, perfil, fuente: f.sha256 }, perfil ? [buffer,perfil] : [buffer]);
+      worker.postMessage({ buffer, perfil, fuente: f.sha256 }, perfil ? [buffer, perfil] : [buffer]);
     } catch (e) {
       fallo(t, e.message);
     } finally {
       descargas--;
     }
   }
-  const protegidos = () => [ctx.player, ctx.estacionado?.()].filter(Boolean).map(({ x, z, vehicle, mode }) => {
-    const perfil = profiles[mode === 'voet' ? 'voet' : vehicle];
-    return { x, z, radio: perfil ? perfil.span + perfil.radius + 0.08 : 2.2 };
-  });
+  const protegidos = () =>
+    [ctx.player, ctx.estacionado?.()].filter(Boolean).map(({ x, z, vehicle, mode }) => {
+      const perfil = profiles[mode === 'voet' ? 'voet' : vehicle];
+      return { x, z, radio: perfil ? perfil.span + perfil.radius + 0.08 : 2.2 };
+    });
   async function ampliar(t) {
     t.solicitada = true;
     descargas++;
@@ -156,25 +157,29 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       if (performance.now() - inicio >= 3) break;
     }
   }
-  let solicitud, vista;
+  let solicitud, escenaParque;
   function dibujar(alcance) {
     if (!world.parque) return;
-    if (alcance<2100) vista ??= vistaParque(world.parque,ctx);
-    else if (alcance>2400) { vista?.dispose(); vista=undefined; }
-    vista?.actualizar();
+    if (alcance < 2100) escenaParque ??= vistaParque(world.parque, ctx);
+    else if (alcance > 2400) {
+      escenaParque?.dispose();
+      escenaParque = undefined;
+    }
+    escenaParque?.actualizar();
   }
   function retirar() {
     solicitud?.abort();
-    solicitud=undefined;
-    vista?.dispose();
-    vista=world.parque=undefined;
-    for (const t of tiles.values()) if (t.parque) {
-      t.worker.postMessage({retirarParque:true});
-      t.parque=false;
-    }
+    solicitud = undefined;
+    escenaParque?.dispose();
+    escenaParque = world.parque = undefined;
+    for (const t of tiles.values())
+      if (t.parque) {
+        t.worker.postMessage({ retirarParque: true });
+        t.parque = false;
+      }
   }
-  function actualizar(dt=0) {
-    ctx.dt=dt;
+  function actualizar(dt = 0) {
+    ctx.dt = dt;
     const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
     const vista = 1250 * gfx.view,
@@ -194,13 +199,20 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         if (!tiles.has(f.id)) abrir(f);
       }
     publicar();
-    const alcance=cerca(centro.x,centro.z,0,0);
-    if (solicitud && alcance>vista+2550) retirar();
-    if (!solicitud && alcance<vista+2100) {
-      const control=solicitud=new AbortController();
-      fetch('./data/parques/23592328.json',{signal:control.signal}).then(r=>r.json()).then(d=>{
-        if (!control.signal.aborted) world.parque=parque(d);
-      }).catch(()=>{ if (!control.signal.aborted) world.parque=null; });
+    const alcance = cerca(centro.x, centro.z, 0, 0);
+    if (solicitud && alcance > vista + 2550) retirar();
+    if (!solicitud && alcance < vista + 2100) {
+      const control = (solicitud = new AbortController());
+      fetch('./data/parques/23592328.json', {
+        signal: AbortSignal.any([control.signal, AbortSignal.timeout(6000)]),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!control.signal.aborted) world.parque = parque(d);
+        })
+        .catch(() => {
+          if (!control.signal.aborted) world.parque = null;
+        });
     }
     dibujar(alcance);
     let memoria = 0;
@@ -247,12 +259,12 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           }
         }
       if (siguiente && !t.ocupado && !t.error) {
-        const b=blocks.get(siguiente.key);
-        if (distancia(centro,b.x,b.z,W,H)<1050 && solicitud && !t.parque) {
-          if (world.parque===undefined) continue;
+        const b = blocks.get(siguiente.key);
+        if (distancia(centro, b.x, b.z, W, H) < 1050 && solicitud && !t.parque) {
+          if (world.parque === undefined) continue;
           if (world.parque) {
-            siguiente.parque=world.parque.d;
-            t.parque=true;
+            siguiente.parque = world.parque.d;
+            t.parque = true;
           }
         }
         t.ocupado = true;
@@ -261,13 +273,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       }
     }
     const actual = tiles.get(idEn(p.x, p.z));
-    if (
-      traer.extra &&
-      actual?.listo &&
-      !actual.error &&
-      world.listo(p.x, p.z) &&
-      memoria < 32e6
-    ) {
+    if (traer.extra && actual?.listo && !actual.error && world.listo(p.x, p.z) && memoria < 32e6) {
       if (!actual.solicitada && descargas < 2) ampliar(actual);
       if (actual.adicional && !actual.ocupado)
         for (const b of blocks.values()) {
@@ -284,7 +290,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           break;
         }
     }
-    world.bytes = memoria;
+    world.bytes = memoria + (escenaParque?.bytes ?? 0);
     world.actualizar(p);
   }
   async function inicio(signal) {
@@ -313,8 +319,11 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       actualizar();
       const t = tiles.get(idEn(pos.x, pos.z));
       if (!t || t.sinExtra || t.adicional === false || t.error || world.bytes >= 32e6) break;
-      if (blocks.get(clave(pos.x, pos.z))?.ampliado && ![...blocks.values()].some(
-        b => b.t === t && !b.ampliado && distancia(pos,b.x,b.z,W,H) < 60)) break;
+      if (
+        blocks.get(clave(pos.x, pos.z))?.ampliado &&
+        ![...blocks.values()].some((b) => b.t === t && !b.ampliado && distancia(pos, b.x, b.z, W, H) < 60)
+      )
+        break;
       await new Promise(requestAnimationFrame);
     }
   }

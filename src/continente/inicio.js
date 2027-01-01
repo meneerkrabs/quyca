@@ -55,14 +55,22 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
-  const fecha=new Date(Date.now()-5*3600000);
-  ctx.clock.day=test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
-  ctx.clock.hours=test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours()+fecha.getUTCMinutes()/60;
+  let minuto = -1;
+  function horaLocal() {
+    const ahora = Math.floor(Date.now() / 60000);
+    if (ahora === minuto) return;
+    minuto = ahora;
+    const fecha = new Date(ahora * 60000 - 5 * 3600000);
+    ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
+    ctx.clock.hours =
+      test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours() + fecha.getUTCMinutes() / 60;
+  }
+  horaLocal();
   ctx.setLang(ctx.lang);
   ctx.net.host = false;
   ctx.origen = origen(p);
   ctx.helmet = estado.helmet && estado.wear;
-  if (continuar && Number.isFinite(anterior.y)) p.y=anterior.y;
+  if (continuar && Number.isFinite(anterior.y)) p.y = anterior.y;
   p.vehicle = estado.ride;
   const gl = renderer(ctx, q.get('diepte')),
     render = monitor(ctx, pref, mobile, false);
@@ -95,19 +103,33 @@ export async function iniciar(q, status) {
   let grupo = new T.Group();
   scene.add(grupo);
   let gestor = carga(
-    { estacionado, clock:ctx.clock, calidad:ctx.quality, world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen },
+    {
+      estacionado,
+      clock: ctx.clock,
+      calidad: ctx.quality,
+      world: activo,
+      scene: grupo,
+      player: p,
+      gfx: ctx.gfx,
+      origen: ctx.origen,
+    },
     indice,
     traer,
   );
   await gestor.inicio();
-  Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'));
+  Object.assign(
+    activo.spawn,
+    posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
+  );
   await gestor.completar(activo.spawn);
   const drive = create(ctx);
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
       estacionado,
-      clock:ctx.clock, calidad:ctx.quality, world: nuevo,
+      clock: ctx.clock,
+      calidad: ctx.quality,
+      world: nuevo,
       scene: new T.Group(),
       gfx: ctx.gfx,
       player: { ...nuevo.spawn, speed: 0 },
@@ -141,7 +163,7 @@ export async function iniciar(q, status) {
     url.searchParams.set('lugar', l.id);
     history.replaceState(null, '', url);
   }
-  const acciones=actividades(ctx,estado);
+  const acciones = actividades(ctx, estado);
   const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
     if (world.listo(p.x, p.z))
@@ -154,8 +176,12 @@ export async function iniciar(q, status) {
     last = performance.now();
   const errors = [];
   function step(dt) {
-    gestor.actualizar(ctx.paused?0:dt);
+    horaLocal();
+    gestor.actualizar(ctx.paused ? 0 : dt);
     if (!ctx.paused) drive.update(dt);
+    const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
+    sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
+    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
     acciones();
     hud();
   }

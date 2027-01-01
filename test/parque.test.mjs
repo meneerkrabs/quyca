@@ -7,7 +7,19 @@ test('Parque Central: geometrías medidas y procedencia', () => {
   const d = JSON.parse(readFileSync(archivo));
   assert.equal(d.id, 23592328);
   assert.match(d.licentie, /ODbL/);
-  for (const tipo of ['agua','isla','senda','puente','cancha','juego','arbol','edificio','reja','entrada','plaza']) {
+  for (const tipo of [
+    'agua',
+    'isla',
+    'senda',
+    'puente',
+    'cancha',
+    'juego',
+    'arbol',
+    'edificio',
+    'reja',
+    'entrada',
+    'plaza',
+  ]) {
     assert.ok(d[tipo].length, tipo);
     for (const [id, puntos] of d[tipo]) {
       assert.ok(Number.isInteger(id));
@@ -17,83 +29,118 @@ test('Parque Central: geometrías medidas y procedencia', () => {
 });
 import { parque, superficie } from '../src/continente/parque.js';
 const d = JSON.parse(readFileSync(archivo));
-const [X,Z] = d.origen;
+const [X, Z] = d.origen;
 test('Lago: agua horizontal, isla seca, fondo inferior y colisión en la orilla', () => {
   const a = parque(d);
-  assert.ok(a.contacto(X-76,Z+114,.32));
-  assert.ok(a.contacto(X-126,Z+150,.32)); // A 27 cm del borde.
-  assert.ok(!a.contacto(X-196,Z+213,.32));
-  const g = superficie(d.agua[0][1],d.isla.map(e=>e[1]),a.nivel);
+  assert.ok(a.contacto(X - 76, Z + 114, 0.32));
+  assert.ok(a.contacto(X - 126, Z + 150, 0.32)); // A 27 cm del borde.
+  assert.ok(!a.contacto(X - 196, Z + 213, 0.32));
+  const g = superficie(
+    d.agua[0][1],
+    d.isla.map((e) => e[1]),
+    a.nivel,
+  );
   const p = g.attributes.position;
-  for(let i=0;i<p.count;i++) assert.ok(Math.abs(p.getY(i)-a.nivel)<.001);
-  assert.ok(a.terreno(X-76,Z+114,2557)<a.nivel);
+  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(p.getY(i) - a.nivel) < 0.001);
+  assert.ok(a.terreno(X - 76, Z + 114, 2557) < a.nivel);
 });
-test('Troncos medidos y estimados: fuera de agua, canchas y caminos',()=>{
-  const a=parque(d);
-  assert.ok(d.arbol.some(([id])=>id<0) && d.arbol.some(([id])=>id>0));
-  for(const [,[[x,z]]] of d.arbol) {
-    assert.equal(a.contacto(X+x,Z+z,.32)?.kind,'tree');
-    for(const [,p,w] of [...d.senda,...d.puente]) assert.ok(distancia(x,z,p)>w/2);
-    for(const [,p] of [...d.agua,...d.cancha]) assert.ok(!inside(x,z,p));
+test('Troncos medidos y estimados: fuera de agua, canchas y caminos', () => {
+  const a = parque(d);
+  assert.ok(d.arbol.some(([id]) => id < 0) && d.arbol.some(([id]) => id > 0));
+  for (const [, [[x, z]]] of d.arbol) {
+    assert.equal(a.contacto(X + x, Z + z, 0.32)?.kind, 'tree');
+    for (const [, p, w] of [...d.senda, ...d.puente]) assert.ok(distancia(x, z, p) > w / 2);
+    for (const [, p] of [...d.agua, ...d.cancha]) assert.ok(!inside(x, z, p));
   }
 });
 import { distancia } from '../src/continente/parque.js';
 import { inside } from '../src/world.js';
 import { vistaParque } from '../src/continente/parque-vista.js';
 import { Scene } from 'three';
-test('Rejas abiertas, huellas y descarga de la escena',()=>{
-  const a=parque(d), scene=new Scene();
-  const v=vistaParque(a,{scene,origen:{x:X,z:Z},player:{x:X,z:Z}});
+test('Rejas abiertas, huellas y descarga de la escena', () => {
+  const a = parque(d),
+    scene = new Scene();
+  const v = vistaParque(a, { scene, origen: { x: X, z: Z }, player: { x: X, z: Z } });
   v.actualizar();
-  for(const [,[[x,z]]] of d.reja) assert.equal(a.contacto(X+x,Z+z,.32)?.kind,'reja');
-  const m=scene.getObjectByName('Equipamiento');
+  for (const [, [[x, z]]] of d.reja) assert.equal(a.contacto(X + x, Z + z, 0.32)?.kind, 'reja');
+  const m = scene.getObjectByName('Equipamiento');
   assert.ok(m);
-  scene.traverse(o=>{if(o.geometry) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));});
+  scene.traverse((o) => {
+    if (o.geometry) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+  });
   v.dispose();
-  assert.equal(scene.children.length,0);
+  assert.equal(scene.children.length, 0);
 });
 import { afluencia, recorrido } from '../src/continente/parque-vida.js';
-test('Más familias el domingo y recorrido continuo de ida y vuelta',()=>{
-  assert.ok(afluencia(0,14)>afluencia(1,7));
-  assert.equal(afluencia(2,2),0);
-  const ruta=recorrido([[0,0],[3,0],[3,4]]);
-  assert.equal(ruta(5).z,2);
-  assert.equal(ruta(9).z,2);
+test('Más familias el domingo y recorrido continuo de ida y vuelta', () => {
+  assert.ok(afluencia(0, 14) > afluencia(1, 7));
+  assert.equal(afluencia(2, 2), 0);
+  const ruta = recorrido([
+    [0, 0],
+    [3, 0],
+    [3, 4],
+  ]);
+  assert.equal(ruta(5).z, 2);
+  assert.equal(ruta(9).z, 2);
 });
 import { comprar, accion } from '../src/continente/parque-acciones.js';
-test('Venta en efectivo de la visita y actividades a pie',()=>{
-  const saldo={cash:3000};
-  assert.ok(comprar(saldo)); assert.equal(saldo.cash,0); assert.ok(!comprar(saldo));
-  const p={mode:'voet',x:X+82,z:Z-24};
-  assert.equal(accion(parque(d),p,1,7).banca[0],82);
-  assert.ok(!accion(parque(d),{...p,mode:'voertuig'},1,7));
+test('Venta en efectivo de la visita y actividades a pie', () => {
+  const saldo = { cash: 3000 };
+  assert.ok(comprar(saldo));
+  assert.equal(saldo.cash, 0);
+  assert.ok(!comprar(saldo));
+  const p = { mode: 'voet', x: X + 82, z: Z - 24 };
+  assert.equal(accion(parque(d), p, 1, 7).banca[0], 82);
+  assert.ok(!accion(parque(d), { ...p, mode: 'voertuig' }, 1, 7));
 });
 import { makeSpace } from '../src/drive/space.js';
-test('A pie y en bicicleta, ni atravesar ni saltar obstáculos en pasos largos',()=>{
-  const espacio=makeSpace({roads:[],areas:[],buildings:[],parque:parque(d),height:()=>2551,onLand:()=>true},[]);
-  for(const bici of [false,true]) for(const [x,z,dx,dz,tipo] of [
-    [362.8,-377,8,0,'tree'],[85.2,-22.7,-35,0,'agua'],[460,-480,12,0,'reja'],
-  ]) {
-    const p={x:X+x,z:Z+z,yaw:Math.PI/2,vehicle:'voet',bici};
-    assert.ok(espacio.free(p));
-    assert.equal(espacio.move(p,dx,dz)?.kind,tipo);
-    assert.ok(espacio.free(p));
-    assert.ok(Math.abs(p.x-X-x)<Math.abs(dx));
-  }
+test('A pie y en bicicleta, ni atravesar ni saltar obstáculos en pasos largos', () => {
+  const espacio = makeSpace(
+    { roads: [], areas: [], buildings: [], parque: parque(d), height: () => 2551, onLand: () => true },
+    [],
+  );
+  for (const bici of [false, true])
+    for (const [x, z, dx, dz, tipo] of [
+      [362.8, -377, 8, 0, 'tree'],
+      [85.2, -22.7, -35, 0, 'agua'],
+      [460, -480, 12, 0, 'reja'],
+    ]) {
+      const p = { x: X + x, z: Z + z, yaw: Math.PI / 2, vehicle: 'voet', bici };
+      assert.ok(espacio.free(p));
+      assert.equal(espacio.move(p, dx, dz)?.kind, tipo);
+      assert.ok(espacio.free(p));
+      assert.ok(Math.abs(p.x - X - x) < Math.abs(dx));
+    }
 });
-test('Control independiente en grados del primer vértice OSM y de la malla, tolerancia 3 m',()=>{
-  const scene=new Scene(),v=vistaParque(parque(d),{scene,origen:{x:X,z:Z},player:{x:X,z:Z}});
-  for(const [tipo,id,lon,lat] of [
-    ['agua',23592329,-74.0937048,4.6616522],['edificio',24237094,-74.0942437,4.6608534],
-    ['cancha',24546983,-74.0896975,4.6620062],['senda',61758927,-74.093161,4.6618722],
+test('Control independiente en grados del primer vértice OSM y de la malla, tolerancia 3 m', () => {
+  const scene = new Scene(),
+    v = vistaParque(parque(d), { scene, origen: { x: X, z: Z }, player: { x: X, z: Z } });
+  for (const [tipo, id, lon, lat] of [
+    ['agua', 23592329, -74.0937048, 4.6616522],
+    ['edificio', 24237094, -74.0942437, 4.6608534],
+    ['cancha', 24546983, -74.0896975, 4.6620062],
+    ['senda', 61758927, -74.093161, 4.6618722],
   ]) {
-    const x=(lon+81.9)*110585.9-X,z=(13.5-lat)*111195.1-Z;
-    const [u,w]=d[tipo].find(e=>e[0]===id)[1][0];
-    assert.ok(Math.hypot(x-u,z-w)<.08);
-    const b=scene.getObjectByName(tipo==='agua'?'Lago':'Equipamiento').geometry.attributes.position;
-    let min=Infinity;
-    for(let i=0;i<b.count;i++) min=Math.min(min,Math.hypot(x-b.getX(i),z-b.getZ(i)));
-    assert.ok(min<3,tipo);
+    const x = (lon + 81.9) * 110585.9 - X,
+      z = (13.5 - lat) * 111195.1 - Z;
+    const [u, w] = d[tipo].find((e) => e[0] === id)[1][0];
+    assert.ok(Math.hypot(x - u, z - w) < 0.08);
+    const b = scene.getObjectByName(tipo === 'agua' ? 'Lago' : 'Equipamiento').geometry.attributes.position;
+    let min = Infinity;
+    for (let i = 0; i < b.count; i++) min = Math.min(min, Math.hypot(x - b.getX(i), z - b.getZ(i)));
+    assert.ok(min < 3, tipo);
   }
+  v.dispose();
+});
+
+test('Las curvas unen sus dos cintas en el vértice medido, sin cuñas de pasto', () => {
+  const scene = new Scene();
+  const v = vistaParque(parque(d), { scene, origen: { x: X, z: Z }, player: { x: X, z: Z } });
+  const b = scene.getObjectByName('Equipamiento').geometry.attributes.position;
+  const curva = d.senda.find((e) => e[0] === 61758927)[1][14];
+  let juntas = 0;
+  for (let i = 0; i < b.count; i++)
+    if (Math.hypot(b.getX(i) - curva[0], b.getZ(i) - curva[1]) < 0.001) juntas++;
+  assert.ok(juntas >= 2);
   v.dispose();
 });
