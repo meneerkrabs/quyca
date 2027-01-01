@@ -102,7 +102,7 @@ export function arbolado() {
         float fase = segundos*1.35+instanceMatrix[3].x*.75;
         transformed.x += .009*sin(fase+position.y*3.)*max(position.y,0.)*uv.y;`);
     s.fragmentShader = 'varying vec2 corteza;\n' + s.fragmentShader.replace('#include <map_fragment>', `
-      if (corteza.x < 0.) diffuseColor.rgb *= vec3(.235,.115,.064)*corteza.y;
+      if (corteza.x < -.5) diffuseColor.rgb *= vec3(.235,.115,.064)*corteza.y;
       else {
         vec4 hoja = texture2D(map,vMapUv);
         // El atlas del parque incluye ramitas hasta el pie de cada copa.
