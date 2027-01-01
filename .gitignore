@@ -6,3 +6,4 @@ portle-afgeleid/
 *.pbf
 *.tif
 .env*
+__pycache__/

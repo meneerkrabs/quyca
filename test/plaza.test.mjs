@@ -4,7 +4,25 @@ import { altura, paso, inicio, saludo } from '../src/bogota/plaza.js';
 import { escenario } from '../src/bogota/escena.js';
 import { Raycaster, Vector3 } from 'three';
 import datos from '../data/bogota/plaza.json' with { type:'json' };
+import indice from '../data/teselas/indice.json' with { type:'json' };
+import { abrirAlturas, leerIndice } from '../src/teselas.js';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+
+test('el recorte coincide con toda la cuadrícula de la tesela QTS1 distribuida', async () => {
+  const ficha = leerIndice(indice).teselaEn(datos.lon,datos.lat);
+  assert.equal(ficha.archivo,datos.archivo);
+  assert.equal(ficha.sha256,datos.sha256);
+  const bytes = await readFile('data/teselas/'+ficha.archivo);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),datos.sha256);
+  const t = await abrirAlturas(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
+  const {KX,KZ,lon0,lat0} = indice.marco;
+  for (const [j,fila] of datos.cm.entries()) for (const [i,cm] of fila.entries()) {
+    const x = KX*(datos.lon-lon0)+(i-8)*datos.paso;
+    const z = KZ*(lat0-datos.lat)+(j-8)*datos.paso;
+    assert.equal(Math.round(t.altura(x,z)*100),cm);
+  }
+});
 
 test('el aviso del recorte acompaña al archivo y a la página distribuida', async () => {
   const html = await readFile('dist/index.html','utf8');
@@ -28,9 +46,9 @@ test('en las esquinas y a ambos lados de la diagonal se pisa la malla', () => {
 });
 
 test('la plaza usa el perfil de Bogotá en metros nacionales, sin restar dos veces el origen', () => {
-  assert.equal(altura(0,0),2623.81);
-  assert.equal(altura(-20,0),2622.06);
-  assert.equal(altura(15,0),2625.28);
+  assert.equal(altura(0,0),2623.83);
+  assert.equal(altura(-20,0),2622.07);
+  assert.equal(altura(15,0),2625.29);
 });
 
 test('a pie se pasa junto a las empanadas y se sube hasta la fachada sin atravesarla', () => {
@@ -79,6 +97,7 @@ test('la visita conserva la isla, reutiliza la escena y sale si se conecta un co
     entrar(()=>vueltas++);
     assert.ok(nodos.button.enFoco);
     assert.match(nodos.small.textContent,/Maqueta.*aprox/);
+    assert.match(nodos.small.textContent,/\d+\u00a0m$/);
     ctx.draw();
     ctx.input.throttle=1;
     for (let i=0;i<30;i++) ctx.plaza.update(.1);

@@ -8,24 +8,21 @@ Camina recto hasta el puesto de empanadas, gira a la izquierda para ver balcones
 
 ## Lo medido y lo inventado
 
-- El relieve procede exclusivamente de la sección de alturas de la muestra QTS1 `-741_45` del PR #95. Centro de referencia: 4,5981° N, 74,0721° O. Se pasa de grados a metros nacionales antes de llamar a `altura`, sin descontar el origen de la tesela. En el eje central, de 20 m al oeste a 15 m al este, las cotas del modelo pasan de 2622,06 a 2625,28 m. No es una medición de la pendiente del pavimento. GLO-30 es un modelo de superficie de unos 30 m que puede incluir techos y vegetación.
+- El relieve procede exclusivamente de la sección de alturas de la muestra QTS1 `-741_45` del PR #95. Centro de referencia: 4,5981° N, 74,0721° O. Se pasa de grados a metros nacionales antes de llamar a `altura`, sin descontar el origen de la tesela. En el eje central, de 20 m al oeste a 15 m al este, las cotas del modelo pasan de 2622,07 a 2625,29 m. No es una medición de la pendiente del pavimento. GLO-30 es un modelo de superficie de unos 30 m que puede incluir techos y vegetación.
 - `data/bogota/plaza.json` contiene una cuadrícula remuestreada cada 5 m y redondeada al centímetro, no datos nuevos con esa precisión. Las losas y la cámara usan los mismos triángulos. La cámara está a 1,62 m sobre el piso. Las coordenadas de la escena son locales: x al este, z al sur y cota relativa a 2624 m.
 - Solo se recorren 48 × 48 m. La escala de los edificios está comprimida. Las torres, la columnata, el monumento y las casas con balcones son interpretaciones propias. La hilera de casas sirve para probar el aspecto de La Candelaria, no reproduce el costado norte real. No se usan plantas de Catastro, alturas por piso, vías de OSM ni capas municipales de #53. Las personas y su ubicación son ficticias.
 - No hay salida a las calles, ruta hasta Monserrate, tráfico, audio de calle, basura ni humo. Es una primera parte de #8 y del ambiente de #43, no la integración de teselas contiguas ni una recreación exacta.
 
 ## Reproducir el recorte
 
-La compilación normal usa el JSON incluido. El navegador no solicita la tesela. Para regenerarlo desde la raíz con Node 24, teniendo disponible el objeto de Git `5a49c82719df1d30943d498195c760a1e9618bf4` de `origin/issue-18-teselas`:
+La compilación normal usa el JSON incluido. El navegador no solicita la tesela para esta visita. Para regenerarlo desde la raíz con Node 24, sin descargas:
 
 ```sh
-muestra=$(mktemp -d)
-git archive 5a49c82719df1d30943d498195c760a1e9618bf4 src/teselas.js data/teselas/t-741_45.tesela | tar -x -C "$muestra"
-curl -fsSL https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf -o "$muestra/licencia.pdf"
-node scripts/data/plaza.mjs "$muestra" "$muestra/licencia.pdf"
+node scripts/data/plaza.mjs
 git diff --exit-code -- data/bogota/plaza.json
 ```
 
-El script verifica los SHA-256 de la tesela y la licencia. Solo para regenerar el recorte hace falta `pdftotext` de Poppler. El lector, el binario y el PDF quedan en el directorio temporal, fuera del repositorio.
+El script consulta `data/teselas/indice.json`, verifica el SHA-256 de la tesela y usa el lector QTS1 versión 2 de `src/teselas.js`. Del índice también toma el marco de coordenadas y el aviso original del relieve. La prueba contrasta cada muestra del recorte con la tesela distribuida.
 
 ## Condiciones del relieve
 

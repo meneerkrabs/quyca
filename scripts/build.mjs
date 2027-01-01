@@ -80,7 +80,7 @@ for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eil
   else links.push(`<link rel="preload" as="fetch" crossorigin="anonymous" data-file="${file}" href="./${path}">`);
 }
 html = html
-  .replace('<!-- copdem -->', `<a href="${plaza.licentie}" target="_blank" rel="noopener">Copernicus DEM</a>: ${plaza.aviso}. ${plaza.exencion}`)
+  .replace('<!-- copdem -->', plaza.exencion)
   .replace('/* locale */', locale)
   // El arrecife sí bloquea la conducción. El modelo humano se pide al iniciar el vehículo.
   .replace('./data/modellen/mensen.bin', './data/san-andres/rif.png')

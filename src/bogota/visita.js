@@ -61,7 +61,7 @@ export async function preparar(ctx) {
       const texto = cerca==='venta' ? t('Warme empanada’s! Wil je er ají bij?', '¡Empanadas calienticas! ¿Le echo ají?') :
         cerca==='vecinos' ? t('Goedemorgen! Hoe gaat het?', '¡Buenos días! ¿Cómo le va?') : '';
       if (voz.textContent!==texto) voz.textContent = texto;
-      const metros = t('Maquette · ca. ','Maqueta · aprox. ')+Math.round(altura(p.x,p.z))+' m';
+      const metros = t('Maquette · ca. ','Maqueta · aprox. ')+Math.round(altura(p.x,p.z))+'\u00a0m';
       if (cota.textContent!==metros) cota.textContent = metros;
     }
     volver.textContent = t('Terug','Volver')+' · San Andrés';

@@ -57,6 +57,9 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: min(340px, 92vw);
+  max-height: 75vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 12px 14px;
   list-style: none;
