@@ -197,6 +197,18 @@ export function planificador(ctx) {
       const d=Math.sqrt(distancia2(eje(e,inicio),p));
       if(d<Math.min(5,e.road.width/2+1)) ofrecer(e,inicio,d);
     }
+    // Poder volver a arrancar desde la parada, sin invertir el sentido ni
+    // contar como salida un arco que no admite la curva del vehículo.
+    function salida(e,s) {
+      if(e.length-s>=8 && tramo(ctx,c,e,null,s,s+8)) return true;
+      for(const o of e.b.out) {
+        if(o.b===e.a) continue;
+        const h=Math.min(corte(e),corte(o),e.length-s);
+        if(h>0 && o.length>=8-h && tramo(ctx,c,e,o,s,e.length-h) &&
+            tramo(ctx,c,o,null,h,Math.max(h,8-h))) return true;
+      }
+      return false;
+    }
     function armar(actual,final) {
       const partes=[final], ruta=[];
       for(let a=actual;a.previo;a=a.previo) {
@@ -218,10 +230,17 @@ export function planificador(ctx) {
       const fin=Math.max(inicio,Math.min(e.length,proyectar(e,meta)));
       const error=distancia2(eje(e,fin),meta);
       if(error<5.5**2 || alternativa && error<mejor) {
-        const final=tramo(ctx,c,e,null,inicio,fin);
-        if(final && (actual.previo || final.length>1)) {
-          if(error<5.5**2) return armar(actual,final);
-          if(alternativa?.(final.at(-1))) { mejor=error; cercana={actual,final}; }
+        // Antes del cruce puede quedar espacio de giro aunque en el propio
+        // vértice ya no lo haya. Mantener la tolerancia de llegada original.
+        for(let s=fin;s>=inicio && s>=fin-5;s--) {
+          const resto=distancia2(eje(e,s),meta);
+          if(resto>=5.5**2 && (!alternativa || resto>=mejor)) break;
+          if(!salida(e,s)) continue;
+          const final=tramo(ctx,c,e,null,inicio,s);
+          if(!final || !actual.previo && final.length<2) continue;
+          if(resto<5.5**2) return armar(actual,final);
+          if(alternativa(final.at(-1))) { mejor=resto; cercana={actual,final}; }
+          break;
         }
       }
       for(const o of e.b.out) {

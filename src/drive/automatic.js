@@ -338,10 +338,13 @@ export function automatic(ctx,source) {
   }
   function necesita(q) {
     if(!carril) return false;
+    // La flota no puede retirarse en el radio protegido del viajero, ni
+    // siquiera si su última muestra queda en otra calle o en otro nivel.
+    if(distance(q,endpoint)<88) return true;
     for(let i=0;i<carril.length;i+=2) {
       const a=carril[i];
       if(a.d<metros) continue;
-      if(Math.abs(a.y-q.y)<2.8 && distance(a,q)<q.r+q.end+2.5) return true;
+      if((a.x-q.x)**2+(a.z-q.z)**2<88**2) return true;
     }
     return false;
   }

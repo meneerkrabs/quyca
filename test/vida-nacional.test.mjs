@@ -273,3 +273,16 @@ test('una fila a más de 80 metros dentro del encuadre no se borra',async()=>{
   assert.ok(aLaVista(camara,{x:10,y:0,z:-100}));
   assert.ok(!aLaVista(camara,{x:0,y:0,z:100}));
 });
+
+test('el automático no acepta una meta en el extremo de un callejón sin espacio lateral',()=>{
+  const ctx=contexto(); ctx.input={};ctx.t=(_,es)=>es;
+  Object.assign(ctx.player,{mode:'voertuig',vehicle:'auto',yaw:-Math.PI/2,speed:0,z:0});
+  Object.assign(ctx.drive.space,{shore:()=>0,dry:()=>true});
+  ctx.world.roads=[via(4,[[0,0],[80,0]],1,{width:3})];
+  const auto=automatic(ctx,()=>null);
+  assert.ok(!auto.start({x:80,z:0}));
+  assert.ok(auto.start({x:40,z:0}));
+  assert.ok(auto.necesita({x:100,y:10,z:0,r:1,end:1}));
+  auto.stop();
+  assert.ok(!auto.necesita({x:100,y:10,z:0,r:1,end:1}));
+});
