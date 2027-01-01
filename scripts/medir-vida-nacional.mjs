@@ -13,6 +13,7 @@ const semilla=Number(process.argv[4]??715), modo=process.argv[5]??'local';
 const largo=modo==='viaje', radio=largo?2600:480;
 const {teselas}=JSON.parse(await readFile(join(raiz,'indice.json')));
 for (const [nombre,lat,lon] of sitios) {
+  if(process.argv[6] && !process.argv.slice(6).includes(nombre)) continue;
   const player={x:(lon+81.9)*110585.9,z:(13.5-lat)*111195.1,mode:'voertuig',vehicle:'auto',yaw:0,speed:0};
   const ids=new Set(), alturas=new Map(), datos={roads:[],buildings:[]};
   for (const x of [-500,500]) for (const z of [-500,500]) ids.add(idEn(player.x+x,player.z+z));
@@ -45,6 +46,7 @@ for (const [nombre,lat,lon] of sitios) {
   const salida=drive.space.nearest(player,false,(_,r)=>r.width>=3);
   if (salida) Object.assign(player,salida);
   let km=0,objetivo=0,viajes=0;
+  if(modo==='sin') ctx.sinJugador=true;
   const vida=calle(ctx,semilla); vida.iniciar();
   let bloqueo, quieto=0, detenido=0, destino;
   if(largo) {
@@ -66,7 +68,7 @@ for (const [nombre,lat,lon] of sitios) {
       const meta=metas[objetivo++%metas.length];
       if (d([meta.x,meta.z])>45 && drive.auto.start(meta)) viajes++;
     }
-    if(modo!=='fijo') drive.update(.05);
+    if(modo!=='fijo' && modo!=='sin') drive.update(.05);
     quieto=Math.hypot(x-player.x,z-player.z)<.0075?quieto+1:0;
     detenido=Math.max(detenido,quieto);
     km+=Math.hypot(x-player.x,z-player.z)/1000;

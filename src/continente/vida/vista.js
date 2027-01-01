@@ -66,7 +66,7 @@ export async function vista(ctx) {
     cajas.count=ruedas.count=0;
     for(const c of vida.cars) {
       const x=c.x-X,z=c.z-Z,y=c.y+.12,yaw=rumbo(c,dt);
-      const pitch=-Math.atan2((c.edge.y1-c.edge.y0)||0,c.edge.length);
+      const pitch=c.pitch??-Math.atan2((c.edge.y1-c.edge.y0)||0,c.edge.length);
       const kind=c.modelo==='willys'?'pickup':c.kind;
       if(c.modelo!=='bici') flota.add({id:c.id,kind,x,y,z,yaw,pitch,roll:c.inclinacion,steer:c.volante,
         speed:c.speed,night:h>=18||h<6,paint:pinturas[c.id%5]});

@@ -14,6 +14,7 @@ function margen(e,x,z) {
 // Unir los extremos recortados con tangentes de entrada y salida. La tabla
 // acumulada se recorre en metros, no en el parámetro de la curva.
 export function tramo(ctx,c,e,o,desde,hasta) {
+  if(hasta<desde) return;
   const a=eje(e,desde), b=eje(e,hasta), puntos=[];
   let d=0;
   function agregar(x,z,dx,dz,radio=Infinity) {
@@ -36,8 +37,9 @@ export function tramo(ctx,c,e,o,desde,hasta) {
   const n=Math.max(1,Math.ceil((hasta-desde)/.9));
   for(let i=0;i<=n;i++) if(!agregar(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,e.dx,e.dz)) return;
   if(o) {
-    const f=eje(o,corte(o)), l=Math.sqrt(distancia2(b,f)), h=l*.39;
-    const ux=e.dx*h,uz=e.dz*h,vx=o.dx*h,vz=o.dz*h;
+    const f=eje(o,Math.min(corte(e),corte(o))), l=Math.sqrt(distancia2(b,f)), h=l*.39;
+    const h1=Math.min(h,(e.length-hasta)*.76),h2=Math.min(h,corte(o)*.76);
+    const ux=e.dx*h1,uz=e.dz*h1,vx=o.dx*h2,vz=o.dz*h2;
     const wx=f.x-b.x-ux-vx,wz=f.z-b.z-uz-vz;
     const pasos=Math.max(8,Math.ceil(l/.45));
     for(let i=1;i<=pasos;i++) {
@@ -71,7 +73,8 @@ export function itinerario(ctx,c,inicial,s) {
     }
     const exterior=distancia2(e.b,p)>245**2 && distancia2(e.b,p)>distancia2(e.a,p);
     if(!exterior) for(const o of salidas) {
-      if(unir(o,e.length-corte(e)) && avanzar(o,corte(o))) return true;
+      const recorte=Math.min(corte(e),corte(o));
+      if(unir(o,e.length-recorte) && avanzar(o,recorte)) return true;
       ruta.length=base;
     }
     if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2) return true;
