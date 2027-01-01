@@ -5,14 +5,14 @@ import { traffic } from '../src/life/traffic.js';
 import { touches } from '../src/drive/cuerpo.js';
 import { radios } from '../src/life/giro.js';
 
-function calle(width,filas) {
+function calle(width,filas,jugador) {
   const roads=[{kind:'trunk',name:'',width,line:[[-220,0],[-140,0],[-100,0],[0,0]]}];
   const ctx=makeContext({roads,height:()=>0,stops:[],busRoad:()=>filas[0][0]===9});
   Object.assign(ctx.player,{x:0,z:1});
   ctx.net.host=false;
   const f=traffic(ctx,()=>0,()=>true,715);
   f.apply(filas.map(([tipo,x,s=1],i)=>[i+1,tipo,x*100,Math.round(s*width*25),s*400,0,s*157,0]));
-  ctx.net.host=true; ctx.player.z=6.5;
+  ctx.net.host=true; ctx.player.z=6.5; if(jugador) Object.assign(ctx.player,jugador);
   return f;
 }
 function paso(f,ancho) {
@@ -55,4 +55,10 @@ test('enfrentados sobre la raya, el de menor prioridad retrocede y abre paso',()
     paso(f,5); cedio ||= f.cars.some(c=>c.speed<0);
   }
   assert.ok(cedio && f.cars[0].x>f.cars[1].x+6);
+});
+
+test('deja libre el paso a quien atraviesa el extremo de la calle',()=>{
+  const f=calle(5,[[7,-12]],{mode:'voertuig',vehicle:'auto',x:-7,z:1.25,yaw:0,speed:0});
+  for(let i=0;i<140;i++) f.update(.05,[]);
+  assert.ok(f.cars[0].x< -14);
 });

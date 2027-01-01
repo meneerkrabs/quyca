@@ -371,6 +371,10 @@ export function traffic(ctx,rand,visible,seed) {
     if(!c.pass && !c.dwell && c.wait>2 && opuesto && dist(c,player)<9**2 && c.s>6 && !c.ceder) {
       c.ceder=c.s-5;
     }
+    if(player.mode==='voertuig' && Math.abs(frenteJugador)<.7 && c.wait>2 && left<14 &&
+        dist(c,player)<7**2 && !c.dwell && !c.apartar && c.s>2) {
+      c.pass=null; c.apartar=Math.max(.5,c.s-5);
+    }
     // Sale primero el que ya abandona la calle. En igualdad de
     // condiciones cede el id mayor; el otro espera hasta abrir hueco.
     if(c.wait>1.5 && !c.dwell && c.s>2 && !c.apartar && !c.ceder) {
