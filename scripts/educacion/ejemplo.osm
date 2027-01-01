@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="ejemplo-sintetico-educacion" osm_base="2027-01-01T00:00:00Z">
+  <node id="1" lat="4.600000" lon="-74.080000">
+    <tag k="amenity" v="school"/>
+    <tag k="name" v="Escuela Ficticia Alfa"/>
+    <tag k="contact:phone" v="+57 300 000 0000"/>
+    <tag k="opening_hours" v="Mo-Fr 07:00-15:00"/>
+    <tag k="addr:street" v="Calle Falsa 123"/>
+  </node>
+  <node id="2" lat="4.610000" lon="-74.070000">
+    <tag k="amenity" v="kindergarten"/>
+    <tag k="building" v="school"/>
+    <tag k="name" v="Jardin Ficticio Beta"/>
+    <tag k="contact:email" v="jardin@example.invalid"/>
+    <tag k="operator" v="Fundacion Prueba"/>
+  </node>
+  <node id="3" lat="4.620000" lon="-74.060000">
+    <tag k="building" v="school"/>
+    <tag k="name" v="Edificio Ficticio Gamma"/>
+    <tag k="ref" v="SEDE-000"/>
+  </node>
+  <node id="4" lat="4.630000" lon="-74.050000">
+    <tag k="amenity" v="university"/>
+    <tag k="building" v="university"/>
+    <tag k="name" v="Universidad Ficticia Delta"/>
+    <tag k="website" v="https://example.invalid"/>
+  </node>
+  <node id="5" lat="4.640000" lon="-74.040000">
+    <tag k="amenity" v="library"/>
+    <tag k="building" v="school"/>
+    <tag k="name" v="Biblioteca Ficticia Epsilon"/>
+  </node>
+  <node id="6" lat="4.650000" lon="-74.030000">
+    <tag k="amenity" v="School"/>
+    <tag k="building" v="yes"/>
+    <tag k="name" v="Valor No Reconocido Zeta"/>
+  </node>
+  <node id="7" lat="4.660000" lon="-74.020000">
+    <tag k="amenity" v="school;kindergarten"/>
+    <tag k="name" v="Valor Compuesto Eta"/>
+    <tag k="route" v="no-publicar"/>
+  </node>
+  <way id="20">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="amenity" v="school"/>
+    <tag k="name" v="Colegio Ficticio Theta"/>
+    <tag k="phone" v="+57 300 000 0001"/>
+  </way>
+  <way id="21">
+    <nd ref="99"/>
+    <nd ref="98"/>
+    <tag k="amenity" v="kindergarten"/>
+    <tag k="name" v="Jardin Ficticio Iota"/>
+    <tag k="opening_hours" v="Tu-Su 08:00-16:00"/>
+  </way>
+  <way id="22">
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <tag k="building" v="school"/>
+    <tag k="name" v="Anexo Ficticio Kappa"/>
+    <tag k="addr:full" v="Direccion Falsa 456"/>
+  </way>
+  <relation id="30">
+    <member type="way" ref="20" role="outer"/>
+    <tag k="amenity" v="university"/>
+    <tag k="name" v="Universidad Ficticia Lambda"/>
+    <tag k="contact:facebook" v="example.invalid"/>
+  </relation>
+  <relation id="31">
+    <member type="way" ref="22" role="outer"/>
+    <tag k="building" v="school"/>
+    <tag k="name" v="Campus Ficticio Mu"/>
+    <tag k="email" v="campus@example.invalid"/>
+  </relation>
+</osm>
