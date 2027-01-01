@@ -54,29 +54,42 @@ try {
     },idsOnPitch);
     await send('a','bc'); await send('b','a'); await send('c','a'); await send('a','bc');
   }
-  for (const first of ['b','c']) {
+  for (const first of ['b','c','retirada']) {
     await prepare(['a','b']);
     assert.ok((await step('c',1)).waiting);
     await send('c','a'); await send('a','bc');
     assert.ok((await step('c',1)).waiting, 'sin testigo no hay puesto');
     await send('b','a'); await send('a','c');
     assert.equal((await step('c',1)).me.slot,2);
-    await send('c','a'); await send('a',first);
+    if (first === 'retirada') {
+      // C recibió el puesto, pero A pierde el enlace antes de recibir su acuse.
+      await pages.c.evaluate(() => { queue.length = 0; });
+      await pages.a.evaluate(() => { quyca.ctx.peers.delete('c'); f.step(.05,4); });
+      const withdrawn = await pages.a.evaluate(() => queue.at(-1).data);
+      assert.equal(withdrawn.offer,null);
+      assert.deepEqual(withdrawn.ids.filter(Boolean),['a','b']);
+      await send('a','b');
+    } else {
+      await send('c','a'); await send('a',first);
+    }
     for (const id of ['b','c']) await pages[id].evaluate(() => { quyca.ctx.peers.clear(); f.step(.05,8); });
     assert.ok((await step('c')).suspended);
+    if (first === 'retirada') assert.ok((await step('b')).leader, 'relevo directo antes de reconectar');
     for (const id of ['b','c']) await pages[id].evaluate(poses => {
       const {ctx} = quyca, other = ctx.net.id === 'b' ? 'c' : 'b';
       ctx.peers.set(other,poses[other]);
     },poses);
     await exchange();
-    if (first === 'c') {
+    if (first !== 'b') {
       assert.ok((await step('b')).suspended && (await step('c')).suspended);
-      await restart('c'); await restart('b'); await exchange();
+      await restart('c'); await exchange();
+      assert.ok((await step('b')).suspended && (await step('c')).suspended, 'no reiniciar unilateralmente');
+      await restart('b'); await exchange();
     }
     const b = await step('b',1), c = await step('c',1);
     assert.ok(b.leader && !c.leader && !b.suspended && !c.suspended);
     assert.deepEqual(b.humans,['b','c']); assert.deepEqual(c.humans,b.humans);
-    assert.deepEqual(b.score,first === 'c' ? [0,0] : [2,0]);
+    assert.deepEqual(b.score,first === 'b' ? [2,0] : [0,0]);
     assert.deepEqual(b.score,c.score);
     console.log('Admisión parcial',first,b.score,b.me.slot,c.me.slot);
   }

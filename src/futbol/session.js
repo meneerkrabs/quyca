@@ -171,7 +171,12 @@ export class Session {
       if (d.ids.includes(me)) witness = {owner:from,id,at:grant ? at : at+1,ids};
     }
     if (this.match.apply(sample) < 0) return false;
-    this.witness = witness;
+    // Retirar la oferta no prueba que la otra pantalla haya visto la retirada.
+    // Conservar un solo testigo mientras siga la misma ronda y la plaza esté libre.
+    const prior = this.witness;
+    const unchanged = prior && prior.owner === from && this.round === d.round &&
+      prior.ids.every((id,i) => d.ids[i] === (id === prior.id ? null : id));
+    this.witness = witness ?? (unchanged ? prior : null);
     this.offer = null;
     this.awaitCommit = !!(r || this.awaitCommit) && d.pending;
     this.relay = null;
