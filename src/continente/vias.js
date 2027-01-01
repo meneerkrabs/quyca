@@ -82,26 +82,56 @@ export function rasante(r, tramo, fraccion, lateral) {
 // Índice local en metros nacionales. Nunca elevar el suelo hasta un puente.
 export function plataforma(roads, dem) {
   if (!roads.some(r => r.cotas)) return;
+  // Dos pasadas: un único vector de pares (vía, segmento) para toda la tesela.
+  // No conservar objetos geométricos ni listas independientes por celda.
   const celdas = new Map();
   const celda = x => Math.floor(x/32);
-  for (const r of roads) if (r.cotas) for (let i=0;i+1<r.line.length;i++) {
-    const [x,z]=r.line[i], [a,b]=r.line[i+1], u=a-x, v=b-z, l=u*u+v*v;
-    if (!l) continue;
-    const tramo={r,i,x,z,u,v,l}, m=r.width/2+14;
-    for (let j=celda(Math.min(x,a)-m);j<=celda(Math.max(x,a)+m);j++)
-      for(let k=celda(Math.min(z,b)-m);k<=celda(Math.max(z,b)+m);k++) {
-        const clave=j*100000+k;
-        if(!celdas.has(clave)) celdas.set(clave,[]);
-        celdas.get(clave).push(tramo);
+  let total=0, pares;
+  for (let paso=0;paso<2;paso++) {
+    if (paso) {
+      pares=new Uint32Array(total);
+      let fin=0;
+      for (const [clave,n] of celdas) {
+        pares[fin]=n;
+        celdas.set(clave,fin+1);
+        fin+=1+n;
       }
+    }
+    for (let j=0;j<roads.length;j++) {
+      const r=roads[j];
+      if (!r.cotas) continue;
+      for (let i=0;i+1<r.line.length;i++) {
+        const [x,z]=r.line[i], [a,b]=r.line[i+1], m=r.width/2+14;
+        if (x===a && z===b) continue;
+        for (let u=celda(Math.min(x,a)-m);u<=celda(Math.max(x,a)+m);u++)
+          for(let v=celda(Math.min(z,b)-m);v<=celda(Math.max(z,b)+m);v++) {
+            const clave=u*100000+v, k=celdas.get(clave)??0;
+            if (paso) {
+              pares[k]=j;
+              pares[k+1]=i;
+            } else total+=k?2:3;
+            celdas.set(clave,k+2);
+          }
+      }
+    }
+    if (paso) {
+      let k=0;
+      for (const [clave,fin] of celdas) {
+        celdas.set(clave,k);
+        k=fin;
+      }
+    }
   }
-  const vacio=[];
   altura.cerca=(x,z)=>celdas.has(celda(x)*100000+celda(z));
   altura.via=(x,z,nivel)=>altura(x,z,false,nivel,true);
   function altura(X,Z,terreno=false,nivel,soloVia=false) {
     const base=dem(X,Z);
     let mejor=Infinity, y=base, via;
-    for (const {r,i,x,z,u,v,l} of celdas.get(celda(X)*100000+celda(Z))??vacio) {
+    const inicio=celdas.get(celda(X)*100000+celda(Z));
+    if (inicio===undefined) return soloVia ? undefined : base;
+    for (let k=inicio+1;k<=inicio+pares[inicio];k+=2) {
+      const r=roads[pares[k]], i=pares[k+1];
+      const [x,z]=r.line[i], [a,b]=r.line[i+1], u=a-x, v=b-z, l=u*u+v*v;
       if (terreno && r.bridge) continue;
       const f=Math.max(0,Math.min(1,((X-x)*u+(Z-z)*v)/l));
       const d=Math.hypot(X-x-u*f,Z-z-v*f), margen=d-r.width/2;

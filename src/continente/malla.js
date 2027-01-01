@@ -170,7 +170,7 @@ export function dividir(t, v) {
         }
       let prev = a;
       for (const u of cortes.sort((a, b) => a - b)) {
-        const fin = a.map((c, l) => c + (b[l] - c) * u);
+        const fin = u===1 ? b : a.map((c, l) => c + (b[l] - c) * u);
         if (prev[0] === fin[0] && prev[1] === fin[1]) continue;
         const g = bloque((prev[0] + fin[0]) / 2, (prev[1] + fin[1]) / 2);
         if (/^(residential|living_street)$/.test(r.kind)) {
