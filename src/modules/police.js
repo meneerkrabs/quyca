@@ -45,7 +45,13 @@ export function create(ctx) {
     }
   }
   function apply(event) {
-    if (event === 'signal') bus.emit('notify', { kind: 'info', text: t('Stop! Politiecontrole', '¡Alto! Control de policía') });
+    if (event === 'signal') {
+      const active = ctx.drive.auto?.active;
+      bus.emit('police:signal');
+      bus.emit('notify', { kind: 'info', text: active
+        ? t('Politiecontrole: automaat stopt', 'Control de policía: se detiene el piloto')
+        : t('Stop! Politiecontrole', '¡Alto! Control de policía') });
+    }
     else if (event === 'talk') ui.open(buenos() + '. Documento y casco, por favor.', 'Mostrar los papeles', papers, () => settle(ctl));
     else if (event === 'greet') ui.open(buenos() + '. Todo en orden. Buen viaje.', null, null, () => settle(ctl));
     else if (event === 'escape') {
@@ -120,7 +126,7 @@ export function create(ctx) {
     apply('signal');
     return true;
   }
-  ctx.police = { checkpoint: cp, control, ...(ctx.test ? { state: () => ctl } : {}) };
+  ctx.police = { checkpoint: cp, control, get stopping() { return ctl.phase === 'signal' || ctl.phase === 'talk'; }, ...(ctx.test ? { state: () => ctl } : {}) };
   return { update, ...(ctx.test ? { state: () => ctl } : {}) };
 }
 
