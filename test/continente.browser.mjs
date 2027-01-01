@@ -145,6 +145,38 @@ try {
   assert.ok(Math.max(...memoriaMB) < 250 && memoriaMB.at(-1) - memoriaMB[0] < 15);
   await page.evaluate(() => Object.assign(quyca.ctx.player, { x: 699908, z: 985427, speed: 0 }));
   await page.waitForFunction(() => quyca.ctx.world.tiles.size === 1 && quyca.ctx.world.listo(699908, 985427));
+  // Recorrido adicional de carga y descarte, no una ruta vial: barrer los bloques
+  // desde el casco urbano hasta la tesela oriental y volver por la misma línea.
+  const barrido = await page.evaluate(async () => {
+    const { ctx, gestor } = quyca,
+      { world: w, player: p } = ctx;
+    let max = 0,
+      anclas = new Set(),
+      vistos = new Set();
+    for (let i = 0; i <= 180; i++) {
+      const s = (90 - Math.abs(i - 90)) / 90;
+      const x = 699908 + 9000 * s,
+        z = 985427 - 2923.2 * s;
+      p.speed = 10;
+      p.yaw = i < 90 ? -1.26 : 1.88;
+      for (let intento = 0; !w.listo(x, z); intento++) {
+        if (intento > 180) throw Error('Bloque sin preparar');
+        await new Promise(requestAnimationFrame);
+      }
+      p.x = x;
+      p.z = z;
+      p.y = w.height(x, z);
+      gestor.actualizar();
+      if (!Number.isFinite(p.y)) throw Error('Relieve ausente');
+      for (const b of w.blocks.values()) if (b.datos) vistos.add(b.key);
+      anclas.add(ctx.origen.x);
+      max = Math.max(max, w.blocks.size);
+      await new Promise(requestAnimationFrame);
+    }
+    return { max, anclas: anclas.size, vistos: vistos.size, tiles: w.tiles.size };
+  });
+  console.log('Barrido', barrido);
+  assert.ok(barrido.max < 60 && barrido.anclas > 14 && barrido.vistos > 25 && barrido.tiles === 1);
   await page.goto(page.url().split('?')[0] + '?test');
   await page.waitForFunction(() => window.quyca?.frames > 3);
   assert.deepEqual(
