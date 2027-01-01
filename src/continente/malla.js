@@ -8,12 +8,13 @@ import { inside } from '../world.js';
 import { rasante } from './vias.js';
 import { W, H, N } from './mundo.js';
 
-function lote() {
+function lote(borde) {
   const p = [],
     c = [],
     indices = [],
     color = new Color();
-  function cara(pts, tinte) {
+  function cara(pts, tinte, desgaste = false) {
+    if (borde) for (let i=0; i<pts.length; i++) borde.push(desgaste ? (i<2 ? -1 : 1) : 0);
     const k = p.length / 3;
     color.setHex(tinte);
     for (const a of pts) {
@@ -36,6 +37,7 @@ function lote() {
       }
     },
     fin: () => ({
+      ...(borde && { borde: new Int8Array(borde) }),
       position: new Float32Array(p),
       color: new Uint8Array(c),
       index: p.length > 196605 ? new Uint32Array(indices) : new Uint16Array(indices),
@@ -204,7 +206,7 @@ export function dividir(t, v) {
   return bloques;
 }
 export function calles(t, g, x, z) {
-  const { cara, fin } = lote();
+  const { cara, fin } = lote([]);
   for (const [r, a, b, tramo] of g.tramos) {
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
@@ -233,7 +235,7 @@ export function calles(t, g, x, z) {
       if (r.cotas) {
         if (y<.1) y-=r.width<3?.033:.073;
         cara([puntoVia(a,offset-ancho,y),puntoVia(b,offset-ancho,y),
-          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)],c);
+          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)], c, c === 0x53565a || c === 0xbfb9ad);
         return;
       }
       const punto = (p, s, k) => [

@@ -2,6 +2,36 @@ import { inside } from '../world.js';
 import { distancia as distanciaAlBorde } from './parque.js';
 import * as T from 'three';
 
+const ruido = `
+      float semilla(vec2 p){return fract(sin(dot(p,vec2(41.23,23.57)))*43758.5453);}
+      float ruido(vec2 p){vec2 i=floor(p),f=smoothstep(vec2(0.),vec2(1.),fract(p));
+        return mix(mix(semilla(i),semilla(i+vec2(1,0)),f.x),mix(semilla(i+vec2(0,1)),semilla(i+1.),f.x),f.y);}
+`;
+
+// El origen visual cambia de 512 en 512 m. Repetir el ruido, no desplazarlo
+// con la cámara. Reducir el grano a distancia para evitar el centelleo.
+export function firme(material) {
+  material.defaultAttributeValues = { borde: [0] };
+  material.onBeforeCompile = s => {
+    const datos = 'varying vec2 campo; varying float orilla;\n';
+    s.vertexShader = datos + 'attribute float borde;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+        campo = position.xz + modelMatrix[3].xz;
+        orilla = abs(borde) < .5 ? 0. : borde;`);
+    s.fragmentShader = datos + ruido + s.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+        vec2 p = mod(campo,512.);
+        float cerca = 1.-smoothstep(.045,.22,length(fwidth(campo)));
+        float grano = (ruido(p*16.)-.5)*cerca;
+        float mancha = ruido(p*.18)-.5;
+        float pasto = smoothstep(.025,.12,vColor.g-vColor.r);
+        diffuseColor.rgb *= 1.+(.22+.29*pasto)*mancha+(.24+.39*pasto)*grano;
+        float polvo = smoothstep(.81,.998,abs(orilla)+grano*.08);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.25,.18,.104),polvo*.39);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.28,.205,.084),pasto*.42*smoothstep(.08,.45,mancha+grano*.32));`);
+  };
+}
+
 export function pradera(material) {
   material.onBeforeCompile = (s) => {
     s.vertexShader =
@@ -13,9 +43,7 @@ export function pradera(material) {
       );
     s.fragmentShader =
       `varying vec2 campo;
-      float semilla(vec2 p){return fract(sin(dot(p,vec2(41.23,23.57)))*43758.5453);}
-      float ruido(vec2 p){vec2 i=floor(p),f=smoothstep(vec2(0.),vec2(1.),fract(p));
-        return mix(mix(semilla(i),semilla(i+vec2(1,0)),f.x),mix(semilla(i+vec2(0,1)),semilla(i+1.),f.x),f.y);}
+      ${ruido}
       ` +
       s.fragmentShader.replace(
         '#include <color_fragment>',

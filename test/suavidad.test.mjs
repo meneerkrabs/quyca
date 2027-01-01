@@ -71,3 +71,13 @@ test('Un lote por bloque, sin árboles en la calzada y sin recursos al salir', (
   vivero.dispose();
   assert.equal(bajas, 4);
 });
+import { calles } from '../src/continente/malla.js';
+
+test('La franja de desgaste conserva el ancho de la vía y deja las marcas intactas', () => {
+  const r = { line: [[0,0],[0,10]], width: 6, kind: 'primary', cotas: [8,8] };
+  const g = calles({}, { tramos: [[r,...r.line,0]], trees: [] }, 0, 0);
+  assert.equal(g.position[0], -3);
+  assert.equal(g.position[6], 3);
+  assert.deepEqual([...g.borde.slice(0, 4)], [-1,-1,1,1]);
+  assert.ok(g.borde.slice(4).every(k => k === 0));
+});

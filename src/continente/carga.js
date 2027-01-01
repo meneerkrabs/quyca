@@ -1,3 +1,4 @@
+import { firme } from './arboleda.js';
 import { arbolado } from './arbolado.js';
 import { centro, parque } from './parque.js';
 import { vistaParque } from './parque-vista.js';
@@ -13,6 +14,7 @@ function geometria(l) {
   g.setIndex(new T.BufferAttribute(l.index, 1));
   g.setAttribute('position', new T.BufferAttribute(l.position, 3));
   g.setAttribute('color', new T.BufferAttribute(l.color, 3, true));
+  if (l.borde) g.setAttribute('borde', new T.BufferAttribute(l.borde, 1));
   if (l.normal) g.setAttribute('normal', new T.BufferAttribute(l.normal, 3, true));
   else g.computeVertexNormals();
   if (l.uv) {
@@ -34,6 +36,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  firme(material);
   const vivero = arbolado();
   const fachada = facade({ value: 0 });
   let descargas = 0;
