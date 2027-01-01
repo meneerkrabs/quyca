@@ -50,6 +50,8 @@ body {
   display: none;
 }
 #bronnen ul {
+  max-height: calc(100dvh - 60px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow-y: auto;
   position: absolute;
   bottom: 100%;
   left: 50%;

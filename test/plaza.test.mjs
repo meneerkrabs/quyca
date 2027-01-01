@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { altura, paso, inicio, saludo } from '../src/bogota/plaza.js';
 import { escenario } from '../src/bogota/escena.js';
 import { Raycaster, Vector3 } from 'three';
+import datos from '../data/bogota/plaza.json' with { type:'json' };
+import { readFile } from 'node:fs/promises';
+
+test('el aviso del recorte acompaña al archivo y a la página distribuida', async () => {
+  const html = await readFile('dist/index.html','utf8');
+  assert.match(datos.aviso,/^produced using Copernicus WorldDEM-30 .*all rights reserved$/);
+  assert.match(datos.exencion,/por ley o por delegación .*responsabilidad/);
+  for (const campo of [datos.aviso,datos.exencion,datos.licentie]) assert.ok(html.includes(campo));
+});
+
+test('en las esquinas y a ambos lados de la diagonal se pisa la malla', () => {
+  const piso = escenario().getObjectByName('losas');
+  for (const x of [-24,24]) for (const z of [-24,24]) {
+    const p = {...inicio(), x, z, yaw: Math.atan2(-x,-z)};
+    paso(p,{throttle:1},.1);
+    assert.deepEqual([p.x,p.z],[x,z]);
+  }
+  for (const [x,z] of [[-24,-24],[24,24],[-24,24],[24,-24],[1.3,3.69],[1.3,3.7],[1.3,3.71],[-2.2,-2.8]]) {
+    const r = new Raycaster(new Vector3(x,12,z),new Vector3(0,-1,0));
+    assert.ok(Math.abs(r.intersectObject(piso)[0].point.y+2624-altura(x,z))<.001);
+  }
+  for (const i of [0,16]) for (const j of [0,16]) assert.equal(altura(i*5-40,j*5-40),datos.cm[j][i]/100);
+});
 
 test('la plaza usa el perfil de Bogotá en metros nacionales, sin restar dos veces el origen', () => {
   assert.equal(altura(0,0),2623.81);
@@ -39,19 +62,23 @@ test('no se atraviesan la estatua ni el carrito', () => {
 
 test('la visita conserva la isla, reutiliza la escena y sale si se conecta un compañero', async () => {
   const { preparar } = await import('../src/bogota/visita.js');
-  const nodos = {}, renders = [];
+  const nodos = {button:{focus(){ this.enFoco=true; }}}, renders = [];
+  let cambios=0, vueltas=0;
   const panel = { querySelector: id => nodos[id] ??= {}, remove() { this.montado=false; } };
   const isla = () => {};
   const ctx = {
     hud:{append(el) { el.montado=true; }}, player:{ x:231, z:712, mode:'voertuig', busy:false },
     net:{id:'ik'}, peers:new Map(), input:{}, camera:{aspect:.46}, t:(_,es)=>es, draw:isla,
+    drive:{source:'rental',resetInput(){ cambios++; }},
     renderer:{info:{autoReset:true},render(scene){renders.push(scene);}},
   };
   const antes = {...ctx.player};
   globalThis.document = {createElement:()=>panel};
   try {
     const entrar = await preparar(ctx);
-    entrar();
+    entrar(()=>vueltas++);
+    assert.ok(nodos.button.enFoco);
+    assert.match(nodos.small.textContent,/Maqueta.*aprox/);
     ctx.draw();
     ctx.input.throttle=1;
     for (let i=0;i<30;i++) ctx.plaza.update(.1);
@@ -59,13 +86,16 @@ test('la visita conserva la isla, reutiliza la escena y sale si se conecta un co
     assert.equal(ctx.plaza.camera.aspect,.46);
     assert.equal(ctx.player.busy,'plaza');
     nodos.button.onclick();
+    assert.equal(vueltas,1);
+    assert.equal(cambios,2);
+    assert.equal(ctx.drive.source,'rental');
     assert.equal(ctx.draw,isla);
     assert.deepEqual(ctx.player,antes);
     entrar();
     ctx.draw();
     assert.equal(renders[0],renders[1]);
     assert.equal(ctx.plaza.p.x,-16);
-    ctx.peers.set('otro',{});
+    ctx.net.enSala = ()=>true;
     ctx.plaza.update(.1);
     assert.equal(ctx.plaza,null);
     assert.equal(panel.montado,false);

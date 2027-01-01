@@ -26,6 +26,7 @@ export function create(ctx) {
     close.onclick=()=>open.click();
   }
   open.onclick = () => {
+    if (ctx.plaza) return;
     panel.hidden = !panel.hidden;
     if (ctx.drive) {
       ctx.netOpen=!panel.hidden;
@@ -50,6 +51,7 @@ export function create(ctx) {
   const share = add(online,'button','Link delen','Compartir enlace');
   const link = add(online,'input'); link.readOnly = true; link.hidden = true;
   const leave = add(online,'button','Verlaten','Salir');
+  ctx.net.enSala = () => !!session || leave.disabled;
   const list = add(online,'div'), text = add(panel,'p'); text.setAttribute('role','status');
   const messages = () => ({
     solo:t('Je speelt alleen','Juegas a solas'), search:t('Spelers zoeken…','Buscando jugadores…'),
@@ -69,6 +71,7 @@ export function create(ctx) {
   function translate() { labels.forEach(f => f()); text.textContent = ''; status(state); prev = ''; }
   ctx.bus.on('lang', translate); translate();
   join.onclick = () => {
+    if (ctx.plaza) return;
     if (!goodName(name.value.trim())) return status('name');
     const urls = url.value.trim();
     if (urls && !/^turns?:[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i.test(urls)) return status('turn');

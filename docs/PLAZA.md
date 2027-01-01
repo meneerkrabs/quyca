@@ -2,6 +2,8 @@
 
 En una partida en solitario, sin otra actividad que controle al personaje, abre **Menú > Bogotá · Plaza de Bolívar**. La visita empieza al occidente, mirando hacia las torres. Avanza con W o ↑, retrocede con S o ↓ y gira con A y D. Arrastra para mirar, también en pantalla táctil. En el teléfono usa el control de giro y las dos flechas. Con mando usa los dos sticks. Para volver a San Andrés pulsa **Volver**, Esc, E o Y. La simulación de la isla se detiene durante la visita. No se guarda una segunda posición ni se envían coordenadas locales a otros jugadores.
 
+Si cierras el menú durante la carga, se cancela la entrada. No se puede visitar la plaza durante una caída, un préstamo, un viaje de pasajero o una conexión a una sala, aunque aún no haya llegado la identidad de red. El alquiler se conserva. Al cambiar de escena, suelta los controles antes de volver a usarlos.
+
 Camina recto hasta el puesto de empanadas, gira a la izquierda para ver balcones y tejas y cruza al noreste para encontrar a los vecinos. El vendedor y una vecina saludan por proximidad, con gestos y subtítulos, sin grabaciones. Cinco peatones rodean el monumento. Hay colisión con el pedestal, el carrito y la pareja. Los transeúntes no bloquean al jugador.
 
 ## Lo medido y lo inventado
@@ -18,10 +20,17 @@ La compilación normal usa el JSON incluido. El navegador no solicita la tesela.
 ```sh
 muestra=$(mktemp -d)
 git archive 5a49c82719df1d30943d498195c760a1e9618bf4 src/teselas.js data/teselas/t-741_45.tesela | tar -x -C "$muestra"
-node scripts/data/plaza.mjs "$muestra"
+curl -fsSL https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf -o "$muestra/licencia.pdf"
+node scripts/data/plaza.mjs "$muestra" "$muestra/licencia.pdf"
 git diff --exit-code -- data/bogota/plaza.json
 ```
 
-El script verifica el SHA-256 de la tesela. Tanto el lector como el binario quedan en el directorio temporal, fuera del repositorio. La atribución de Copernicus figura en **Fuentes** del README.
+El script verifica los SHA-256 de la tesela y la licencia. Solo para regenerar el recorte hace falta `pdftotext` de Poppler. El lector, el binario y el PDF quedan en el directorio temporal, fuera del repositorio.
 
-`npm test` comprueba cotas, contacto con la malla, límites, obstáculos y retorno. Tras compilar, `node test/plaza.browser.mjs` prueba el menú, el desplazamiento, la subida y la salida en escritorio y teléfono. Guarda las vistas de entrada, venta y balcones en `dist/schermen`.
+## Condiciones del relieve
+
+El [recorte](../data/bogota/plaza.json) no se distribuye bajo MIT. Incluye el aviso original para datos modificados (campo `aviso`) y la exención de responsabilidad en español (`exencion`). Ambos se muestran en **Fuentes** del juego. Al redistribuir estos datos, conserva los avisos, no sugieras respaldo oficial y transmite a los siguientes usuarios las obligaciones del [artículo 6 de la licencia de Copernicus WorldDEM-30](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf).
+
+## Pruebas
+
+`npm test` comprueba el aviso distribuido, los controles, la cancelación, las cotas, el contacto con la malla, los límites, los obstáculos y el retorno. Tras compilar, `node test/plaza.browser.mjs` prueba el menú, la subida, la entrada táctil, la cámara, el alquiler y las salidas. Mide junto al puesto las llamadas de dibujo, los triángulos y la memoria JS con buffers tras la recolección de basura. Guarda las vistas de entrada, venta y balcones en `dist/schermen`.

@@ -1,4 +1,5 @@
 import { mobility } from '../game/mobility.js';
+import { acceso } from '../bogota/acceso.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -7,6 +8,7 @@ import { ui, element } from '../game/ui.js';
 
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
+  const plaza = acceso(ctx);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),
     audio = sound(ctx),
@@ -337,6 +339,7 @@ export function create(ctx) {
   }
   let returnFocus;
   function close() {
+    plaza.cancelar();
     screen = null;
     u.overlay.hidden = true;
     returnFocus?.focus();
@@ -346,6 +349,7 @@ export function create(ctx) {
     refresh = 0;
   }
   function show(title) {
+    plaza.cancelar();
     if (!screen) {
       returnFocus = document.activeElement;
       u.notice.textContent = '';
@@ -770,8 +774,6 @@ export function create(ctx) {
         button(name, () => window.open(site, '_blank', 'noopener,noreferrer'));
     }
   }
-  let visita;
-  const solo = () => !p.busy && !p.passenger && !ctx.netOpen && !ctx.peers.size && ctx.net.id === 'ik';
   function menu() {
     show(t('Pauze', 'Pausa'));
     text(
@@ -795,17 +797,16 @@ export function create(ctx) {
     });
     rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
-    if (solo()) {
+    if (plaza.disponible()) {
       const entrada = button('Bogotá · Plaza de Bolívar', async () => {
         entrada.disabled = true;
         try {
-          visita ??= import('../bogota/visita.js').then(m => m.preparar(ctx));
-          const entrar = await visita;
-          if (!screen || !entrada.isConnected || !solo()) return;
-          close();
-          entrar();
+          const foco = returnFocus;
+          await plaza.entrar(close, () => {
+            held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
+            (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
+          });
         } catch (error) {
-          visita = null;
           console.warn(error);
           entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
         } finally { entrada.disabled = false; }
