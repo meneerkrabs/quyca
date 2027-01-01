@@ -103,3 +103,23 @@ test('el piloto vuelve detrás del obstáculo si se cierra el paso',()=>{
   ctx.dynamic.clear(); avanzar(550);
   assert.ok(!drive.auto.active && p.x>94);
 });
+for(const [nombre,z] of [['mar',65],['hotel',18]]) test('fin de vía sin llegada falsa: '+nombre,()=>{
+  const {ctx,drive,avanzar,p}=recta(), avisos=[];
+  ctx.bus.on('notify',e=>avisos.push(e.text));
+  assert.ok(drive.auto.start({x:100,z,name:nombre}));
+  avanzar(500);
+  assert.equal(p.speed,0); assert.ok(p.x>92 && p.z<4);
+  assert.match(avisos.at(-1),/niet dichterbij/);
+});
+test('un punto justo detrás ya está al alcance desde la misma vía',()=>{
+  const {drive,p,avanzar}=recta();
+  assert.ok(drive.auto.start({x:-3,z:2})); avanzar(30);
+  assert.ok(!drive.auto.active && p.speed===0 && Math.abs(p.x)<2);
+});
+test('el final ocupado se desplaza a una plaza libre',()=>{
+  const {drive,ctx,p,meta,avanzar}=recta();
+  ctx.dynamic.set('ocupado',{x:99,z:2,r:1,end:1,kind:'auto'});
+  assert.ok(drive.auto.start(meta));
+  assert.ok(drive.auto.endpoint?.x<96);
+  avanzar(500); assert.ok(p.x<96 && !p.speed);
+});

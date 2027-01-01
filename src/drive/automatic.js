@@ -37,16 +37,44 @@ export function automatic(ctx,source) {
     edges=pass=waiting=null;
     if(message) notify(message);
   }
+  let destination,endpoint;
+  function free(q) {
+    const {radius,span}=profiles[p.vehicle];
+    const near=o=>o && o!==p && !o.small && !o.air && !o.water &&
+      distance(q,o)<radius+span+(o.r??1)+(o.end??1)+.5;
+    return ctx.drive.space.dry(q) && !near(ctx.drive.parked) &&
+      ![...ctx.dynamic.values(),...ctx.peers.values()].some(near);
+  }
+  function arrival() {
+    return distance(p,destination)>6 || ctx.drive.space.shore(destination.x,destination.z)>0
+      ? t('Met dit voertuig kun je niet dichterbij','No puedes acercarte más con este vehículo')
+      : t('Aangekomen','Llegaste');
+  }
   function start(goal) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
     plan??=network(ctx.world.roads);
     const path=goal?plan(p,goal,true):[];
+    destination=goal && {...goal};
+    if(path.length && distance(p,goal)<=5 && Math.abs(p.speed)<.1 && ctx.drive.space.at(p.x,p.z) && free(p)) {
+      park(); notify(arrival()); return true;
+    }
+    if(path.length===1 && distance(p,path[0])<16 && ctx.drive.space.at(p.x,p.z)) {
+      park(); notify(free(p)?arrival():t('Geen vrije stopplek','Sin espacio para parar')); return free(p);
+    }
     if(path.length<2 || distance(path[0],p)>16 || distance(path.at(-1),goal)>100) {
       stop(t('Geen route','Sin ruta')); return false;
     }
     hold=false;
     edges=lanes(path);
+    const last=edges.at(-1);
+    endpoint=null;
+    for(let d=1;d<=12 && (d===1 || d<last.length);d++) {
+      const q={x:last.b.x-d*last.dx-last.offset*last.dz,z:last.b.z-d*last.dz+last.offset*last.dx,
+        vehicle:p.vehicle,yaw:Math.atan2(-last.dx,-last.dz)};
+      if(free(q)) { endpoint=q; last.length-=d-1; break; }
+    }
+    if(!endpoint) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
     const e=edges[0];
     const side=(p.z-e.a.z)*e.dx-(p.x-e.a.x)*e.dz;
     turn=-Math.sin(p.yaw)*e.dx-Math.cos(p.yaw)*e.dz<-.75 ? {sign:side>0?1:-1,reverse:false}:null;
@@ -72,7 +100,7 @@ export function automatic(ctx,source) {
     if(left<remaining-.8) { remaining=left; blocked=0; }
     else blocked+=DT;
     if((left<1.4 || blocked>17) && Math.abs(p.speed)<.01) {
-      stop(blocked>17?t('Route geblokkeerd','Ruta bloqueada'):t('Aangekomen','Llegaste'));
+      stop(blocked>17 || !free(p)?t('Route geblokkeerd','Ruta bloqueada'):arrival());
       hold=true;
       return {handbrake:true};
     }
@@ -150,5 +178,5 @@ export function automatic(ctx,source) {
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
   }
   function park() { stop(); hold=true; }
-  return {start,stop,park,cancel,controls,allowed,get active(){return !!edges;}};
+  return {start,stop,park,cancel,controls,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
 }

@@ -35,7 +35,19 @@ export function network(roads) {
   }
   let end;
   return (from, to, lanes=false) => {
-    const dest = nearest(to);
+    let dest = nearest(to);
+    // Proyectar la parada sobre el tramo, no sobre una muestra a diez metros.
+    if(lanes && dest) {
+      let best=distance(dest,to), ends=[];
+      for(const b of nodes.values()) for(const {node:a,road} of b.incoming) {
+        const x=b.x-a.x,z=b.z-a.z;
+        const u=((to.x-a.x)*x+(to.z-a.z)*z)/(x*x+z*z);
+        if(!(u>0 && u<1)) continue;
+        const q={x:a.x+u*x,z:a.z+u*z}, d=distance(q,to);
+        if(d<best-1e-6) { best=d; ends=[]; dest={...q,incoming:ends}; }
+        if(distance(dest,q)<1e-6) ends.push({node:a,road});
+      }
+    }
     if (!dest) return [];
     if (dest !== end) {
       end = dest;
@@ -61,6 +73,7 @@ export function network(roads) {
       }
     }
     const result = [];
+    if(lanes && nearest(from)===dest) return [{x:dest.x,z:dest.z}];
     for (let n = nearest(from); n && isFinite(n.cost); n = n.next) result.push(lanes
       ? {x:n.x,z:n.z,road:n.road,crossing:n.incoming.length>2} : { x: n.x, z: n.z });
     return result;
@@ -149,6 +162,8 @@ export function atlas(ctx, places) {
       dot(goal, '#fff', 12);
       dot(goal, '#fa275c', 8);
     }
+    const stop=ctx.drive?.auto?.endpoint;
+    if(stop) { dot(stop,'#092633',8); dot(stop,'#ffdd59',5); }
     g.translate(p.x, p.z);
     g.rotate(-p.yaw);
     g.scale(1 / k, 1 / k);
