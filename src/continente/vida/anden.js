@@ -32,7 +32,7 @@ export function anden(ctx,lista,azar) {
       }
     }
     for(let j=0;j<(inicio?380:15) && muestra.length && lista.length<meta;j++) {
-      const cerca=inicio && meta>6 && j<110 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
+      const cerca=inicio && meta>6 && j<110 && frente(muestra,p,1.5+(Math.floor(j/2)*7.83)%56+azar()*5.6);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
       const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.045+azar()**1.55*1.415);
@@ -45,7 +45,7 @@ export function anden(ctx,lista,azar) {
       const id='vida:p'+(++serie), y=piso({e,x,z});
       const signo=azar()<.5?-1:1;
       const a={id,kind:'mens',r:.32,x,y,z,dx:dx*signo,dz:dz*signo,vx:0,vz:0,e,w,s,signo,phase:azar()*6,
-        ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,ancla:q,quieto:0,desvio:null,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
+        ritmo:.83+azar()*1.12,look:Math.floor(azar()*100000)+12,pausa:0,ancla:q,quieto:0,desvio:null,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
       lista.push(a); dynamic.set(id,a);
     }
   }
