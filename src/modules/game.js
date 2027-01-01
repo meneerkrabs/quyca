@@ -930,7 +930,7 @@ export function create(ctx) {
         return;
       }
       if (e.repeat) return;
-      if (e.code === 'Escape') toggle();
+      if (e.code === 'Escape') ctx.baile?.escape() || toggle();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;
@@ -943,7 +943,7 @@ export function create(ctx) {
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => buttons[i]?.pressed && !held[i];
-    if (edge(9)) toggle();
+    if (edge(9)) ctx.baile?.escape() || toggle();
     else if (edge(8)) screen ? close() : map();
     else if (screen) {
       if (edge(1)) close();

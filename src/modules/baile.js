@@ -684,6 +684,8 @@ export function create(ctx) {
     update,
     near,
     open,
+    // Escape durante una invitación la cancela; no abre el menú general por encima.
+    escape: () => !panel.hidden && !mode && (cancel(), true),
     start,
     stop,
     spot,

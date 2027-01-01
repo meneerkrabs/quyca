@@ -59,6 +59,16 @@ try {
       }
       if (!panel.hidden || ctx.paused) fallos.push(caso);
     }
+    // Escape tras aceptar: una confirmación atrasada ya no puede empezar el baile.
+    const sent = [];
+    ctx.net.send = type => { sent.push(type); return true; };
+    ctx.peers.set('luz', luz);
+    msg('ask'); click('Sí');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }));
+    if (!panel.hidden || ctx.paused || !sent.includes('dance:no')) fallos.push('escape no cancela');
+    msg('start');
+    if (baile.dancing) fallos.push('empieza después de escape');
+    baile.stop(); ctx.peers.clear();
     delete performance.now;
     return fallos;
   });
