@@ -25,6 +25,12 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 - Los jugadores pueden ver sus direcciones IP. Juega con gente de confianza.
 - Algunas redes bloquean la conexión directa.
 
+### Portal Tunal: prueba de enlace
+
+En **Jugar juntos > Portal Tunal · Llegadas** se puede consultar la simulación sin conectarse. En una sala, un invitado pulsa **Enviar muestra de prueba**. El anfitrión elige un emisor numerado para esa única entrega. El panel muestra la antigüedad desde la generación, no desde la recepción. Al perder al emisor o al anfitrión, o al cumplir 90 segundos, vuelve a la simulación. El nuevo anfitrión necesita una oferta nueva.
+
+La línea P1 hacia Centro es ficticia. Solo se transmite la versión, la parada, la línea, el sentido, la llegada prevista y la hora de origen (ambas en milisegundos Unix). Se requieren relojes sincronizados. No hay datos en vivo de buses o aviones, horarios oficiales, conexión a servicios externos de transporte ni cambios en el tráfico del juego. Falta verificar cobertura y permiso de redistribución antes de incorporar datos reales.
+
 ## Idioma
 
 Todo lo que está escrito dentro del mundo, como letreros, menús y señales, está en español. La interfaz y los subtítulos pueden estar en varios idiomas; por ahora, español y neerlandés.

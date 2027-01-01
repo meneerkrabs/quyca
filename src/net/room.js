@@ -17,14 +17,17 @@ export function connect(ctx, hash, name, turn, blocked, status) {
   const net = ctx.net;
   function elect(t) {
     const next = leader(self, start, links, t);
+    const changed = next !== net.hostId, wasHost = net.host;
     net.hostId = next;
-    if (net.host === (next === self)) return;
     net.host = next === self;
+    if (changed) ctx.bus.emit('net:leader', next);
+    if (net.host === wasHost) return;
     ctx.bus.emit('net:host', { host: net.host });
   }
   function remove(id) {
     if (closed) return;
     links.delete(id); ctx.peers.delete(id); elect(now());
+    ctx.bus.emit('net:lost', id);
   }
   room.onError(({code}) => {
     if (code !== 'relay-failed') problem = code;
@@ -88,7 +91,9 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     // El pasajero comparte la carrocería del conductor. Los clientes antiguos ya conocen buszit.
     const targets = [], p = ctx.driver ? {...ctx.player,vehicle:'bus',mode:'buszit'} : ctx.player;
     for (const [id, link] of links) {
-      if (t-link.seen > 4500) ctx.peers.delete(id);
+      if (t-link.seen > 4500) {
+        if (ctx.peers.delete(id)) ctx.bus.emit('net:lost',id);
+      }
       else if (link.q.length) ctx.peers.set(id, {...sample(link.q, t),extended:!!link.extended});
       if (t-link.sent >= interval(p,link.last,link.q.at(-1))) {
         if (!link.last) {
