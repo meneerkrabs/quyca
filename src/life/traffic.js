@@ -419,7 +419,7 @@ export function traffic(ctx,rand,visible,seed) {
       const target=c.pass.obstacle;
       c.pass.obstacle=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>
         o && o!==c && stationary(o) && dist(o,target)<.25) ?? target;
-      const movil=cars.find(o=>o.type===6 && dist(o,target)<.25);
+      const movil=cars.find(o=>o!==c && o.type===6 && dist(o.target??o,target)<.25);
       if(movil) { c.pass.obstacle=movil; c.pass.movil=true; }
       if(c.pass.retreat) c.speed=-c.speed;
       return true;

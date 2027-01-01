@@ -179,3 +179,16 @@ test('un aviso sin coordenadas de otra fuente no interrumpe la simulación',asyn
   const {ctx}=calle([]);ctx.test=true;
   engine(ctx);ctx.bus.emit('traffic:horn');
 });
+test('el relevo durante el adelantamiento usa la última posición del carrito, no la interpolada',()=>{
+  const a=calle([fila(20,6,0,4),fila(10,7,-11,8)]);
+  const b=calle([]);
+  b.ctx.net.host=false; b.paso(); b.f.apply(a.f.snapshot()); b.paso();
+  a.paso(18);
+  const coche=a.f.cars[1]; assert.ok(coche.pass?.movil);
+  b.f.apply(a.f.snapshot()); b.ctx.net.host=true; b.paso();
+  const otro=b.f.cars[1];
+  assert.equal(otro.pass?.movil,true);
+  assert.equal(otro.pass.obstacle,b.f.cars[0]);
+  assert.deepEqual(otro.driver,coche.driver);
+  b.paso(160); assert.ok(otro.x>b.f.cars[0].x+4);
+});
