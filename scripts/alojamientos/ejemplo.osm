@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="prueba-sintetica">
+  <node id="1" lat="3.9" lon="-75.1"/>
+  <node id="2" lat="3.9" lon="-74.9"/>
+  <node id="3" lat="4.1" lon="-74.9"/>
+  <node id="4" lat="4.1" lon="-75.1"/>
+  <node id="5" lat="3.95" lon="-75.05"/>
+  <node id="6" lat="3.95" lon="-74.95"/>
+  <node id="7" lat="4.05" lon="-74.95"/>
+  <node id="8" lat="4.05" lon="-75.05"/>
+  <node id="9" lat="1.0" lon="-77.0"/>
+  <node id="10" lat="1.0" lon="-76.9"/>
+  <node id="11" lat="1.1" lon="-76.9"/>
+  <node id="12" lat="1.1" lon="-77.0"/>
+  <node id="20" lat="4.0" lon="-75.0">
+    <tag k="tourism" v="hotel"/>
+    <tag k="name" v="Hotel Ficticio Uno"/>
+    <tag k="addr:street" v="Calle 26"/>
+    <tag k="addr:housenumber" v="13-19"/>
+    <tag k="addr:city" v="Municipio Prueba"/>
+    <tag k="rooms" v="42"/>
+    <tag k="phone" v="0000000000"/>
+    <tag k="contact:email" v="falso@example.invalid"/>
+    <tag k="website" v="https://example.invalid"/>
+    <tag k="operator" v="Persona Falsa"/>
+    <tag k="owner" v="Otra Persona Falsa"/>
+  </node>
+  <node id="21" lat="4.01" lon="-74.99">
+    <tag k="tourism" v="apartment"/>
+    <tag k="name" v="Apto Ficticio"/>
+  </node>
+  <node id="22" lat="4.01" lon="-74.98">
+    <tag k="tourism" v="motel"/>
+    <tag k="name" v="Motel Ficticio"/>
+  </node>
+  <node id="23" lat="4.02" lon="-74.97">
+    <tag k="tourism" v="hotel"/>
+  </node>
+  <node id="24" lat="5.5" lon="-74.0">
+    <tag k="tourism" v="hotel"/>
+    <tag k="name" v="Hotel Fuera"/>
+  </node>
+  <node id="25" lat="4.02" lon="-75.04"/>
+  <node id="26" lat="4.02" lon="-74.96"/>
+  <node id="30" lat="4.02" lon="-74.98"/>
+  <node id="31" lat="4.02" lon="-74.975"/>
+  <node id="32" lat="4.025" lon="-74.975"/>
+  <node id="33" lat="4.025" lon="-74.98"/>
+  <way id="100">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="2"/>
+    <tag k="name" v="Colombia"/>
+  </way>
+  <way id="101">
+    <nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="name" v="Municipio Prueba"/>
+  </way>
+  <way id="102">
+    <nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="name" v="Tulcan"/>
+  </way>
+  <way id="200">
+    <nd ref="30"/><nd ref="31"/><nd ref="32"/><nd ref="33"/><nd ref="30"/>
+    <tag k="tourism" v="chalet"/>
+    <tag k="name" v="Cabaña Ficticia"/>
+    <tag k="building" v="yes"/>
+  </way>
+  <way id="201">
+    <nd ref="25"/><nd ref="26"/>
+    <tag k="tourism" v="hostel"/>
+    <tag k="name" v="Hostal Camino"/>
+  </way>
+</osm>
