@@ -36,9 +36,10 @@ export async function vista(ctx) {
     player.x=ctx.player.x-X; player.z=ctx.player.z-Z;
     cajas.count=0;
     for(const a of vida.peatones) {
-      const x=a.x-X,z=a.z-Z,y=a.y+.1,yaw=rumbo(a,dt),speed=Math.hypot(a.vx,a.vz);
-      gente.add({id:a.id,look:a.look,x,y,z,yaw,speed,phase:a.phase,beach:y<900 && a.look%3===0,
-        shirt:y>2000?[0x294158,0x723f39,0x3a4d51,0x914334][a.look%4]:undefined,
+      const x=a.x-X,z=a.z-Z,y=a.y+(a.e.road.cotas?0:.055),yaw=rumbo(a,dt),speed=Math.hypot(a.vx,a.vz);
+      gente.add({id:a.id,look:a.look,x,y,z,yaw,speed,phase:a.phase,abrigo:y>2000,
+        talla:.94+(a.look%13)*.01,complexion:.9+((a.look>>>5)%24)*.01,
+        shirt:y>2000?[0x294158,0x723f39,0x3a4d51,0x914334,0xba914e,0x435849,0xabafa9,0x723759][(a.look>>>8)%8]:undefined,
         clip:speed>2.4?'run':speed>.02?'walk':a.wave?'wave':'idle'});
       if(a.accion==='vender') {
         raiz.position.set(x,y,z); raiz.rotation.set(0,yaw,0); raiz.updateMatrix();
