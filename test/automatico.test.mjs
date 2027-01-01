@@ -57,3 +57,25 @@ test('se desvía en la recta libre y no roza el carro parado',()=>{
   }
   assert.ok(!drive.auto.active && p.x>94 && p.z>1);
 });
+test('cambio de sentido en tres tiempos dentro de la vía',()=>{
+  for(const vehicle of ['auto','pickup','motor','golfkar']) {
+    const {ctx,p,drive,meta,avanzar}=recta();
+    ctx.bus.emit('vehicle',{vehicle});
+    ctx.bus.emit('teleport',{x:0,z:-2,yaw:Math.PI/2});
+    assert.ok(drive.auto.start(meta));
+    for(let i=0;i<700 && drive.auto.active;i++) {
+      avanzar(1);
+      assert.ok(Math.abs(p.z)<3.1,`${vehicle}: ${p.z}`);
+    }
+    assert.ok(!drive.auto.active && p.x>94 && p.z>1,vehicle);
+  }
+});
+test('un préstamo vencido detiene el piloto y no permite reiniciarlo',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  drive.toggle();
+  ctx.loanValid=()=>true;
+  assert.ok(drive.start('loan',{x:0,z:2,yaw:-Math.PI/2,vehicle:'auto'}));
+  assert.ok(drive.auto.start(meta)); avanzar(5);
+  ctx.loanValid=()=>false; avanzar(1);
+  assert.ok(!drive.auto.active && !drive.auto.start(meta) && !p.speed);
+});

@@ -23,7 +23,7 @@ function lanes(path) {
 }
 export function automatic(ctx,source) {
   const {player:p,input,t,bus}=ctx;
-  let hold=false,plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
+  let hold=false,turn,plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
   const allowed=()=>p.mode==='voertuig' && !p.busy && !p.passenger && !p.fall &&
     p.vehicle!=='taxi' && profiles[p.vehicle]?.wheelbase>0 && source()!=='guest' &&
     source()!=='taxi' && (source()!=='loan'||ctx.loanValid?.());
@@ -42,6 +42,9 @@ export function automatic(ctx,source) {
     }
     hold=false;
     edges=lanes(path);
+    const e=edges[0];
+    const side=(p.z-e.a.z)*e.dx-(p.x-e.a.x)*e.dz;
+    turn=-Math.sin(p.yaw)*e.dx-Math.cos(p.yaw)*e.dz<-.75 ? {sign:side>0?1:-1,reverse:false}:null;
     index=blocked=delay=retry=0;
     pass=waiting=null;
     remaining=Infinity;
@@ -78,6 +81,23 @@ export function automatic(ctx,source) {
       if(d<look) aim=next;
     }
     const dx=-Math.sin(p.yaw), dz=-Math.cos(p.yaw);
+    // Giro en tres tiempos: frenar antes de invertir y orientar las ruedas en parado.
+    if(turn && blocked<=17) {
+      const heading=dx*e.dx+dz*e.dz;
+      if(heading>=(turn.reverse ? .35 : -.45)) {
+        if(Math.abs(p.speed)>.01) return {handbrake:true,steer:turn.reverse?turn.sign:-turn.sign};
+        if(turn.reverse) turn=null;
+        else turn.reverse=true;
+      }
+      if(turn) {
+        const dir=turn.reverse?-1:1,steer=dir*turn.sign;
+        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<5+(o.r??1)+(o.end??1);
+        if(steer*p.steer<.57 || p.speed*dir<-.01 || near(ctx.drive?.parked) ||
+          [...ctx.dynamic.values(),...ctx.peers.values()].some(near)) return {handbrake:true,steer};
+        const pedal=clamp(1.6-p.speed*dir,0,1);
+        return {steer,[dir>0?'throttle':'brake']:pedal};
+      }
+    }
     let obstacle,nearest=Infinity;
     if(pass && (e!==pass.edge || s>=pass.end)) pass=null;
     function avoid(o) {
