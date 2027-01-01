@@ -145,6 +145,18 @@ try {
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
+    ctx.linea?.tick(Math.round(dt*1000));
+    if (ctx.transmilenio) return modules.net?.update?.(dt);
+    if (ctx.cable) {
+      modules.net?.update?.(dt);
+      return ctx.cable.update(dt);
+    }
+    // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
+    const visita = ctx.vuelo || ctx.plaza;
+    if (visita) {
+      modules.drive.readInput(dt);
+      return visita.update(dt);
+    }
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
     ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
@@ -201,8 +213,10 @@ try {
       }
       step(dt);
       }
-    if (ready) render(t);
-    else ctx.draw();
+    if (!ctx.cable && !ctx.transmilenio) {
+      if (ready) render(t);
+      else ctx.draw();
+    }
     if (!interactive) {
       interactive = true;
       performance.mark('rijden');
