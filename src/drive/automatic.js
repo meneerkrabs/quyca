@@ -1,5 +1,5 @@
 import { network, distance } from '../game/map.js';
-import { clear, lateral, maneuver, patience, sameObstacle, stationary } from '../life/pass.js';
+import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from '../life/pass.js';
 import { clamp, profiles, DT } from './physics.js';
 
 // Seguimiento por distancia de arco. Conserva las rectas completas para comprobar la visibilidad.
@@ -129,13 +129,22 @@ export function automatic(ctx,source) {
       const candidate=maneuver(e,s,r,end,obstacle);
       if(clear(ctx,e,s,r,end,candidate,p)) pass={...candidate,edge:e};
     }
-    if(pass) speed=Math.min(speed,4);
-    const u=e.s+s+look-aim.s;
+    if(pass) {
+      speed=Math.min(speed,4);
+      const {rear}=reconsider(ctx,e,s,r,end,pass,p);
+      if(pass.retreat) {
+        if(s<=pass.start-.7) { pass=null; waiting=null; return {handbrake:true}; }
+        if(!rear || p.speed>.01) return {handbrake:true};
+        aim=e;
+      }
+    }
+    const u=e.s+s+(pass?.retreat?-3.2:look)-aim.s;
     const offset=aim.offset-(pass?lateral(pass,u):0);
     const x=aim.a.x+u*aim.dx-offset*aim.dz-p.x,z=aim.a.z+u*aim.dz+offset*aim.dx-p.z;
     const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
     const limit=Math.min(.58,Math.atan(10*(1-.32*ctx.weather.wet)*wheelbase/(1+p.speed**2)));
-    const steer=clamp(Math.atan(2*wheelbase*Math.sin(clamp(angle,-1.57,1.57))/Math.hypot(x,z))/limit,-1,1);
+    const steer=clamp(Math.atan(2*wheelbase*Math.sin(pass?.retreat?angle:clamp(angle,-1.57,1.57))/Math.hypot(x,z))/limit,-1,1);
+    if(pass?.retreat) return {steer,brake:clamp(1.65+p.speed,0,1)};
     if(Math.abs(angle)>.55) speed=Math.min(speed,3);
     const error=speed-p.speed;
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};

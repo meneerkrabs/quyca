@@ -91,3 +91,15 @@ test('el alto de policía frena sin reanudar la marcha',()=>{
   avanzar(50); assert.equal(p.speed,0);
   assert.ok(drive.auto.start(meta));
 });
+test('el piloto vuelve detrás del obstáculo si se cierra el paso',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  ctx.peers.set('parado',{x:40,z:2,mode:'voertuig',vehicle:'auto',speed:0,yaw:-Math.PI/2});
+  assert.ok(drive.auto.start(meta));
+  for(let i=0;i<400 && p.x<38;i++) avanzar(1);
+  assert.ok(p.z<0);
+  ctx.dynamic.set('frente',{x:45,z:-2,r:.9,end:1.1,vx:0,vz:0});
+  avanzar(200);
+  assert.ok(p.x<32 && p.z>1,`${p.x},${p.z}`);
+  ctx.dynamic.clear(); avanzar(550);
+  assert.ok(!drive.auto.active && p.x>94);
+});
