@@ -1,3 +1,4 @@
+import { touches, ocupa, muro } from '../drive/cuerpo.js';
 import { conducir, desvio } from './giro.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
 import { circuitoPrincipal } from '../world.js';
@@ -11,17 +12,6 @@ const widths=[.4,.4,.4,.4,.4,.4,.75,.88,.88,1.06];
 const ends=[.6,.65,.6,.65,.6,.65,.68,1.13,1.13,2.42];
 const dist=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 
-// Proyectar ambas carrocerías sobre los cuatro ejes, incluidas las esquinas.
-function touches(a,b) {
-  const x=a.x-b.x,z=a.z-b.z;
-  if(x*x+z*z>81) return false;
-  const cos=Math.abs(a.dx*b.dx+a.dz*b.dz), sin=Math.abs(a.dx*b.dz-a.dz*b.dx);
-  const l=a.end+a.r,m=b.end+b.r;
-  return Math.abs(a.dx*x+a.dz*z)<l+cos*m+sin*b.r+.03 &&
-    Math.abs(a.dz*x-a.dx*z)<a.r+sin*m+cos*b.r+.03 &&
-    Math.abs(b.dx*x+b.dz*z)<m+cos*l+sin*a.r+.03 &&
-    Math.abs(b.dz*x-b.dx*z)<b.r+sin*l+cos*a.r+.03;
-}
 function vehicle(id,type) {
   return {id,type,kind:kinds[type],r:widths[type],end:ends[type],vx:0,vz:0,wait:0,behind:null,pass:null,delay:0,retry:0};
 }
@@ -205,7 +195,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     let obstacle, nearest=Infinity;
     // La posición real también conserva el avance por la derecha en clientes antiguos.
-    const moto=c.type<6, margen=e.road.width/2-e.offset-c.r-.12;
+    const moto=c.type<6, margen=e.road.width/2-e.offset-c.r-(e.offset?.12:.01);
     let lado=0;
     if(moto && !c.pass && !c.centrado && margen>0) {
       const libre=Math.min(.65,margen);
@@ -382,15 +372,14 @@ export function traffic(ctx,rand,visible,seed) {
     const peligro=player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
       Math.abs((player.x-p.x)*p.dz-(player.z-p.z)*p.dx)<playerGap;
     if(peligro && c.speed>4 && Math.abs(player.speed)>1) ctx.bus.emit('traffic:fall');
-    const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
-    const closer=o=>o && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
-      dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
-    const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
-      !sameObstacle(c.pass.obstacle,o) && closer(o)));
+    const riesgo=o=>o && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
+      ocupa(candidate,o) && (!ocupa(c,o) || dist(candidate,o)<=dist(c,o));
+    const blocked=riesgo(player) || riesgo(ctx.drive?.parked) || walkers.some(riesgo);
+    let unsafe=muro(candidate,ctx.drive?.space?.wall);
+    for(const o of ctx.peers.values()) if(riesgo(o)) unsafe=true;
     const choque=o=>o!==c && touches(candidate,o);
-    if(fuera || peligro || blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
+    if(fuera || peligro || blocked || unsafe || cars.some(choque)) {
       c.speed=0;
-
     }
     else {
       Object.assign(c,p,{edge,s,next,prev,lado});

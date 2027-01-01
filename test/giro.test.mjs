@@ -57,3 +57,12 @@ for(const hz of [30,60,20]) for(const [caso,tipo,radio] of [
   if(derecha) assert.ok(lado);
   if(caso==='relevo') assert.ok(relevo);
 });
+
+import { makeSpace } from '../src/drive/space.js';
+test('la punta girada de un bus también ocupa espacio para quien va a pie',()=>{
+  const bus={kind:'bus',x:0,z:0,dx:.6,dz:.8,r:1.06,end:2.42};
+  const espacio=makeSpace({roads:[],buildings:[],areas:[],onLand:()=>true,height:()=>0},new Map([['bus',bus]]));
+  const p={x:3,z:4,yaw:0,vehicle:'voet'};
+  assert.equal(espacio.contact(p,2.1,2.8)?.id,'bus');
+  assert.notEqual(espacio.contact(p,-2.1,2.8)?.id,'bus');
+});

@@ -1,3 +1,4 @@
+import { muro, ocupa } from '../drive/cuerpo.js';
 // Distancias longitudinales sobre la recta; positivo hacia la izquierda.
 export function patience(kind) {
   return kind==='motor'||kind==='scooter' ? .45 : kind==='bus' ? 6 : 2.8;
@@ -47,9 +48,17 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
   for (const o of ctx.dynamic.values()) if (conflict(o)) return false;
   for (const o of walkers) if (conflict(o)) return false;
   const space=ctx.drive?.space;
-  if (space) for(let i=-end;i<=distance+end+.5;i+=.5) {
+  if(self.edge===e) {
+    // La misma curva y la tangente de la carrocería, no dos carriles rectos.
+    for(let i=0;i<=distance+.25;i+=.25) {
+      const u=s+i, lado=lateral(plan,u)-e.offset;
+      const k=(lateral(plan,u+.001)-lateral(plan,u-.001))/.002, norma=Math.hypot(1,k);
+      const pose={x:x+i*dx+lado*dz,z:z+i*dz-lado*dx,dx:(dx+k*dz)/norma,dz:(dz-k*dx)/norma,r,end};
+      if(muro(pose,space?.wall,.15) || !plan.movil && ocupa(pose,target)) return false;
+    }
+  } else if(space) for(let i=-end;i<=distance+end+.5;i+=.5) {
     const side=lateral(plan,s+i)-e.offset;
-    if (space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3) ||
+    if(space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3) ||
         space.wall(x+i*dx+e.offset*dz,z+i*dz-e.offset*dx,r+.3)) return false;
   }
   return true;
