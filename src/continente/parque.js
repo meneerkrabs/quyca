@@ -60,5 +60,5 @@ export function parque(d) {
   }
   const bancas=[...d.banca.map(e=>e[1][0]),[82,-24],[59,16],[27,138],[168,-312]];
   const vias=new Set([...d.senda,...d.puente].map(e=>String(e[0])));
-  return { d, ventas:[[80,-12],[46,85]], bancas, vias, nivel, suelo, dentro, terreno, altura, contacto };
+  return { d, ventas:[[82,-13],[46,85]], bancas, vias, nivel, suelo, dentro, terreno, altura, contacto };
 }

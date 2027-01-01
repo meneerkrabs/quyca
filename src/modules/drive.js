@@ -19,7 +19,8 @@ export function create(ctx) {
   return {
     update(dt) {
       poll(dt);
-      drive.update(dt);
+      if(ctx.player.bici || ctx.player.trote) ctx.input.run=true;
+      if(!ctx.player.sentado) drive.update(dt);
       audio();
       // Zee en bus nemen de speler over: laat het figuur niet bevroren achter.
       if (ctx.player.busy) return draw.clear();

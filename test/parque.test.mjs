@@ -60,3 +60,11 @@ test('Más familias el domingo y recorrido continuo de ida y vuelta',()=>{
   assert.equal(ruta(5).z,2);
   assert.equal(ruta(9).z,2);
 });
+import { comprar, accion } from '../src/continente/parque-acciones.js';
+test('Venta en efectivo de la visita y actividades a pie',()=>{
+  const saldo={cash:3000};
+  assert.ok(comprar(saldo)); assert.equal(saldo.cash,0); assert.ok(!comprar(saldo));
+  const p={mode:'voet',x:X+82,z:Z-24};
+  assert.equal(accion(parque(d),p,1,7).banca[0],82);
+  assert.ok(!accion(parque(d),{...p,mode:'voertuig'},1,7));
+});

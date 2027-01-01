@@ -9,6 +9,7 @@ import { mundo, idEn, origen } from './mundo.js';
 import { fuentes, capas } from './capas.js';
 import { perfiles, seleccion } from './vias.js';
 import { carga } from './carga.js';
+import { actividades } from './parque-acciones.js';
 import { panel, destinos } from './mapa.js';
 
 export async function iniciar(q, status) {
@@ -140,6 +141,7 @@ export async function iniciar(q, status) {
     url.searchParams.set('lugar', l.id);
     history.replaceState(null, '', url);
   }
+  const acciones=actividades(ctx,estado);
   const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
     if (world.listo(p.x, p.z))
@@ -154,6 +156,7 @@ export async function iniciar(q, status) {
   function step(dt) {
     gestor.actualizar(ctx.paused?0:dt);
     if (!ctx.paused) drive.update(dt);
+    acciones();
     hud();
   }
   status.remove();

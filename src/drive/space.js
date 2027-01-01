@@ -135,7 +135,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
   }
   function contact(p, x, z, ignore) {
-    const { radius, span } = profiles[p.vehicle];
+    const { radius, span } = p.bici ? {radius:.34,span:.55} : profiles[p.vehicle];
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
       const a = x + i * u * span, b = z + i * v * span;

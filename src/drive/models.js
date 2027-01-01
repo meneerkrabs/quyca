@@ -28,8 +28,8 @@ export function models(ctx) {
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
       const speed = Math.abs(p.speed);
-      avatar?.add({ x: p.x - origen.x, y: p.y, z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
-        clip: speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
+      avatar?.add({ x: p.x - origen.x, y: p.y + (p.bici ? .34 : 0), z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
+        clip: p.sentado ? 'sit' : p.bici ? 'ride' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;
     if (car) {
