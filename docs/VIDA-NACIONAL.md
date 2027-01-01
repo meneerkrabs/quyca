@@ -71,3 +71,27 @@ Base `a357bb7` con `suavidad` incorporada en `8bb648b`. Para identificar el últ
 Reproducción: `node scripts/medir-vida-nacional.mjs directorio 36000 715 local`. Sustituir la semilla por 136 y 120. La semilla de población no cambia el perfil asignado a un mismo identificador. `fijo` omite la actualización del jugador. `viaje` ensaya un solo destino de 2030 a 2250 m en línea recta, con vías y edificios en un radio de 2600 m, hasta 24 candidatos y solo las teselas ya disponibles. No es una prueba de descarga en marcha ni una búsqueda exhaustiva. `pendiente` mide distancia recta al objetivo; los km de trayectoria no prueban llegada. Tanto el radio local de 470 m como los ceros de velocidad, las cajas de la flota y el límite de 80 m se conservan. Ahora se comprueba además que haya altura finita en el área cargada.
 
 La bisectriz y la anticipación resuelven la esquina corta de la prueba unitaria, no todos los giros. El desvío no concede permiso para atravesar el coche del jugador. El cambio de cámara protege la posición real de la lente tras la amortiguación. Suavizar el rumbo de la vista no interpola toda la trayectoria física. La detección de ciclos de admisión no es un árbitro global de prioridades. No se garantiza la salida de una fila atrapada.
+### Resultado de `de5de14` (no publicar)
+
+Cada terna sigue el orden 715 / 136 / 120. Velocidad e inmovilidad corresponden al recorrido local. Retiros suma las tres semillas. Fijo muestra la espera máxima en segundos con el jugador inmóvil, semilla 715. Viaje muestra los kilómetros efectivamente recorridos hacia una sola meta lejana con esa semilla. No sumar los retiros de los ensayos auxiliares a los de la terna.
+
+| Sitio | p50 m/s | Máximo s | Retiros | Fijo s | Viaje km | Resultado del viaje |
+|---|---|---|---:|---:|---:|---|
+| Bogotá | 0 / 0 / 0 | 1483.55 / 1567.4 / 1492.95 | 143 | 1666.9 | 2.07 | Ruta bloqueada |
+| Medellín | 4.2 / 3.11 / 6.77 | 1589 / 1588.1 / 1137.2 | 513 | 1795.15 | 2.81 | Ruta bloqueada |
+| Cali | 7 / 7 / 7 | 18 / 1752.05 / 1754.05 | 416 | 1020.5 | 2.84 | Llegaste |
+| Barranquilla | 3.39 / 0.26 / 4.23 | 1766.95 / 1779.05 / 1795.95 | 516 | 1783.8 | 3.00 | Llegaste |
+| Cartagena | 0 / 0 / 0 | 1765.05 / 1751.95 / 1761.55 | 234 | 18 | 0.63 | Ruta bloqueada |
+| Bucaramanga | 7 / 7 / 7.26 | 1798 / 1798 / 1797.9 | 72 | 1798 | 0.05 | Ruta bloqueada |
+| Pasto | 7 / 7 / 7 | 32.35 / 28.35 / 21.55 | 133 | 1792.7 | 2.38 | Ruta bloqueada |
+| Leticia | 5.38 / 5.13 / 0.19 | 567.05 / 975.1 / 1757.25 | 259 | 743.9 | 0.94 | Ruta bloqueada |
+| Salento | 4.2 / 5.62 / 4.2 | 18 / 1798.75 / 18 | 399 | 18 | 0.94 | Ruta bloqueada |
+| Villa de Leyva | 7 / 7 / 7 | 1220.05 / 1509.25 / 1338.65 | 278 | 1780.95 | 0.00 | Ruta bloqueada |
+| La Línea | 0 / 0 / 0 | 1744.75 / 1753.8 / 1749.45 | 0 | 1794.1 | 3.60 | Llegaste |
+| Llanos | 0 / 0 / 0 | 1306.45 / 1723.9 / 1710.05 | 1 | 1789.05 | 0.00 | Sin destinos a 2 km en los bloques cargados |
+
+Solo 6 de 36 recorridos cumplen tiempo y velocidad. Solo Pasto los cumple tres veces. No se detectaron solapamientos de cajas entre vehículos de la flota, centros fuera del semiancho ni altas o bajas bajo 80 m. Hubo 2964 retiros de emergencia. El ensayo local no modela el encuadre, así que no demuestra que esos retiros estuvieran fuera de la vista. En Medellín el máximo empeora de 18 a 1589 s con la semilla 715; en La Línea la mediana cae de 7,7 a cero. En Cali la mejora de la primera semilla no se repite. En Pasto la meta lejana quedó a unos dos metros, pero el automático informó bloqueo; no se cuenta como llegada.
+
+En la prueba fija los conductores 72 en Bogotá, 5 en Medellín, 4 y 63 en Barranquilla, 5 en Pasto, 653 en Leticia, 3 en Villa de Leyva, 1 en La Línea y 2 en Llanos esperaban al jugador al cierre. En Medellín el 2 esperaba al peatón 1 y en Villa de Leyva el 16 al peatón 7. En Cali el 346 esperaba al 343, detenido por geometría, y en Bucaramanga se detuvo el 3 por el mismo motivo. En Cartagena y Salento el máximo fijo fue 18 s. Mover al jugador cambia la población y las rutas, no solo la obstrucción: no restar una prueba de la otra para estimar un efecto causal.
+
+Los cuatro controles de San Andrés coinciden con la base salvo los tiempos de CPU. Pasaron 468 pruebas unitarias, guard, compilación, humo estricto, 52 pruebas de navegador y el parque. Máximos del humo móvil: 74 llamadas, 171551 triángulos, 149,9 MB. El parque móvil llegó a 40 llamadas, 248001 triángulos y 117373770 bytes en los ciclos. En las seis escenas móviles con rasantes, máximos iniciales de 39 llamadas y 358307 triángulos. La toma lateral de La Línea sobre `trunk` con perfil no mostró el vuelco anterior; las muestras de suelo a izquierda y derecha de cada eje coinciden. No se certifica el contacto de cada rueda durante todo el recorrido. Las tomas cortas no prueban visibilidad continua en Bogotá ni ausencia de oclusiones en todas las situaciones.
