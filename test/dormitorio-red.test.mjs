@@ -75,6 +75,27 @@ test('Silencio, otra sala, mensajes viejos y visita sin llave',()=>{
   assert.ok(!b.room.run);
 });
 
+test('Entrada antes de las bolsas: compensar la primera respuesta aunque no llegue la segunda',()=>{
+  let time=0;
+  const queue=[];
+  function client(id,other,offset) {
+    const peers=new Map([[other,{}]]);
+    const net={id,direct(to,type,data){queue.push({from:id,to,type,data});}};
+    return shared({peers,net},()=>true,()=>time+offset);
+  }
+  const a=client('a','b',17000), b=client('b','a',60000);
+  a.start(2,''); time=10640;
+  a.invite('b'); time+=360; b.receive(queue.shift());
+  b.join('a'); time+=90; a.receive(queue.shift());
+  time+=360; b.receive(queue.shift());
+  assert.equal(b.due(),null);
+  // El desfase restante es la mitad de la asimetría, no toda la latencia de bajada.
+  assert.equal(Math.round((a.elapsed()-b.elapsed())*1000),135);
+  time=12080; a.close();
+  time=12135; assert.equal(b.due()?.id,'2:12');
+  time=16135; b.update(); assert.equal(b.due()?.id,'2:16');
+});
+
 test('Tres relojes: inicio futuro, salto de reloj, duplicados, orden inverso y caída',()=>{
   const queue=[], clocks={a:300,b:87000,c:23000}, rooms={};
   for(const id of Object.keys(clocks)) {

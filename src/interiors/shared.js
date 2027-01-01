@@ -76,7 +76,13 @@ export function shared({net,peers}, admitted, now=()=>performance.now()) {
            !Number.isInteger(d.fromMs) || d.fromMs<0 || d.fromMs>duration*1000 ||
            !Number.isInteger(d.seed) || d.seed<0 || d.seed>0xffffffff ||
            (run && (run.seed!==d.seed || run.effect!==d.effect))) return;
-        if(!run) begin(d.seed,d.effect,true,now()-d.ms,d.fromMs);
+        if(!run) {
+          // La primera respuesta al «sí» aún no lleva compensación de ida y vuelta.
+          // Si llegó otra revisión primero, descontar la espera desde la admisión.
+          const received=now(), wait=Math.max(0,d.ms-d.fromMs);
+          const lag=!host.rev && d.fromMs>0 ? Math.min(lead/2,Math.max(0,received-host.seen-wait)/2) : 0;
+          begin(d.seed,d.effect,true,received-d.ms-lag,d.fromMs);
+        }
         run.start = Math.min(run.start,now()-d.ms);
       } else if(run) return;
       host.rev=d.rev; host.seen=now();
