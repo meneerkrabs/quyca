@@ -91,6 +91,35 @@ export function panel(ctx, lugares, viajar, estado) {
   };
   crear(caja, 'p', nota);
   crear(caja, 'small', '© OpenStreetMap · Google Open Buildings v3 (ODbL 1.0)');
+  if (ctx.lugares) {
+    const sitios = crear(caja, 'details');
+    crear(sitios, 'summary', t('Plekken in Colombia', 'Lugares de Colombia'));
+    crear(sitios, 'p', t('OSM 30-12-2026. De toestand kan veranderd zijn.', 'OSM 30-12-2026. El estado puede haber cambiado.'));
+    const filtro = crear(sitios, 'input');
+    filtro.placeholder = t('Naam, soort of stad', 'Nombre, tipo o ciudad');
+    filtro.onkeydown = e => e.stopPropagation();
+    const resultados = crear(sitios, 'div');
+    resultados.className = 'co-lista';
+    let turno = 0;
+    filtro.oninput = async () => {
+      const actual = ++turno;
+      resultados.replaceChildren();
+      if (filtro.value.trim().length < 2) return;
+      resultados.textContent = t('Zoeken…', 'Buscando…');
+      try {
+        const filas = await ctx.lugares.consultar(filtro.value);
+        if (turno !== actual) return;
+        resultados.textContent = filas.length ? '' : t('Geen resultaten', 'Sin resultados');
+        for (const l of filas) {
+          const b = crear(resultados, 'button', [l.nombre, l.formato, l.red, l.municipio, l.estado].filter(Boolean).join(' · '));
+          b.disabled = l.restringido;
+          b.onclick = () => { destino = l; alternar(); };
+        }
+      } catch {
+        if (turno === actual) resultados.textContent = t('Zoeken mislukt. Probeer opnieuw.', 'No se pudo buscar. Intenta de nuevo.');
+      }
+    };
+  }
   const local = crear(caja, 'details');
   crear(local, 'summary', t('Lokale kaart · kies bestemming', 'Mapa local · marcar destino'));
   const canvas = crear(local, 'canvas');
@@ -259,6 +288,7 @@ export function panel(ctx, lugares, viajar, estado) {
   let mapaAnterior = 0;
   const tiempo = performance.now();
   return () => {
+    barra.hidden = !!ctx.lugares?.dentro;
     if (!caja.hidden && performance.now() - mapaAnterior > 600) {
       pintar();
       mapaAnterior = performance.now();

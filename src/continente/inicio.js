@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { visitas } from '../lugares/inicio.js';
 import { initial } from '../gfx.js';
 import { renderer } from '../gfx/depth.js';
 import { monitor } from '../gfx/monitor.js';
@@ -137,6 +138,8 @@ export async function iniciar(q, status) {
     url.searchParams.set('lugar', l.id);
     history.replaceState(null, '', url);
   }
+  const urlLugares = q.get('lugares');
+  if (urlLugares) ctx.lugares = visitas(ctx, urlLugares, estado);
   const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
     if (world.listo(p.x, p.z))
@@ -151,6 +154,7 @@ export async function iniciar(q, status) {
   function step(dt) {
     gestor.actualizar();
     if (!ctx.paused) drive.update(dt);
+    ctx.lugares?.actualizar();
     hud();
   }
   status.remove();
