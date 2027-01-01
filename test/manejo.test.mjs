@@ -32,3 +32,17 @@ test('la mezcla no se agrupa por identificador ni por tipo',()=>{
     for(const [k,p] of Object.entries(isla)) assert.ok(Math.abs(counts[k]/20-p)<4);
   }
 });
+for(const tipo of [0,1]) test(`adelanta al carrito en marcha: ${tipo}`,()=>{
+  const {f,c,paso}=calle([fila(10,tipo,-11,8),fila(20,6,0,4)]);
+  const lento=f.cars[1];
+  let lado=0;
+  for(let i=0;i<180;i++) {
+    paso();
+    if(Math.abs(c.x-lento.x)<1) {
+      lado=c.z-lento.z;
+      assert.ok(Math.abs(lado)>c.r+lento.r);
+    }
+  }
+  assert.ok(c.x>lento.x+4);
+  if(tipo<6) assert.ok(lado>0); else assert.ok(lado<0);
+});

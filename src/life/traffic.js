@@ -168,6 +168,23 @@ export function traffic(ctx,rand,visible,seed) {
       }
     }
     let obstacle, nearest=Infinity;
+    // La posición real también conserva el avance por la derecha en clientes antiguos.
+    const moto=c.type<6, margen=e.road.width/2-e.offset-c.r-.12;
+    let lado=0;
+    if(moto && !c.pass && !c.centrado && margen>0) {
+      const libre=Math.min(.65,margen);
+      lado=libre*(.55*Math.sin(c.s*.17+c.driver.phase)+c.driver.side);
+      for(const o of cars) {
+        if(o===c || o.edge!==e || o.pass || o.dwell || o.reserved) continue;
+        const d=o.s-c.s;
+        if(d< -o.end-4 || d>15 || d>0 && o.speed>c.cruise-1.4) continue;
+        const borde=(o.z-e.a.z)*e.dx-(o.x-e.a.x)*e.dz+o.r+c.r+.28-e.offset;
+        if(borde<=margen) lado=Math.max(lado,borde);
+      }
+      lado*=Math.min(1,left/3,c.s/3);
+    }
+    const previo=c.lado||0;
+    lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
     if(c.pass) speed=Math.min(speed,4.8);
     function brake(o,r,end=0,crossing=false) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
@@ -218,7 +235,9 @@ export function traffic(ctx,rand,visible,seed) {
       if(c.delay>=wait && (c.retry=(c.retry||0)-dt)<=0) {
         c.retry=.35;
         const plan=maneuver(e,c.s,c.r,c.end,obstacle);
-        if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) c.pass=plan;
+        if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) {
+          c.pass=plan; c.centrado=true;
+        }
       }
     } else c.behind=null;
     const previousMerge=c.pass?.merge;
@@ -243,6 +262,9 @@ export function traffic(ctx,rand,visible,seed) {
       const side=lateral(c.pass,Math.max(s,c.pass.merge||0));
       p.x+=side*edge.dz; p.z-=side*edge.dx;
     }
+    if(!c.pass && lado && edge===e && !ctx.drive?.space?.wall?.(p.x-lado*e.dz,p.z+lado*e.dx,c.r)) {
+      p.x-=lado*e.dz; p.z+=lado*e.dx;
+    } else lado=0;
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
     const playerGap=1.1+c.r;
@@ -256,7 +278,8 @@ export function traffic(ctx,rand,visible,seed) {
       if(c.pass) c.pass.merge=previousMerge;
     }
     else {
-      Object.assign(c,p,{edge,s,next,prev});
+      Object.assign(c,p,{edge,s,next,prev,lado});
+      if(edge!==e) c.centrado=false;
       if(c.pass?.retreat && s<=c.pass.start) { c.pass=null; c.speed=0; }
       if(c.pass && Math.max(s,c.pass.merge||0)>=c.pass.end) c.pass=null;
     }
@@ -297,6 +320,8 @@ export function traffic(ctx,rand,visible,seed) {
     c.pass=null;
     // La posición transmitida conserva la fase lateral incluso con siete columnas.
     const side=edge.offset+(p.x-edge.a.x)*edge.dz-(p.z-edge.a.z)*edge.dx;
+    if(c.type<6 && side<0) c.lado=Math.min(-side,edge.road.width/2-edge.offset-c.r);
+    if(side>.01) c.centrado=true;
     if(side>.01 && side<=edge.offset*2+.1 && edge.offset>=1.25) {
       const o=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>o && o!==c && stationary(o) && dist(o,c)<10**2);
       if(o) {
