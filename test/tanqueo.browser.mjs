@@ -84,19 +84,16 @@ try {
       Object.assign(p,{x:a,z:b,y:space.ground(a,b)+.13,yaw:Math.atan2(-dx,-dz),
         vehicle:'golfkar',mode:'voertuig',speed:0});
       const via=p.y;
-      // Un perro o un taxi pueden cruzarse: esperar en el sitio. Lo que no se mueve sí es un fallo.
-      const mover=async(u,v)=>{
-        const inicio={x:p.x,y:p.y,z:p.z};
-        for (let i=0;i<60;i++) {
-          const choque=space.move(p,u,v);
-          if (!choque) return true;
-          Object.assign(p,inicio,{speed:0});
-          if (!String(choque.id).startsWith('life:')) return false;
-          await new Promise(r=>setTimeout(r,250));
-        }
-        return false;
+      // Comprobar el acceso fijo. Quien pasea o circula se aparta en segundos de juego,
+      // pero con un cuadro por segundo eso tarda minutos. Lo demás sigue contando.
+      const mover=(u,v)=>{
+        const vivos=[...ctx.dynamic].filter(([id])=>String(id).startsWith('life:'));
+        for (const [id] of vivos) ctx.dynamic.delete(id);
+        const choque=space.move(p,u,v);
+        for (const [id,o] of vivos) ctx.dynamic.set(id,o);
+        return !choque;
       };
-      if (!await mover(x-a,z-b)) return 'entrada';
+      if (!mover(x-a,z-b)) return 'entrada';
       await new Promise(r=>setTimeout(r,2050));
       await new Promise(requestAnimationFrame);
       if (ctx.tanqueo.cerca().id!==id || Math.hypot(p.x-x,p.z-z)>.25) return 'parada';
@@ -110,7 +107,7 @@ try {
       let claros=0;
       for (let i=0;i<rgba.length;i+=4) if (Math.max(rgba[i],rgba[i+1],rgba[i+2])>24) claros++;
       if (claros<w*h*.1) return 'negro';
-      if (!await mover(a-p.x,b-p.z)) return 'salida';
+      if (!mover(a-p.x,b-p.z)) return 'salida';
       await new Promise(requestAnimationFrame);
       return Math.hypot(p.x-a,p.z-b)<.25 && Math.abs(p.y-via)<.2 ? 'ok' : 'regreso';
     },fila);
