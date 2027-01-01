@@ -20,6 +20,10 @@ for (const mobile of [false, true]) {
       const s = modules.futbol.spot;
       ctx.bus.emit('teleport', { x: s.x + s.vx * 12, z: s.z + s.vz * 12, yaw: 0 });
       if (s !== ctx.pitchSpot || s !== ctx.reserved[0] || ctx.trunks.some(t => Math.hypot(s.x-t.x,s.z-t.z)<15)) throw Error('reserva ocupada');
+      for (let u = -10; u <= 10; u++) for (let v = -6; v <= 6; v++) {
+        const x = s.x + s.ux*u + s.vx*v, z = s.z + s.uz*u + s.vz*v;
+        if (ctx.drive.space.at(x,z)) throw Error('una vía cruza la cancha');
+      }
       const pos = ctx.camera.position.clone();
       dispatchEvent(new Event('resize'));
       if (ctx.camera.position.distanceTo(pos) > .001) throw Error('la cámara se movió sin jugar');

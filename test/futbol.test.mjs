@@ -305,6 +305,22 @@ test('la red acepta a quien juega al fútbol solo a pie', () => {
 
 import { Session } from '../src/futbol/session.js';
 import { findSpot } from '../src/futbol/spot.js';
+import { readFile } from 'node:fs/promises';
+import { loadWorld } from '../src/world.js';
+import { makeSpace } from '../src/drive/space.js';
+import { plantList } from '../src/nature/forest.js';
+
+test('la cancha y el margen quedan en la arena sin invadir el paseo peatonal', async () => {
+  const world = await loadWorld(undefined, {}, undefined, async file => new Response(await readFile(file)));
+  const space = makeSpace(world, new Map());
+  const spot = findSpot({ world, drive: { space } }, { avoid: plantList(world) });
+  assert.ok(spot);
+  for (let u = -12; u <= 12; u += .5) for (let v = -8; v <= 8; v += .5) {
+    const {x,z} = toWorld(spot,u,v);
+    assert.equal(space.surface(x,z), 'sand');
+    assert.ok(!space.at(x,z));
+  }
+});
 
 test('la cancha no cae en la pista de baile cuando no hay terreno', () => {
   assert.equal(findSpot({world:{land:[]}, drive:{space:{ground:()=>1}}}), null);

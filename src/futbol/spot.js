@@ -48,7 +48,8 @@ function fits(space, x, z, axis, plants) {
   let low = Infinity, high = -Infinity;
   for (const [a, b] of points) {
     const X = x + ux * a + vx * b, Z = z + uz * a + vz * b;
-    if (space.shore(X, Z) !== 0) return null;
+    if (space.shore(X, Z) !== 0 || space.at(X, Z)) return null;
+    if (Math.abs(a) <= hl && Math.abs(b) <= hw && space.surface(X, Z) !== 'sand') return null;
     const g = space.ground(X, Z);
     if (!(g > 0.9)) return null;
     low = Math.min(low, g);
