@@ -118,14 +118,14 @@ export function texto(g, nombre, fuente, a, b) {
   g.font = 'bold ' + tam + 'px ' + fuente;
   partes.forEach((linea, j) => g.fillText(linea, a + 292, b + (partes.length === 1 ? 29 : 15 + j * 26), 399));
 }
-// Los últimos 75 índices por árbol corresponden a cinco lados con dos cuadriláteros y un triángulo.
+// Una instancia por árbol visible. Los descartados sobre vías siguen en el mapa físico.
 export function despejar(bloques, lista) {
   for (const b of bloques) {
-    const arboles = b.datos?.trees,
-      indice = b.meshArboles?.geometry.index;
-    if (!arboles?.length || !indice) continue;
+    const matrices = b.meshArboles?.instanceMatrix;
+    if (!b.datos?.visibles || !matrices) continue;
     let cambio = false;
-    arboles.forEach((t, i) => {
+    b.datos.visibles.forEach((id, i) => {
+      const t = b.datos.trees[id];
       const oculto = lista.some(({ frente: c }) => {
         if (!c) return false;
         const x = t.x - c.x,
@@ -136,18 +136,18 @@ export function despejar(bloques, lista) {
         return d >= -2 && d <= 8 && Math.abs(x * u - z * v) < Math.max(2.3, c.ancho / 2) + 2.17;
       });
       if (oculto === !!t.oculto) return;
-      const k = indice.array.length - (arboles.length - i) * 75;
+      const k = i * 16;
       if (oculto) {
-        t.indices = indice.array.slice(k, k + 75);
-        indice.array.fill(0, k, k + 75);
+        t.matriz = matrices.array.slice(k, k + 16);
+        matrices.array.fill(0, k, k + 16);
       } else {
-        indice.array.set(t.indices, k);
-        delete t.indices;
+        matrices.array.set(t.matriz, k);
+        delete t.matriz;
       }
       t.oculto = oculto;
       cambio = true;
     });
-    if (cambio) indice.needsUpdate = true;
+    if (cambio) matrices.needsUpdate = true;
   }
 }
 export function isla({ x, z, yaw, ancho }, espacio, h) {

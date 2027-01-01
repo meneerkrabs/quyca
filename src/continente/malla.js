@@ -8,12 +8,13 @@ import { inside } from '../world.js';
 import { rasante } from './vias.js';
 import { W, H, N } from './mundo.js';
 
-function lote() {
+function lote(borde) {
   const p = [],
     c = [],
     indices = [],
     color = new Color();
-  function cara(pts, tinte) {
+  function cara(pts, tinte, desgaste = false) {
+    if (borde) for (let i=0; i<pts.length; i++) borde.push(desgaste ? (i<2 ? -1 : 1) : 0);
     const k = p.length / 3;
     color.setHex(tinte);
     for (const a of pts) {
@@ -36,6 +37,7 @@ function lote() {
       }
     },
     fin: () => ({
+      ...(borde && { borde: new Int8Array(borde) }),
       position: new Float32Array(p),
       color: new Uint8Array(c),
       index: p.length > 196605 ? new Uint32Array(indices) : new Uint16Array(indices),
@@ -136,9 +138,21 @@ export function dividir(t, v) {
   }
   const densidad = (x, z) => conteo[Math.floor((x - t.X0) / t.dx) + 360 * Math.floor((z - t.Z0) / t.dz)] ?? 0;
   for (const b of v.buildings) marcar(...b.ring[0], 1);
+  // Contar ramales antes de cortar por bloque. Dos ramales son una continuación,
+  // tres o más comparten asfalto: allí no hay orilla de tierra entre las vías.
+  const grados = new Map(), cruces = new WeakSet();
+  const clave = ([x,z]) => Math.round((x-t.X0)*10)*1000000 + Math.round((z-t.Z0)*10);
+  for (const r of v.roads) {
+    if (!r.cotas || r.width < 2.5) continue;
+    r.line.forEach((p,i) => {
+      const k = clave(p);
+      grados.set(k, (grados.get(k) ?? 0) + (i && i < r.line.length-1 ? 2 : 1));
+    });
+  }
   const bloques = Array.from({ length: N * N }, () => ({
     roads: [],
     tramos: [],
+    cruces,
     densidad,
     buildings: [],
     trees: [],
@@ -151,6 +165,7 @@ export function dividir(t, v) {
   for (const b of v.buildings) bloque(...b.ring[0]).buildings.push(b);
   for (const a of v.trees) bloque(a.x, a.z).trees.push(a);
   for (const r of v.roads) {
+    if (r.cotas) for (const p of r.line) if (grados.get(clave(p)) >= 3) cruces.add(p);
     const visitados = new Set();
     for (let k = 1; k < r.line.length; k++) {
       const a = r.line[k - 1],
@@ -204,7 +219,7 @@ export function dividir(t, v) {
   return bloques;
 }
 export function calles(t, g, x, z) {
-  const { cara, fin } = lote();
+  const { cara, fin } = lote([]);
   for (const [r, a, b, tramo] of g.tramos) {
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
@@ -213,6 +228,7 @@ export function calles(t, g, x, z) {
     const u = dx / l,
       v = dz / l;
     const tierra = /track|path/.test(r.kind) || /unpaved|gravel|ground|dirt/.test(r.surface);
+    const cruce = g.cruces?.has(r.line[tramo]) || g.cruces?.has(r.line[tramo+1]);
     function puntoVia(p, lado, y) {
       const [ax,az]=r.line[tramo], [bx,bz]=r.line[tramo+1];
       const f=Math.hypot(p[0]-ax,p[1]-az)/Math.hypot(bx-ax,bz-az);
@@ -233,7 +249,7 @@ export function calles(t, g, x, z) {
       if (r.cotas) {
         if (y<.1) y-=r.width<3?.033:.073;
         cara([puntoVia(a,offset-ancho,y),puntoVia(b,offset-ancho,y),
-          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)],c);
+          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)], c, !cruce && (c === 0x53565a || c === 0xbfb9ad));
         return;
       }
       const punto = (p, s, k) => [
@@ -317,17 +333,6 @@ export function calles(t, g, x, z) {
     if (r.width >= 5 && !tierra) {
       if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
-    }
-  }
-  for (const a of g.trees) {
-    const u = a.x - x,
-      v = a.z - z,
-      h = t.height(a.x, a.z);
-    for (let i = 0; i < 5; i++) {
-      const punto = (k, y, r) => [u + Math.cos(k * 1.257) * r, h + y, v + Math.sin(k * 1.257) * r];
-      cara([punto(i, 0, 0.18), punto(i, 4, 0.14), punto(i + 1, 4, 0.14), punto(i + 1, 0, 0.18)], 0x714c31);
-      cara([punto(i, 2.6, 1.8), punto(i, 5, 2.1), punto(i + 1, 5, 2.1), punto(i + 1, 2.6, 1.8)], 0x357342);
-      cara([punto(i, 5, 2.1), [u, h + 7, v], punto(i + 1, 5, 2.1)], 0x529441);
     }
   }
   return fin();

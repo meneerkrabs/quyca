@@ -14,8 +14,23 @@ export function controller(ctx) {
   let fallCost = false, serial = 0;
   const session = ctx.test ? 'test' : (globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
   const height = (x, z) => space.ground(x, z) + (space.at(x, z) ? .13 : .015);
+  // Solo el dibujo va un paso detrás. Nunca escribir la pose visual en el jugador.
+  const anterior = {}, dibujo = {};
+  let continuo = false, desnivel = 0, previo = 0;
+  function pose() {
+    if (!continuo || Math.abs(p.x-anterior.x) > 1 || Math.abs(p.z-anterior.z) > 1 || p.fall || p.busy || p.sentado || source === 'guest' || route ||
+        p.mode !== anterior.mode || p.vehicle !== anterior.vehicle) return p;
+    const f = clamp(elapsed / DT, 0, 1);
+    // Copiar la pose completa para no compartir un estado de juego mutable.
+    Object.assign(dibujo, p);
+    for (const k of ['x', 'y', 'z', 'yaw', 'steer']) dibujo[k] = anterior[k] + (p[k] - anterior[k]) * f;
+    dibujo.y += previo + (desnivel - previo) * f;
+    return dibujo;
+  }
   function place(pos) {
     if (!pos || p.busy) return;
+    continuo = false;
+    previo = desnivel = 0;
     Object.assign(p, pos, { speed: 0, steer: 0, fall: 0 });
     p.y = height(p.x, p.z);
     rebound = 0;
@@ -215,6 +230,7 @@ export function controller(ctx) {
     }
     if (p.busy) {
       if (source) leave({});
+      continuo = false;
       suspended = true;
       return;
     }
@@ -241,7 +257,13 @@ export function controller(ctx) {
     const { x, z } = p;
     while (elapsed + 1e-10 >= DT && !p.busy) {
       elapsed -= DT;
+      continuo = !p.fall;
+      Object.assign(anterior, p);
       tick();
+      // Amortiguar solo el último centímetro de un cambio de superficie.
+      const cambio = anterior.y - p.y;
+      previo = desnivel;
+      desnivel = Math.abs(cambio) > .05 ? clamp(cambio, -.012, .012) : previo * .65;
     }
     if (p.busy) { suspended = true; elapsed = 0; }
     // Wie gas geeft maar niet van zijn plek komt, krijgt eenmaal per keer een tip.
@@ -251,5 +273,5 @@ export function controller(ctx) {
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { auto, update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
+  return { get pose() { return pose(); }, auto, update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
 }
