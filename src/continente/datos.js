@@ -196,13 +196,22 @@ export async function edificiosExtra(buffer, cantidad) {
     for (let j = anillos[i] + 1; j < anillos[i + 1]; j++) r.puntos(largos[j], 0, 0);
     const celda = (v) => Math.max(0, Math.min(17, Math.floor(v * 18)));
     const grupo = grupos[celda(x / ancho) + 18 * celda(z / alto)];
-    if (grupo.length < 320) grupo.push(i);
+    grupo.push(i);
   }
   if (r.quedan) throw Error('Datos sobrantes');
-  return (k) =>
-    grupos[k].map((i) => ({
+  return (k, referencia) => {
+    let ids = grupos[k];
+    if (referencia && ids.length > 320) {
+      const distancia = (i) => {
+        const [[x, z]] = lector(bytes.subarray(inicio[i])).puntos(1, X0, Z0);
+        return Math.hypot(x - referencia.x, z - referencia.z);
+      };
+      ids = ids.map(i => [i, distancia(i)]).sort((a,b) => a[1] - b[1]).map(a => a[0]);
+    }
+    return ids.slice(0, 320).map((i) => ({
       id: 1000000 + i,
       levels: 0,
       ring: lector(bytes.subarray(inicio[i])).puntos(largos[anillos[i]], X0, Z0),
     }));
+  };
 }

@@ -28,7 +28,7 @@ self.onmessage = async ({ data }) => {
     if (data.ampliar) {
       const grupo = {
         ...g,
-        buildings: adicionales(i + j * N).filter((b) => permitido([caja(b)], ...data.protegidos)),
+        buildings: adicionales(i + j * N, data.protegidos[0]).filter((b) => permitido([caja(b)], ...data.protegidos)),
       };
       retiro(grupo);
       const lote = casas(t, grupo, x, z, true);

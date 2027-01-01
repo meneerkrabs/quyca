@@ -37,6 +37,8 @@ test('No publicar un lote encima del jugador ni del vehículo estacionado', () =
   assert.ok(!permitido(cajas, cerca));
   assert.ok(!permitido(cajas, lejos, cerca));
   assert.ok(permitido(cajas, lejos));
+  assert.ok(permitido(cajas, { x: 17, z: 24 }));
+  assert.ok(!permitido(cajas, { x: 19, z: 24 }));
 });
 import { indiceExtra } from '../src/continente/capas.js';
 import { leerIndice } from '../src/teselas.js';

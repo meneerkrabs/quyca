@@ -93,6 +93,7 @@ export async function iniciar(q, status) {
   );
   await gestor.inicio();
   Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima'));
+  await gestor.completar(activo.spawn);
   const drive = create(ctx);
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
@@ -110,6 +111,8 @@ export async function iniciar(q, status) {
       await siguiente.inicio(signal);
       signal.throwIfAborted();
       pos = posicion(nuevo, estado.ride, l.id !== 'tolima');
+      await siguiente.completar(pos, signal);
+      signal.throwIfAborted();
     } catch (error) {
       siguiente.dispose();
       throw error;

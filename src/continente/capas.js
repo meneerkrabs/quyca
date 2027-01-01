@@ -10,7 +10,7 @@ export const capas = [
 ];
 export function permitido(cajas, ...protegidos) {
   return !cajas.some(([x, z, a, b]) =>
-    protegidos.some((p) => p && p.x >= x - 30 && p.x <= a + 30 && p.z >= z - 30 && p.z <= b + 30),
+    protegidos.some((p) => p && Math.hypot(Math.max(x - p.x, p.x - a, 0), Math.max(z - p.z, p.z - b, 0)) <= (p.radio ?? 2.2)),
   );
 }
 export function caja({ ring }) {

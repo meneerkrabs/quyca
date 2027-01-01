@@ -1,3 +1,4 @@
+import { profiles } from '../drive/physics.js';
 import { permitido } from './capas.js';
 import * as T from 'three';
 import { facade } from '../buildings/material.js';
@@ -97,7 +98,10 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       descargas--;
     }
   }
-  const protegidos = () => [ctx.player, ctx.estacionado?.()].filter(Boolean).map(({ x, z }) => ({ x, z }));
+  const protegidos = () => [ctx.player, ctx.estacionado?.()].filter(Boolean).map(({ x, z, vehicle, mode }) => {
+    const perfil = profiles[mode === 'voet' ? 'voet' : vehicle];
+    return { x, z, radio: perfil ? perfil.span + perfil.radius + 0.08 : 2.2 };
+  });
   async function ampliar(t) {
     t.solicitada = true;
     descargas++;
@@ -105,8 +109,9 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       const d = await traer.extra(t, indice, t.control.signal);
       if (d && tiles.get(t.id) === t && t.id === idEn(ctx.player.x, ctx.player.z))
         t.worker.postMessage(d, [d.extra]);
+      else t.sinExtra = true;
     } catch {
-      /* La capa adicional no bloquea el terreno. */
+      t.sinExtra = true;
     } finally {
       descargas--;
     }
@@ -122,7 +127,11 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         continue;
       }
       if (d.ampliar) {
-        if (!b.datos || b.nivel !== 2 || !permitido(d.cajas, ...protegidos())) continue;
+        if (!b.datos || b.nivel !== 2) continue;
+        if (!permitido(d.cajas, ...protegidos())) {
+          b.intentado = false;
+          continue;
+        }
         b.datos.buildings.push(...d.edificios);
         b.ampliado = true;
       } else {
@@ -217,12 +226,11 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       traer.extra &&
       actual?.listo &&
       !actual.error &&
-      !actual.ocupado &&
       world.listo(p.x, p.z) &&
       memoria < 32e6
     ) {
-      if (!actual.solicitada && !descargas) ampliar(actual);
-      if (actual.adicional)
+      if (!actual.solicitada && descargas < 2) ampliar(actual);
+      if (actual.adicional && !actual.ocupado)
         for (const b of blocks.values()) {
           if (
             b.t !== actual ||
@@ -257,11 +265,25 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       await new Promise(requestAnimationFrame);
     }
   }
+  async function completar(pos, signal) {
+    if (!traer.extra) return;
+    const limite = performance.now() + 1600;
+    Object.assign(ctx.player, pos);
+    while (performance.now() < limite) {
+      signal?.throwIfAborted();
+      actualizar();
+      const t = tiles.get(idEn(pos.x, pos.z));
+      if (!t || t.sinExtra || t.adicional === false || t.error || world.bytes >= 32e6) break;
+      if (blocks.get(clave(pos.x, pos.z))?.ampliado && ![...blocks.values()].some(
+        b => b.t === t && !b.ampliado && distancia(pos,b.x,b.z,W,H) < 60)) break;
+      await new Promise(requestAnimationFrame);
+    }
+  }
   function dispose() {
     for (const t of tiles.values()) salir(t);
     cola.length = 0;
     material.dispose();
     fachada.dispose();
   }
-  return { actualizar, inicio, salir, dispose };
+  return { actualizar, inicio, completar, salir, dispose };
 }
