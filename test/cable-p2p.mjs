@@ -20,8 +20,28 @@ try {
     await page.locator('.net-panel button:visible').first().click();
   }
   const [a,b,c]=runs.map(r=>r.page);
-  await Promise.all([a,b,c].map(async p=>{
-    await p.waitForFunction(()=>quyca.ctx.peers.size===2,null,{timeout:60000});
+  // B sigue en la isla mientras el anfitrión visita el andén.
+  await Promise.all([a,b,c].map(p=>p.waitForFunction(()=>quyca.ctx.peers.size===2,null,{timeout:60000})));
+  await a.evaluate(()=>{
+    const {ctx}=quyca, stop=ctx.life.line.served[1][0];
+    ctx.bus.emit('teleport',{x:stop.x,z:stop.z,yaw:0});
+  });
+  const punto=await a.evaluate(()=>[quyca.ctx.player.x,quyca.ctx.player.z]);
+  await b.evaluate(([x,z])=>quyca.ctx.bus.emit('teleport',{x,z,yaw:0}),punto);
+  await b.waitForFunction(()=>quyca.ctx.life.snapshot().some(row=>row[1]===9));
+  await a.locator('.game-menu').click();
+  await click(a,'Bogotá · TransMiCable');
+  await click(a,'Caminar al andén');
+  const origen=await a.evaluate(()=>[quyca.ctx.player.x,quyca.ctx.player.z]);
+  const buses=await a.evaluate(()=>quyca.ctx.life.snapshot().filter(row=>row[1]===9));
+  assert.ok(buses.length);
+  await a.waitForFunction(inicial=>quyca.ctx.life.snapshot().some(([id,t,x,z])=>
+    t===9 && inicial.some(([otro,,u,v])=>id===otro && Math.hypot(x-u,z-v)>150)),buses,{timeout:20000});
+  await b.waitForFunction(inicial=>quyca.ctx.life.snapshot().some(([id,t,x,z])=>
+    t===9 && inicial.some(([otro,,u,v])=>id===otro && Math.hypot(x-u,z-v)>150)),buses,{timeout:20000});
+  assert.deepEqual(await a.evaluate(()=>[quyca.ctx.player.x,quyca.ctx.player.z]),origen);
+  console.log('El bus sigue en marcha para B con el anfitrión en el andén');
+  await Promise.all([b,c].map(async p=>{
     await p.locator('.game-menu').click();
     await click(p,'Bogotá · TransMiCable');
     await click(p,'Caminar al andén');
@@ -48,10 +68,10 @@ try {
   await Promise.all([b,c].map(p=>p.waitForFunction(()=>quyca.ctx.linea.viaje || quyca.ctx.linea.aviso==='llena')));
   const [pasajero,otro]=await b.evaluate(()=>!!quyca.ctx.linea.viaje)?[b,c]:[c,b];
   assert.equal(await otro.evaluate(()=>quyca.ctx.linea.aviso),'llena');
+  await pasajero.screenshot({path:'dist/schermen/cable-compartida.png'});
   await click(a,'Partir');
   await pasajero.waitForFunction(()=>quyca.ctx.linea.viaje?.ms>0);
   assert.deepEqual(await a.evaluate(()=>quyca.ctx.linea.viaje.ids),await pasajero.evaluate(()=>quyca.ctx.linea.viaje.ids));
-  await pasajero.screenshot({path:'dist/schermen/cable-compartida.png'});
   await runs[0].close();
   await pasajero.waitForFunction(()=>quyca.ctx.linea.aviso==='perdida');
   assert.equal(await pasajero.evaluate(()=>quyca.ctx.linea.anden),0);

@@ -31,7 +31,8 @@ for(const mobile of [false,true]) {
       ctx.bus.emit('transmilenio:anden',{portal:'Tunal'});
       return [ctx.player.x,ctx.player.z];
     });
-    await click('Bogotá · TransMiCable');
+    const entrada=page.getByRole('button',{name:'Bogotá · TransMiCable',exact:true});
+    await (mobile?entrada.tap({timeout:30000}):entrada.click({timeout:30000}));
     await click('Caminar al andén');
     await foto('tunal');
     const estaciones=['Tunal','Juan Pablo II','Manitas','Mirador del Paraíso'];

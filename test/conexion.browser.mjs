@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
 import { open } from './browser.mjs';
 for (const mobile of [false,true]) {
-  const {page,errors,close}=await open({mobile,query:'test&manual&taal=es&net=1'});
+  const {page,errors,close}=await open({mobile,query:'test&manual&taal=es&net=1&kwaliteit=laag'});
   try {
     const click=name=>page.getByRole('button',{name,exact:true}).click();
     const menu=page.locator('.game-menu');
     // Espera a que el bus pare en una parada y pon al jugador junto a la puerta.
     const ready = await page.evaluate(() => {
       const { ctx, step, modules } = quyca;
-      ctx.renderer.setAnimationLoop(null);
       // Junto a la primera parada de la vía, fuera del carril.
       const stop = ctx.life.line.served[1].find((s) => !s.estimated) ?? ctx.life.line.served[1][0];
       ctx.bus.emit('teleport', { x: stop.x, z: stop.z, yaw: 0 });
