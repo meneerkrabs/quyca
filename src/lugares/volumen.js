@@ -155,7 +155,7 @@ export function detalles(l, w) {
   return piezas;
 }
 // Los volúmenes altos se recortan contra el perímetro; el relieve de fachada no es un edificio aparte.
-export function volumen(lista, origen) {
+export function volumen(lista, origen, muebles) {
   const matrices = [],
     colores = [];
   for (const { l, h } of lista) {
@@ -179,6 +179,9 @@ export function volumen(lista, origen) {
         )
       )
         continue;
+      // Solo la hoja y el panel central se pueden atravesar al entrar.
+      const acceso = Math.abs(a) < 0.4 && c < 0.25;
+      muebles?.agregar(l.formato, X, Z, yaw, w, d, b - y / 2, acceso ? l.id : null);
       matrices.push(
         new T.Matrix4()
           .makeRotationY(yaw)

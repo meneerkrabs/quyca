@@ -11,8 +11,9 @@ export function afluencia(formato,{hours:h,day}) {
 export function anden(ctx,lista,azar) {
   const {world,player:p,dynamic}=ctx;
   let serie=0, tiempo=0;
+  const mueble=(x,z,id)=>ctx.lugares?.muebles?.toca(x,z,.36,id);
   const libre=(x,z,cruce=false)=>{
-    if(!world.listo(x,z) || world.onLand?.(x,z)===false || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
+    if(mueble(x,z) || !world.listo(x,z) || world.onLand?.(x,z)===false || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
     // Un andén lateral puede terminar sobre la calzada transversal.
     const via=ctx.drive.space.at?.(x,z);
     return cruce && !via?.bridge && !via?.tunnel || !via || ['footway','pedestrian','path','steps'].includes(via.kind);
@@ -77,6 +78,8 @@ export function anden(ctx,lista,azar) {
         a.accion='charlar'; a.wave=true;
       } else a.accion='esperar';
     } else if (u<.39 && ctx.clock.hours>=6 && ctx.clock.hours<20) {
+      // La bandeja gira con la persona y sobresale hasta 62 cm.
+      if(lista.some(o=>o!==a && distancia2(a,o)<(o.accion==='vender'?1.26:.96)**2)) return;
       a.pausa=12; a.accion='vender'; a.wave=true;
     }
   }
@@ -84,7 +87,7 @@ export function anden(ctx,lista,azar) {
     const f=l.frente;
     for(let i=1;i<=16;i++) {
       const x=f.x-i*1.85/16*Math.sin(f.yaw),z=f.z-i*1.85/16*Math.cos(f.yaw);
-      if(!world.listo(x,z) || ctx.drive.space.stem?.(x,z,.36)) return false;
+      if(mueble(x,z,l.id) || !world.listo(x,z) || ctx.drive.space.stem?.(x,z,.36)) return false;
       const muro=ctx.drive.space.wall(x,z,.36);
       if(muro && l.edificio && !l.edificio.endsWith(':'+muro.id)) return false;
     }
@@ -116,7 +119,7 @@ export function anden(ctx,lista,azar) {
         }
       }
     }
-    for(const o of lista) if(o!==a && distancia2(q,o)<.71**2) return true;
+    for(const o of lista) if(o!==a && distancia2(q,o)<(o.accion==='vender'?.96:.71)**2) return true;
     for(const c of cars) if(ocupa(c,q)) return true;
     return false;
   }
@@ -269,7 +272,7 @@ export function anden(ctx,lista,azar) {
         }
         const x=a.x+dx*a.ritmo*dt,z=a.z+dz*a.ritmo*dt;
         const puerta=a.accion==='umbral' || a.accion==='salir';
-        if (!(puerta?world.listo(x,z):libre(x,z)) || ocupado(a,x,z,cars)) {
+        if (!(puerta?world.listo(x,z) && !mueble(x,z,a.destino.id):libre(x,z)) || ocupado(a,x,z,cars)) {
           a.pausa=.18+azar()*.45;
           if (!puerta) { a.signo*=-1; a.destino=null; a.accion='andar'; }
           continue;

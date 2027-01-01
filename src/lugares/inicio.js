@@ -299,6 +299,9 @@ export function visitas(
     actualizar,
     consultar: capa.consultar,
     calle: () => dibujados,
+    get muebles() {
+      return malla?.userData.muebles;
+    },
     get dentro() {
       return !!edificio;
     },

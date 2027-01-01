@@ -224,3 +224,12 @@ test('Barranquilla: la conversación al lado del carro no impide iniciar el giro
   ctx.player.steer=.58*Math.sign(auto.controls().steer);
   assert.ok(auto.controls().throttle>0);
 });
+import { mobiliario } from '../src/lugares/obstaculos.js';
+test('se respeta el soporte oblicuo del letrero y se pasa bajo el alero alto',()=>{
+  const m=mobiliario();
+  m.agregar('paradero',8,4,Math.PI/4,2,.1,0);
+  m.agregar('alero',4,4,0,3,1,2.45);
+  assert.ok(m.toca(8.6,3.4,.32));
+  assert.ok(!m.toca(8.6,4.6,.32));
+  assert.ok(!m.toca(4,4,.32));
+});
