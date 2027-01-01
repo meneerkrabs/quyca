@@ -15,7 +15,7 @@ export async function limitado(res, max) {
   return n === max ? bytes.buffer : bytes.buffer.slice(0, n);
 }
 
-async function suma(b) {
+export async function suma(b) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', b));
   return Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('');
 }
