@@ -131,12 +131,18 @@ export function itinerario(ctx,c,inicial,s) {
 export function planificador(ctx) {
   const red=redLocal(), bloques=new Map([[0,{datos:{roads:ctx.world.roads}}]]);
   while(!red.actualizar(bloques,1024)) { /* antes de arrancar */ }
+  // Memorizar longitudes, no miles de poses. El último enlace se verifica
+  // otra vez al materializar la ruta para no retener terreno descargado.
+  let longitudes=new WeakMap(), casas, vehiculo;
   return (p,meta,c)=>{
+    if(casas!==ctx.world.buildings || vehiculo!==p.vehicle) {
+      casas=ctx.world.buildings; vehiculo=p.vehicle; longitudes=new WeakMap();
+    }
     const abiertos=new Map(), coste=new Map();
-    function ofrecer(e,inicio,g,previo,parte) {
+    function ofrecer(e,inicio,g,previo) {
       if((coste.get(e)??Infinity)<=g) return;
       coste.set(e,g);
-      abiertos.set(e,{e,inicio,g,previo,parte,f:g+Math.sqrt(distancia2(eje(e,inicio),meta))});
+      abiertos.set(e,{e,inicio,g,previo,f:g+Math.sqrt(distancia2(eje(e,inicio),meta))});
     }
     for(const e of red.vias) {
       const inicio=Math.max(0,Math.min(e.length,proyectar(e,p)));
@@ -153,7 +159,11 @@ export function planificador(ctx) {
         const final=tramo(ctx,c,e,null,inicio,fin);
         if(final) {
           const partes=[final], ruta=[];
-          for(let a=actual;a?.parte;a=a.previo) partes.push(a.parte);
+          for(let a=actual;a.previo;a=a.previo) {
+            const b=a.previo, parte=tramo(ctx,c,b.e,a.e,b.inicio,b.e.length-a.inicio);
+            if(!parte) return;
+            partes.push(parte);
+          }
           for(const parte of partes.reverse()) {
             const base=ruta.at(-1)?.d??0;
             for(const q of parte) if(!ruta.length || q.d>0) { q.d+=base; ruta.push(q); }
@@ -165,8 +175,15 @@ export function planificador(ctx) {
         if(o.b===e.a) continue;
         const h=Math.min(corte(e),corte(o));
         if(g+e.length-inicio-h>=(coste.get(o)??Infinity)) continue;
-        const parte=tramo(ctx,c,e,o,inicio,e.length-h);
-        if(parte) ofrecer(o,h,g+parte.at(-1).d,actual,parte);
+        let salidas=longitudes.get(e);
+        if(!salidas) longitudes.set(e,salidas=[]);
+        let enlace=salidas.find(q=>q.o===o && q.inicio===inicio);
+        if(!enlace) {
+          const l=tramo(ctx,c,e,o,inicio,e.length-h)?.at(-1).d;
+          enlace={o,inicio,l};
+          if(actual.previo) salidas.push(enlace);
+        }
+        if(enlace.l) ofrecer(o,h,g+enlace.l,actual);
       }
     }
   };
