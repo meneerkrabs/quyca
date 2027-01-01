@@ -208,6 +208,8 @@ export function visitas(
     capa.ver(
       [...ids].filter((id) => world.tiles.has(id)),
       ahora,
+      p.x,
+      p.z,
     );
     const dentro = [];
     const casas = new Map();
@@ -218,7 +220,7 @@ export function visitas(
       for (const l of item.lista ?? []) {
         const [x, z] = l.puerta ?? [l.x, l.z];
         if (l.centro || Math.abs(x - p.x) > 150 || Math.abs(z - p.z) > 150 || !world.listo(x, z)) continue;
-        if (world.parque?.dentro(l.x,l.z) || world.parque?.dentro(x,z)) continue;
+        if (world.parque?.dentro(l.x, l.z) || world.parque?.dentro(x, z)) continue;
         dentro.push(l);
       }
     const lista = visibles(dentro, casas, p);

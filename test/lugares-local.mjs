@@ -4,7 +4,7 @@ import { serve } from '../scripts/serve.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-const [mapa, edificios, lugares, fotos] = process.argv.slice(2);
+const [mapa, edificios, lugares, fotos, vias] = process.argv.slice(2);
 const ciudades = [
   'Bogotá',
   'Medellín',
@@ -85,7 +85,7 @@ for (const t of Object.values(indice.teselas))
   }
 const s = await serve(0, '/quyca/');
 const browser = await chromium.launch({
-  channel: 'chrome',
+  channel: process.env.CANAL === 'shell' ? undefined : process.env.CANAL || 'chrome',
   args: ['--enable-unsafe-swiftshader', '--use-mock-keychain', '--enable-precise-memory-info'],
 });
 const errores = [];
@@ -113,14 +113,15 @@ try {
       (u) => u.pathname.startsWith('/fuente/'),
       async (r) => {
         const [clave, ...partes] = new URL(r.request().url()).pathname.split('/fuente/')[1].split('/');
-        const base = { mapa, edificios, lugares }[clave];
+        const base = { mapa, edificios, lugares, vias }[clave];
         assert.ok(base && partes.every((p) => /^[\w.-]+$/.test(p) && p !== '..'));
         await r.fulfill({ path: resolve(base, ...partes) }).catch(() => {});
       },
     );
     const url =
       s.url +
-      '?test&lugar=continuar&nivel=laag&mapa=/fuente/mapa/&edificios=/fuente/edificios/&lugares=/fuente/lugares/';
+      '?test&lugar=continuar&nivel=laag&mapa=/fuente/mapa/&edificios=/fuente/edificios/&lugares=/fuente/lugares/' +
+      (vias ? '&vias=/fuente/vias/' : '');
     await page.goto(s.url + '?test&lugar=bogota');
     const galeria = !!process.env.GALERIA;
     const seleccion = galeria
@@ -145,7 +146,11 @@ try {
         const centro = lista[0] ?? opciones.find((l) => l.nombre) ?? opciones[0];
         const distancia = (l) => Math.hypot(centro.x - l.x, centro.z - l.z);
         const candidato = galeria ? opciones[0] : opciones.sort((a, b) => distancia(a) - distancia(b));
+        // La prueba de la tecla F necesita un ultramarinos sin otra puerta superpuesta.
+        if (!galeria && ciudad === 'Bogotá' && f === 'tienda')
+          candidato.sort((a, b) => Number(b.id === 'n5239638842') - Number(a.id === 'n5239638842'));
         lista.push(galeria ? candidato : candidato[0]);
+        if (galeria) lista.push(...opciones.slice(1, 5));
         if (!galeria && formatos.indexOf(f) < 5) lista.push(...candidato.slice(1, 4));
       }
       if (galeria && !lista.length) continue;
@@ -195,7 +200,7 @@ try {
         if (mobile) assert.ok(info.calls <= 120 && heap < 250e6, JSON.stringify(info));
         if (!vistos.has(l.formato) || primer) {
           const foto = await page.evaluate(
-            ({ id, mobile }) => {
+            ({ id, mobile, galeriaActiva }) => {
               const ctx = quyca.ctx,
                 l = ctx.lugares.visibles().find((v) => v.id === id);
               if (!l?.frente) return false;
@@ -213,6 +218,12 @@ try {
                 px = x + u * i;
                 pz = z + v * i;
               }
+              const suelo = ctx.world.space.ground(x, z);
+              if (
+                galeriaActiva &&
+                (Math.hypot(px - x, pz - z) < 1.95 || Math.abs(ctx.world.space.ground(px, pz) - suelo) > 0.6)
+              )
+                return false;
               ctx.paused = true;
               ctx.camera.fov = mobile ? 92 : 69;
               ctx.camera.updateProjectionMatrix();
@@ -224,8 +235,9 @@ try {
               );
               return true;
             },
-            { id: l.id, mobile },
+            { id: l.id, mobile, galeriaActiva: galeria },
           );
+          if (!foto && galeria) continue;
           if (foto) {
             await page.waitForTimeout(100);
             await page.screenshot({ path: resolve(dir, 'frente-' + l.formato + '.jpg') });

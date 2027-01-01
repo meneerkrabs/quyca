@@ -139,3 +139,19 @@ test('Buscar sin tildes y por municipio', () => {
     1,
   );
 });
+import { vecindad } from '../src/lugares/carga.js';
+test('La tesela densa solo abre las celdas que rodean la puerta', () => {
+  const l = {
+    id: '1',
+    x: 90,
+    z: 30,
+    puerta: [5000, 100, 0, 5001, 100],
+    nombre: 'Caja #1',
+    formato: 'comercio',
+    estado: 'registrado',
+  };
+  const ver = vecindad([l]);
+  assert.equal(ver(90, 30).length, 0);
+  assert.equal(ver(5100, 100)[0].nombre, l.nombre);
+  assert.equal(ver(4900, 100)[0].puerta[0], 5000);
+});
