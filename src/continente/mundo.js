@@ -63,7 +63,7 @@ export function mundo(spawn) {
       for (const b of blocks.values())
         if (b.datos && Math.abs(b.x + W / 2 - p.x) < W / 2 + 200 && Math.abs(b.z + H / 2 - p.z) < H / 2 + 200)
           zona.push(b);
-      const firma = zona.map((b) => b.key).join(',');
+      const firma = zona.map((b) => b.key + (b.ampliado ? '+' : '')).join(',');
       if (local && firma === anterior) return;
       anterior = firma;
       world.roads = unicas(zona.flatMap((b) => b.datos.roads));

@@ -1,3 +1,4 @@
+import { permitido } from './capas.js';
 import * as T from 'three';
 import { facade } from '../buildings/material.js';
 import { ancho, alto, relieve } from './datos.js';
@@ -23,7 +24,8 @@ function geometria(l) {
 }
 const distancia = (p, x, z, w, h) =>
   Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
-const nuevoWorker = () => new Worker(document.querySelector('meta[name=continente]').content, { type: 'module' });
+const nuevoWorker = () =>
+  new Worker(document.querySelector('meta[name=continente]').content, { type: 'module' });
 export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
@@ -54,7 +56,9 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     t.error = error;
     // Si ya se conduce aquí, conservar el suelo publicado aunque falle otro bloque.
     t.reintento =
-      t.listo || /SHA-256|Cabecera|Longitud|Tesela distinta/.test(error) ? Infinity : performance.now() + 8000;
+      t.listo || /SHA-256|Cabecera|Longitud|Tesela distinta/.test(error)
+        ? Infinity
+        : performance.now() + 8000;
     t.worker?.terminate();
   }
   async function abrir(f) {
@@ -68,6 +72,12 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       worker.onerror = (e) => fallo(t, e.message);
       worker.onmessage = ({ data: d }) => {
         if (tiles.get(f.id) !== t) return;
+        if (d.adicional) t.adicional = true;
+        if (d.opcionalFallida) {
+          t.adicional = false;
+          t.ocupado = false;
+          return;
+        }
         if (d.error) return fallo(t, d.error);
         if (d.dem) t.relieve = relieve(d.dem);
         if (d.vias != null) t.vias = d.vias;
@@ -87,16 +97,37 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       descargas--;
     }
   }
+  const protegidos = () => [ctx.player, ctx.estacionado?.()].filter(Boolean).map(({ x, z }) => ({ x, z }));
+  async function ampliar(t) {
+    t.solicitada = true;
+    descargas++;
+    try {
+      const d = await traer.extra(t, indice, t.control.signal);
+      if (d && tiles.get(t.id) === t && t.id === idEn(ctx.player.x, ctx.player.z))
+        t.worker.postMessage(d, [d.extra]);
+    } catch {
+      /* La capa adicional no bloquea el terreno. */
+    } finally {
+      descargas--;
+    }
+  }
   function publicar() {
     const inicio = performance.now();
     while (cola.length) {
       const [t, d] = cola.shift(),
         b = blocks.get(d.key);
       if (!b || b.t !== t) continue;
-      quitar(b);
-      b.nivel = d.nivel;
-      b.pedido = false;
-      b.datos = d.datos;
+      if (d.ampliar) {
+        if (!b.datos || b.nivel !== 2 || !permitido(d.cajas, ...protegidos())) continue;
+        b.datos.buildings.push(...d.edificios);
+        b.ampliado = true;
+      } else {
+        quitar(b);
+        b.nivel = d.nivel;
+        b.pedido = false;
+        b.datos = d.datos;
+        b.ampliado = b.intentado = false;
+      }
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),
@@ -176,6 +207,31 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         blocks.get(siguiente.key).pedido = true;
         t.worker.postMessage(siguiente);
       }
+    }
+    const actual = tiles.get(idEn(p.x, p.z));
+    if (
+      traer.extra &&
+      actual?.listo &&
+      !actual.error &&
+      !actual.ocupado &&
+      world.listo(p.x, p.z) &&
+      memoria < 32e6
+    ) {
+      if (!actual.solicitada && !descargas) ampliar(actual);
+      if (actual.adicional)
+        for (const b of blocks.values()) {
+          if (
+            b.t !== actual ||
+            b.nivel !== 2 ||
+            b.pedido ||
+            b.intentado ||
+            distancia(p, b.x, b.z, W, H) > 240
+          )
+            continue;
+          b.intentado = actual.ocupado = true;
+          actual.worker.postMessage({ ampliar: true, key: b.key, i: b.i, j: b.j, protegidos: protegidos() });
+          break;
+        }
     }
     world.bytes = memoria;
     world.actualizar(p);

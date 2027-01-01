@@ -112,7 +112,10 @@ export async function vectores(b, o, publicar = () => {}) {
     az = Math.round(Z0 * 10);
   for (const v of roads) {
     const line = r.puntos(v.n, 0, 0);
-    v.line = line.map(([a, c]) => [(ax + Math.round(a * 10)) / 10 - o.x, (az + Math.round(c * 10)) / 10 - o.z]);
+    v.line = line.map(([a, c]) => [
+      (ax + Math.round(a * 10)) / 10 - o.x,
+      (az + Math.round(c * 10)) / 10 - o.z,
+    ]);
     const clave = ([a, c]) => `${v.id}:${ax + Math.round(a * 10)}:${az + Math.round(c * 10)}`;
     v.inicio = clave(line[0]);
     v.fin = clave(line.at(-1));
@@ -161,4 +164,37 @@ export function extremos(roads) {
     if (otro && otro !== v) enlaces.set(v.fin, [v, otro]);
   }
   return enlaces;
+}
+// El índice retiene bytes y desplazamientos, no miles de anillos de objetos JS.
+export async function edificiosExtra(buffer, cantidad) {
+  const { X0, Z0 } = cabecera(buffer),
+    bytes = await seccion(buffer, 3),
+    r = lector(bytes);
+  const n = r.u32();
+  if (n !== cantidad || n > 160000 || bytes.length > 4e6) throw Error('Cantidad de edificios no válida');
+  const inicio = new Uint32Array(n),
+    largos = new Uint16Array(n),
+    grupos = Array.from({ length: 324 }, () => []);
+  for (let i = 0; i < n; i++) if (r.u8() || r.u8() !== 1) throw Error('Perfil de huella no admitido');
+  for (let i = 0; i < n; i++) {
+    largos[i] = r.u16();
+    if (largos[i] < 3 || largos[i] > 512) throw Error('Huella fuera de límites');
+  }
+  for (let i = 0; i < n; i++) {
+    inicio[i] = bytes.length - r.quedan;
+    const puntos = r.puntos(largos[i], 0, 0),
+      [x, z] = puntos[0];
+    if (puntos.some(([a, b]) => a < -100 || b < -100 || a > ancho + 100 || b > alto + 100))
+      throw Error('Edificio fuera de tesela');
+    const celda = (v) => Math.max(0, Math.min(17, Math.floor(v * 18)));
+    const grupo = grupos[celda(x / ancho) + 18 * celda(z / alto)];
+    if (grupo.length < 320) grupo.push(i);
+  }
+  if (r.quedan) throw Error('Datos sobrantes');
+  return (k) =>
+    grupos[k].map((i) => ({
+      id: 1000000 + i,
+      levels: 0,
+      ring: lector(bytes.subarray(inicio[i])).puntos(largos[i], X0, Z0),
+    }));
 }

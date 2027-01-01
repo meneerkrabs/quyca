@@ -6,7 +6,7 @@ import { makeContext } from '../context.js';
 import { create } from '../modules/drive.js';
 import { fresh, restore } from '../game/state.js';
 import { mundo, idEn, origen } from './mundo.js';
-import { transporte, MAPA } from './red.js';
+import { fuentes, capas } from './capas.js';
 import { carga } from './carga.js';
 import { panel, destinos } from './mapa.js';
 
@@ -18,7 +18,8 @@ export async function iniciar(q, status) {
     : 'Voorlopige versie · Alleen spelen. Op het platteland ontbreken huizen.';
   const test = q.has('test'),
     key = test ? 'quyca.test.game' : 'quyca.game';
-  const traer = transporte(q.get('mapa') || (test ? null : MAPA)),
+  const base = q.get('mapa') || (test ? null : capas[0].url);
+  const traer = fuentes(base, q.get('edificios') || (!test && base === capas[0].url ? capas[1].url : null)),
     indice = await traer(null, new AbortController().signal);
   const lugares = destinos(indice),
     id = q.get('lugar');
@@ -82,15 +83,21 @@ export async function iniciar(q, status) {
     if (!segura) throw Error(t('Geen veilige weg', 'Sin vía segura'));
     return segura;
   }
+  const estacionado = () => ctx.drive?.parked;
   let grupo = new T.Group();
   scene.add(grupo);
-  let gestor = carga({ world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen }, indice, traer);
+  let gestor = carga(
+    { estacionado, world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen },
+    indice,
+    traer,
+  );
   await gestor.inicio();
   Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima'));
   const drive = create(ctx);
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
+      estacionado,
       world: nuevo,
       scene: new T.Group(),
       gfx: ctx.gfx,

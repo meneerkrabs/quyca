@@ -1,0 +1,69 @@
+import { MAPA } from './red.js';
+export const capas = [
+  { nombre: 'base', url: MAPA, obligatoria: true },
+  {
+    nombre: 'edificios',
+    url: 'https://meneerkrabs.github.io/quyca-edificios/edificios/v1/',
+    obligatoria: false,
+  },
+];
+export function permitido(cajas, ...protegidos) {
+  return !cajas.some(([x, z, a, b]) =>
+    protegidos.some((p) => p && p.x >= x - 30 && p.x <= a + 30 && p.z >= z - 30 && p.z <= b + 30),
+  );
+}
+export function caja({ ring }) {
+  const xs = ring.map((p) => p[0]),
+    zs = ring.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+import { leerIndice } from '../teselas.js';
+import { transporte } from './red.js';
+// Adaptador aislado: no se acepta una colección sin referencia a la base.
+export function indiceExtra(json, base) {
+  if (!base.fecha || json.base !== 'v' + base.fecha || !Array.isArray(json.teselas))
+    throw Error('Mapa incompatible');
+  const teselas = json.teselas.map((f) => {
+    const id = `${f.ix}_${f.iz}`,
+      t = base.mapa.get(id);
+    if (!t || !Number.isInteger(f.edificios) || f.edificios < 1 || f.edificios > 160000)
+      throw Error('Índice de edificios inválido');
+    return { ...f, id, alturas_m: t.alturas_m };
+  });
+  return leerIndice({ ...base, teselas });
+}
+// Una cola por sesión, incluso durante un viaje entre dos escenas.
+export function fuentes(url, extra) {
+  let activos = 0,
+    indice,
+    opcional;
+  const cola = [];
+  function turno(tarea, baja = false) {
+    return new Promise((resolve, reject) => {
+      function ejecutar() {
+        activos++;
+        tarea()
+          .then(resolve, reject)
+          .finally(() => {
+            activos--;
+            cola.shift()?.();
+          });
+      }
+      if (activos < 2) ejecutar();
+      else if (baja) cola.push(ejecutar);
+      else cola.unshift(ejecutar);
+    });
+  }
+  const principal = transporte(url);
+  const traer = (f, s) => turno(() => principal(f, s));
+  if (extra)
+    traer.extra = async (f, base, signal) => {
+      opcional ??= transporte(extra, (json) => indiceExtra(json, base));
+      indice ??= turno(() => opcional(null, AbortSignal.timeout(10000)), true).catch(() => null);
+      const t = (await indice)?.mapa.get(f.id);
+      if (!t || signal.aborted) return;
+      const buffer = await turno(() => opcional(t, signal), true);
+      return { extra: buffer, cantidad: t.edificios };
+    };
+  return traer;
+}
