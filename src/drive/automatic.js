@@ -50,6 +50,14 @@ export function automatic(ctx,source) {
       ? t('Met dit voertuig kun je niet dichterbij','No puedes acercarte más con este vehículo')
       : t('Aangekomen','Llegaste');
   }
+  function chooseStop(last) {
+    const length=last.full;
+    for(let d=1;d<=12 && (d===1 || d<length);d++) {
+      const q={x:last.b.x-d*last.dx-last.offset*last.dz,z:last.b.z-d*last.dz+last.offset*last.dx,
+        vehicle:p.vehicle,yaw:Math.atan2(-last.dx,-last.dz)};
+      if(free(q)) { endpoint=q; last.length=length-d+1; break; }
+    }
+  }
   function start(goal) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
@@ -69,11 +77,8 @@ export function automatic(ctx,source) {
     edges=lanes(path);
     const last=edges.at(-1);
     endpoint=null;
-    for(let d=1;d<=12 && (d===1 || d<last.length);d++) {
-      const q={x:last.b.x-d*last.dx-last.offset*last.dz,z:last.b.z-d*last.dz+last.offset*last.dx,
-        vehicle:p.vehicle,yaw:Math.atan2(-last.dx,-last.dz)};
-      if(free(q)) { endpoint=q; last.length-=d-1; break; }
-    }
+    last.full=last.length;
+    chooseStop(last);
     if(!endpoint) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
     const e=edges[0];
     const side=(p.z-e.a.z)*e.dx-(p.x-e.a.x)*e.dz;
@@ -96,7 +101,12 @@ export function automatic(ctx,source) {
     const along=o=>(p.x-o.a.x)*o.dx+(p.z-o.a.z)*o.dz;
     while(index+1<edges.length && (along(e)>=e.length ||
       (e.length-along(e)<3 && along(edges[index+1])>0))) e=edges[++index];
-    const s=along(e), last=edges.at(-1), left=last.s+last.length-e.s-s;
+    const s=along(e), last=edges.at(-1);
+    if(!last.checked && last.s+last.full-e.s-s<20) {
+      last.checked=true;
+      chooseStop(last);
+    }
+    const left=last.s+last.length-e.s-s;
     if(left<remaining-.8) { remaining=left; blocked=0; }
     else blocked+=DT;
     if((left<1.4 || blocked>17) && Math.abs(p.speed)<.01) {

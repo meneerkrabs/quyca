@@ -137,3 +137,9 @@ test('la SUV mantiene el asfalto en el giro cerrado hacia Calle 6',()=>{
   }
   assert.ok(!drive.auto.active && p.x>630);
 });
+test('revisa el sitio de parada si se libera durante el viaje',()=>{
+  const {drive,ctx,p,meta,avanzar}=recta();
+  ctx.dynamic.set('ocupado',{x:99,z:2,r:1,end:1,kind:'auto'});
+  assert.ok(drive.auto.start(meta)); avanzar(60); ctx.dynamic.clear();
+  avanzar(420); assert.ok(!drive.auto.active && p.x>98 && !p.speed);
+});
