@@ -1,6 +1,7 @@
 import {rutas,siguiente,operar} from './tiquete.js';
 import {grupo} from './grupo.js';
 import {paisaje} from './paisaje.js';
+import {taller} from './taller.js';
 
 const hora=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).join(':');
 const pesos=n=>'$'+n.toLocaleString('es-CO');
@@ -17,6 +18,9 @@ export function abrir(ctx,volver,estado) {
     .salitre small,.salitre output{display:block;color:#ffcf77;font-size:14px;letter-spacing:.3px}
     .salitre button{font:inherit;border:none;border-radius:10px;padding:9px 13px;margin:6px 3px 0;min-height:44px;background:#24665e;color:white;cursor:pointer}
     .salitre button:first-of-type{background:#ffcb67;color:#163943}
+    .salitre:has(.cometas) button{padding:8px;font-size:15px;background:#24665e;color:white}
+    .salitre:has(.cometas) button[aria-pressed=true]{background:#ffcb67;color:#163943}
+    .salitre button:disabled{opacity:.55}
     .salitre button:focus-visible{outline:2px solid white}
     @media(max-height:520px){.salitre header,.salitre footer{padding:4px;font-size:14px}.salitre header{top:2px}.salitre footer{bottom:2px}}
   </style><canvas></canvas><header><small></small><strong></strong><output></output></header><footer><div></div><nav></nav></footer>`;
@@ -24,8 +28,13 @@ export function abrir(ctx,volver,estado) {
   const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let anden=false,paso=-1,g,error='',clave='',ultimo=performance.now();
   const desconectar=ctx.bus.on('net:msg',m=>g?.recibir(m));
+  let actividad;
+  function caminar(){
+    actividad.cerrar();actividad=null;clave='';update();
+  }
   function salir(){
     if(ctx.salitre?.salir!==salir)return;
+    if(actividad)return caminar();
     g?.salir();desconectar();panel.close();panel.remove();ctx.salitre=null;
     player.busy=anterior;drive.resetInput();volver();
   }
@@ -51,12 +60,13 @@ export function abrir(ctx,volver,estado) {
     };
     botones.append(b);
   }
-  function update(){
+  function update(dt=0){
     const now=performance.now();g?.tick((now-ultimo)/1000);ultimo=now;
     const {terminal,pasaje:p,minutoBus,cash}=estado();
     const r=rutas[terminal], destino=rutas[r.destino].nombre, salida=p?.salida??siguiente(terminal,minutoBus);
     const vista=paso>=0?'pie':g?'viaje':anden?'anden':'sala';
     dibujo(vista,destino,terminal==='salitre',paso,quieto?0:g?.avance||0);
+    if(actividad)return actividad.actualizar(dt);
     const minutos=g?.fin?r.minutos:Math.floor(g?.avance||0);
     const tramo=Math.min(4,Math.floor(minutos*5/r.minutos));
     const actual=[vista,terminal,p?.estado,salida,paso,error,g?.pausa,g?.fin,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
@@ -73,6 +83,7 @@ export function abrir(ctx,volver,estado) {
     if(paso>=0){
       frase=paso===5?'Plaza Mayor':t('Te voet over de keien','A pie por el empedrado');
       if(paso<5)boton(t('Verder','Avanzar'),()=>paso++);
+      if(paso===5&&terminal==='villa'&&!p&&!g)boton(t('Vliegerwerkplaats','Taller de cometas'),()=>actividad=taller(ctx,panel,caminar));
       boton(t('Terug naar terminal','Volver a la terminal'),()=>paso=-1);
     } else if(g){
       if(g.pausa){
@@ -112,7 +123,7 @@ export function abrir(ctx,volver,estado) {
   }
   panel.oncancel=e=>{e.preventDefault();salir();};
   document.body.append(panel);
-  ctx.salitre={salir,update,get viaje(){return g;}};
+  ctx.salitre={salir,update,get viaje(){return g;},get cometa(){return actividad?.cometa;}};
   try{player.busy='salitre';player.speed=0;drive.resetInput();panel.showModal();update();}
   catch(e){salir();throw e;}
 }

@@ -10,6 +10,8 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra el tiquete, busca el bus o deja pasar la salida y cámbiala sin costo. En grupo, toda la sala debe abordar la misma salida. Dormir exige unanimidad. Si cambia el grupo, vuelvan a reunirse con el tiquete guardado. Un segundo representa un minuto del recorrido. El calendario independiente solo encadena días hábiles. El regreso requiere otro pasaje: reúne 96.000 COP para ambos trayectos. En Villa de Leyva puedes caminar por etapas hasta la Plaza Mayor. Ni la calle ni la carretera representan aún el trazado real.
 
+En la plaza abre el **Taller de cometas**, elige una cola y un carrete y lanza la cometa roja. Mantén pulsadas las flechas en pantalla o usa el teclado o la palanca izquierda: izquierda y derecha para girar, arriba para soltar hilo y abajo para recogerlo. La manga muestra el viento del juego, con ráfagas que se repiten desde cada lanzamiento. No es un pronóstico local. Los demás pilotos de la sala aparecen en azul; los hilos pueden cruzarse sin enredarse. Esc, B del mando o **Volver a pie** devuelven al paseo.
+
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
 - Desde la plaza, abrir **Ciclovía** para [pedalear por la Séptima](docs/CICLOVIA.md), parchar una llanta o vender jugo los domingos y festivos de 07:00 a 14:00.
