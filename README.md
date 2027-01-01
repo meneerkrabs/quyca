@@ -16,6 +16,7 @@ En San Andrés, busca **New Point Plaza** en el mapa y entra a pie. El pasillo n
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Desde la plaza, elegir **Pintar muro** para [crear un diseño propio en un taller ficticio](docs/MURO.md). Solo se guarda en el navegador.
+- A pie, abrir **Bogotá · TransMiCable** en el menú, también en una sala. Recorrer [cuatro estaciones en una cabina ilustrada](docs/CABLE.md). El bus de TransMilenio todavía no está disponible.
 - Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
 - Jugar un partido de fútbol playa tres contra tres en la arena de Spratt Bight, con amigos si están conectados.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
@@ -68,6 +69,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
 | `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | Condiciones de Copernicus |
 | `data/bogota/plaza.json` | [Recorte y remuestreo de alturas](docs/PLAZA.md) de Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | [Licencia, atribución y exención](docs/PLAZA.md#condiciones-del-relieve) |
+| `data/bogota/cable.json` | TRANSMILENIO S.A., Bogotá: [estaciones](https://datosabiertos.bogota.gov.co/dataset/estaciones-cable), [pilonas](https://datosabiertos.bogota.gov.co/dataset/pilona-cable) y [trazados](https://datosabiertos.bogota.gov.co/dataset/trazados-cable). [Selección y transformación](docs/CABLE.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/san-andres/rif.png` | © Allen Coral Atlas Partnership y Arizona State University | CC BY 4.0 |
 | `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
 | `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
