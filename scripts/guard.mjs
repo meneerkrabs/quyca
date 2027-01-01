@@ -9,7 +9,9 @@ export function inspect(path, text, readme) {
   const hits = [];
   if (text.length > 5e6) return ['groter dan 5 MB'];
   if (keys.test(text) || keys.test(path) || /(?:^|\/)\.env(?:\.|$)|\.(?:pem|p12|key)$/i.test(path)) hits.push('mogelijke sleutel');
-  if (local.test(text)) hits.push('absoluut lokaal pad');
+  // Binair materiaal (modellen, afbeeldingen) bevat bij toeval korte reeksen die op een
+  // stationsletter met dubbele punt lijken; daar telt alleen de sleutelcontrole.
+  if (!text.includes('\0') && local.test(text)) hits.push('absoluut lokaal pad');
   if (!['scripts/guard.mjs', '.gitignore'].includes(path) && /portle|doornl|rijdendoor/i.test(path + '\n' + text)) hits.push('verboden bron');
   if (path.startsWith('data/')) {
     const rows = readme.split('\n').map(line => line.split('|').map(v => v.trim()));
