@@ -39,9 +39,20 @@ export function parque(d) {
   function altura(x,z,h) {
     return dentro(x,z) ? suelo+.025 : terreno(x,z,h);
   }
+  const celdas=new Map(), clave=(x,z)=>Math.floor(x/12)*1000+Math.floor(z/12);
+  for(const [,[[x,z]]] of d.arbol) {
+    const k=clave(x,z);
+    if(!celdas.has(k)) celdas.set(k,[]);
+    celdas.get(k).push([x,z]);
+  }
   function contacto(x,z,r) {
     x-=X; z-=Z;
     if (Math.abs(x)>800 || Math.abs(z)>850) return;
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
+      const lista=celdas.get(clave(x,z)+i*1000+j);
+      if(lista) for(const [u,v] of lista) if((x-u)**2+(z-v)**2<(r+.24)**2)
+        return {kind:'tree',id:'tree',dx:x-u,dz:z-v};
+    }
     if ((inside(x,z,lago) && !inside(x,z,isla) || distancia(x,z,lago)<r || distancia(x,z,isla)<r)
         && !d.puente.some(([,p,a])=>distancia(x,z,p)<a/2-r)) return {kind:'agua',id:d.agua[0][0]};
   }

@@ -1,3 +1,4 @@
+import { arboleda, pradera } from './arboleda.js';
 import * as T from 'three';
 import { superficie } from './parque.js';
 
@@ -12,11 +13,13 @@ export function vistaParque(a,ctx) {
     return mesh;
   }
   const tierra=new T.MeshLambertMaterial({color:0x76944e,side:T.DoubleSide});
+  pradera(tierra);
   const lago=d.agua[0][1], isla=d.isla[0][1];
   poner('Prado',superficie(d.borde,[lago],suelo+.025),tierra);
   poner('Isla',superficie(isla,[],suelo+.025),tierra);
   const agua=new T.MeshPhongMaterial({color:0x536f5c,specular:0xabbcb9,shininess:32,side:T.DoubleSide});
   const tiempo={value:0};
+  const bosque=arboleda(a,grupo,tiempo);
   agua.onBeforeCompile=s=>{
     s.uniforms.segundos=tiempo;
     s.vertexShader='varying vec2 sitio;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -39,6 +42,7 @@ export function vistaParque(a,ctx) {
   return {
     actualizar() {
       grupo.position.set(X-ctx.origen.x,0,Z-ctx.origen.z);
+      bosque(ctx.player);
       tiempo.value=performance.now()/1000;
     },
     dispose() {

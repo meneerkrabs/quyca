@@ -28,3 +28,14 @@ test('Lago: agua horizontal, isla seca, fondo inferior y colisión en la orilla'
   for(let i=0;i<p.count;i++) assert.ok(Math.abs(p.getY(i)-a.nivel)<.001);
   assert.ok(a.terreno(X-76,Z+114,2557)<a.nivel);
 });
+test('Troncos medidos y estimados: fuera de agua, canchas y caminos',()=>{
+  const a=parque(d);
+  assert.ok(d.arbol.some(([id])=>id<0) && d.arbol.some(([id])=>id>0));
+  for(const [,[[x,z]]] of d.arbol) {
+    assert.equal(a.contacto(X+x,Z+z,.32)?.kind,'tree');
+    for(const [,p,w] of [...d.senda,...d.puente]) assert.ok(distancia(x,z,p)>w/2);
+    for(const [,p] of [...d.agua,...d.cancha]) assert.ok(!inside(x,z,p));
+  }
+});
+import { distancia } from '../src/continente/parque.js';
+import { inside } from '../src/world.js';
