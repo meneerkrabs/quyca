@@ -78,6 +78,21 @@ for(const mobile of [false,true]) {
       await page.getByRole('button',{name:/Volg werk|Seguir trabajo/}).click();
       assert.ok(!await active());
     }
+    const control=await page.evaluate(()=>{
+      const {step,ctx}=quyca,{player:p,bus,drive,police}=ctx;
+      ctx.renderer.setAnimationLoop(null);
+      const {x,z,yaw,road}=police.checkpoint;
+      bus.emit('vehicle',{vehicle:'motor'});
+      bus.emit('teleport',{x,z,yaw});
+      const [gx,gz]=road.line.find(([a,b])=>Math.hypot(x-a,z-b)>100);
+      p.speed=7;
+      const started=drive.auto.start({x:gx,z:gz});
+      step(.05);
+      const signal=police.state().phase;
+      for(let i=0;i<80;i++) step(.05);
+      return [started,signal,police.state().phase,p.speed,drive.auto.active];
+    });
+    assert.deepEqual(control,[true,'signal','talk',0,false]);
     assert.deepEqual(errors,[]);
   } finally {await close();}
 }
