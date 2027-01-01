@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { vectores, suelo, relieve } from '../src/continente/datos.js';
 import { idEn } from '../src/continente/mundo.js';
+import { redLocal } from '../src/continente/vida/red.js';
+import { tramo } from '../src/continente/vida/carriles.js';
 import { calle } from '../src/continente/vida/calle.js';
 import { controller } from '../src/drive/control.js';
 import { touches } from '../src/drive/cuerpo.js';
@@ -41,6 +43,16 @@ for (const [nombre,lat,lon] of sitios) {
   const dynamic=new Map(), ctx={world,dynamic,player,clock:{day:2,hours:12},bus:{on(){},emit(k,o){if(k==='notify') aviso=o.text;}},peers:new Map(),
     weather:{wet:0},input:{throttle:0,brake:0},test:true,t:(_,es)=>es};
   const drive=ctx.drive=controller(ctx);
+  if(modo==='cobertura') {
+    // Arcos dirigidos completos, con al menos una salida sin invertir el sentido.
+    const red=redLocal(), auto={r:.88,end:1.13,radio:3,cruise:13};
+    while(!red.actualizar(world.blocks,1024)) { /* incluir el bloque completo */ }
+    let validos=0;
+    for(const e of red.vias) if(e.b.out.some(o=>o.b!==e.a &&
+      tramo(ctx,auto,e,o,0,e.length-Math.min(6,e.length*.47,o.length*.47)))) validos++;
+    console.log(JSON.stringify({nombre,validos,arcos:red.vias.size}));
+    continue;
+  }
   const metas=roads.filter(r=>!['steps','footway','pedestrian','path','cycleway'].includes(r.kind))
     .flatMap(r=>r.line).filter(q=>largo?d(q)>=2030 && d(q)<2250 && world.listo(...q):d(q)<190 && d(q)>75).map(([x,z])=>({x,z}));
   const salida=drive.space.nearest(player,false,(_,r)=>r.width>=3);
