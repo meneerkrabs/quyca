@@ -24,6 +24,11 @@ export function tramo(ctx,c,e,o,desde,hasta) {
     const q={x,y,z,dx,dz,s,edge:lado,r:c.r,end:c.end};
     if(!Number.isFinite(y) || !ctx.world.listo(x,z) || margen(lado,x,z)<c.r ||
         radio<c.radio || muro(q,ctx.drive.space.wall,.08)) return false;
+    // En el empalme también deben caber los voladizos de ambos ejes.
+    if(o && radio<1000) for(const u of [c.end+c.r,-c.end-c.r]) for(const v of [c.r,-c.r]) {
+      const X=x+u*dx-v*dz,Z=z+u*dz+v*dx;
+      if(Math.max(margen(e,X,Z),margen(o,X,Z))<0) return false;
+    }
     const anterior=puntos.at(-1);
     if(anterior) {
       const l=Math.sqrt(distancia2(anterior,q));
