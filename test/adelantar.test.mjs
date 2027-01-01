@@ -15,7 +15,7 @@ function tramo(tipo=7, ancho=8, filas, cruce=false) {
   const paso=(n=1,gente=[])=>{for(let i=0;i<n;i++) f.update(.05,gente);};
   return {ctx,f,paso,c:f.cars[0]};
 }
-for(const [tipo,limite] of [[1,5],[7,12]]) test(`adelanta tipo ${tipo} y vuelve sin saltar`,()=>{
+for(const [tipo,limite] of [[0,5],[1,5],[7,12],[8,12]]) test(`adelanta tipo ${tipo} y vuelve sin saltar`,()=>{
   const {c,paso,ctx}=tramo(tipo);
   let pitos=0;
   ctx.bus.on('traffic:horn',()=>pitos++);
@@ -25,8 +25,8 @@ for(const [tipo,limite] of [[1,5],[7,12]]) test(`adelanta tipo ${tipo} y vuelve 
     assert.ok(Math.hypot(c.x-x,c.z-z)<.55);
     if(Math.abs(c.x)<2) assert.ok(2-c.z>c.r+1);
   }
-  assert.ok(c.x>2, String(c.x));
-  assert.equal(pitos,tipo===7?1:0);
+  assert.ok(c.x>2+c.r+c.end && c.z===2, String(c.x));
+  assert.equal(pitos,tipo>=7?1:0);
   paso(80);
   assert.equal(c.z,2);
 });
@@ -95,4 +95,24 @@ test('una moto puede evitar otra caída',()=>{
   ctx.player.z=20;
   paso(45);
   assert.ok(c.z<1.9);
+});
+test('las siete columnas antiguas conservan el desvío en otro conductor',()=>{
+  const a=tramo(1);
+  for(let i=0;i<98 && a.c.z>0;i++) a.paso();
+  const b=tramo(1,8,a.f.snapshot().map(row=>row.slice(0,7)));
+  b.ctx.peers.set('anterior',{...b.ctx.player});
+  b.ctx.player.z=30;
+  b.paso();
+  assert.ok(Math.hypot(a.c.x-b.c.x,a.c.z-b.c.z)<.5);
+  b.paso(120);
+  assert.ok(b.c.x>8 && b.c.z===2);
+});
+test('si se despeja el carril contrario vuelve a intentarlo',()=>{
+  const {ctx,paso,c}=tramo();
+  ctx.peers.set('frente',{x:8,z:-2,speed:6,yaw:Math.PI/2,mode:'voertuig'});
+  paso(120);
+  assert.ok(c.x<0 && c.z===2);
+  ctx.peers.clear();
+  paso(140);
+  assert.ok(c.x>8 && c.z===2);
 });
