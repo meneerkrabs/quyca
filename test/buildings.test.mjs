@@ -136,6 +136,20 @@ test('Las seis entradas conservan su orientación y un solo aviso, el de interio
   }));
   const styles = describeBuildings(world);
   streetFronts(styles,world.roads,world.height,world.STEP);
+  const space = makeSpace(world,[]);
+  const jardines = styles.filter(s=>s.fences);
+  assert.ok(jardines.length>100);
+  for (const s of jardines) {
+    const [[a],[,b]] = s.fences;
+    for (let i=0;i<=32;i++) {
+      const x = a[0]+(b[0]-a[0])*i/32, z = a[1]+(b[1]-a[1])*i/32;
+      assert.ok(!space.wall(x,z,.32) && !space.at(x,z),`Patio invadido: ${s.id}`);
+    }
+  }
+  for (const {id,fences} of jardines) space.addFences(fences.map(ring=>({id,ring})));
+  for (const {id,fences:[[a],[,b]]} of jardines) {
+    assert.ok(!space.wall((a[0]+b[0])/2,(a[1]+b[1])/2,.32),`Portón bloqueado: ${id}`);
+  }
   assert.equal(shops.length+hotels.length,6);
   for (const {id,puerta:[x,z,yaw]} of [...shops,...hotels]) {
     const name = world.places.find(p=>p.id===id).name;
@@ -144,6 +158,7 @@ test('Las seis entradas conservan su orientación y un solo aviso, el de interio
     assert.ok(distance2(x,z,a,b)<.5**2,name);
     assert.ok(((b[1]-a[1])*Math.sin(yaw)-(b[0]-a[0])*Math.cos(yaw))/Math.hypot(b[0]-a[0],b[1]-a[1])>.999,name);
     assert.equal(s.entrance,id);
+    for (const d of [1,1.65,2.25]) assert.ok(!space.wall(x+d*Math.sin(yaw),z+d*Math.cos(yaw),.32),name);
     assert.notEqual(s.opening,'cortina');
     makeBlock([s],true,()=>assert.fail(name),world.height);
   }
@@ -173,5 +188,6 @@ test('La base elevada está cerrada y no hay escalones suspendidos en el acceso'
   const {position:p} = makeBlock([s],true,null,height).attributes;
   assert.equal(s.support,'pilotes');
   assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getY(i)<0 && p.getX(i)===0 && p.getZ(i)===0));
+  assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getY(i)<0 && Math.abs(p.getZ(i)+1.4)<.001));
   for(let i=0;i<p.count;i++) if(p.getZ(i)<-1.5) assert.ok(p.getY(i)<.11);
 });

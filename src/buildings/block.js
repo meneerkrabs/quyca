@@ -1,3 +1,4 @@
+import { inside } from '../world.js';
 import * as T from 'three';
 import { sections, drape } from '../roads/geometry.js';
 import { distance2, random } from './style.js';
@@ -106,6 +107,16 @@ export function streetFronts(styles, roads, height) {
     }
   }
   if (!height) return;
+  // En calles densas el retiro vial puede pertenecer a la casa vecina.
+  const solares = new Map();
+  for (const s of styles) {
+    const k = key(s.x,s.z), span = Math.ceil((s.radius+9)/40);
+    for (let i=-span;i<=span;i++) for (let j=-span;j<=span;j++) {
+      const cell = k+i*1000+j;
+      if (!solares.has(cell)) solares.set(cell,[]);
+      solares.get(cell).push(s);
+    }
+  }
   for (const s of styles) {
     if (!s.yard || s.clearance<=1.5) continue;
     const a = s.outline[s.front], b = s.outline[(s.front+1)%s.outline.length], w = length(a,b);
@@ -125,7 +136,20 @@ export function streetFronts(styles, roads, height) {
       }
       return true;
     }
-    if (fences.every(libre)) s.fences = fences;
+    if (!libre([p(.03),p(.97)])) continue;
+    const ocupado = solares.get(k).some(({outline,x,z,radius}) => {
+      if (Math.hypot(x-gate[0],z-gate[1])>radius+w/2+1) return false;
+      if (inside(...gate,outline)) return true;
+      const n = Math.ceil(w*2);
+      for (let i=0;i<=n;i++) {
+        const q = p(i/n);
+        if (outline.some((a,j)=>distance2(...q,a,outline[(j+1)%outline.length])<.6**2)) return true;
+      }
+      return false;
+    });
+    if (ocupado) continue;
+    s.fences = fences;
+    reservar(p(.03),p(.97),.5);
   }
 }
 
@@ -271,14 +295,14 @@ export function makeBlock(styles, detail, sign, height) {
         face([at(.03,2.9,0),at(.03,2.56,1.45),at(.97,2.56,1.45),at(.97,2.9,0)],roof,5,[0,0,0,1,w,1,w,0]);
         panel(.03,.97,2.43,2.56,1.45,white);
         face([at(.04,.06,0),at(.04,.06,1.4),at(.96,.06,1.4),at(.96,.06,0)],0xbb875c);
-        panel(.04,.96,v*h,.06,1.4,0x998475);
+        panel(.04,.96,base-floor,.06,1.4,raised ? 0x503527 : 0x998475);
         if (raised) {
           for (const t of [.07,.36,.64,.93]) post(t,1.28,base-floor,-.13,.18,0x755542);
           panel(.025,.975,2.4,2.51,1.48,0x637d88);
           post(.115,1.36,.71,2.5,.13,0xa7bcc3);
           tank(.115,1.08,.06,.32,.65,0x367589);
         }
-        for (const t of [.04,.96]) face([at(t,v*h,0),at(t,.06,0),at(t,.06,1.4),at(t,v*h,1.4)],0x998475);
+        for (const t of [.04,.96]) face([at(t,base-floor,0),at(t,.06,0),at(t,.06,1.4),at(t,base-floor,1.4)],0x998475);
         for (const x of [.07,.93]) {
           panel(x-.075/w,x+.075/w,.06,2.6,1.32,white);
           face([at(x,.06,1.24),at(x,2.6,1.24),at(x,2.6,1.4),at(x,.06,1.4)],white);
