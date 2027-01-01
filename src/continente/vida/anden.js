@@ -1,4 +1,4 @@
-import { cruzar } from '../../life/cruces.js';
+import { cuerpo, ocupa } from '../../drive/cuerpo.js';
 import { distancia2, permitido, frente } from './red.js';
 
 // El catálogo expone formato y frente, no un horario comprobado por puerta.
@@ -11,31 +11,34 @@ export function afluencia(formato,{hours:h,day}) {
 export function anden(ctx,lista,azar) {
   const {world,player:p,dynamic}=ctx;
   let serie=0, tiempo=0;
-  const libre=(x,z)=>{
+  const libre=(x,z,cruce=false)=>{
     if(!world.listo(x,z) || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
     // Un andén lateral puede terminar sobre la calzada transversal.
     const via=ctx.drive.space.at?.(x,z);
-    return !via || ['footway','pedestrian','path','steps'].includes(via.kind);
+    return cruce || !via || ['footway','pedestrian','path','steps'].includes(via.kind);
   };
   function poblacion(muestra,meta,inicio,cars) {
     for (let i=lista.length-1;i>=0;i--) {
       const a=lista[i], d=distancia2(a,p);
-      if (d>210**2 || d>80**2 && (lista.length>meta || !world.listo(a.x,a.z))) {
+      if (d>180**2 || d>80**2 && (lista.length>meta || !world.listo(a.x,a.z))) {
         dynamic.delete(a.id); lista.splice(i,1);
       }
     }
     for(let j=0;j<(inicio?380:15) && muestra.length && lista.length<meta;j++) {
-      const cerca=inicio && meta>6 && j<80 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
+      const cerca=inicio && meta>6 && j<130 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
-      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.4+azar()*1.15);
+      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.36+azar()**1.4*1.1);
       const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
       if (distancia2(q,p)<2.5**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
-          !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?2.1:1.6)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
+          !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?1.72:1.6)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
+      // Descartar huecos aislados entre dos fachadas o árboles.
+      const salida=signo=>[.45,.9,1.4].every(t=>libre(x+signo*t*dx,z+signo*t*dz));
+      if(!salida(1) && !salida(-1)) continue;
       const id='vida:p'+(++serie), y=world.height(x,z);
       const signo=azar()<.5?-1:1;
       const a={id,kind:'mens',r:.32,x,y,z,dx:dx*signo,dz:dz*signo,vx:0,vz:0,e,w,s,signo,phase:azar()*6,
-        ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,decidir:cerca?azar()*6:0};
+        ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
       lista.push(a); dynamic.set(id,a);
     }
   }
@@ -45,7 +48,7 @@ export function anden(ctx,lista,azar) {
     a.decidir=3+azar()*7;
     let mejor=0;
     for (const l of ctx.lugares?.calle?.()??[]) {
-      if (!l.frente) continue;
+      if (!l.frente || lista.some(o=>o.destino===l)) continue;
       const d=distancia2(l.frente,a), peso=afluencia(l.formato,ctx.clock)/(1+d);
       if (d<100 && peso>mejor && (l.frente.x-a.x)*Math.sin(l.frente.yaw)+(l.frente.z-a.z)*Math.cos(l.frente.yaw)<0) {
         mejor=peso; a.destino=l;
@@ -55,10 +58,10 @@ export function anden(ctx,lista,azar) {
       a.regreso={x:a.x,z:a.z};
       a.accion='entrar'; return;
     }
-    if (u<.12 && libre(a.x+2*a.w*a.e.dz,a.z-2*a.w*a.e.dx)) {
-      a.home={x:a.x,z:a.z,w:a.w,dx:a.e.dx,dz:a.e.dz}; a.accion='cruzar';
+    if (u<.11 && a.e.road.width<=10 && pasoLibre(a)) {
+      a.home={x:a.x,z:a.z,w:a.w,dx:a.e.dx,dz:a.e.dz}; a.accion='cruzar'; a.pausa=.45+azar()*.95;
     } else if (u<.33) {
-      const otro=lista.find(o=>o!==a && !o.travesia && !o.destino && distancia2(o,a)<12);
+      const otro=lista.find(o=>o!==a && o.accion==='andar' && !o.destino && distancia2(o,a)<12);
       a.pausa=3+azar()*5;
       if (otro) {
         const rumbo=Math.atan2(otro.x-a.x,otro.z-a.z);
@@ -70,18 +73,71 @@ export function anden(ctx,lista,azar) {
       a.pausa=12; a.accion='vender'; a.wave=true;
     }
   }
+  function pasoLibre(a) {
+    const {e,w,x,z}=a;
+    for(let i=1,n=Math.ceil(Math.abs(w)*7);i<=n;i++) {
+      const t=2*w*i/n;
+      if(!libre(x+t*e.dz,z-t*e.dx,i<n)) return false;
+    }
+    return true;
+  }
+  // Se usa la misma envolvente del vehículo que en la conducción.
+  let vehiculo;
+  function ocupado(a,x,z,cars) {
+    const q={x,z,r:a.r};
+    if(Math.abs(a.y-p.y)<2.8 && (vehiculo?ocupa(vehiculo,q):distancia2(q,p)<.85**2)) return true;
+    for(const o of lista) if(o!==a && distancia2(q,o)<.71**2) return true;
+    for(const c of cars) if(ocupa(c,q)) return true;
+    return false;
+  }
+  function mover(a,x,z,dt) {
+    const dx=x-a.x,dz=z-a.z,d=Math.hypot(dx,dz);
+    if(!d) return;
+    a.x=x; a.z=z; a.dx=dx/d; a.dz=dz/d; a.vx=dx/dt; a.vz=dz/dt;
+  }
+  function cruzar(a,cars,dt) {
+    const {home:h}=a;
+    const t=a.travesia??={avance:0,espera:0};
+    const meta=t.volver?0:2*h.w;
+    const avance=t.avance+Math.sign(meta-t.avance)*Math.min(1.7*dt,Math.abs(meta-t.avance));
+    const x=h.x+avance*h.dz,z=h.z-avance*h.dx;
+    if(ocupado(a,x,z,cars) || !libre(x,z,avance!==meta)) {
+      if((t.espera+=dt)<.85) return;
+      t.volver=!t.volver; t.espera=0; return;
+    }
+    mover(a,x,z,dt); t.avance=avance; t.espera=0;
+    if(avance===meta) {
+      a.w=t.volver?h.w:-h.w; a.travesia=null; a.accion='andar'; a.decidir=4;
+    }
+  }
+  function apartarse(a,dt,cars) {
+    if(!vehiculo || Math.abs(p.speed)<.8 || distancia2(a,p)>900 || Math.abs(p.y-a.y)>2.8) return false;
+    const {dx,dz,r,end}=vehiculo,x=a.x-p.x,z=a.z-p.z;
+    const lado=x*dz-z*dx, frente=-(x*dx+z*dz)*Math.sign(p.speed);
+    if(frente<0 || frente>end+r+Math.abs(p.speed)*1.4 || Math.abs(lado)>r+1) return false;
+    const paso=Math.sign(lado||1)*dt*2.3;
+    const u=a.x+paso*dz,v=a.z-paso*dx;
+    if(!libre(u,v) || ocupado(a,u,v,cars)) return false;
+    mover(a,u,v,dt); a.pausa=0; a.wave=false; a.accion='andar';
+    a.w=(a.z-a.e.a.z)*a.e.dx-(a.x-a.e.a.x)*a.e.dz;
+    return true;
+  }
   return function paso(dt,muestra,meta,inicio,cars) {
+    vehiculo=p.mode==='voertuig'?cuerpo(p):null;
     tiempo-=dt;
     if (inicio || tiempo<=0) { poblacion(muestra,meta,inicio,cars); tiempo=1; }
     for (const a of lista) {
       const {e}=a;
       a.vx=a.vz=0;
+      if(!a.destino && a.accion!=='cruzar' && apartarse(a,dt,cars)) {
+        a.y=world.height(a.x,a.z); continue;
+      }
       if ((a.pausa-=dt)>0) continue;
-      if (!a.destino && !a.travesia && !((a.decidir-=dt)>0)) decidir(a);
+      if(!a.destino && a.accion!=='cruzar') { a.accion='andar'; a.wave=false; }
+      if (!a.destino && a.accion!=='cruzar' && !((a.decidir-=dt)>0)) decidir(a);
       if (a.pausa>0) continue;
       if (a.accion==='cruzar') {
-        cruzar(a,cars,dt,p);
-        if (!a.travesia) { a.w=a.home.w; a.accion='andar'; }
+        cruzar(a,cars,dt);
       } else {
         let dx=e.dx*a.signo,dz=e.dz*a.signo;
         if (a.destino) {
@@ -109,13 +165,12 @@ export function anden(ctx,lista,azar) {
         }
         const x=a.x+dx*a.ritmo*dt,z=a.z+dz*a.ritmo*dt;
         const puerta=a.accion==='umbral' || a.accion==='salir';
-        if (!(puerta?world.listo(x,z):libre(x,z)) || distancia2({x,z},p)<1 || lista.some(o=>o!==a && distancia2({x,z},o)<.49) ||
-            cars.some(c=>distancia2(c,{x,z})<(c.end+c.r+.4)**2 && Math.abs((x-c.x)*c.dz-(z-c.z)*c.dx)<c.r+.4)) {
-          a.pausa=.7;
+        if (!(puerta?world.listo(x,z):libre(x,z)) || ocupado(a,x,z,cars)) {
+          a.pausa=.18+azar()*.45;
           if (!puerta) { a.signo*=-1; a.destino=null; a.accion='andar'; }
           continue;
         }
-        Object.assign(a,{x,z,dx,dz,vx:dx*a.ritmo,vz:dz*a.ritmo});
+        mover(a,x,z,dt);
       }
       a.s=(a.x-e.a.x)*e.dx+(a.z-e.a.z)*e.dz;
       a.y=world.height(a.x,a.z);

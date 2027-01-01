@@ -125,4 +125,17 @@ test('se reparte por ambos lados, en profundidad y en ambos sentidos',()=>{
     assert.ok(cerca.some(a=>a.dx*signo>0));
   }
   assert.ok(new Set(cerca.map(a=>Math.round(10*Math.abs(a.z)))).size>=5);
+});test('un cruce no atraviesa a otro peatón ni un árbol',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:40,dx:1,dz:0,road:{width:6}};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  a.accion='cruzar'; a.decidir=20;
+  a.home={x:a.x,z:a.z,w:a.w,dx:1,dz:0};
+  ctx.drive.space.stem=(x,z)=>Math.abs(z)<.6;
+  for(let i=0;i<80;i++) {
+    paso(.05,[e],1,false,[]);
+    assert.ok(Math.abs(a.z)>=.6);
+  }
 });
