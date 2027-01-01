@@ -110,3 +110,24 @@ test('dos extremos al mismo nivel no garantizan un acceso continuo',()=>{
   const ground=(_,z)=>Math.abs(z)>2.3 && Math.abs(z)<2.8 ? 4 : 0;
   assert.equal(ubicar({x:0,z:8},{roads,buildings:[],areas:[],onLand:()=>true,ground}),null);
 });
+import { rescate } from '../src/continente/rescate.js';
+test('rescate sin compra ni recorrido al quedar bajo tierra o con dos cuadros negros',()=>{
+  const player={x:3,z:0,y:2,speed:4,vehicle:'golfkar'};
+  const world={listo:()=>true,onLand:()=>true,areas:[],space:{ground:()=>10,
+    nearest(p,inicio,aceptar) {
+      const via={x:0,z:0,yaw:0};
+      assert.ok(!aceptar(via,{bridge:true}));
+      return aceptar(via,{kind:'primary'}) && via;
+    }}};
+  const gl={drawingBufferWidth:640,drawingBufferHeight:320,readPixels(){}};
+  const r=rescate({player,world,drive:{resetInput(){}},camera:{position:{x:0,y:12,z:0}},
+    tanqueo:{cerca:()=>({x:3,z:0})},renderer:{getContext:()=>gl}});
+  assert.ok(r.antes());
+  assert.deepEqual([player.x,player.y,player.speed],[0,10.13,0]);
+  player.x=3;
+  r.despues(500);
+  assert.ok(!r.antes());
+  r.despues(1000);
+  assert.ok(r.antes());
+  assert.equal(player.x,0);
+});

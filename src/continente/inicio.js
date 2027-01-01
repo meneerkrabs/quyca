@@ -1,3 +1,4 @@
+import { rescate } from './rescate.js';
 import { tanqueo } from '../combustible/inicio.js';
 import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
@@ -205,6 +206,7 @@ export async function iniciar(q, status) {
     if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
     try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
   };
+  const seguridad=rescate(ctx);
   const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
   addEventListener('pagehide',()=>guardarTanque(true));
   const hud = panel(ctx, lugares, viajar, estado, guardar,
@@ -216,7 +218,7 @@ export async function iniciar(q, status) {
   function step(dt) {
     horaLocal();
     gestor.actualizar(ctx.paused ? 0 : dt);
-    if (!ctx.paused) drive.update(dt);
+    if (!ctx.paused) drive.update(seguridad.antes() ? 0 : dt);
     combustible.actualizar(dt);
     ctx.lugares?.actualizar();
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
@@ -254,6 +256,7 @@ export async function iniciar(q, status) {
       camera.position.x += ctx.origen.x;
       camera.position.z += ctx.origen.z;
     }
+    seguridad.despues(time);
     frames++;
   });
 }
