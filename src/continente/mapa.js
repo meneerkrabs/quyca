@@ -1,0 +1,157 @@
+import { ancho, alto } from './datos.js';
+export function destinos(indice) {
+  const ciudades = [
+    ['bogota', 'Bogotá', -74.073, 4.596],
+    ['medellin', 'Medellín', -75.568, 6.248],
+    ['cali', 'Cali', -76.532, 3.451],
+    ['cartagena', 'Cartagena', -75.534, 10.423],
+    ['salento', 'Salento', -75.571, 4.638],
+    ['tolima', 'Nevado del Tolima', -75.3877, 4.6637],
+  ];
+  return [
+    ...ciudades.map(([id, nombre, lon, lat]) => ({
+      id,
+      nombre,
+      x: (lon + 81.9) * 110585.9,
+      z: (13.5 - lat) * 111195.1,
+      f: indice.teselaEn(lon, lat),
+    })),
+    ...indice.teselas.map((f) => ({
+      id: f.id,
+      nombre: f.id,
+      x: (f.ix + 819.5) * ancho,
+      z: (134.5 - f.iz) * alto,
+      f,
+    })),
+  ];
+}
+export function panel(ctx, lugares, indice, traer, estado) {
+  const { hud, t, player: p, world } = ctx;
+  function crear(padre, tag, texto = '') {
+    const el = document.createElement(tag);
+    el.textContent = texto;
+    padre.append(el);
+    return el;
+  }
+  const estilo = crear(hud, 'style');
+  estilo.textContent = `.co-bar,.co-panel{position:absolute;top:12px;left:12px;max-width:calc(100% - 24px);background:#092838db;color:white;border-radius:16px;padding:10px;pointer-events:auto;font-size:13px}.co-panel{max-height:85vh;overflow:auto;z-index:12;width:370px}.co-panel canvas{width:100%;cursor:crosshair}.co-panel button,.co-bar button,.co-panel input{font:inherit;font-weight:bold;color:white;border:1px solid #ffffff55;background:#136157;padding:9px;border-radius:10px;margin:3px}.co-panel button:disabled{opacity:.45}.co-panel input{width:94%}.co-bar span{margin:0 8px}`;
+  const barra = crear(hud, 'div');
+  barra.className = 'co-bar';
+  const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
+    km = crear(barra, 'span'),
+    mensaje = crear(barra, 'div');
+  const nota = t(
+    'Voorlopige versie · Alleen spelen · Op het platteland ontbreken huizen.',
+    'Versión preliminar · Un jugador · En zonas rurales faltan casas.',
+  );
+  const caja = crear(hud, 'div');
+  caja.className = 'co-panel';
+  caja.hidden = true;
+  const cerrar = crear(caja, 'button', t('Terug', 'Volver')),
+    isla = crear(caja, 'button', 'San Andrés');
+  isla.onclick = () => {
+    const u = new URL(location.href);
+    u.searchParams.delete('lugar');
+    u.searchParams.set('regreso', '1');
+    location.assign(u);
+  };
+  crear(caja, 'p', nota);
+  crear(caja, 'div', t('Klik voor een bestemming', 'Toca para marcar un destino'));
+  const canvas = crear(caja, 'canvas');
+  canvas.width = canvas.height = 480;
+  const g = canvas.getContext('2d'),
+    escala = 0.22;
+  let destino, viaje;
+  function pintar() {
+    g.fillStyle = '#234552';
+    g.fillRect(0, 0, 480, 480);
+    g.save();
+    g.translate(240, 240);
+    g.scale(escala, escala);
+    g.translate(-p.x, -p.z);
+    for (const b of world.blocks.values())
+      if (b.datos) {
+        for (const r of b.datos.roads) {
+          g.strokeStyle = r.width < 3 ? '#8fa99a' : '#f3dfa4';
+          g.lineWidth = Math.max(3, r.width);
+          g.beginPath();
+          for (const v of r.line) g.lineTo(...v);
+          g.stroke();
+        }
+        g.fillStyle = '#b98f7a';
+        for (const bld of b.datos.buildings) {
+          g.beginPath();
+          for (const v of bld.ring) g.lineTo(...v);
+          g.fill();
+        }
+      }
+    if (destino) {
+      g.fillStyle = '#ff654a';
+      g.fillRect(destino.x - 26, destino.z - 26, 52, 52);
+    }
+    g.restore();
+    g.fillStyle = '#5ef3d0';
+    g.beginPath();
+    g.arc(240, 240, 8, 0, 7);
+    g.fill();
+  }
+  canvas.onclick = (e) => {
+    const r = canvas.getBoundingClientRect();
+    destino = {
+      x: p.x + (((e.clientX - r.left) / r.width - 0.5) * 480) / escala,
+      z: p.z + (((e.clientY - r.top) / r.height - 0.5) * 480) / escala,
+    };
+    pintar();
+  };
+  const buscar = crear(caja, 'input');
+  buscar.placeholder = t('Zoek stad of tegel', 'Buscar ciudad o tesela');
+  const aviso = crear(caja, 'div'),
+    lista = crear(caja, 'div');
+  const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function mostrar() {
+    lista.replaceChildren();
+    for (const l of lugares.filter((l) => normal(l.nombre).includes(normal(buscar.value))).slice(0, 40)) {
+      const b = crear(lista, 'button', l.nombre);
+      b.disabled = !l.f;
+      b.onclick = async () => {
+        viaje?.abort();
+        const control = (viaje = new AbortController());
+        aviso.textContent = t('Laden…', 'Cargando…');
+        try {
+          await traer(l.f, control.signal);
+          if (control.signal.aborted) return;
+          const u = new URL(location.href);
+          u.searchParams.set('lugar', l.id);
+          location.assign(u);
+        } catch {
+          if (!control.signal.aborted)
+            aviso.textContent = t('Reis mislukt. Je blijft hier.', 'No se pudo viajar. Sigues aquí.');
+        }
+      };
+    }
+  }
+  buscar.oninput = mostrar;
+  function alternar() {
+    ctx.paused = caja.hidden;
+    caja.hidden = !caja.hidden;
+    if (!caja.hidden) {
+      pintar();
+      mostrar();
+    } else viaje?.abort();
+  }
+  abrir.onclick = cerrar.onclick = alternar;
+  addEventListener('keydown', (e) => {
+    if (!e.repeat && (e.code === 'Escape' || (e.code === 'KeyM' && e.target !== buscar))) alternar();
+  });
+  const tiempo = performance.now();
+  return () => {
+    km.textContent =
+      `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +
+      (destino ? ` · ${Math.round(Math.hypot(p.x - destino.x, p.z - destino.z))} m` : '');
+    mensaje.textContent = world.esperando
+      ? t('Remmen: kaart ontbreekt of laadt nog.', 'Frenando: mapa no disponible o en descarga.')
+      : performance.now() - tiempo < 9000
+        ? nota
+        : t('Voorlopige versie · Alleen spelen', 'Versión preliminar · Un jugador');
+  };
+}

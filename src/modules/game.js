@@ -114,6 +114,12 @@ export function create(ctx) {
   });
   const vehicle = () => bus.emit('vehicle', { vehicle: s.ride });
   if (!ctx.spot && p.vehicle !== s.ride) vehicle();
+  if (!ctx.spot && new URLSearchParams(location.search).has('regreso')) {
+    try {
+      const pos = JSON.parse(localStorage.getItem(key + '.isla'));
+      if (pos && Math.hypot(pos.x,pos.z) < 20000) bus.emit('teleport', pos);
+    } catch { /* Mantener la posición inicial. */ }
+  }
   if (ctx.spot?.invalid)
     notify(
       t(
@@ -793,6 +799,13 @@ export function create(ctx) {
       work();
     });
     rides.menu();
+    if (!ctx.peers.size && !p.busy) button(t('Reizen door Colombia (voorlopige versie)', 'Viajar por Colombia (versión preliminar)'), () => {
+      if (ctx.peers.size || p.busy || !save()) return;
+      const url = new URL(location.href);
+      url.searchParams.set('lugar', 'continuar');
+      try { localStorage.setItem(key + '.isla', JSON.stringify({ x:p.x, z:p.z, yaw:p.yaw })); } catch {}
+      location.assign(url);
+    });
     button(t('Kaart', 'Mapa') + ' · M', map);
     button(shareLabel(), () => share(p));
     if (!p.busy)

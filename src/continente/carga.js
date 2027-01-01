@@ -1,0 +1,197 @@
+import * as T from 'three';
+import { facade } from '../buildings/material.js';
+import { ancho, alto, relieve } from './datos.js';
+import { W, H, N, clave, idEn, origen } from './mundo.js';
+
+function geometria(l) {
+  const g = new T.BufferGeometry();
+  g.setIndex(new T.BufferAttribute(l.index, 1));
+  g.setAttribute('position', new T.BufferAttribute(l.position, 3));
+  g.setAttribute('color', new T.BufferAttribute(l.color, 3, true));
+  if (l.normal) g.setAttribute('normal', new T.BufferAttribute(l.normal, 3, true));
+  else g.computeVertexNormals();
+  if (l.uv) {
+    g.setAttribute('uv', new T.Float16BufferAttribute(l.uv, 2));
+    g.setAttribute('surface', new T.BufferAttribute(l.surface, 1));
+  }
+  g.computeBoundingSphere();
+  for (const a of [...Object.values(g.attributes), g.index])
+    a.onUpload(function () {
+      this.array = null;
+    });
+  return g;
+}
+const distancia = (p, x, z, w, h) =>
+  Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
+export function carga(ctx, indice, traer) {
+  const { world, scene, player: p, gfx } = ctx,
+    { tiles, blocks } = world;
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const fachada = facade({ value: 0 });
+  let descargas = 0;
+  const cola = [];
+  function quitar(b) {
+    for (const m of b.meshes) {
+      scene.remove(m);
+      m.geometry.dispose();
+    }
+    b.meshes = [];
+    b.bytes = 0;
+  }
+  function salir(t) {
+    tiles.delete(t.id);
+    t.control.abort();
+    t.worker?.terminate();
+    for (const b of blocks.values())
+      if (b.t === t) {
+        quitar(b);
+        blocks.delete(b.key);
+      }
+  }
+  function fallo(t, error) {
+    if (tiles.get(t.id) !== t) return;
+    t.error = error;
+    t.reintento = performance.now() + 8000;
+    t.worker?.terminate();
+  }
+  async function abrir(f) {
+    const t = { id: f.id, control: new AbortController(), x: (f.ix + 819) * ancho, z: (134 - f.iz) * alto };
+    tiles.set(f.id, t);
+    descargas++;
+    try {
+      const buffer = await traer(f, t.control.signal);
+      if (tiles.get(f.id) !== t) return;
+      const worker = (t.worker = new Worker(document.querySelector('meta[name=continente]').content, {
+        type: 'module',
+      }));
+      worker.onerror = (e) => fallo(t, e.message);
+      worker.onmessage = ({ data: d }) => {
+        if (tiles.get(f.id) !== t) return;
+        if (d.error) return fallo(t, d.error);
+        if (d.dem) t.relieve = relieve(d.dem);
+        if (d.vias != null) t.vias = d.vias;
+        if (d.listo) {
+          t.listo = true;
+          t.edificios = d.edificios;
+        }
+        if (d.lotes) {
+          t.ocupado = false;
+          cola.push([t, d]);
+        }
+      };
+      worker.postMessage({ buffer }, [buffer]);
+    } catch (e) {
+      fallo(t, e.message);
+    } finally {
+      descargas--;
+    }
+  }
+  function publicar() {
+    const inicio = performance.now();
+    while (cola.length) {
+      const [t, d] = cola.shift(),
+        b = blocks.get(d.key);
+      if (!b || b.t !== t) continue;
+      quitar(b);
+      b.nivel = d.nivel;
+      b.pedido = false;
+      b.datos = d.datos;
+      for (const l of d.lotes) {
+        if (!l?.index.length) continue;
+        const g = geometria(l),
+          mesh = new T.Mesh(g, l.uv ? fachada : material);
+        b.bytes += [...Object.values(g.attributes), g.index].reduce((n, a) => n + a.array.byteLength, 0);
+        b.meshes.push(mesh);
+        scene.add(mesh);
+      }
+      if (performance.now() - inicio >= 3) break;
+    }
+  }
+  function actualizar() {
+    Object.assign(ctx.origen, origen(p));
+    const vista = 1250 * gfx.view,
+      radio = Math.max(1500, vista + 250);
+    const futuro = { x: p.x - 15 * p.speed * Math.sin(p.yaw), z: p.z - 15 * p.speed * Math.cos(p.yaw) };
+    const cerca = (x, z, w, h) => Math.min(distancia(p, x, z, w, h), distancia(futuro, x, z, w, h));
+    for (const t of tiles.values()) if (cerca(t.x, t.z, ancho, alto) > radio + 550) salir(t);
+    const ix = Math.floor(p.x / ancho) - 819,
+      iz = 134 - Math.floor(p.z / alto);
+    for (const i of [0, -1, 1])
+      for (const j of [0, -1, 1]) {
+        const f = indice.mapa.get(`${ix + i}_${iz + j}`);
+        if (!f || descargas >= 2 || cerca((ix + i + 819) * ancho, (134 - iz - j) * alto, ancho, alto) > radio)
+          continue;
+        const anterior = tiles.get(f.id);
+        if (anterior?.error && performance.now() > anterior.reintento) salir(anterior);
+        if (!tiles.has(f.id)) abrir(f);
+      }
+    publicar();
+    let memoria = 0;
+    for (const b of blocks.values()) memoria += b.bytes;
+    for (const t of tiles.values()) {
+      if (!t.listo || t.error) continue;
+      let siguiente,
+        menor = Infinity;
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < N; j++) {
+          const x = t.x + i * W,
+            z = t.z + j * H,
+            key = clave(x + 1, z + 1),
+            d = cerca(x, z, W, H);
+          let b = blocks.get(key);
+          if (d > vista + 350) {
+            if (b) {
+              quitar(b);
+              blocks.delete(key);
+            }
+            continue;
+          }
+          if (!b) {
+            if (d > vista) continue;
+            b = { x, z, i, j, key, t, meshes: [], nivel: -1, bytes: 0 };
+            blocks.set(key, b);
+          }
+          for (const m of b.meshes) {
+            m.position.set(x - ctx.origen.x, 0, z - ctx.origen.z);
+            m.visible = distancia(p, x, z, W, H) < vista;
+          }
+          const detalle = Math.max(235, 280 * gfx.view),
+            medio = 700 * gfx.view;
+          const nivel =
+            d < detalle + (b.nivel === 2 ? 100 : 0)
+              ? 2
+              : d < medio + (b.nivel === 1 ? 120 : 0) && memoria < 48e6
+                ? 1
+                : 0;
+          const prioridad = d + distancia(p, x, z, W, H) * 0.25;
+          if (!b.pedido && b.nivel !== nivel && prioridad < menor) {
+            siguiente = { key, i, j, nivel };
+            menor = prioridad;
+          }
+        }
+      if (siguiente && !t.ocupado) {
+        t.ocupado = true;
+        blocks.get(siguiente.key).pedido = true;
+        t.worker.postMessage(siguiente);
+      }
+    }
+    world.bytes = memoria;
+    world.actualizar(p);
+  }
+  async function inicio() {
+    const id = idEn(p.x, p.z);
+    if (!indice.mapa.has(id)) throw Error('Sin cobertura');
+    while (true) {
+      actualizar();
+      const t = tiles.get(id);
+      if (t?.error) throw Error(t.error);
+      if (
+        world.listo(p.x, p.z) &&
+        ![...blocks.values()].some((b) => !b.datos && distancia(p, b.x, b.z, W, H) < 90)
+      )
+        return;
+      await new Promise(requestAnimationFrame);
+    }
+  }
+  return { actualizar, inicio, salir };
+}
