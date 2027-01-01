@@ -183,8 +183,10 @@ try {
     if (test && !ready) return;
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
-    busNear(t);
-    step(dt);
+    if (!test || !q.has('manual')) {
+      busNear(t);
+      step(dt);
+    }
     if (ready) render(t);
     else ctx.draw();
     if (!interactive) {
