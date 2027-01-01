@@ -1,0 +1,97 @@
+import { cruzar } from '../../life/cruces.js';
+import { distancia2, permitido } from './red.js';
+
+// El catálogo expone formato y frente, no un horario comprobado por puerta.
+export function afluencia(formato,{hours:h,day}) {
+  if (formato==='colegio') return day>0 && day<6 && (h>=6 && h<8 || h>=12 && h<16)?5:0;
+  if (formato==='templo') return h>=6 && h<19?(day===0?5:1):0;
+  if (formato==='terminal') return h>=4 && h<23?4:1;
+  return h>=8 && h<20?2:0;
+}
+export function anden(ctx,lista,azar) {
+  const {world,player:p,dynamic}=ctx;
+  let serie=0, tiempo=0;
+  const libre=(x,z)=>world.listo(x,z) && !world.parque?.dentro(x,z) && !ctx.drive.space.wall(x,z,.32);
+  function poblacion(muestra,meta,inicio,cars) {
+    for (let i=lista.length-1;i>=0;i--) {
+      const a=lista[i], d=distancia2(a,p);
+      if (d>210**2 || d>80**2 && (lista.length>meta || !world.listo(a.x,a.z))) {
+        dynamic.delete(a.id); lista.splice(i,1);
+      }
+    }
+    for(let j=0;j<(inicio?180:15) && muestra.length && lista.length<meta;j++) {
+      const e=muestra[Math.floor(azar()*muestra.length)];
+      if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
+      const {dx,dz}=e, s=1+azar()*(e.length-2), w=(azar()<.5?-1:1)*(e.road.width/2+.8);
+      const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
+      if (distancia2(q,p)<6**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
+          !libre(x,z) || lista.some(a=>distancia2(a,q)<2) || cars.some(c=>distancia2(c,q)<12)) continue;
+      const id='vida:p'+(++serie), y=world.height(x,z);
+      const a={id,kind:'mens',r:.32,x,y,z,dx,dz,vx:0,vz:0,e,w,s,signo:1,phase:azar()*6,
+        ritmo:1.05+azar()*.55,look:Math.floor(azar()*100000)+12,pausa:azar()*2};
+      lista.push(a); dynamic.set(id,a);
+    }
+  }
+  function decidir(a) {
+    const u=azar();
+    a.accion='andar'; a.pausa=0; a.wave=false;
+    a.decidir=3+azar()*7;
+    let mejor=0;
+    for (const l of ctx.lugares?.calle?.()??[]) {
+      if (!l.frente) continue;
+      const d=distancia2(l.frente,a), peso=afluencia(l.formato,ctx.clock)/(1+d);
+      if (d<100 && peso>mejor && (l.frente.x-a.x)*Math.sin(l.frente.yaw)+(l.frente.z-a.z)*Math.cos(l.frente.yaw)<0) {
+        mejor=peso; a.destino=l;
+      }
+    }
+    if (a.destino) { a.accion='entrar'; return; }
+    if (u<.12 && libre(a.x+2*a.w*a.e.dz,a.z-2*a.w*a.e.dx)) {
+      a.home={x:a.x,z:a.z,w:a.w,dx:a.e.dx,dz:a.e.dz}; a.accion='cruzar';
+    } else if (u<.33) {
+      const otro=lista.find(o=>o!==a && !o.travesia && !o.destino && distancia2(o,a)<12);
+      a.pausa=3+azar()*5;
+      if (otro) {
+        const rumbo=Math.atan2(otro.x-a.x,otro.z-a.z);
+        a.dx=Math.sin(rumbo); a.dz=Math.cos(rumbo);
+        Object.assign(otro,{dx:-a.dx,dz:-a.dz,pausa:a.pausa,accion:'charlar'});
+        a.accion='charlar'; a.wave=true;
+      } else a.accion='esperar';
+    } else if (u<.39 && ctx.clock.hours>=6 && ctx.clock.hours<20) {
+      a.pausa=12; a.accion='vender'; a.wave=true;
+    }
+  }
+  return function paso(dt,muestra,meta,inicio,cars) {
+    tiempo-=dt;
+    if (inicio || tiempo<=0) { poblacion(muestra,meta,inicio,cars); tiempo=1; }
+    for (const a of lista) {
+      const {e}=a;
+      a.vx=a.vz=0;
+      if ((a.pausa-=dt)>0) continue;
+      if (!a.destino && !a.travesia && !((a.decidir-=dt)>0)) decidir(a);
+      if (a.pausa>0) continue;
+      if (a.accion==='cruzar') {
+        cruzar(a,cars,dt,p);
+        if (!a.travesia) { a.w=a.home.w; a.accion='andar'; }
+      } else {
+        let dx=e.dx*a.signo,dz=e.dz*a.signo;
+        if (a.destino) {
+          const f=a.destino.frente, d=Math.sqrt(distancia2(a,f));
+          if (d<.22 || !afluencia(a.destino.formato,ctx.clock)) {
+            a.pausa=3; a.destino=null; a.accion='esperar'; continue;
+          }
+          dx=(f.x-a.x)/d; dz=(f.z-a.z)/d;
+        } else if (a.s<.45 && a.signo<0 || a.s>e.length-.45 && a.signo>0) {
+          a.signo*=-1; a.pausa=.6; continue;
+        }
+        const x=a.x+dx*a.ritmo*dt,z=a.z+dz*a.ritmo*dt;
+        if (!libre(x,z) || distancia2({x,z},p)<1 || lista.some(o=>o!==a && distancia2({x,z},o)<.49) ||
+            cars.some(c=>distancia2(c,{x,z})<(c.end+c.r+.4)**2 && Math.abs((x-c.x)*c.dz-(z-c.z)*c.dx)<c.r+.4)) {
+          a.signo*=-1; a.pausa=.7; a.destino=null; continue;
+        }
+        Object.assign(a,{x,z,dx,dz,vx:dx*a.ritmo,vz:dz*a.ritmo});
+      }
+      a.s=(a.x-e.a.x)*e.dx+(a.z-e.a.z)*e.dz;
+      a.y=world.height(a.x,a.z);
+    }
+  };
+}

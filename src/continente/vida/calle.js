@@ -1,3 +1,4 @@
+import { anden } from './anden.js';
 import { traffic } from '../../life/traffic.js';
 import { point } from '../../life/graph.js';
 import { redLocal, altura, distancia2, permitido } from './red.js';
@@ -33,7 +34,7 @@ export function calle(ctx) {
   let red=redLocal(), inicio=true, reloj=0, semilla=715, muestra=[], cursor;
   const azar=()=>((semilla=(Math.imul(semilla,22695477)+1)>>>0)/4294967296);
   const piso=c=>Number.isFinite(c.edge.y0)?altura(c.edge,c.s):world.height(c.x,c.z);
-  const peatones=[];
+  const peatones=[], caminar=anden(ctx,peatones,azar);
   function limpiar() {
     for (const c of cars) dynamic.delete('life:v'+c.id);
     for (const a of peatones) dynamic.delete(a.id);
@@ -90,6 +91,7 @@ export function calle(ctx) {
     red.actualizar(world.blocks);
     if (!cursor) muestra=[];
     muestrear(320);
+    caminar(dt,muestra,demanda(ctx).gente,inicio,cars);
     flota.update(dt,peatones);
     for (const c of cars) c.y=piso(c);
     inicio=false;
@@ -99,6 +101,7 @@ export function calle(ctx) {
     while (!red.actualizar(world.blocks,1024)) { /* antes de abrir la escena */ }
     muestrear(Infinity);
     flota.update(.001,peatones);
+    caminar(.001,muestra,demanda(ctx).gente,true,cars);
     inicio=false;
   }
   return {cars,peatones,actualizar,iniciar,limpiar,datos:()=>({autos:cars.length,gente:peatones.length,arcos:red.vias.size})};

@@ -65,3 +65,27 @@ test('la madrugada rural no tiene demanda de hora pico y la mezcla es regional',
     for(let i=0;i<100;i++) clases.add(mezcla({kind,width:8},{x:6.33*110585.9,z:(13.5-lat)*111195.1},i/100,12));
   for(const k of ['auto','motor','taxi','bus','camion','bici','motocarro','chiva','willys']) assert.ok(clases.has(k),k);
 });
+import { afluencia } from '../src/continente/vida/anden.js';
+test('el colegio y el templo tienen horarios distintos',()=>{
+  const reloj={day:0,hours:8};
+  assert.ok(afluencia('templo',reloj)>afluencia('colegio',reloj));
+  reloj.day=1; reloj.hours=7;
+  assert.ok(afluencia('colegio',reloj)>afluencia('templo',reloj));
+});
+test('hay peatones en el borde, caminan sin saltos y no se reponen junto al jugador',()=>{
+  const ctx=contexto(), vida=calle(ctx);
+  vida.iniciar();
+  assert.ok(vida.peatones.some(a=>Math.abs(a.z)>3));
+  const antes=new Map(vida.peatones.map(a=>[a.id,{x:a.x,z:a.z}]));
+  for(let i=0;i<150;i++) {
+    vida.actualizar(.05);
+    for (const a of vida.peatones) {
+      const o=antes.get(a.id);
+      if(o) assert.ok(Math.hypot(o.x-a.x,o.z-a.z)<.18);
+      else assert.ok(Math.hypot(a.x,a.z-10)>=80);
+      antes.set(a.id,{x:a.x,z:a.z});
+    }
+  }
+  vida.limpiar();
+  assert.equal(ctx.dynamic.size,0);
+});

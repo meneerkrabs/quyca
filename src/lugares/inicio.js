@@ -298,6 +298,7 @@ export function visitas(
   return {
     actualizar,
     consultar: capa.consultar,
+    calle: () => dibujados,
     get dentro() {
       return !!edificio;
     },
