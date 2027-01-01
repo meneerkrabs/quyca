@@ -12,7 +12,7 @@ En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra
 
 En red, esperen a que aparezcan los pasajeros de la misma salida antes de pulsar **Partir**. Solo cuentan quienes abordaron ese bus. Dormir exige unanimidad. Cada pasajero comprueba los votos directos o el tiempo completo. El recibo provisional no permite bajar: hace falta el acta con los recibos de todos. Al reconectar, el juego pide el acta de esa salida a los compañeros y verifica cada recibo. Se conserva la última acta incluso al bajar.
 
-Con un recibo pendiente, usa **Buscar de nuevo** o **Volver a la isla**. El tiquete se conserva sin otro cobro. Si nadie tiene el acta, la espera puede ser indefinida: el silencio no cancela el viaje. Solo puedes retomar el trayecto desde el inicio si aún no guardaste un recibo.
+Con un recibo pendiente, usa **Buscar de nuevo** o **Volver a la isla**. El silencio no cancela el viaje. Si eliges **Renunciar al viaje**, puedes seguir esperando o confirmar la renuncia. Al confirmar, anulas solo tu tiquete, recuperas una vez lo que pagaste y permaneces en la terminal de origen. Un acta posterior no cambia esa decisión. Si la llegada ya se confirmó, no puedes renunciar.
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.

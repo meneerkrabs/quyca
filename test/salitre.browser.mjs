@@ -55,6 +55,40 @@ for(const mobile of [false,true]) {
     await foto('confirmacion');
     await click('Bajar');
     assert.equal((await estado()).terminal,'salitre');assert.equal((await estado()).cash,4000);
+    await p.evaluate(()=>quyca.ctx.bus.emit('earn',{id:'segunda58',amount:45000,reason:'Trabajo'}));
+    await click('Comprar tiquete');await click('Buscar el bus');await click('Abordar');
+    // Interrumpir la segunda escritura, una vez guardado el recibo local.
+    await p.evaluate(()=>{
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k==='quyca.test.game'&&JSON.parse(v).pasaje?.estado==='confirmado')throw Error('cuota');
+        return original.call(this,k,v);
+      };
+    });
+    await click('Dormir');await p.getByText('Reintentar',{exact:true}).waitFor();
+    const previo=await estado();assert.ok(previo.pasaje.prueba&&!previo.pasaje.prueba.acta);
+    await p.reload();await p.waitForFunction(()=>window.quyca?.frames>2);await entrar();
+    await click('Renunciar al viaje');await foto('renuncia');
+    assert.equal(await p.evaluate(()=>document.activeElement.textContent),'Seguir esperando');
+    assert.match(await p.locator('.salitre footer').innerText(),/Salitre.*49.000/);
+    await click('Seguir esperando');assert.deepEqual((await estado()).pasaje,previo.pasaje);
+    await click('Renunciar al viaje');
+    const confirmar=fallo=>p.evaluate(fallo=>{
+      const original=Storage.prototype.setItem;
+      if(fallo)Storage.prototype.setItem=()=>{throw Error('cuota');};
+      const b=[...document.querySelectorAll('.salitre button')].find(x=>x.textContent==='Confirmar renuncia');
+      try{b.click();b.click();}finally{Storage.prototype.setItem=original;}
+    },fallo);
+    await confirmar(true);assert.deepEqual((await estado()).pasaje,previo.pasaje);
+    assert.equal(await p.evaluate(()=>quyca.ctx.inventory.cash),0);
+    assert.match(await p.locator('.salitre footer').innerText(),/No se pudo guardar/);
+    await confirmar(false);await foto('reembolso');
+    await p.reload();await p.waitForFunction(()=>window.quyca?.frames>2);await entrar();
+    const reembolso=await estado();assert.equal(reembolso.cash,49000);assert.equal(reembolso.terminal,'salitre');
+    assert.equal(reembolso.pasaje,null);
+    assert.equal(reembolso.ledger.filter(k=>k==='reembolso:'+previo.pasaje.id).length,1);
+    await click('Comprar tiquete');assert.notEqual((await estado()).pasaje.id,previo.pasaje.id);
+    assert.equal((await estado()).cash,0);
     await click('Volver a la isla');assert.equal(await p.locator('.salitre').count(),0);
     assert.deepEqual(errors,[]);assert.deepEqual(await p.evaluate(()=>quyca.errors),[]);
     console.log('Salitre, cambio, recarga, plaza y regreso:',mobile?'móvil':'escritorio');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,restore} from '../src/game/state.js';
-import {operar,siguiente} from '../src/salitre/tiquete.js';
+import {operar,siguiente,rutas} from '../src/salitre/tiquete.js';
 import {grupo} from '../src/salitre/grupo.js';
 import {compromiso,verificar} from '../src/salitre/acta.js';
 
@@ -95,6 +95,42 @@ test('el recibo pendiente sobrevive a nuevos intentos y solo admite el acta de s
   assert.ok(!operar(v,'llegar')&&!operar(v,'comprar'));assert.deepEqual(v.pasaje,s.pasaje);
   assert.ok(operar(v,'confirmar',{...prueba,acta:[recibo,otro]}));
   assert.ok(operar(v,'llegar'));assert.equal(v.cash,36000);
+});
+
+test('renuncia solo con recibo pendiente, devuelve una vez el precio pagado en ambos sentidos',async()=>{
+  for(const terminal of ['salitre','villa']){
+    const s=fresh();s.terminal=terminal;
+    const tarifa=rutas[terminal].cop;
+    assert.ok(operar(s,'comprar')&&operar(s,'perder')&&operar(s,'cambiar')&&operar(s,'subir'));
+    const {id,salida}=s.pasaje;
+    assert.ok(!operar(s,'renunciar',id));
+    const recibo=crypto.randomUUID(),acta=[recibo,crypto.randomUUID()];
+    const prueba={ruta:terminal+':'+salida,grupo:await Promise.all(acta.map(compromiso)),motivo:'unanimidad',recibo};
+    assert.ok(operar(s,'confirmar',prueba));
+    assert.ok(!operar(s,'renunciar',crypto.randomUUID()));
+    const confirmado=restore(structuredClone(s));
+    assert.ok(operar(confirmado,'confirmar',{...prueba,acta}));
+    assert.ok(!operar(confirmado,'renunciar',id));
+    const antiguo=structuredClone(s);delete antiguo.pasaje.pagado;
+    antiguo.ledger=['pasaje:'+id];
+    assert.throws(()=>restore({...s,pasaje:{...s.pasaje,pagado:tarifa+1}}));
+    try{
+      rutas[terminal].cop+=7000;
+      for(const datos of [s,antiguo]){
+        const v=restore(structuredClone(datos));
+        assert.equal(v.pasaje.pagado,tarifa);
+        assert.ok(operar(v,'renunciar',id));assert.ok(!operar(v,'renunciar',id));
+        assert.equal(v.cash,85000);assert.equal(v.terminal,terminal);assert.equal(v.pasaje,null);
+        assert.throws(()=>restore({...v,pasaje:s.pasaje}));
+        const nuevo=restore(structuredClone(v));
+        assert.ok(!operar(nuevo,'confirmar',{...prueba,acta}));
+        assert.ok(operar(nuevo,'comprar')&&operar(nuevo,'subir'));
+        assert.notEqual(nuevo.pasaje.id,id);assert.ok(!operar(nuevo,'renunciar',id));
+        assert.ok(!operar(nuevo,'confirmar',{...prueba,acta}));
+        assert.equal(nuevo.cash,85000-rutas[terminal].cop);
+      }
+    }finally{rutas[terminal].cop=tarifa;}
+  }
 });
 
 test('no se puede inventar el recibo ausente ni reutilizar el de otra salida',async()=>{

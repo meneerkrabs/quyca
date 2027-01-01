@@ -25,7 +25,7 @@ export function abrir(ctx,volver,estado) {
   const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let anden=false,paso=-1,g,error='',clave='',ultimo=performance.now();
   let consulta=0, preparando=false, revisando=false;
-  let verificada=null;
+  let verificada=null,renuncia=null,reembolso=0;
   const inicial=estado().pasaje;
   if(inicial?.estado==='confirmado'){
     verificar(inicial.prueba,inicial.prueba.acta).then(ok=>{
@@ -42,8 +42,8 @@ export function abrir(ctx,volver,estado) {
     try{
       const {acta}=m.data;
       if(await verificar(p,acta)&&panel.open&&pendiente()===p){
-        if(inventory.change(s=>operar(s,'confirmar',{...p,acta}),'Llegada')){
-          g=null;verificada=estado().pasaje;error='';
+        if(inventory.change(s=>s.pasaje?.prueba===p&&operar(s,'confirmar',{...p,acta}),'Llegada')){
+          g=null;verificada=estado().pasaje;renuncia=null;error='';
         }else error=t('Opslaan mislukt','No se pudo guardar');
       }
     } finally {revisando=false;}
@@ -61,6 +61,14 @@ export function abrir(ctx,volver,estado) {
     anden=false;
     if(a==='subir')reunir();
     if(a==='llegar')g=null;
+  }
+  function devolver(p){
+    // La verificación puede haber terminado mientras se mostraba la pregunta.
+    if(renuncia!==p||pendiente()!==p.prueba)return;
+    if(!inventory.change(s=>s.pasaje===p&&operar(s,'renunciar',p.id),t('Teruggave','Reembolso'))){
+      error=t('Opslaan mislukt','No se pudo guardar');return;
+    }
+    g=null;renuncia=null;reembolso=p.pagado;consulta=0;
   }
   async function reunir(){
     if(preparando)return;
@@ -96,9 +104,9 @@ export function abrir(ctx,volver,estado) {
     dibujo(vista,destino,terminal==='salitre',paso,quieto?0:g?.avance||0);
     const minutos=llegada?r.minutos:Math.floor(g?.avance||0);
     const tramo=Math.min(4,Math.floor(minutos*5/r.minutos));
-    const actual=[vista,terminal,p?.estado,salida,paso,error,buscando,g?.pausa,g?.fin,g?.fallo,g?.puedePartir,g?.ids.length,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
+    const actual=[vista,terminal,p?.estado,salida,paso,error,buscando,renuncia?.id,reembolso,g?.pausa,g?.fin,g?.fallo,g?.puedePartir,g?.ids.length,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
     const resumen=g||llegada?`${hora(salida+minutos)} · ${minutos}/${r.minutos} min`:
-      paso>=0?`${paso}/5`: `${t('Vertrek','Salida')} ${hora(salida)} · ≈ ${r.minutos} min · ${pesos(r.cop)} COP`;
+      paso>=0?`${paso}/5`: `${t('Vertrek','Salida')} ${hora(salida)} · ≈ ${r.minutos} min · ${pesos(p?.pagado??r.cop)} COP`;
     if(q('output').textContent!==resumen)q('output').textContent=resumen;
     if(actual===clave)return;
     clave=actual;
@@ -114,10 +122,22 @@ export function abrir(ctx,volver,estado) {
     } else if(llegada){
       frase=t('Aangekomen','Llegamos')+' · '+destino;
       boton(t('Uitstappen','Bajar'),()=>accion('llegar'));
+    } else if(reembolso){
+      frase=t('Ticket geannuleerd. Teruggekregen: ','Tiquete anulado. Recibiste ')+pesos(reembolso)+' COP · Saldo '+pesos(cash);
+      boton(t('Naar het loket','Ir a la taquilla'),()=>{reembolso=0;});
+    } else if(buscando&&renuncia===p){
+      frase=t(`Ticket definitief annuleren? Je blijft in ${r.nombre} en krijgt ${pesos(p.pagado)} COP terug.`,
+        `¿Anular el tiquete definitivamente? Te quedas en ${r.nombre} y recuperas ${pesos(p.pagado)} COP.`);
+      boton(t('Annulering bevestigen','Confirmar renuncia'),()=>devolver(p));
+      // Separar la confirmación del toque inicial y dejar el foco en la opción segura.
+      botones.append(document.createElement('br'));
+      boton(t('Blijven wachten','Seguir esperando'),()=>{renuncia=null;});
+      botones.append(document.createElement('br'));
     } else if(buscando){
       frase=t('Ticket bewaard. Wacht op bevestiging van de groep.','Tiquete guardado. Esperando la confirmación del grupo.');
       // Repetir la consulta no cancela una verificación en curso ni abre otro bus.
       boton(t('Opnieuw zoeken','Buscar de nuevo'),()=>{consulta=0;});
+      boton(t('Reis annuleren','Renunciar al viaje'),()=>{renuncia=p;});
     } else if(!g&&p?.estado==='confirmado'){
       frase=t('Groepsbesluit controleren…','Comprobando la llegada del grupo…');
     } else if(g){
@@ -155,13 +175,13 @@ export function abrir(ctx,volver,estado) {
       boton(t('Bus zoeken','Buscar el bus'),()=>anden=true);
       boton(t('Bus laten gaan','Dejar pasar el bus'),()=>accion('perder'));
     }
-    q('div').textContent=error||frase;
+    q('div').textContent=error&&renuncia?error+'. '+frase:error||frase;
     boton(t('Terug naar het eiland','Volver a la isla'),salir);
     // Al votar, otro Enter no debe sacar al pasajero del bus.
     const espera=buscando||(!g&&!llegada&&p?.estado==='confirmado')||(g&&!g.fin&&!g.pausa&&!g.fallo&&(g.vote||(!g.avance&&!g.puedePartir)));
     q('div').tabIndex=-1;
     const previo=[...botones.children].find(b=>b.textContent===foco);
-    (previo||(espera?q('div'):botones.firstChild)).focus({preventScroll:true});
+    (renuncia?q('nav button:nth-of-type(2)'):previo||(espera?q('div'):botones.firstChild)).focus({preventScroll:true});
   }
   panel.oncancel=e=>{e.preventDefault();salir();};
   document.body.append(panel);

@@ -35,7 +35,7 @@ async function recuperar(p,storageState){
   await nuevo.goto(p.url());await nuevo.waitForFunction(()=>window.quyca?.frames>2);
   return nuevo;
 }
-for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--recibo','--fin'])try {
+for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--recibo','--renuncia','--fin'])try {
   runs.length=0;hash='';
   await mkdir('dist/schermen',{recursive:true});
   for(const name of ['Sol','Mar','Luna']){
@@ -51,9 +51,9 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
     assert.equal(await saldo(p),36000);
   });
   await partir(pages,a);
-  if(modo==='--prueba'||modo==='--recibo'){
+  if(modo!=='--fin'){
     // Retener solo un campo de B a C. Los votos y demás mensajes siguen por WebRTC.
-    const recibo=modo==='--recibo';
+    const recibo=modo!=='--prueba';
     await b.evaluate(({destino,campo})=>{
       const {net,peers}=quyca.ctx, enviar=net.send;
       net.send=(tipo,d)=>{
@@ -102,7 +102,7 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
         await c.getByRole('button',{name:'Buscar de nuevo',exact:true}).waitFor();
         assert.deepEqual(await leer(c),antes[2]);assert.equal(await saldo(c),36000);
         assert.ok(await c.evaluate(()=>!quyca.ctx.salitre.viaje));
-        assert.deepEqual(await c.locator('.salitre button').allInnerTexts(),['Buscar de nuevo','Volver a la isla']);
+        assert.deepEqual(await c.locator('.salitre button').allInnerTexts(),['Buscar de nuevo','Renunciar al viaje','Volver a la isla']);
       };
       const detener=()=>c.evaluate(()=>{
         const digest=crypto.subtle.digest.bind(crypto.subtle);
@@ -113,6 +113,23 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
       await c.waitForTimeout(3500);await buscar();await pendiente();
       await c.screenshot({path:'dist/schermen/salitre-buscar.png'});
       await click(c,'Volver a la isla');await abrir(c);await pendiente();
+      if(modo==='--renuncia'){
+        await detener();await b.evaluate(()=>window.entregar());await c.waitForFunction(()=>window.verificando);
+        await click(c,'Renunciar al viaje');await click(c,'Confirmar renuncia');
+        assert.equal(await saldo(c),85000);assert.equal(await leer(c),null);
+        await click(c,'Ir a la taquilla');await click(c,'Comprar tiquete');
+        const nuevo=await leer(c);assert.notEqual(nuevo.id,antes[2].id);
+        await c.evaluate(()=>{
+          window.tardias=0;quyca.ctx.bus.on('net:msg',m=>{if(m.type==='salitre:acta')window.tardias++;});
+          window.soltar();
+        });
+        await b.evaluate(()=>window.entregar());await c.waitForFunction(()=>window.tardias>0);
+        await c.reload();await c.waitForFunction(()=>window.quyca?.frames>2);
+        assert.deepEqual(await leer(c),nuevo);assert.equal(await saldo(c),36000);
+        assert.equal(await c.evaluate(()=>JSON.parse(localStorage.getItem('quyca.test.game')).terminal),'salitre');
+        console.log('Renuncia durante la verificación: el acta tardía no modifica la nueva compra');
+        continue;
+      }
       for(const recargar of [true,false]){
         await detener();await buscar();
         await b.waitForFunction(()=>!!window.entregar);
@@ -123,9 +140,13 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
           await unir(c,'Luna');await esperar(vivos,()=>quyca.ctx.peers.size===1);
           await b.evaluate(()=>window.entregar=null);
           await abrir(c);await pendiente();
-        }else await c.evaluate(()=>window.soltar());
+        }else{
+          await click(c,'Renunciar al viaje');
+          await c.evaluate(()=>{window.anterior=[...document.querySelectorAll('.salitre button')].find(x=>x.textContent==='Confirmar renuncia');window.soltar();});
+        }
       }
       await c.getByRole('button',{name:'Bajar',exact:true}).waitFor();
+      await c.evaluate(()=>window.anterior.click());assert.equal(await saldo(c),36000);
       await c.screenshot({path:'dist/schermen/salitre-acta.png'});
       console.log('Tras buscar con el acta retrasada:',(await leer(c)).estado,await c.locator('.salitre button').allInnerTexts());
       assert.deepEqual((await leer(c)).prueba?.acta,antes[1].prueba.acta);
@@ -153,6 +174,9 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
       assert.ok(await p.evaluate(()=>!quyca.ctx.salitre.viaje));
     });
     console.log('Sin acta no se pierde el recibo ni se abre otra salida al buscar');
+    await click(b,'Renunciar al viaje');await click(b,'Confirmar renuncia');
+    assert.equal(await saldo(b),85000);assert.equal(await leer(b),null);
+    assert.equal(await saldo(c),36000);
   } else {
   await juntos([a,b],p=>click(p,'Dormir'));
   await esperar(pages,()=>quyca.ctx.salitre.viaje.votos===2 && !quyca.ctx.salitre.viaje.fin);
