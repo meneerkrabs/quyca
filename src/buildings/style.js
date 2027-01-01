@@ -108,5 +108,22 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     if (nearest.kind !== 'shed' && p.kind === 'amenity=place_of_worship') nearest.kind = 'church';
   }
   for (const s of styles) finishes(s,region);
+  // Resolver los avisos antes de dividir el mapa en lotes. El orden de llegada no influye.
+  const locales = styles.filter(s=>s.notice).sort((a,b)=>a.id-b.id);
+  for (let i=0;i<locales.length;i++) {
+    const s = locales[i], inicio = region.avisos.indexOf(s.notice);
+    const usados = new Set();
+    for (let j=0;j<i;j++) {
+      const t = locales[j];
+      if ((s.x-t.x)**2+(s.z-t.z)**2 < 35**2) usados.add(t.notice);
+    }
+    for (let k=1;k<region.avisos.length && usados.has(s.notice);k++) {
+      s.notice = region.avisos[(inicio+k)%region.avisos.length];
+    }
+    if (usados.has(s.notice)) {
+      delete s.notice;
+      s.opening = 'reja';
+    }
+  }
   return styles;
 }

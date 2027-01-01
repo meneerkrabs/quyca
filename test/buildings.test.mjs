@@ -99,6 +99,8 @@ test('En toda la isla coinciden los muros y las colisiones; hay ampliaciones y v
     phases.add(s.addition);
     if (s.opening==='reja') patterns.add(s.grille);
   }
+  const locales = styles.filter(s=>s.notice);
+  for (const s of locales) assert.ok(!locales.some(t=>t.id<s.id && t.notice===s.notice && Math.hypot(t.x-s.x,t.z-s.z)<35));
   for (const phase of ['zinc','bloque','segundo']) assert.ok(phases.has(phase));
   assert.equal(patterns.size,3);
   const north = styles.filter(s=>s.z < -3700 && s.x>600);
