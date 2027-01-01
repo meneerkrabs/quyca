@@ -5,6 +5,12 @@ export function estacion([id,nombre,municipio,departamento,x,z,dx,dz,grande]) {
   nombre ||= 'Estación de servicio';
   return {id,nombre,name:nombre,municipio,departamento,x,z,dx,dz,grande,tarifa:precio(municipio,x,z)};
 }
+// El mobiliario y la vegetación se generan después de elegir las bahías.
+export function reservasIsla() {
+  return datos.isla.flatMap(([,,,,x,z,,,,a,b])=>[
+    {x,z,r:5}, {x:(x+a)/2,z:(z+b)/2,r:Math.hypot(x-a,z-b)/2+2},
+  ]);
+}
 export function cercana(p,isla) {
   let mejor, distancia=Infinity;
   for (const fila of isla ? datos.isla : datos.estaciones) {
