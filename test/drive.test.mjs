@@ -121,6 +121,21 @@ test('camera trekt vóór een muur en blijft boven een talud', () => {
   assert.ok(ctx.camera.position.z > 3 && ctx.camera.position.z <= 4);
 });
 
+test('de camera stijgt voor een bus, nauwelijks voor een auto en niet voor een voetganger', () => {
+  const angle = (kind, r) => {
+    const ctx = makeContext({ ...world, height: () => 0, buildings: [], roads: [{ kind: 'trunk', line: [[0,1],[0,0],[0,-1],[0,-2]], width: 6 }] });
+    const p = Object.assign(ctx.player, { x: 0, y: 0, z: 0, yaw: 0, vehicle: 'golfkar', mode: 'voertuig' });
+    const camera = follow(ctx, makeSpace(ctx.world, new Map()));
+    if (kind) ctx.dynamic.set('x', { kind, r, x: 0, z: 5 });
+    for (let i = 0; i < 180; i++) camera(1 / 60);
+    return Math.atan2(ctx.camera.position.y - 1, ctx.camera.position.z - p.z);
+  };
+  const free = angle();
+  assert.equal(angle('mens', .34), free);
+  assert.ok(angle('auto', .88) - free > .05 && angle('auto', .88) - free < .15);
+  assert.ok(angle('bus', 1.06) - free > .38);
+});
+
 test('vaste stappen, geparkeerde wagen en rennen', () => {
   const a = shore(), b = shore();
   for (const { ctx } of [a, b]) {
