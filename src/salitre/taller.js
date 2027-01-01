@@ -2,7 +2,7 @@ import {brisa,crear,mover,trazar,cruce,plaza} from './cometas.js';
 
 // Capa independiente: el fondo y la cámara del paseo no se desplazan.
 export function taller(ctx,panel,volver){
-  const {t,drive,input}=ctx, red=plaza(ctx);
+  const {t,drive,input}=ctx;
   const q=s=>panel.querySelector(s),nav=q('nav');
   const lienzo=document.createElement('canvas'),p=lienzo.getContext('2d');
   lienzo.className='cometas';panel.insertBefore(lienzo,q('header'));
@@ -17,11 +17,10 @@ export function taller(ctx,panel,volver){
   const manos=new Map();
   const soltar=()=>manos.clear();
   addEventListener('blur',soltar);
-  const desconectar=ctx.bus.on('net:msg',m=>{if(c)red.recibir(m);});
-  let larga,tope,c,tiempo=0;
+  let larga,tope,c,red,tiempo=0;
   function cerrar(){
-    if(c)red.salir();
-    desconectar();medidas.disconnect();lienzo.remove();soltar();
+    red?.salir();
+    medidas.disconnect();lienzo.remove();soltar();
     removeEventListener('blur',soltar);drive.resetInput();
   }
   function boton(texto,accion){
@@ -35,7 +34,7 @@ export function taller(ctx,panel,volver){
     }));
   }
   function iniciar(){
-    c=crear(larga,tope);drive.resetInput();nav.replaceChildren();
+    red=plaza(ctx);c=crear(larga,tope);drive.resetInput();nav.replaceChildren();
     q('small').textContent='Villa de Leyva · Plaza Mayor';
     for(const [texto,tecla] of [['←','izq'],['→','der'],[t('↑ Vieren','↑ Soltar'),'mas'],[t('↓ Inhalen','↓ Recoger'),'menos']]){
       const b=boton(texto);

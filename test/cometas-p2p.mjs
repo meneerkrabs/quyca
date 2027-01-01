@@ -48,10 +48,33 @@ try{
   await c.waitForTimeout(1000);
   await esperar(quedan,()=>document.querySelector('.salitre output').textContent.includes('Hilos cruzados'));
   await c.screenshot({path:'dist/schermen/cometa-cruce.png'});
+  // Guardar una posición real y repetirla por el mismo canal después de la retirada.
+  await c.evaluate(()=>{
+    const quitar=quyca.ctx.bus.on('net:msg',({type,data})=>{
+      if(type==='villa:cometa'&&data.c){quitar();window.anterior=data;}
+    });
+  });
+  await c.waitForFunction(()=>window.anterior,null,{timeout:5000});
+  const anterior=await c.evaluate(()=>window.anterior);
   await click(b,'Volver a pie');
   await esperar([c],()=>document.querySelector('.salitre output').textContent.includes('× 1'));
   assert.equal(await c.evaluate(()=>quyca.ctx.peers.size),1);
   await click(c,'Volver a pie');
+  for(const n of ['Taller de cometas','Cola corta','Hilo de 16 m','Lanzar'])await click(c,n);
+  await c.evaluate(n=>{
+    window.repetida=false;
+    const quitar=quyca.ctx.bus.on('net:msg',({type,data})=>{
+      if(type==='villa:cometa'&&data.n===n){quitar();window.repetida=true;}
+    });
+  },anterior.n);
+  await b.evaluate(data=>{quyca.ctx.net.send('villa:cometa',data);},anterior);
+  await c.waitForFunction(()=>window.repetida,null,{timeout:5000});
+  assert.match(await c.evaluate(()=>{
+    quyca.ctx.salitre.update(0);
+    return document.querySelector('.salitre output').textContent;
+  }),/× 1/);
+  await c.screenshot({path:'dist/schermen/cometa-reapertura.png'});
+  await click(c,'Volver a pie');
   for(const p of quedan)assert.deepEqual(await p.evaluate(()=>quyca.errors),[]);
-  console.log('Tres pilotos por WebRTC, caída del anfitrión, dos hilos cruzados y retirada sin desconexión');
+  console.log('Partir con tres pilotos, caída del anfitrión, cruce y retirada; posición repetida descartada al reabrir por WebRTC');
 }finally{await juntos(runs,r=>r.close());}

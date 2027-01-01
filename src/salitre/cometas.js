@@ -32,25 +32,46 @@ export function cruce(a,b){
 
 // Cada piloto publica solo su propia vela. No hay dueño común que migrar.
 let secuencia=0;
-export function plaza({net,peers}){
+// El último número sobrevive al taller, pero no a la conexión. Incluso a pie
+// registramos las retiradas sin guardar la pose ni dibujar nada.
+const ultimos=new WeakMap(), receptores=new WeakMap();
+function aceptar(net,{type,from,data}){
+  if(type!=='villa:cometa'||from===net.id)return;
+  const enlace=net.enlace?.(from),{n,c}=data??{};
+  if(!enlace||!Number.isSafeInteger(n)||n<=(ultimos.get(enlace)??0))return;
+  if(c!==null && (!Number.isFinite(c?.x)||Math.abs(c.x)>1||!Number.isFinite(c.altura)||
+    c.altura<0||c.altura>1||typeof c.larga!=='boolean'))return;
+  ultimos.set(enlace,n);
+  return enlace;
+}
+export function plaza({net,peers,bus}){
   const otros=new Map(), vistos=new Map();
   let proximo=0;
   function publicar(c){net.send('villa:cometa',{n:++secuencia,c:c&&{x:c.x,altura:c.altura,larga:c.larga}});}
-  function recibir({type,from,data},ahora=performance.now()){
-    if(type!=='villa:cometa'||from===net.id||!peers.has(from))return;
-    const {n,c}=data??{};
-    if(!Number.isSafeInteger(n)||n<=(vistos.get(from)?.n??0))return;
-    if(c!==null && (!Number.isFinite(c?.x)||Math.abs(c.x)>1||!Number.isFinite(c.altura)||
-      c.altura<0||c.altura>1||typeof c.larga!=='boolean'))return;
-    vistos.set(from,{n,ahora});
+  function recibir(m,ahora=performance.now()){
+    const enlace=aceptar(net,m);
+    if(!enlace||!peers.has(m.from))return;
+    const {from,data:{c}}=m;
+    vistos.set(from,{enlace,ahora});
     if(c)otros.set(from,c);else otros.delete(from);
+  }
+  if(bus){
+    if(!receptores.has(bus))bus.on('net:msg',m=>{
+      const activo=receptores.get(bus);
+      if(activo)activo(m);else aceptar(net,m);
+    });
+    receptores.set(bus,recibir);
   }
   function tick(ahora,c){
     for(const [id,v] of vistos){
-      if(!peers.has(id)||ahora-v.ahora>2000)otros.delete(id);
-      if(!peers.has(id))vistos.delete(id);
+      if(!peers.has(id)||net.enlace(id)!==v.enlace||ahora-v.ahora>2000){
+        otros.delete(id);vistos.delete(id);
+      }
     }
     if(ahora>=proximo){publicar(c);proximo=ahora+120;}
   }
-  return {otros,recibir,tick,salir(){publicar(null);otros.clear();vistos.clear();}};
+  return {otros,recibir,tick,salir(){
+    if(bus)receptores.set(bus,null);
+    publicar(null);otros.clear();vistos.clear();
+  }};
 }

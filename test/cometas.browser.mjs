@@ -49,6 +49,13 @@ for(const mobile of [false,true]){
     assert.match(await p.locator('.salitre strong').innerText(),/Calma/);
     if(mobile)await ir('Volver a pie');else await p.keyboard.press('Escape');
     await taller.waitFor();assert.equal(await p.locator('.cometas').count(),0);
+    await pulsar(taller);await ir('Cola corta');await ir('Hilo de 16 m');await ir('Lanzar');
+    assert.equal((await estado()).tope,16);
+    await p.evaluate(()=>{
+      navigator.getGamepads=()=>[{axes:[1,-1],buttons:[{value:0},{pressed:true,value:1}]}];
+    });
+    await taller.waitFor({timeout:5000});assert.equal(await p.locator('.cometas').count(),0);
+    assert.deepEqual(await p.evaluate(()=>[quyca.ctx.input.down,quyca.ctx.input.steer,quyca.ctx.input.throttle]),[false,0,0]);
     await ir('Volver a la terminal');await ir('Volver a la isla');
     await p.waitForTimeout(200);
     assert.deepEqual(await p.evaluate(()=>[quyca.ctx.input.steer,quyca.ctx.input.throttle,quyca.ctx.salitre]),[0,0,null]);
