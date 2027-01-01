@@ -224,6 +224,7 @@ export function calles(t, g, x, z) {
     }
     function cinta(ancho, offset, c, y) {
       if (r.cotas) {
+        if (y<.1) y-=r.width<3?.033:.073;
         cara([puntoVia(a,offset-ancho,y),puntoVia(b,offset-ancho,y),
           puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)],c);
         return;

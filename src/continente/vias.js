@@ -88,9 +88,10 @@ export function plataforma(roads, dem) {
   }
   const vacio=[];
   altura.cerca=(x,z)=>celdas.has(celda(x)*100000+celda(z));
-  function altura(X,Z,terreno=false,nivel) {
+  altura.via=(x,z,nivel)=>altura(x,z,false,nivel,true);
+  function altura(X,Z,terreno=false,nivel,soloVia=false) {
     const base=dem(X,Z);
-    let mejor=Infinity, y=base;
+    let mejor=Infinity, y=base, via;
     for (const {r,i,x,z,u,v,l} of celdas.get(celda(X)*100000+celda(Z))??vacio) {
       if (terreno && r.bridge) continue;
       const f=Math.max(0,Math.min(1,((X-x)*u+(Z-z)*v)/l));
@@ -100,11 +101,12 @@ export function plataforma(roads, dem) {
       const coste=d+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
       if (coste>=mejor) continue;
       mejor=coste;
+      via=margen<=0?r:undefined;
       const paso=Math.max(0,Math.min(1,(margen-3)/9));
       const linea=terreno ? h-0.34 : h;
       y=linea+(base-linea)*paso*paso*(3-2*paso);
     }
-    return y;
+    return soloVia ? via : y;
   }
   return altura;
 }

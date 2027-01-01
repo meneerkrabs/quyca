@@ -82,6 +82,10 @@ export function mundo(spawn) {
         [],
         zona.flatMap((b) => b.datos.trees),
       );
+      if (localAltura) {
+        const at=local.at;
+        local.at=(x,z)=>localAltura.via(x,z,nivel) ?? at(x,z);
+      }
     },
     space: new Proxy({}, { get: (_, k) => local[k] }),
   };

@@ -57,6 +57,7 @@ export async function iniciar(q, status) {
   ctx.net.host = false;
   ctx.origen = origen(p);
   ctx.helmet = estado.helmet && estado.wear;
+  if (continuar && Number.isFinite(anterior.y)) p.y=anterior.y;
   p.vehicle = estado.ride;
   const gl = renderer(ctx, q.get('diepte')),
     render = monitor(ctx, pref, mobile, false);
@@ -139,7 +140,7 @@ export async function iniciar(q, status) {
   const guardar = () => {
     if (world.listo(p.x, p.z))
       try {
-        localStorage.setItem(key + '.continente', JSON.stringify({ x: p.x, z: p.z, yaw: p.yaw }));
+        localStorage.setItem(key + '.continente', JSON.stringify({ x: p.x, z: p.z, yaw: p.yaw, y: p.y }));
       } catch {}
   };
   addEventListener('pagehide', guardar);
