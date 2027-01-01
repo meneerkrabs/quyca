@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dividir, calles } from '../src/continente/malla.js';
+import { dividir, calles, terreno } from '../src/continente/malla.js';
 import { mundo, W, H } from '../src/continente/mundo.js';
 import { aplicar, rasante, plataforma } from '../src/continente/vias.js';
 test('Sobre el viaducto y debajo: conservar el nivel incluso al girar', () => {
@@ -13,6 +13,20 @@ test('Sobre el viaducto y debajo: conservar el nivel incluso al girar', () => {
     assert.equal(altura.via(x,0,100),inferior);
     assert.equal(altura.via(x,0,107),superior);
   }
+});
+test('El detalle lejano conserva el contorno de la plataforma con menos caras', () => {
+  const t={X0:0,Z0:0,dx:W/20,dz:H/20,height:(x,z)=>x*.1+z*.1,plataforma:{cerca:()=>true}};
+  const borde=m=>{
+    const puntos=new Set();
+    for(let i=0;i<m.position.length;i+=3){
+      const [x,y,z]=m.position.subarray(i,i+3);
+      if(!x||!z||x>W-.01||z>H-.01)puntos.add(`${x}:${y}:${z}`);
+    }
+    return puntos;
+  };
+  const cerca=terreno(t,0,0,true),lejos=terreno(t,0,0,false);
+  assert.deepEqual(borde(cerca),borde(lejos));
+  assert.ok(lejos.index.length<cerca.index.length/3);
 });
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);

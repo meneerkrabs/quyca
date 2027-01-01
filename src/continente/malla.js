@@ -75,7 +75,8 @@ export function terreno(t, i, j, fino, areas = [], densidad) {
       if (t.plataforma) {
         // Retícula fina solo donde hay una vía; el borde no depende del nivel.
         const cerca = (u,v) => t.plataforma.cerca(x+u*t.dx,z+v*t.dz);
-        const ocupado = (u,v) => cerca(u,v)||cerca(u+1,v)||cerca(u,v+1)||cerca(u+1,v+1);
+        const ocupado = (u,v) => (fino || u<=0 || u>=19 || v<=0 || v>=19) &&
+          (cerca(u,v)||cerca(u+1,v)||cerca(u,v+1)||cerca(u+1,v+1));
         if (ocupado(u,v)) {
           let fila=Array.from({length:9},(_,k)=>punto(u+k/8,v));
           for(let l=1;l<=8;l++) {
