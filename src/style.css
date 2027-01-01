@@ -448,3 +448,45 @@ button[data-domi]:focus,
     max-width: 48vw;
   }
 }
+/* Elección de partida y búsqueda, antes de cargar la escena. */
+.inicio::backdrop {background: radial-gradient(ellipse at 75% 20%,#17555b,#052735 80%)}
+.inicio {
+  color:#f7f7ec; background:#092f3c; border:1px solid #ffffff26; border-radius:26px;
+  width:min(454px,94vw); max-width:94vw; max-height:94dvh; padding:clamp(18px,4vw,32px);
+  box-shadow:0 20px 90px #001b2599; overscroll-behavior:contain;
+}
+.inicio h1 {font-size:24px;line-height:44px;margin:0 0 14px}
+.inicio:has(small) h1 {font:italic bold 68px Georgia,serif;letter-spacing:-3px;margin:8px 0 0;text-align:center}
+.inicio small {display:block;text-align:center;letter-spacing:.4em;color:#ffd78c;margin:4px 0 8px}
+.inicio button,.inicio input {
+  display:block;width:100%;min-height:48px;padding:13px 16px;border-radius:14px;border:1px solid #ffffff32;
+  font:bold 17px system-ui;text-align:left;background:#16535c;color:white;cursor:pointer;margin:9px 0;
+}
+.inicio>button:not(.volver,.azar) {padding:20px;background:#146c63}
+.inicio button:hover {filter:brightness(1.2)}
+.inicio button:focus-visible,.inicio input:focus-visible {outline:3px solid #ffd78c;outline-offset:2px}
+.inicio span {display:block;font:normal 14px system-ui;color:#d0f4ec;margin-top:3px}
+.inicio .volver {float:right;width:auto;margin:0;background:transparent;font-size:14px}
+.inicio .azar {text-align:center;color:#ffdf97}
+.inicio input {background:#effbf7;color:#092f3c;cursor:text;margin-bottom:16px;font-weight:500}
+.inicio .resultados {max-height:min(32dvh,264px);scroll-snap-type:y proximity;overflow:auto;padding:0 5px}
+.inicio .resultados button {scroll-snap-align:start;padding:8px 12px;font-size:16px}
+.inicio canvas {display:block;cursor:crosshair;width:min(100%,290px,29dvh);margin:auto}
+.cordillera {margin:0 -4px 6px;mask-image:linear-gradient(90deg,transparent,#000 14% 86%,transparent)}
+.inicio:has(small) button::after {content:'';width:8px;height:8px;border:solid #ffdc93;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.inicio:has(small) button {position:relative;padding-right:34px}
+.inicio:has(small) button::after {position:absolute;right:16px;top:calc(50% - 5px)}
+.inicio:not(:has(small))::backdrop {background:#021923bc;backdrop-filter:blur(5px)}
+.inicio:has(input)::backdrop {background:radial-gradient(ellipse at 75% 20%,#17555b,#052735 80%)}
+.co-bar button,.game-panel button {min-width:44px;min-height:44px}
+@media(max-width:520px){
+  .co-bar span {display:block;line-height:20px}
+  .co-bar>div {font-size:12px}
+  .inicio h1 {font-size:21px;line-height:1.18;min-height:44px;display:flex;align-items:center;overflow-wrap:anywhere}
+  .inicio:has(small) h1 {justify-content:center}
+}
+@media(min-width:521px) and (max-height:760px){
+  .inicio:has(input) {padding-block:18px}
+  .inicio .resultados {max-height:208px}
+}
+.game-panel .viaje {background:#146c63;border-color:#96e1c4}

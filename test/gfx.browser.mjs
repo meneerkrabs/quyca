@@ -82,7 +82,7 @@ for (const method of ['log','gewoon','omgekeerd']) {
 }
 
 for (const mobile of [false,true]) {
-  const {page,close,errors} = await open({ mobile,query:'taal=es' });
+  const {page,close,errors} = await open({ mobile,query:'taal=es&regreso=1' });
   try {
     const panel = page.locator('.game-panel');
     await page.keyboard.press('Escape');

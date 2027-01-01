@@ -20,6 +20,12 @@ export function abordar(ctx, plaza, guardar, volver, reanudar) {
   </style><header>ADZ → BOG · 12A</header><canvas width="500" height="600"></canvas><footer><output></output><button></button><button></button></footer>`;
   const pintar = ventana(panel.querySelector('canvas'));
   const [accion,regreso] = panel.querySelectorAll('button');
+  if (ctx.menuViaje) {
+    const menu=document.createElement('button');
+    menu.textContent=t('Menu','Menú');
+    menu.onclick=()=>ctx.menuViaje();
+    panel.querySelector('footer').append(menu);
+  }
   const voz = panel.querySelector('output');
   const textos = {
     abordaje:t('Welkom aan boord. Maak je gordel vast.','¡Bienvenidos a bordo! Abróchense el cinturón.'),

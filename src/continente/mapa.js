@@ -1,37 +1,9 @@
+import { elegir, mando } from '../inicio/panel.js';
+import { ciudades } from '../inicio/ciudades.js';
 import { concierto } from './parque-vida.js';
 import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
-  const ciudades = [
-    ['bogota', 'Bogotá', -74.073, 4.596],
-    ['simon-bolivar', 'Parque Simón Bolívar', -74.09393973, 4.65895125],
-    ['medellin', 'Medellín', -75.568, 6.248],
-    ['cali', 'Cali', -76.532, 3.451],
-    ['barranquilla', 'Barranquilla', -74.781, 10.968],
-    ['cartagena', 'Cartagena', -75.548, 10.421],
-    ['santa-marta', 'Santa Marta', -74.212, 11.243],
-    ['bucaramanga', 'Bucaramanga', -73.119, 7.119],
-    ['cucuta', 'Cúcuta', -72.505, 7.889],
-    ['pereira', 'Pereira', -75.696, 4.813],
-    ['manizales', 'Manizales', -75.517, 5.067],
-    ['armenia', 'Armenia', -75.681, 4.534],
-    ['salento', 'Salento', -75.571, 4.638],
-    ['ibague', 'Ibagué', -75.232, 4.438],
-    ['neiva', 'Neiva', -75.281, 2.927],
-    ['popayan', 'Popayán', -76.606, 2.441],
-    ['pasto', 'Pasto', -77.281, 1.214],
-    ['tunja', 'Tunja', -73.362, 5.532],
-    ['villa-de-leyva', 'Villa de Leyva', -73.525, 5.633],
-    ['villavicencio', 'Villavicencio', -73.635, 4.151],
-    ['monteria', 'Montería', -75.881, 8.757],
-    ['sincelejo', 'Sincelejo', -75.397, 9.304],
-    ['valledupar', 'Valledupar', -73.244, 10.477],
-    ['riohacha', 'Riohacha', -72.907, 11.544],
-    ['quibdo', 'Quibdó', -76.661, 5.692],
-    ['mompox', 'Mompox', -74.426, 9.241],
-    ['leticia', 'Leticia', -69.941, -4.212],
-    ['tolima', 'Nevado del Tolima', -75.324667, 4.664056],
-  ];
   return [
     ...ciudades.map(([id, nombre, lon, lat]) => ({
       id,
@@ -50,7 +22,7 @@ export function destinos(indice) {
     })),
   ];
 }
-export function panel(ctx, lugares, viajar, estado) {
+export function panel(ctx, lugares, viajar, estado, guardar) {
   const { hud, t, player: p, world } = ctx;
   function crear(padre, tag, texto = '') {
     const el = document.createElement(tag);
@@ -63,6 +35,11 @@ export function panel(ctx, lugares, viajar, estado) {
   estilo.textContent += `.co-panel{box-sizing:border-box;max-height:calc(100dvh - 24px);background:#082735f7;overscroll-behavior:contain;font-size:15px}.co-panel button{min-height:44px}.co-panel input{box-sizing:border-box;width:calc(100% - 6px);background:#fff;color:#123440;font-size:16px}.co-panel .co-pais{display:block;width:min(320px,100%);margin:auto;border-radius:10px;cursor:pointer}.co-lista{display:grid;grid-template-columns:1fr 1fr;max-height:210px;overflow:auto}.co-lista button{text-align:left}.co-panel summary{padding:14px;cursor:pointer}.co-panel p{font-size:13px;margin:5px}`;
   const barra = crear(hud, 'div');
   barra.className = 'co-bar';
+  new ResizeObserver(()=>hud.style.setProperty('--acciones',`${barra.offsetHeight+20}px`)).observe(barra);
+  const menu=crear(barra,'button',t('Menu','Menú'));
+  const riesgo=()=>p.busy||p.bote?t('Bij vertrek stopt de activiteit.','Al salir termina la actividad.'):'';
+  menu.onclick=()=>elegir(ctx,{guardar,soloPosicion:true,riesgo});
+  mando(pulso=>{if (pulso(9) && !document.querySelector('dialog.inicio[open]') && caja.hidden) menu.click();});
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
     km = crear(barra, 'span'),
     mensaje = crear(barra, 'div');
@@ -85,12 +62,7 @@ export function panel(ctx, lugares, viajar, estado) {
   caja.hidden = true;
   const cerrar = crear(caja, 'button', t('Terug', 'Volver')),
     isla = crear(caja, 'button', 'San Andrés');
-  isla.onclick = () => {
-    const u = new URL(location.href);
-    u.searchParams.delete('lugar');
-    u.searchParams.set('regreso', '1');
-    location.assign(u);
-  };
+  isla.onclick = () => elegir(ctx,{guardar,soloPosicion:true,riesgo,historiaDirecta:true});
   crear(caja, 'p', nota);
   crear(caja, 'small', '© OpenStreetMap · Google Open Buildings v3 (ODbL 1.0)');
   const local = crear(caja, 'details');
@@ -256,6 +228,7 @@ export function panel(ctx, lugares, viajar, estado) {
   }
   abrir.onclick = cerrar.onclick = alternar;
   addEventListener('keydown', (e) => {
+    if (!e.repeat && e.code==='Escape' && caja.hidden) return menu.click();
     if (!e.repeat && (e.code === 'Escape' || (e.code === 'KeyM' && e.target !== buscar))) alternar();
   });
   let mapaAnterior = 0;

@@ -21,6 +21,12 @@ export async function preparar(ctx) {
     .plaza-voz:empty{display:none}
   </style><header>Plaza de Bolívar<br><small></small></header><button class="plaza-volver"></button><output class="plaza-voz"></output>`;
   const volver = panel.querySelector('button'), cota = panel.querySelector('small'), voz = panel.querySelector('output');
+  if (ctx.menuViaje) {
+    const menu=document.createElement('button');
+    menu.textContent=t('Menu','Menú');
+    menu.onclick=()=>ctx.menuViaje();
+    panel.append(menu);
+  }
   function persona(look,x,z,yaw,clip='idle') {
     gente.add({id:look,look,x,y:suelo(x,z),z,yaw,clip,speed:1.35});
   }

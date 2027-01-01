@@ -21,7 +21,7 @@ const {
   metafile: { outputs },
 } = await build({
   ...options,
-  entryPoints: { continente: 'src/continente/worker.js', main: 'src/main.js', bouw: 'src/buildings/worker.js', calles: 'src/calles.worker.js' },
+  entryPoints: { continente: 'src/continente/worker.js', main: 'src/entrada.js', bouw: 'src/buildings/worker.js', calles: 'src/calles.worker.js' },
   plugins: [precalcular, {
     name: 'calles',
     setup(build) {
@@ -70,6 +70,7 @@ const links = [...preload].map((k) => `<link rel="modulepreload" href="./${k.sli
 links.push(`<meta name="continente" content="./${files.find((f) => f.startsWith('continente-'))}">`,
   `<meta name="calles" content="./${files.find((f) => f.startsWith('calles-'))}">`,
   `<meta name="bosque" content="./${forest}">`);
+links.push('<template id="isla">');
 for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eiland.webp']) {
   const source = ['style.css', 'eiland.webp'].includes(file);
   let bytes = await readFile((source ? 'src/' : 'data/san-andres/') + file);

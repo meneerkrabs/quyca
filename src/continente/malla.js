@@ -185,7 +185,7 @@ export function dividir(t, v) {
     for (const g of visitados) g.roads.push(r);
   }
   for (const a of v.areas) {
-    if (!/forest|wood|park|grass|water|residential|commercial|industrial|retail/.test(a.kind)) continue;
+    if (!/forest|wood|park|grass|water|military|private|restricted|prison|residential|commercial|industrial|retail/.test(a.kind)) continue;
     let l = N,
       r = 0,
       u = N,
