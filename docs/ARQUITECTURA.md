@@ -8,6 +8,14 @@ Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor d
 - `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
 - `levels: 0` en un edificio significa desconocido.
 
+### Domicilios entre dos jugadores en San Andrés
+
+En el menú, **Celular · Domi Azul** permite elegir a otra persona del grupo. El cliente reserva $16.000 del juego por un arroz con coco. La cocina empieza cuando la otra persona acepta. El repartidor sigue la ruta hasta la puerta de La Olla Azul, recoge y espera la confirmación antes de salir hacia Puesto Nube. Allí avisa «Estoy afuera». Para confirmar, ambos deben estar detenidos junto al puesto. El pago es fijo ($4.000 del juego); no hay plazo, premio por rapidez ni descuento por lluvia. Nombre y valores ficticios en `src/game/domicilio.js`.
+
+`domi1` comunica estados por el canal directo de la partida. El anfitrión no decide. Cada cambio usa `inventory.change`: el pedido, el saldo y el recibo se guardan juntos. El cliente registra la entrega o devuelve la reserva si no recibió el pedido. Su decisión sigue disponible en el historial aunque ya esté haciendo otro pedido. El repartidor puede retirarse antes de avisar; después del aviso, si pide cancelar, necesita volver a conectar con el cliente para saber si este ya confirmó. Una desconexión no implica cancelación. Volver al mismo grupo con el mismo perfil; no hay recuperación si se borra el perfil ni coordinación entre pestañas de una misma partida.
+
+`node test/domicilio-p2p.mjs` usa dos perfiles de Chrome, señalización en memoria y WebRTC local sin servidores ICE. La prueba coloca a los jugadores en los puntos de encuentro, no conduce por ellos. Incluye recarga durante el reparto y caída del cliente después de guardar y antes de comunicar el pago.
+
 ### Casas de San Andrés
 
 `src/buildings/style.js` separa la geometría conocida de las decisiones visuales. La semilla es el identificador del contorno. `regiones['san-andres']` distingue North End del resto de la isla; las proporciones de madera, concreto y comercio son decisiones del juego, no un inventario de materiales. Los pisos conocidos prevalecen. Los lugares con nombre se asignan antes de elegir cortinas y avisos ficticios. La calidad gráfica no decide la posición de los obstáculos.
