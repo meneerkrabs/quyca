@@ -73,7 +73,7 @@ export function arrivals(ctx, panel, add) {
   function render() {
     const now = time(), row = active.read(now);
     const guest = net.id !== 'ik' && peers.has(host) && !net.host;
-    if (!guest && document.activeElement === offer) title.focus();
+    if ((!guest || !clock) && document.activeElement === offer) title.focus();
     offer.hidden = !guest;
     offer.disabled = !clock;
     if (offered && (now-offered >= 90000 || (accepted && !row))) offered = null;

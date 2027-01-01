@@ -43,12 +43,20 @@ for (const mobile of [false,true]) {
     await shot('prueba');
     await page.evaluate(() => { delta += 48000; });
     await box.getByText(/SIMULACIÓN/).waitFor();
+    const titulo=box.locator('summary'), oferta=box.getByRole('button',{name:'Enviar muestra de prueba'});
+    await titulo.focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await oferta.evaluate(b=>document.activeElement===b));
     await page.evaluate(() => {
       show('a',1000);
       const {net,bus} = quyca.ctx;
+      net.direct=()=>{}; // El nuevo anfitrión todavía no ha enviado su reloj.
       net.hostId='c'; bus.emit('net:leader','c'); show('a',0);
     });
     assert.match(await box.innerText(),/SIMULACIÓN/);
+    assert.ok(await oferta.isVisible() && await oferta.isDisabled());
+    assert.ok(await titulo.evaluate(t=>document.activeElement===t));
+    await shot('relevo');
     assert.deepEqual(errors,[]);
   } finally { await close(); }
 }
