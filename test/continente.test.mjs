@@ -78,3 +78,19 @@ test('una vía sobre la frontera no se duplica', () => {
   };
   assert.equal(unicas([a, { ...a }, { ...a, id: 2n }]).length, 2);
 });
+import { terreno } from '../src/continente/malla.js';
+import { suelo, relieve } from '../src/continente/datos.js';
+import { W, H } from '../src/continente/mundo.js';
+test('bordes idénticos con detalle mixto en Salento', async () => {
+  const borde = async (id, i, detalle) => {
+    const t = relieve(await suelo(await cargar(indice.mapa.get(id)), { x: 0, z: 0 }));
+    const g = terreno(t, i, 6, detalle);
+    const puntos = new Set();
+    for (let k = 0; k < g.position.length; k += 3)
+      if (Math.abs(g.position[k] - (i ? W : 0)) < 0.001) puntos.add([g.position[k + 1], g.position[k + 2]].join());
+    return puntos;
+  };
+  const a = await borde('-756_46', 17, true);
+  assert.equal(a.size, 21);
+  assert.deepEqual(a, await borde('-755_46', 0, false));
+});

@@ -1,0 +1,225 @@
+import { Color } from 'three';
+import { drape } from '../roads/geometry.js';
+import { describeBuildings } from '../buildings/style.js';
+import { makeBlock, streetFronts } from '../buildings/block.js';
+import { inside } from '../world.js';
+import { W, H, N } from './mundo.js';
+
+function lote() {
+  const p = [],
+    c = [],
+    indices = [],
+    color = new Color();
+  function cara(pts, tinte) {
+    const k = p.length / 3;
+    color.setHex(tinte);
+    for (const a of pts) {
+      p.push(...a);
+      c.push(color.r * 255, color.g * 255, color.b * 255);
+    }
+    for (let i = 2; i < pts.length; i++) indices.push(k, k + i - 1, k + i);
+  }
+  return {
+    cara,
+    fin: () => ({
+      position: new Float32Array(p),
+      color: new Uint8Array(c),
+      index: p.length > 196605 ? new Uint32Array(indices) : new Uint16Array(indices),
+    }),
+  };
+}
+export function terreno(t, i, j, fino, areas = []) {
+  const { cara, fin } = lote(),
+    x = t.X0 + i * W,
+    z = t.Z0 + j * H;
+  function punto(u, v) {
+    const a = u * t.dx,
+      b = v * t.dz;
+    return [a, t.height(x + a, z + b), b];
+  }
+  const paso = fino ? 1 : 2;
+  for (let u = 0; u < 20; u += paso)
+    for (let v = 0; v < 20; v += paso) {
+      const a = punto(u, v),
+        b = punto(u, v + paso),
+        c = punto(u + paso, v + paso),
+        d = punto(u + paso, v);
+      const h = a[1],
+        urbano = t.ix === -741 && h < 2700;
+      let color =
+        h > 4810
+          ? 0xf2f8fc
+          : h > 4300
+            ? 0x898581
+            : h > 3550
+              ? 0x999253
+              : h < 2
+                ? 0xe0c68f
+                : urbano
+                  ? 0xaa9c89
+                  : 0x78954c;
+      for (const area of areas)
+        if (inside(x + a[0], z + a[2], area.ring)) {
+          if (/forest|wood|park|grass/.test(area.kind)) color = 0x548445;
+          if (/water/.test(area.kind)) color = 0x4e939b;
+        }
+      if (!fino && (u === 0 || u === 18 || v === 0 || v === 18)) {
+        const borde = [a];
+        if (!u) borde.push(punto(u, v + 1));
+        borde.push(b);
+        if (v === 18) borde.push(punto(u + 1, v + 2));
+        borde.push(c);
+        if (u === 18) borde.push(punto(u + 2, v + 1));
+        borde.push(d);
+        if (!v) borde.push(punto(u + 1, v));
+        const centro = punto(u + 1, v + 1);
+        borde.forEach((a, k) => cara([centro, a, borde[(k + 1) % borde.length]], color));
+      } else {
+        cara([a, b, d], color);
+        cara([b, c, d], color);
+      }
+    }
+  return fin();
+}
+// Índice de lotes: los objetos completos se dibujan una vez, la consulta física cubre también su margen.
+export function dividir(t, v) {
+  const bloques = Array.from({ length: N * N }, () => ({
+    roads: [],
+    tramos: [],
+    buildings: [],
+    trees: [],
+    areas: [],
+  }));
+  const ind = (x, z) =>
+    Math.max(0, Math.min(N - 1, Math.floor((x - t.X0) / W))) +
+    N * Math.max(0, Math.min(N - 1, Math.floor((z - t.Z0) / H)));
+  const bloque = (x, z) => bloques[ind(x, z)];
+  for (const b of v.buildings) bloque(...b.ring[0]).buildings.push(b);
+  for (const a of v.trees) bloque(a.x, a.z).trees.push(a);
+  for (const r of v.roads) {
+    const visitados = new Set();
+    for (let k = 1; k < r.line.length; k++) {
+      const a = r.line[k - 1],
+        b = r.line[k];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 100));
+      let prev = a;
+      for (let m = 1; m <= n; m++) {
+        const fin = a.map((c, l) => c + ((b[l] - c) * m) / n);
+        const g = bloque((prev[0] + fin[0]) / 2, (prev[1] + fin[1]) / 2);
+        g.tramos.push([r, prev, fin]);
+        visitados.add(g);
+        prev = fin;
+      }
+    }
+    for (const g of visitados) g.roads.push(r);
+  }
+  for (const a of v.areas) {
+    if (!/forest|wood|park|grass|water/.test(a.kind)) continue;
+    let l = N,
+      r = 0,
+      u = N,
+      d = 0;
+    for (const p of a.ring) {
+      const k = ind(...p),
+        i = k % N,
+        j = Math.floor(k / N);
+      l = Math.min(l, i);
+      r = Math.max(r, i);
+      u = Math.min(u, j);
+      d = Math.max(d, j);
+    }
+    for (let i = l; i <= r; i++) for (let j = u; j <= d; j++) bloques[i + j * N].areas.push(a);
+  }
+  return bloques;
+}
+export function calles(t, g, x, z) {
+  const { cara, fin } = lote();
+  for (const [r, a, b] of g.tramos) {
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      l = Math.hypot(dx, dz);
+    if (!l) continue;
+    const u = dx / l,
+      v = dz / l;
+    const tierra = /track|path/.test(r.kind) || /unpaved|gravel|ground|dirt/.test(r.surface);
+    function cinta(ancho, offset, c, y) {
+      const punto = (p, s, k) => [
+        (p[0] + v * (offset + s) - k * u - t.X0) / t.dx,
+        (p[1] - u * (offset + s) - k * v - t.Z0) / t.dz,
+      ];
+      drape(
+        [punto(a, -ancho, 0.15), punto(b, -ancho, -0.15), punto(b, ancho, -0.15), punto(a, ancho, 0.15)],
+        1,
+        (poly) =>
+          cara(
+            poly.map(([i, j]) => {
+              const X = t.X0 + i * t.dx,
+                Z = t.Z0 + j * t.dz;
+              return [X - x, Math.max(r.bridge ? 0.3 : -Infinity, t.height(X, Z)) + y, Z - z];
+            }),
+            c,
+          ),
+      );
+    }
+    cinta(r.width / 2, 0, tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a, 0.073);
+    if (r.width >= 5 && !tierra) {
+      if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
+      for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
+    }
+  }
+  for (const a of g.trees) {
+    const u = a.x - x,
+      v = a.z - z,
+      h = t.height(a.x, a.z);
+    for (let i = 0; i < 5; i++) {
+      const punto = (k, y, r) => [u + Math.cos(k * 1.257) * r, h + y, v + Math.sin(k * 1.257) * r];
+      cara([punto(i, 0, 0.18), punto(i, 4, 0.14), punto(i + 1, 4, 0.14), punto(i + 1, 0, 0.18)], 0x714c31);
+      cara([punto(i, 2.6, 1.8), punto(i, 5, 2.1), punto(i + 1, 5, 2.1), punto(i + 1, 2.6, 1.8)], 0x357342);
+      cara([punto(i, 5, 2.1), [u, h + 7, v], punto(i + 1, 5, 2.1)], 0x529441);
+    }
+  }
+  return fin();
+}
+export function casas(t, g, x, z, detalle) {
+  if (!g.buildings.length) return;
+  const local = ([a, b]) => [a - x, b - z],
+    height = (a, b) => t.height(x + a, z + b);
+  const buildings = g.buildings.map((b) => ({ ...b, ring: b.ring.map(local) }));
+  const styles = describeBuildings({ buildings, height, places: [], STEP: 30 });
+  const bogota = t.ix === -741,
+    cafe = t.iz === 46;
+  for (const s of styles) {
+    if (bogota || cafe) s.kind = 'concrete';
+    if (cafe && s.outline.length === 4 && s.levels <= 2) s.rise = 1.1;
+  }
+  streetFronts(
+    styles,
+    g.roads.map((r) => ({ ...r, line: r.line.map(local) })),
+    height,
+    30,
+  );
+  const geo = makeBlock(styles, detalle, () => {}),
+    a = geo.attributes;
+  const color = a.color.array;
+  for (let i = 0; i < color.length; i += 3) {
+    const techo = a.normal.array[i + 1] > 65;
+    if (bogota && !techo) {
+      color[i] *= 0.79;
+      color[i + 1] *= 0.39;
+      color[i + 2] *= 0.31;
+    }
+    if (cafe && techo) {
+      color[i] = 156;
+      color[i + 1] = 39;
+      color[i + 2] = 17;
+    }
+  }
+  return {
+    position: a.position.array,
+    normal: a.normal.array,
+    color,
+    uv: a.uv?.array,
+    surface: a.surface?.array,
+    index: geo.index.array,
+  };
+}
