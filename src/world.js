@@ -1,6 +1,8 @@
 import cruces from '../data/san-andres/cruces.json' with { type: 'json' };
 import { transform } from './compact.js';
 // Laadt de vaste wereldgegevens. Meters: x naar het oosten, y omhoog, z naar het zuiden.
+// Selección por defecto para mapas anteriores sin selector de recorrido.
+export const circuitoPrincipal=road=>/Circunvalar/i.test(road.name||'');
 export const ORIGIN = { lon: -81.715, lat: 12.54 };
 const NX = 385, NZ = 513, STEP = 32, X0 = -6144, Z0 = -8192;
 

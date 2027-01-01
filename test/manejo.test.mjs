@@ -137,3 +137,20 @@ test('las únicas cebras del conjunto tienen vía y orientación',async()=>{
   assert.deepEqual(orientar(vias,datos.puntos).filter(p=>p.marked).map(p=>p.id),
     [9438099430,9438099432,9438099435,9438099456]);
 });
+test('el tráfico local no espera anfitrión, ni envía o acepta vehículos',()=>{
+  const road={kind:'trunk',width:8,line:[[-300,0],[-150,0],[150,0],[300,0]]};
+  const ctx=makeContext({height:()=>0,roads:[road],busRoad:r=>r===road});
+  ctx.localTraffic=true; ctx.trafficProfile={profesional:1};
+  ctx.net.host=false; ctx.net.send=()=>assert.fail('mensaje de tráfico local');
+  ctx.peers.set('vecino',{x:50,z:80});
+  const f=traffic(ctx,()=>.55,()=>false,1);
+  f.update(.05,[]);
+  assert.ok(f.cars.length && f.line);
+  const c=f.cars[0]; assert.equal(c.driver.name,'profesional');
+  assert.deepEqual(f.snapshot(),[]);
+  f.apply([]); assert.equal(f.cars[0],c);
+  ctx.drive={space:{wall:()=>false},start:()=>true};
+  Object.assign(ctx.player,{mode:'voet',vehicle:'voet',x:c.x,z:c.z+2});
+  c.type=7; c.kind='auto'; c.speed=0;
+  f.take(c); assert.ok(!f.cars.includes(c));
+});

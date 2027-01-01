@@ -1,4 +1,5 @@
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
+import { circuitoPrincipal } from '../world.js';
 import { negociar } from './cruces.js';
 import { conductor } from './conductores.js';
 import { access } from './access.js';
@@ -41,9 +42,9 @@ function pack(c) {
 // Distancia mínima entre paradas servidas en un sentido; si falta más, el juego añade
 // paradas estimadas (no son de OpenStreetMap) para que el viaje sea jugable.
 export const GAP=2000, DWELL=8;
-// La Vía Circunvalar como polilínea con posición de arco, y las paradas proyectadas en ella.
+// El recorrido del bus como polilínea con posición de arco, y las paradas proyectadas en ella.
 export function line(world) {
-  const road=world.roads.find(r=>/Circunvalar/i.test(r.name||''));
+  const road=world.roads.find(world.busRoad??circuitoPrincipal);
   if(!road) return null;
   const pts=[], at=[0];
   for(let i=0;i<road.line.length;i++) {
@@ -97,9 +98,10 @@ export function stopAhead(l,c) {
 }
 
 export function traffic(ctx,rand,visible,seed) {
-  const edges=graph(ctx.world.roads,r=>/Circunvalar/i.test(r.name)), cars=[], {player,dynamic}=ctx;
+  const edges=graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
   const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
-  let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
+  const local=!!ctx.localTraffic, simular=()=>local || ctx.net.host;
+  let serial=0, origin, pool, ring, first=true, host=simular(), retry=0;
   let hora=0, pulsado=false, ultimo=-10;
   const zonas=new Map();
   function pitar(c,motivo,toque) {
@@ -118,7 +120,7 @@ export function traffic(ctx,rand,visible,seed) {
   const boarding=access(ctx,cars,remove);
   ctx.bus.on('hit',({id,speed})=>{
     const c=dynamic.get(id)??cars.find(o=>o.id===id);
-    if(ctx.net.host && c?.helmet!==undefined && !c.fall && Math.abs(speed)>4) c.fall=2.5;
+    if(simular() && c?.helmet!==undefined && !c.fall && Math.abs(speed)>4) c.fall=2.5;
   });
   function route(e,bus) {
     const options=e.b.out.filter(o=>!bus||o.ring);
@@ -441,8 +443,8 @@ export function traffic(ctx,rand,visible,seed) {
     }
     pulsado=ctx.input?.horn;
     boarding.walk(dt);
-    if(host!==ctx.net.host) {
-      host=ctx.net.host;
+    if(host!==simular()) {
+      host=simular();
       if(host) {
         for(let i=cars.length-1;i>=0;i--) if(!resume(cars[i])) remove(i);
         origin=null;
@@ -460,6 +462,7 @@ export function traffic(ctx,rand,visible,seed) {
   }
   // Centimeters, inclusief snelheidsvector. Geen afhankelijkheid van lokale graaf-ID's.
   function snapshot() {
+    if(local) return [];
     const cm=x=>Math.round(x*100);
     // El bus con pasajeros viaja siempre, aunque el anfitrión esté lejos.
     return cars.filter(c=>riders(c) || dist(c,player)<=400**2).sort((a,b)=>riders(b)-riders(a)).map(c=>{
@@ -472,7 +475,7 @@ export function traffic(ctx,rand,visible,seed) {
     });
   }
   function apply(rows) {
-    if(ctx.net.host || !Array.isArray(rows)) return;
+    if(simular() || !Array.isArray(rows)) return;
     // La elección puede cambiar dos veces entre fotogramas de una pestaña suspendida.
     host=false;
     const seen=new Set();
