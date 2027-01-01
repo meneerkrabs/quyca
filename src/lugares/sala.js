@@ -1,3 +1,5 @@
+import { comercios, surtido } from './comercio.js';
+import { semilla } from './volumen.js';
 import * as T from 'three';
 import { ambiente } from './ambiente.js';
 import { precios } from './compra.js';
@@ -9,10 +11,12 @@ const comidas = ['corrientazo', 'cadena', 'café', 'panadería'];
 export function acciones(l) {
   if (!l.puerta || l.soloBusqueda || l.estado !== 'registrado') return null;
   const f = l.formato;
-  if (tiendas.includes(f)) return ['Water kopen', 'Comprar agua', 1500];
+  if (['fruver', 'carnicería'].includes(f) || (tiendas.includes(f) && f !== 'farmacia'))
+    return ['Water kopen', 'Comprar agua', 1500];
   if (comidas.includes(f)) return ['Eten', 'Comer', precios.Comer];
   if (['hotel', 'hostal'].includes(f)) return ['Slapen', 'Dormir', 24000];
-  if (f === 'gasolinera') return ['Rondkijken', 'Mirar alrededor', 0];
+  if (comercios.includes(f) || f === 'farmacia' || f === 'gasolinera')
+    return ['Rondkijken', 'Mirar alrededor', 0];
   if (['templo', 'museo', 'estadio', 'escuela', 'hospital'].includes(f))
     return ['Rondkijken', 'Mirar alrededor', 0];
   return null;
@@ -22,7 +26,19 @@ export function plantilla(l) {
     ancho = Math.max(
       6,
       Math.min(
-        { tienda: 6, farmacia: 7, gasolinera: 7, hotel: 9, hostal: 9, hospital: 10 }[f] ?? 14,
+        {
+          tienda: 6,
+          farmacia: 7,
+          gasolinera: 7,
+          hotel: 9,
+          hostal: 9,
+          hospital: 10,
+          café: 6,
+          corrientazo: 7,
+          cadena: 9,
+          panadería: 7,
+          escuela: 10,
+        }[f] ?? (comercios.includes(f) ? 7 : 13),
         Math.floor(Math.sqrt(l.area || 36)),
       ),
     ),
@@ -43,6 +59,11 @@ export function plantilla(l) {
         for (const lado of [-1, 1]) estantes.push([lado * ancho * 0.3, z, ancho * 0.32, 'limon', 'mango']);
   }
   return {
+    acabado: semilla(l.id) % 3,
+    altura: Math.min(
+      f === 'templo' ? 8 : f === 'museo' ? 5 : 4,
+      (f === 'templo' ? 5 : f === 'museo' ? 3.9 : 2.75) + Math.sqrt(l.area || 36) * 0.041,
+    ),
     ancho,
     fondo,
     cristiano: l.cristiano,
@@ -59,7 +80,7 @@ export function sala(l) {
   const datos = plantilla(l),
     f = l.formato,
     campo = f === 'estadio';
-  const propio = ['templo', 'hotel', 'hostal', 'hospital', 'tienda', 'farmacia', 'gasolinera'].includes(f);
+  const propio = !['descuento', 'supermercado', 'hipermercado'].includes(f);
   const root = campo ? new T.Group() : propio ? ambiente(datos, f) : room(datos);
   const { box, round, finish } = workshop(root),
     { ancho: w, fondo: d } = datos;
@@ -67,6 +88,7 @@ export function sala(l) {
     oro = '#efb44c',
     blanco = '#fff8dd',
     azul = datos.color;
+  if (comercios.includes(f)) surtido(f, w, d, { box, round, sign: workshop(root).sign }, azul);
   if (campo) {
     for (let i = 0; i < 10; i++) box(0, -0.07, -5 - i * 9, 60, 0.12, 9, i % 2 ? '#358243' : '#429455');
     for (const lado of [-1, 1]) {
@@ -122,9 +144,17 @@ export function sala(l) {
       }
   }
   if (f === 'museo') {
-    box(0, 0.61, -d + 1.9, 1.45, 1.22, 1.45, madera);
+    box(-w * 0.27, 0.61, -d + 1.9, 1.45, 1.22, 1.45, madera);
     for (let i = 0; i < 9; i++)
-      round(0.38 * Math.cos(i * 0.68), 1.35 + i * 0.17, -d + 1.9, 0.45, 0.44, 0.42, i % 2 ? oro : azul);
+      round(
+        -w * 0.27 + 0.38 * Math.cos(i * 0.68),
+        1.35 + i * 0.17,
+        -d + 1.9,
+        0.45,
+        0.44,
+        0.42,
+        i % 2 ? oro : azul,
+      );
   }
   if (f === 'museo')
     for (const lado of [-1, 1])
@@ -156,12 +186,14 @@ export function sala(l) {
   }
   if (comidas.includes(f) || f === 'escuela') {
     if (f === 'escuela') box(0, 1.67, -d + 0.12, w * 0.68, 1.43, 0.08, '#165441');
-    for (let z = -3.6; z > -d + 1.5; z -= 2.2)
+    for (let z = -2.25; z > -d + 1.9; z -= f === 'escuela' ? 1.49 : 2.15)
       for (const lado of [-1, 1]) {
         const x = lado * w * 0.29;
-        box(x, 0.4, z, 0.15, 0.8, 0.15, madera);
+        for (const a of [-0.57, 0.57]) box(x + a, 0.4, z, 0.07, 0.8, 0.48, madera);
         box(x, 0.82, z, 1.42, 0.09, 0.85, f === 'cadena' ? oro : madera);
-        box(x, 0.28, z + 0.7, 0.54, 0.56, 0.52, azul);
+        box(x, 0.49, z + 0.7, 0.54, 0.075, 0.52, azul);
+        for (const a of [-0.21, 0.21])
+          for (const b of [0.51, 0.89]) box(x + a, 0.24, z + b, 0.048, 0.48, 0.048, madera);
         box(x, 0.76, z + 0.93, 0.54, 0.5, 0.07, azul);
         if (f === 'escuela') box(x, 0.89, z, 0.51, 0.04, 0.35, blanco);
         else {
@@ -175,7 +207,7 @@ export function sala(l) {
         [-w * 0.17, -4.27],
         [0.68, -6.3],
       ]
-    : ['tienda', 'farmacia', 'gasolinera'].includes(f)
+    : comercios.includes(f) || ['tienda', 'farmacia', 'gasolinera'].includes(f)
       ? [[-0.18, -4.24]]
       : ['templo', 'estadio'].includes(f)
         ? []

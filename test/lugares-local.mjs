@@ -53,6 +53,17 @@ const formatos = [
   'estadio',
   'panadería',
   'café',
+  'ropa',
+  'ferretería',
+  'electrónica',
+  'papelería',
+  'peluquería',
+  'repuestos',
+  'muebles',
+  'carnicería',
+  'fruver',
+  'droguería',
+  'comercio',
 ];
 const candidatos = new Map();
 const indice = JSON.parse(readFileSync(resolve(lugares, 'indice.json')));
@@ -134,8 +145,8 @@ try {
         const centro = lista[0] ?? opciones.find((l) => l.nombre) ?? opciones[0];
         const distancia = (l) => Math.hypot(centro.x - l.x, centro.z - l.z);
         const candidato = galeria ? opciones[0] : opciones.sort((a, b) => distancia(a) - distancia(b));
-        lista.push(galeria?candidato:candidato[0]);
-        if (!galeria && formatos.indexOf(f)<5) lista.push(...candidato.slice(1,4));
+        lista.push(galeria ? candidato : candidato[0]);
+        if (!galeria && formatos.indexOf(f) < 5) lista.push(...candidato.slice(1, 4));
       }
       if (galeria && !lista.length) continue;
       if (!lista.length) {
@@ -143,9 +154,9 @@ try {
         continue;
       }
       let primer = true;
-      const visitados=new Set();
+      const visitados = new Set();
       for (const l of lista) {
-        if(visitados.has(l.formato))continue;
+        if (visitados.has(l.formato)) continue;
         const [x, z, yaw, a, b] = l.puerta;
         if (
           primer ||
@@ -291,7 +302,15 @@ try {
         }
       }
       if (visitas === 5) completas.add(ciudad);
-      if(!galeria&&!process.env.MUNICIPIOS&&mobile&&completas.size>=20&&vistos.size===formatos.length&&ciudad!=='Inírida')break;
+      if (
+        !galeria &&
+        !process.env.MUNICIPIOS &&
+        mobile &&
+        completas.size >= 20 &&
+        vistos.size === formatos.length &&
+        ciudad !== 'Inírida'
+      )
+        break;
     }
     if (mobile && !galeria) assert.ok(completas.size >= (process.env.MUNICIPIOS ? seleccion.length : 20));
     if (!process.env.MUNICIPIOS) assert.equal(vistos.size, formatos.length);

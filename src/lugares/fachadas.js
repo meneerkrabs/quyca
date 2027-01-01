@@ -1,3 +1,4 @@
+import { materiales } from './materiales.js';
 import * as T from 'three';
 import { volumen, semilla } from './volumen.js';
 
@@ -94,6 +95,44 @@ export function visibles(filas, casas, p) {
     .slice(0, 32);
 }
 
+export function lineas(texto) {
+  const letras = Array.from(texto);
+  if (letras.length <= 18) return [texto];
+  const centro = Math.floor(letras.length / 2);
+  let corte = centro;
+  for (let i = 0; i < Math.ceil(centro / 2); i++) {
+    if (letras[centro + i] === ' ') {
+      corte = centro + i;
+      break;
+    }
+    if (letras[centro - i] === ' ') {
+      corte = centro - i;
+      break;
+    }
+  }
+  return [letras.slice(0, corte).join(''), letras.slice(corte).join('')];
+}
+export function texto(g, nombre, fuente, a, b) {
+  const partes = lineas(nombre),
+    tam = partes.length === 1 ? 36 : 21;
+  g.font = 'bold ' + tam + 'px ' + fuente;
+  partes.forEach((linea, j) => g.fillText(linea, a + 292, b + (partes.length === 1 ? 29 : 15 + j * 26), 399));
+}
+export function isla({ x, z, yaw, ancho }, espacio, h) {
+  if (ancho < 4) return false;
+  for (let a = -ancho / 2 - 0.4; a < ancho / 2 + 0.5; a += 0.3)
+    for (let d = 0.62; d < 3.95; d += 0.25) {
+      const X = x + a * Math.cos(yaw) + d * Math.sin(yaw),
+        Z = z - a * Math.sin(yaw) + d * Math.cos(yaw);
+      if (
+        espacio.at(X, Z) ||
+        !espacio.free({ x: X, z: Z, yaw, vehicle: 'voet' }) ||
+        Math.abs(espacio.ground(X, Z) - h) > 0.19
+      )
+        return false;
+    }
+  return true;
+}
 // Un atlas y una sola malla para todas las puertas del barrio.
 export function fachadas(ctx, lista) {
   const { world, player: p, origen: o } = ctx;
@@ -134,8 +173,7 @@ export function fachadas(ctx, lista) {
     const fuente = ['templo', 'museo'].includes(l.formato)
       ? 'serif'
       : ['system-ui', 'Georgia', 'Verdana', 'monospace'][semilla(l.id) % 4];
-    g.font = 'bold 40px ' + fuente;
-    g.fillText(rotulo(l), a + 292, b + 27, 402);
+    texto(g, rotulo(l), fuente, a, b);
     function plano(w, y, alto, distancia, u0, v0, u1, v1, centro = 0) {
       for (const [s, t] of [
         [0, 0],
@@ -151,9 +189,10 @@ export function fachadas(ctx, lista) {
       }
     }
     if (puerta) {
+      if (l.formato === 'gasolinera') l.isla = isla(cara, world.space, h);
       edificios.push({ l, h });
-      const y = l.formato === 'templo' ? 4.57 : ['hotel', 'hostal'].includes(l.formato) ? 2.87 : 2.71;
-      plano(ancho, y, 0.72, -0.66, 1, 1, 511, 63);
+      const y = l.formato === 'templo' ? 4.57 : l.isla ? 3.68 : 2.86;
+      plano(ancho, y, 0.76, l.isla ? 2.27 : -0.45, 1, 1, 511, 63);
       const mensaje = {
         hospital: 'URGENCIAS',
         gasolinera: 'CORRIENTE  $ 14.900',
@@ -202,7 +241,7 @@ export function fachadas(ctx, lista) {
   map.generateMipmaps = false;
   map.minFilter = T.LinearFilter;
   const grupo = new T.Group();
-  grupo.add(new T.Mesh(geo, new T.MeshBasicMaterial({ map, side: T.DoubleSide })));
+  grupo.add(new T.Mesh(geo, materiales.rotulo(map)));
   if (edificios.length) grupo.add(volumen(edificios, o));
   return grupo;
 }

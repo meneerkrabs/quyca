@@ -1,3 +1,4 @@
+import { materiales } from './materiales.js';
 import * as T from 'three';
 import { workshop } from '../interiors/scene.js';
 import { people } from '../models/people.js';
@@ -36,25 +37,27 @@ export function ambiente(datos, f) {
     hotel = ['hotel', 'hostal'].includes(f),
     tienda = f === 'tienda',
     gas = f === 'gasolinera';
-  const altura = templo ? 7.7 : hotel ? 3.5 : 3.12;
-  const pared = hospital
-    ? '#d0ece9'
-    : farmacia
-      ? '#f1fbff'
-      : hotel
-        ? '#e3bc8e'
-        : templo
-          ? '#fbe8cc'
-          : gas
-            ? '#bdcace'
-            : '#efd8a0';
+  const { altura, acabado: a } = datos;
+  const pared = a
+    ? materiales.paredes[a]
+    : hospital
+      ? '#d0ece9'
+      : farmacia
+        ? '#f1fbff'
+        : hotel
+          ? '#e3bc8e'
+          : templo
+            ? '#fbe8cc'
+            : gas
+              ? '#bdcace'
+              : '#efd8a0';
   const madera = '#874431',
     oscuro = '#153847',
     blanco = '#fff8e5',
     oro = '#ffc455',
     verde = '#338376';
   box(0, -0.08, -d / 2, w, 0.15, d, oscuro);
-  const baldosa = hotel ? 0.36 : templo ? 1.25 : tienda ? 0.55 : 1;
+  const baldosa = [0.46, 0.87, 1.24][a];
   for (let x = 0; x < w; x += baldosa)
     for (let z = 0; z < d; z += hotel ? 2 : baldosa) {
       const dx = Math.min(w - x, baldosa),
@@ -66,9 +69,10 @@ export function ambiente(datos, f) {
         dx - 0.012,
         0.025,
         dz - 0.012,
-        [pared, hospital ? '#a2cfca' : hotel ? '#b57c52' : templo ? '#b47c53' : gas ? '#879ca4' : blanco][
-          (Math.round(x / baldosa) + Math.round(z / baldosa)) % 2
-        ],
+        [
+          materiales.suelos[a],
+          hospital ? '#a2cfca' : hotel ? '#b57c52' : templo ? '#b47c53' : gas ? '#879ca4' : blanco,
+        ][(Math.round(x / baldosa) + Math.round(z / baldosa)) % 2],
       );
     }
   box(0, altura, -d / 2, w, 0.12, d, hotel || templo ? madera : blanco);
@@ -100,11 +104,16 @@ export function ambiente(datos, f) {
         for (let k = -2; k <= 2; k++)
           box(lateral - s * 0.19, 2.35 + k * 0.12, -j, 0.05, 0.066, 1.4, hotel ? madera : blanco);
       }
-      box(s * w * 0.24, altura - 0.13, -j, hotel ? 0.5 : 1.55, 0.12, 0.45, hotel ? oro : blanco);
+      if (a === 0) round(s * w * 0.24, altura - 0.18, -j, 0.57, 0.3, 0.57, materiales.luces[a]);
+      else if (a === 1) box(s * w * 0.24, altura - 0.13, -j, 1.44, 0.12, 0.36, materiales.luces[a]);
+      else {
+        box(s * w * 0.24, altura - 0.25, -j, 0.03, 0.5, 0.03, oscuro);
+        box(s * w * 0.24, altura - 0.53, -j, 0.53, 0.21, 0.53, materiales.luces[a]);
+      }
     }
   }
   raiz.userData.luz = templo ? '#ffc988' : hospital || farmacia ? '#d1f3ff' : hotel ? '#ffdfa9' : '#fff1d8';
-  sign(lema, 0, templo ? 4.5 : altura - 0.49, -d + 0.15, Math.min(w - 0.5, 6), 0.62, color);
+  sign(lema, 0, templo ? 4.5 : altura - 0.43, -d + 1.14, Math.min(w - 0.5, 6), 0.62, color);
   box(0, 1.1, -0.11, 1.7, 2.2, 0.09, madera);
   sign('SALIDA', 0, 2.45, -0.14, 1.6, 0.32, oscuro, 'white', Math.PI);
   if (templo) {

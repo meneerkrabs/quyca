@@ -1,3 +1,5 @@
+import { comercios, muestra } from './comercio.js';
+import { materiales } from './materiales.js';
 import * as T from 'three';
 import { inside } from '../world.js';
 export function semilla(id = '') {
@@ -35,7 +37,21 @@ export function detalles(l, w) {
       const x = (s * (w + puerta)) / 4;
       caja(x, 1.32, 0.14, ancho, mercado ? 2.19 : 1.54, 0.05, local ? oscuro : vidrio);
       caja(x, 1.98, 0.19, ancho, 0.08, 0.03, claro);
-      if (local)
+      if (comercios.includes(f)) {
+        const poner = (a, b, z, x, y, d, c) => caja(a, b, z, x, y, Math.min(0.14, d), c);
+        muestra(f, poner, poner, x, 0.66, 0.29, Math.min(ancho, 1.23), sol, n);
+      } else if (['café', 'panadería', 'corrientazo', 'cadena'].includes(f)) {
+        caja(x, 1.05, 0.22, ancho, 0.065, 0.12, '#ac6743');
+        caja(x, 0.74, 0.21, 0.08, 0.63, 0.09, claro);
+        caja(x, 1.85, 0.23, 0.035, 0.43, 0.045, oscuro);
+        caja(x, 1.66, 0.25, ancho * 0.37, 0.16, 0.13, sol);
+        if (f === 'panadería')
+          for (let j = -2; j <= 2; j++) caja(x + j * ancho * 0.18, 1.21, 0.26, ancho * 0.15, 0.19, 0.12, sol);
+        else if (s > 0) {
+          caja(x, 1.33, 0.26, ancho * 0.55, 0.44, 0.09, oscuro);
+          for (let j = 0; j < 3; j++) caja(x, 1.2 + j * 0.11, 0.32, ancho * 0.4, 0.025, 0.01, claro);
+        } else for (const lado of [-1, 1]) caja(x + lado * ancho * 0.35, 0.88, 0.22, 0.12, 0.68, 0.12, base);
+      } else if (local)
         for (let i = 0; i < 3; i++) {
           caja(x, 0.6 + i * 0.43, 0.18, ancho, 0.045, 0.04, claro);
           for (let j = 0; j < 6; j++)
@@ -71,15 +87,17 @@ export function detalles(l, w) {
       caja(0, 3.72 + i * 0.1, 0.13, puerta * Math.sqrt(1 - (i * i) / 64), 0.105, 0.08, '#764225');
   }
   if (bomba) {
-    caja(0, 4.2, -0.9, w, 0.34, 2, base);
-    caja(0, 4.26, 0.18, w, 0.35, 0.27, base);
-    for (let i = -3; i <= 3; i++) caja((w * i) / 8, 3.88, 0.13, 0.53, 0.11, 0.19, claro);
-    caja(0, 4, 0.09, w, 0.12, 0.2, sol);
-    for (const s of [-1, 1]) {
-      caja(w * s * 0.32, 2, 0.14, 0.24, 4, 0.22, claro);
-      caja(w * s * 0.32, 0.84, 0.24, 0.73, 1.67, 0.23, base);
-      caja(w * s * 0.32, 1.25, 0.365, 0.58, 0.44, 0.03, claro);
-      caja(w * s * 0.32, 0.63, 0.365, 0.38, 0.68, 0.03, oscuro);
+    const profundidad = l.isla ? 3.35 : 0.56;
+    const y = l.isla ? 3.87 : 2.33;
+    caja(0, y, profundidad * 0.5, w, 0.26, profundidad, base);
+    caja(0, y - 0.12, profundidad, w, 0.075, 0.09, sol);
+    for (const lado of [-1, 1]) {
+      const x = w * 0.32 * lado,
+        z = l.isla ? 2.48 : 0.31;
+      caja(x, y / 2, z, 0.17, y, 0.17, claro);
+      caja(x, 0.8, z, 0.64, 1.58, 0.33, base);
+      caja(x, 1.24, z + 0.17, 0.52, 0.34, 0.03, claro);
+      caja(x, 0.57, z + 0.17, 0.31, 0.58, 0.03, oscuro);
     }
   }
   if (local || hotel || mercado || f === 'hospital') {
@@ -163,7 +181,7 @@ export function volumen(lista, origen) {
       colores.push(new T.Color(color));
     }
   }
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), matrices.length);
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), materiales.frente(), matrices.length);
   matrices.forEach((m, i) => {
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, colores[i]);
