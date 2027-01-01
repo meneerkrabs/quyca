@@ -32,13 +32,19 @@ function medir(seed,quality='hoog',n=36000) {
   ctx.camera.position.set(x+4,y+3,z+7); ctx.camera.lookAt(x,y,z);
   let anteriores=new Set(), roces=0, paradas=0, espera=0, pitos=0;
   const pasos={}, grupos={}, cruces={};
+  let minimo=Infinity,maximo=0;
+  const grupo=k=>grupos[k]??={v:[],h:[],paradas:0};
   ctx.bus.on('traffic:horn',()=>pitos++);
   for(let i=0;i<n;i++) {
     const t=performance.now(); life.update(.05); tiempos.push(performance.now()-t);
     const coches=[...ctx.dynamic.values()].filter(c=>c.edge), ahora=new Set();
+    minimo=Math.min(minimo,coches.length); maximo=Math.max(maximo,coches.length);
     for(const c of coches) {
       const e=c.edge, lado=e.offset+(c.x-e.a.x)*e.dz-(c.z-e.a.z)*e.dx;
-      if(c.speed<.15 && c.anterior>=.15) paradas++;
+      if(Math.abs(c.speed)<.15 && Math.abs(c.anterior)>=.15) {
+        paradas++; grupo(c.kind).paradas++;
+        if(c.driver) grupo(c.driver.name).paradas++;
+      }
       c.anterior=c.speed;
       if(e.b.degree>2 && e.length-c.s<14) {
         espera=Math.max(espera,c.wait);
@@ -63,7 +69,7 @@ function medir(seed,quality='hoog',n=36000) {
         v.push(c.speed); l.push(lado);
         if(c.speed>1 && gap>=0 && gap<15) h.push(gap/c.speed);
         for(const k of [c.kind,c.driver?.name].filter(Boolean)) {
-          const g=grupos[k]??={v:[],h:[]}; g.v.push(c.speed);
+          const g=grupo(k); g.v.push(c.speed);
           if(c.speed>1 && gap>=0 && gap<15) g.h.push(gap/c.speed);
         }
       }
@@ -72,7 +78,7 @@ function medir(seed,quality='hoog',n=36000) {
   }
   const pct=a=>{a.sort((x,y)=>x-y);return [.1,.5,.9].map(p=>+a[Math.floor(a.length*p)]?.toFixed(3));};
   for(const g of Object.values(grupos)) { g.v=pct(g.v); g.h=pct(g.h); }
-  console.log(JSON.stringify({seed,quality,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos,cruces}));
+  console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos,cruces}));
 }
 for(const seed of [715,136,120]) medir(seed);
-medir(715,'laag',6000);
+medir(715,'laag');
