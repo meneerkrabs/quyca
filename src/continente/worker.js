@@ -1,3 +1,4 @@
+import { plantar } from './arbolado.js';
 import { compactar, abrirBloque } from './compactar.js';
 import { caja, permitido } from './capas.js';
 import { edificiosExtra, relieve, suelo, vectores } from './datos.js';
@@ -113,7 +114,9 @@ self.onmessage = async ({ data }) => {
         .filter(Boolean)
         .map((a) => a.buffer),
     );
-    postMessage({ key, nivel, lotes, datos }, transfer);
+    const arboles = nivel && g.trees.length ? plantar(mapa, g, x, z, datos && (datos.visibles = [])) : null;
+    if (arboles) transfer.push(arboles.buffer);
+    postMessage({ key, nivel, lotes, datos, arboles }, transfer);
   } catch (e) {
     if (data.extra || data.ampliar) postMessage({ opcionalFallida: true });
     else postMessage({ error: e.message });
