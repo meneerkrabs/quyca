@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { dividir, calles, terreno } from '../src/continente/malla.js';
 import { mundo, W, H } from '../src/continente/mundo.js';
 import { aplicar, rasante, plataforma, perfiles } from '../src/continente/vias.js';
+test('Solo el mapa nacional normal activa la rasante publicada por defecto', async () => {
+  const { seleccion } = await import('../src/continente/vias.js');
+  const { MAPA } = await import('../src/continente/red.js');
+  const q = new URLSearchParams();
+  assert.deepEqual(seleccion(q, MAPA), {
+    url: 'https://meneerkrabs.github.io/quyca-vias/vias/v1/',
+    firma: '550c70487dbbb5464e75097d96b8120f3bcc32cfe863e4d147d902d1e32f8b07',
+  });
+  assert.equal(seleccion(q, './otra/'), undefined);
+  q.set('test', '');
+  assert.equal(seleccion(q, MAPA), undefined);
+  q.set('vias', './prueba/');
+  assert.deepEqual(seleccion(q, MAPA), {url:'./prueba/'});
+});
 test('Sobre el viaducto y debajo: conservar el nivel incluso al girar', () => {
   const superior={id:1,bridge:true,line:[[-15,0],[15,0]],width:8,cotas:[107,107]};
   const inferior={id:2,line:[[0,-15],[0,15]],width:8,cotas:[100,100]};

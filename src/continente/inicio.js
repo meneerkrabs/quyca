@@ -7,7 +7,7 @@ import { create } from '../modules/drive.js';
 import { fresh, restore } from '../game/state.js';
 import { mundo, idEn, origen } from './mundo.js';
 import { fuentes, capas } from './capas.js';
-import { perfiles } from './vias.js';
+import { perfiles, seleccion } from './vias.js';
 import { carga } from './carga.js';
 import { panel, destinos } from './mapa.js';
 
@@ -22,7 +22,8 @@ export async function iniciar(q, status) {
   const base = q.get('mapa') || (test ? null : capas[0].url);
   const traer = fuentes(base, q.get('edificios') || (!test && base === capas[0].url ? capas[1].url : null)),
     indice = await traer(null, new AbortController().signal);
-  if (q.get('vias')) traer.perfil = perfiles(q.get('vias'), indice);
+  const vias = seleccion(q, base);
+  if (vias) traer.perfil = perfiles(vias.url, indice, vias.firma);
   const lugares = destinos(indice),
     id = q.get('lugar');
   let estado = fresh(),

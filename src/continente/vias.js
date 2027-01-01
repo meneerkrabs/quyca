@@ -1,4 +1,12 @@
-import { limitado, suma } from './red.js';
+import { limitado, suma, MAPA } from './red.js';
+
+export function seleccion(q, base) {
+  const url = 'https://meneerkrabs.github.io/quyca-vias/vias/v1/';
+  const firma = '550c70487dbbb5464e75097d96b8120f3bcc32cfe863e4d147d902d1e32f8b07';
+  if (q.get('vias') === url) return { url, firma };
+  if (q.get('vias')) return { url: q.get('vias') };
+  if (!q.has('test') && base === MAPA) return { url, firma };
+}
 
 export function perfiles(url, base, firma) {
   const raiz = new URL(url.replace(/\/?$/, '/'), globalThis.location?.href);
