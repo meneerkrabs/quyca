@@ -4,7 +4,7 @@ import { turno, vigente } from '../src/continente/vida/turnos.js';
 
 test('cada espera desciende en orden de admisión y caduca aunque nadie avance',()=>{
   let semilla=715;
-  const azar=()=> (semilla=(Math.imul(semilla,1664525)+1013904223)>>>0)%64;
+  const azar=()=> (semilla=(Math.imul(semilla,1664525)+0x3c6ef35f)>>>0)>>>26;
   const vias=new Set();
   const agentes=Array.from({length:64},(_,id)=>{
     const edge={}; vias.add(edge);
@@ -22,4 +22,22 @@ test('cada espera desciende en orden de admisión y caduca aunque nadie avance',
       assert.ok(!vigente({...t,o:{...o,...cambio}},i,vias));
     vias.delete(o.edge); assert.ok(!vigente(t,i,vias)); vias.add(o.edge);
   }
+});
+import { retorno } from '../src/continente/vida/carriles.js';
+test('retorno continuo en doble sentido, sin invadir un muro ni girar sobre el sitio',()=>{
+  const a={x:0,z:0},b={x:30,z:0,out:[]}, road={width:6};
+  const e={a,b,road,length:30,dx:1,dz:0,offset:1.5};
+  const c={r:.4,end:.65,radio:.75};
+  const ctx={world:{height:()=>0,listo:()=>true},drive:{space:{}}};
+  assert.ok(!retorno(ctx,c,e,10));
+  b.out.push({...e,a:b,b:a,dx:-1});
+  const curva=retorno(ctx,c,e,10);
+  assert.equal(curva[0].z,1.5);
+  assert.equal(curva.at(-1).z,-1.5);
+  for(let i=1;i<curva.length;i++) {
+    const q=curva[i],p=curva[i-1];
+    assert.ok(q.d>p.d && Math.hypot(p.x-q.x,p.z-q.z)<.4 && Math.abs(q.z)<2.6);
+  }
+  ctx.drive.space.wall=x=>x>11;
+  assert.ok(!retorno(ctx,c,e,10));
 });

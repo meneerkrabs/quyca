@@ -107,13 +107,28 @@ export function calle(ctx,semilla=715) {
   }
   // La cámara puede alcanzar una salida prevista fuera de escena. Enlazar
   // por una recta sin perder la distancia que esperan los demás conductores.
+  function apartadero(c) {
+    // Aprovechar un ensanche antes de encontrarse con un obstáculo parado.
+    const otro=!ctx.sinJugador && Math.abs(p.speed)<.4 && distancia2(c,p)<55**2?p:
+      cars.find(o=>o!==c && o.wait>1 && distancia2(o,c)<55**2);
+    if(!otro) return;
+    const i=c.ruta.findIndex(q=>q.d>=c.avance-3);
+    const tramo=c.ruta.slice(i,i+170);
+    const nuevo=rodear(ctx,c,tramo,otro,c.avance);
+    if(!nuevo || nuevo===tramo || distancia2(nuevo.at(-1),tramo.at(-1))>.0001) return;
+    const extra=nuevo.at(-1).d-tramo.at(-1).d;
+    registrar(c,false); c.revision=(c.revision??0)+1;
+    c.ruta.splice(i,tramo.length,...nuevo);
+    for(let j=i+nuevo.length;j<c.ruta.length;j++) c.ruta[j].d+=extra;
+    c.reservas.length=0; c.turno=null; registrar(c,true);
+  }
   function prolongar(c) {
     const fin=c.ruta.at(-1);
     if(fin.d-c.avance>105 || (distancia2(fin,p)>155**2 && !aLaVista(ctx.camera,fin) &&
       !ctx.drive.auto?.necesita?.(fin))) return;
     const i=c.ruta.findIndex(q=>q.d>c.avance+2 && q.dx===q.edge.dx && q.dz===q.edge.dz);
     if(i<0) return;
-    const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s);
+    const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s,true);
     if(!ruta || distancia2(a,ruta[0])>.0001 || ruta.at(-1).d+a.d<fin.d+10) return;
     const nuevo={ruta,id:c.id};
     // Una salida ocupada no invalida la geometría. No conservar turnos
@@ -142,6 +157,7 @@ export function calle(ctx,semilla=715) {
     if(cars.length) {
       const c=cars[proximo++%cars.length];
       prolongar(c);
+      apartadero(c);
     }
     const {autos}=demanda(ctx);
     for(let j=0;j<(inicio?autos*9:2) && cars.length<autos;j++) {

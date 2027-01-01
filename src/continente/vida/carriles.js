@@ -105,7 +105,28 @@ export function rodear(ctx,c,ruta,p=ctx.player,desde) {
   }
 }
 
-export function itinerario(ctx,c,inicial,s) {
+// Semicírculo tangente a ambos carriles, solo donde exista el arco de vuelta.
+export function retorno(ctx,c,e,s) {
+  const radio=e.offset, o=e.b.out.find(q=>q.b===e.a && q.road===e.road);
+  if(!o || e.road.width<4.6 || radio<c.radio || s+radio+c.r+c.end>e.length) return;
+  const puntos=[], n=Math.ceil(Math.PI*radio/.3);
+  for(let i=0;i<=n;i++) {
+    const t=i*Math.PI/n, u=Math.cos(t), v=Math.sin(t), avance=s+v*radio;
+    const x=e.a.x+avance*e.dx-u*radio*e.dz,z=e.a.z+avance*e.dz+u*radio*e.dx;
+    const dx=u*e.dx+v*e.dz,dz=u*e.dz-v*e.dx;
+    const y=Number.isFinite(e.y0)?altura(e,avance):ctx.world.height(x,z);
+    const edge=i*2<n?e:o;
+    const q={x,y,z,edge,s:proyectar(edge,{x,z}),dx,dz,d:t*radio,r:c.r,end:c.end,limite:Math.sqrt(3*radio)};
+    if(!Number.isFinite(y) || !ctx.world.listo(x,z) || muro(q,ctx.drive.space.wall,.08)) return;
+    for(const h of [c.end+c.r,-c.end-c.r]) for(const w of [c.r,-c.r]) {
+      if(margen(e,x+dx*h-dz*w,z+dz*h+dx*w)<0) return;
+    }
+    puntos.push(q);
+  }
+  return puntos;
+}
+
+export function itinerario(ctx,c,inicial,s,volver=false) {
   const p=ctx.player, vistos=new Set(), ruta=[];
   let presupuesto=90;
   function avanzar(e,inicio) {
@@ -131,6 +152,16 @@ export function itinerario(ctx,c,inicial,s) {
     if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2 &&
       !ctx.drive.auto?.necesita?.(ruta.at(-1))) return true;
     ruta.length=base;
+    if(volver && !exterior) {
+      const punto=e.length-e.offset-c.end-c.r-.5;
+      const giro=punto>inicio && retorno(ctx,c,e,punto);
+      if(giro && unir(null,punto)) {
+        const inicioGiro=ruta.at(-1).d;
+        for(const q of giro.slice(1)) { q.d+=inicioGiro; ruta.push(q); }
+        if(avanzar(giro.at(-1).edge,e.length-punto)) return true;
+      }
+      ruta.length=base;
+    }
     return false;
   }
   if(!avanzar(inicial,s)) return;
