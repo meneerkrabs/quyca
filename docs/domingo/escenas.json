@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "titulo": "El banco de los dos pocillos",
+  "plano": {
+    "ancho": 28, "fondo": 22, "pasoMinimo": 1.2,
+    "objetos": [
+      {"id": "banco", "x": 14, "z": 12, "ancho": 2.4, "fondo": 0.6},
+      {"id": "arbol", "x": 18, "z": 9, "ancho": 1.6, "fondo": 1.6},
+      {"id": "pila", "x": 8, "z": 8, "ancho": 3, "fondo": 3},
+      {"id": "farol", "x": 10.5, "z": 13.5, "ancho": 0.3, "fondo": 0.3},
+      {"id": "muro-norte", "x": 14, "z": 1, "ancho": 16, "fondo": 0.5},
+      {"id": "silla-junto", "x": 15.6, "z": 12, "ancho": 0.5, "fondo": 0.5, "silla": "junto"},
+      {"id": "silla-frente", "x": 14, "z": 14, "ancho": 0.5, "fondo": 0.5, "silla": "frente"},
+      {"id": "silla-prestar", "x": 18, "z": 11, "ancho": 0.5, "fondo": 0.5, "silla": "prestar"}
+    ],
+    "puntos": {"entrada": [14, 20], "hablar": [14, 13], "esquina": [25, 19], "balon": [22, 5]}
+  },
+  "sonidos": {
+    "hojas": {"subtitulo": "Hojas del árbol", "como": "Ruido filtrado suave, con subidas lentas e irregulares", "volumen": 0.12, "bucle": true},
+    "escoba": {"subtitulo": "Alguien barre a lo lejos", "como": "Ráfagas de ruido de 0,4 s, separadas de forma irregular", "volumen": 0.1, "bucle": true},
+    "pajaros": {"subtitulo": "Pájaros", "como": "Piares sueltos de 80 ms, sin frase repetida", "volumen": 0.08, "bucle": true},
+    "voces": {"subtitulo": "Murmullo de vecinos", "como": "Murmullo sin palabras reconocibles", "volumen": 0.14, "bucle": true},
+    "balon": {"subtitulo": "Rebota un balón", "como": "Golpe grave corto y rebote apagado, a intervalos irregulares", "volumen": 0.22, "bucle": true},
+    "sillas": {"subtitulo": "Arrastran sillas", "como": "Roce de madera contra piedra, de 0,3 a 0,7 s", "volumen": 0.22, "bucle": true},
+    "crujido": {"subtitulo": "Cruje la tabla", "como": "Madera bajo peso, 0,5 s", "volumen": 0.35},
+    "servir": {"subtitulo": "Sirven tinto", "como": "Líquido que cae en un pocillo, 1,2 s", "volumen": 0.3},
+    "pocillos": {"subtitulo": "Suena un pocillo", "como": "Un toque seco de loza", "volumen": 0.28},
+    "termo": {"subtitulo": "Suena el termo", "como": "Tapa plástica o base contra piedra, 0,4 s", "volumen": 0.28},
+    "tuerca": {"subtitulo": "Suena una tuerca", "como": "Metal pequeño contra metal, 0,4 s", "volumen": 0.28},
+    "bolsa": {"subtitulo": "Suena una bolsa", "como": "Bolsa plástica al moverse, 0,5 s", "volumen": 0.24},
+    "varilla": {"subtitulo": "Clic de una varilla", "como": "Clic metálico y tela tensa, 0,4 s", "volumen": 0.28},
+    "pasos": {"subtitulo": "Pasos en la piedra", "como": "Cuatro pasos sobre piedra, con separación desigual", "volumen": 0.24}
+  },
+  "mundo": {
+    "tabla": {"estados": [
+      {"si": {"tabla": ["apretar"]}, "v": "firme"},
+      {"si": {"tabla": ["marcar"]}, "v": "floja, con trapo rojo"},
+      {"v": "floja"}
+    ]},
+    "termo": {"dia": "domingo", "estados": [
+      {"si": {"termo": ["correr"]}, "v": "en el piso"},
+      {"v": "en el banco"}
+    ]},
+    "silla": {"dia": "festivo", "estados": [
+      {"si": {"silla": ["junto"]}, "v": "al lado del banco"},
+      {"si": {"silla": ["frente"]}, "v": "frente al banco"},
+      {"si": {"silla": ["prestar"]}, "v": "bajo el árbol"},
+      {"v": "sin colocar"}
+    ]},
+    "nubia": {"dia": "festivo", "estados": [
+      {"si": {"silla": ["-"]}, "v": "aún no se ve"},
+      {"si": {"recado": ["contar", "animar"]}, "v": "junto al banco"},
+      {"si": {"pocillo": ["llamar"]}, "v": "junto al banco"},
+      {"v": "en la esquina"}
+    ]}
+  },
+  "dias": [
+    {
+      "id": "martes",
+      "titulo": "Martes · Dos pocillos",
+      "retomar": "Es martes. Evelio sigue en la punta del banco, con el termo y los dos pocillos.",
+      "resumen": "Usted deja pasar el martes. La plaza sigue en lo suyo.",
+      "ambiente": ["hojas", "escoba", "pajaros"],
+      "entrada": [
+        {"q": "", "t": "Media mañana. La plaza está casi sola. Un señor ocupa una punta del banco, con un termo y dos pocillos."},
+        {"q": "Evelio", "t": "Buenas. Siga, que el banco no es mío. Yo soy Evelio, el que lo cuida sin que nadie se lo pida."},
+        {"q": "Evelio", "t": "Eso sí, ojo con la tabla del medio, que está floja."}
+      ],
+      "decisiones": [
+        {"id": "puesto", "lineas": [], "opciones": [
+          {"id": "sentarse", "t": "Sentarse en la otra punta", "r": [
+            {"q": "", "t": "La tabla del medio cruje apenas usted se acomoda.", "s": "crujido"},
+            {"q": "Evelio", "t": "¿Sí oyó? Esa se queja más que yo. ¿Le provoca un tinto?", "s": "servir"}
+          ]},
+          {"id": "pie", "t": "Quedarse de pie", "r": [
+            {"q": "Evelio", "t": "Como quiera. De pie también se toma tinto.", "s": "servir"}
+          ]}
+        ]},
+        {"id": "tabla", "lineas": [
+          {"q": "Evelio", "t": "Traigo dos pocillos por costumbre. Antes Nubia se sentaba aquí conmigo los martes."},
+          {"q": "Evelio", "t": "Le presté un paraguas y no volvió a pasar por este lado. Debe estar brava. Eso se lo cuento a usted, no a la plaza."},
+          {"q": "", "t": "Evelio saca una tuerca del bolsillo y mira la tabla.", "s": "tuerca"},
+          {"q": "Evelio", "t": "La tuerca la tengo. Lo que me falta es quien sostenga la tabla."}
+        ], "opciones": [
+          {"id": "apretar", "t": "Sostener la tabla mientras él aprieta", "r": [
+            {"q": "", "t": "La tuerca da tres vueltas y la tabla deja de moverse.", "s": "tuerca"},
+            {"q": "Evelio", "t": "Quedó como nueva. Bueno, como vieja, pero firme."}
+          ]},
+          {"id": "marcar", "t": "Amarrar un trapo rojo para avisar", "r": [
+            {"q": "", "t": "El trapo queda amarrado en la tabla del medio."},
+            {"q": "Evelio", "t": "Eso. Floja está, pero que no engañe a nadie."}
+          ]},
+          {"id": "dejar", "t": "Dejarla para otro día", "r": [
+            {"q": "Evelio", "t": "Hágale, sin afán. Lleva años floja y todavía no se ha ido."},
+            {"q": "", "t": "La tuerca vuelve al bolsillo.", "s": "tuerca"}
+          ]}
+        ]}
+      ],
+      "cierre": [
+        {"q": "Evelio", "t": "Vuelva cuando quiera. El segundo pocillo siempre viene limpio."},
+        {"q": "", "t": "Evelio tapa el termo. Al otro lado de la plaza, la escoba sigue.", "s": "termo"}
+      ]
+    },
+    {
+      "id": "domingo",
+      "titulo": "Domingo · El puesto del termo",
+      "retomar": "Es domingo. La plaza está llena y el termo sigue junto a usted.",
+      "resumen": "Usted deja pasar el domingo. Otros ocupan el banco por un rato.",
+      "ambiente": ["voces", "balon", "pajaros"],
+      "entrada": [
+        {"q": "", "t": "Después del almuerzo no cabe un alma. Hay niños detrás de un balón y vecinos en todos los muros.", "s": "balon"},
+        {"q": "", "t": "En el banco quedan dos puestos. Uno lo guarda un termo. Usted se sienta en el otro."},
+        {"q": "", "t": "La tabla del medio no suena. Aguanta a tres sin chistar.", "si": {"tabla": ["apretar"]}},
+        {"q": "", "t": "El trapo rojo sigue ahí. La gente lo ve y se acomoda con cuidado.", "si": {"tabla": ["marcar"]}},
+        {"q": "", "t": "La tabla del medio cruje y todo el banco se entera.", "s": "crujido", "si": {"tabla": ["dejar", "-"]}}
+      ],
+      "decisiones": [
+        {"id": "termo", "lineas": [
+          {"q": "", "t": "Llega una mujer con un paraguas envuelto en una bolsa. Viene cansada.", "s": "bolsa"},
+          {"q": "Nubia", "t": "Qué pena con usted. ¿Ese puesto está ocupado?"}
+        ], "opciones": [
+          {"id": "correr", "t": "Correr el termo y hacerle campo", "r": [
+            {"q": "", "t": "Usted pone el termo en el piso, contra la pata del banco.", "s": "termo"},
+            {"q": "Nubia", "t": "Dios le pague. Vengo caminando desde la última cuadra."}
+          ]},
+          {"id": "guardar", "t": "Explicarle que están guardando el puesto", "r": [
+            {"q": "Nubia", "t": "Ah, listo. Entonces me recuesto aquí un momentico."},
+            {"q": "", "t": "Ella se apoya en el espaldar, sin reclamar."}
+          ]},
+          {"id": "ceder", "t": "Darle su propio puesto", "r": [
+            {"q": "", "t": "Usted se levanta. Ella se sienta y pone la bolsa sobre las piernas.", "s": "bolsa"},
+            {"q": "Nubia", "t": "Tan amable. Pero no se me vaya lejos, que da pena quitarle el puesto."}
+          ]}
+        ]},
+        {"id": "recado", "lineas": [
+          {"q": "Nubia", "t": "Ese termo yo lo conozco. Es de Evelio. Yo soy Nubia."},
+          {"q": "Nubia", "t": "Este paraguas también es de él. Se le partió una varilla y me ha dado pena devolvérselo.", "s": "varilla"}
+        ], "opciones": [
+          {"id": "contar", "t": "Contarle que Evelio la cree brava", "si": {"puesto": ["sentarse", "pie"]}, "r": [
+            {"q": "Nubia", "t": "¿Brava yo? ¡Si la de la pena soy yo!"},
+            {"q": "", "t": "Nubia se ríe. Después se queda mirando el termo. Usted acaba de contar algo que le dijeron en confianza."}
+          ]},
+          {"id": "animar", "t": "Animarla a devolverlo así, partido", "r": [
+            {"q": "Nubia", "t": "¿Así, cojo? Bueno. Peor es seguir dándole la vuelta a la plaza."}
+          ]},
+          {"id": "callar", "t": "Acompañarla sin opinar", "r": [
+            {"q": "", "t": "Usted no dice nada. Ella tampoco. Por un rato solo se oye el balón.", "s": "balon"},
+            {"q": "Nubia", "t": "Gracias por no darme consejos."}
+          ]}
+        ]}
+      ],
+      "cierre": [
+        {"q": "", "t": "Nubia se despide y cruza la plaza. Evelio llega por el otro lado con una bolsa de pan.", "s": "bolsa"},
+        {"q": "Evelio", "t": "¿Y mi termo en el piso? Ah, le hizo campo a alguien. Bien hecho.", "si": {"termo": ["correr"]}},
+        {"q": "Evelio", "t": "Me guardó el puesto. Coja un pan, que se lo ganó.", "si": {"termo": ["guardar"]}},
+        {"q": "Evelio", "t": "¿Usted de pie y con un puesto libre? Venga, siéntese, que traje pan.", "si": {"termo": ["ceder"]}}
+      ]
+    },
+    {
+      "id": "festivo",
+      "titulo": "Festivo inventado · Día de las Sillas Afuera",
+      "retomar": "Es el Día de las Sillas Afuera. La plaza está llena de sillas y Evelio sigue junto al banco.",
+      "resumen": "Usted deja pasar el festivo. Al caer la tarde, cada silla vuelve a su casa.",
+      "ambiente": ["voces", "sillas", "hojas"],
+      "entrada": [
+        {"q": "", "t": "Hoy cada casa saca una silla a la plaza. Hay butacas, taburetes y una silla de oficina sin ruedas.", "s": "sillas"},
+        {"q": "Evelio", "t": "Es el Día de las Sillas Afuera. La regla es una sola: nadie se sienta en la silla que trajo."},
+        {"q": "Evelio", "t": "Yo cuido el banco, que es el único que no tiene casa. Tome, le presto esta silla.", "s": "sillas"}
+      ],
+      "decisiones": [
+        {"id": "silla", "lineas": [], "opciones": [
+          {"id": "junto", "t": "Ponerla al lado del banco", "r": [
+            {"q": "", "t": "La silla queda pegada al banco, como un puesto más.", "s": "sillas"},
+            {"q": "Evelio", "t": "Mire, el banco creció."}
+          ]},
+          {"id": "frente", "t": "Ponerla al frente, para conversar", "r": [
+            {"q": "", "t": "La silla queda mirando al banco.", "s": "sillas"},
+            {"q": "Evelio", "t": "Así sí. De lado uno conversa, pero de frente no se escapa."}
+          ]},
+          {"id": "prestar", "t": "Dársela a un vecino que llegó sin silla", "r": [
+            {"q": "", "t": "El vecino se la lleva alzada y la pone bajo el árbol."},
+            {"q": "Evelio", "t": "Entonces a usted le toca el banco. Salió ganando."}
+          ]}
+        ]},
+        {"id": "pocillo", "lineas": [
+          {"q": "", "t": "El banco no suena cuando Evelio se corre para hacer campo.", "si": {"tabla": ["apretar"]}},
+          {"q": "", "t": "Evelio se corre hasta el trapo rojo y ahí se detiene.", "si": {"tabla": ["marcar"]}},
+          {"q": "", "t": "El banco cruje cuando Evelio se corre para hacer campo.", "s": "crujido", "si": {"tabla": ["dejar", "-"]}},
+          {"q": "", "t": "Nubia llega derecho al banco, con el paraguas en la mano.", "si": {"recado": ["contar"]}},
+          {"q": "Nubia", "t": "Me contaron que ando brava, Evelio. A mí nadie me había avisado.", "si": {"recado": ["contar"]}},
+          {"q": "Evelio", "t": "Yo eso se lo conté a usted, no a la plaza.", "si": {"recado": ["contar"]}},
+          {"q": "", "t": "Evelio le sostiene a usted la mirada un momento. Luego busca el segundo pocillo.", "s": "pocillos", "si": {"recado": ["contar"]}},
+          {"q": "", "t": "Nubia llega al banco y abre el paraguas. Una varilla cuelga.", "s": "varilla", "si": {"recado": ["animar"]}},
+          {"q": "Nubia", "t": "Se lo traigo como quedó. Me daba pena.", "si": {"recado": ["animar"]}},
+          {"q": "Evelio", "t": "¿Por una varilla? Si yo también cojeo cuando va a llover.", "si": {"recado": ["animar"]}},
+          {"q": "", "t": "En la esquina está Nubia, con la bolsa del paraguas bajo el brazo. Mira el banco y no se acerca.", "si": {"recado": ["callar", "-"], "termo": ["correr", "guardar", "ceder"]}},
+          {"q": "", "t": "En la esquina hay una mujer con un paraguas en una bolsa. Mira el banco y no se acerca.", "si": {"termo": ["-"]}},
+          {"q": "Evelio", "t": "Esa es Nubia. Si quiere venir, ella sabe dónde es.", "si": {"recado": ["callar", "-"]}}
+        ], "opciones": [
+          {"id": "servir", "t": "Servir el segundo pocillo", "r": [
+            {"q": "", "t": "Nubia recibe el pocillo con las dos manos.", "s": "servir", "si": {"recado": ["contar", "animar"]}},
+            {"q": "", "t": "Usted deja el pocillo servido en la punta libre del banco, a la vista de la esquina.", "s": "servir", "si": {"recado": ["callar", "-"]}}
+          ]},
+          {"id": "llamar", "t": "Hacerle una seña a Nubia", "si": {"recado": ["callar", "-"]}, "r": [
+            {"q": "", "t": "Usted levanta la mano. Nubia duda, mira la bolsa y cruza.", "s": "pasos"},
+            {"q": "Nubia", "t": "Evelio, le traje el paraguas. Y una varilla suelta."}
+          ]},
+          {"id": "despedirse", "t": "Despedirse y dejar libre el puesto", "r": [
+            {"q": "Evelio", "t": "Que le rinda la tarde. Aquí queda su puesto."},
+            {"q": "", "t": "Usted camina hacia la esquina sin mirar atrás.", "s": "pasos"}
+          ]}
+        ]}
+      ],
+      "cierre": [
+        {"q": "", "t": "La silla prestada sigue pegada al banco, como si siempre hubiera sido de ahí.", "si": {"silla": ["junto"]}},
+        {"q": "", "t": "La silla del frente se queda un rato más, como si siguiera conversando.", "si": {"silla": ["frente"]}},
+        {"q": "", "t": "Desde el árbol, el vecino levanta la mano para agradecer la silla.", "si": {"silla": ["prestar"]}}
+      ]
+    }
+  ],
+  "finales": [
+    {"id": "fin-dos-pocillos", "si": {"pocillo": ["servir"], "recado": ["contar", "animar"]}, "t": "Dos pocillos, un termo vacío y un paraguas cojo contra el banco. Nadie tiene afán de irse."},
+    {"id": "fin-pocillo-frio", "si": {"pocillo": ["servir"], "recado": ["callar", "-"]}, "t": "Cuando la plaza se vacía, Nubia pasa por el banco, deja el paraguas y se toma el tinto frío de un solo sorbo. Evelio sonríe mirando para otro lado."},
+    {"id": "fin-sena", "si": {"pocillo": ["llamar"]}, "t": "Evelio revisa la varilla y Nubia revisa el termo. Discuten cuál de los dos está peor. A usted ya no le preguntan nada."},
+    {"id": "fin-banco-suyo", "si": {"pocillo": ["despedirse"], "recado": ["contar", "animar"]}, "t": "Desde la esquina se oyen dos voces y un pocillo contra otro. Usted no alcanza a entender qué dicen, y está bien."},
+    {"id": "fin-esquina", "si": {"pocillo": ["despedirse"], "recado": ["callar", "-"]}, "t": "En la esquina usted se cruza con Nubia. Se saludan. Un poco más allá, usted voltea a mirar: ella ha dado tres pasos hacia el banco."},
+    {"id": "fin-sin-prisa", "si": {"pocillo": ["-"]}, "t": "La plaza se vacía y el banco se queda. Otro día habrá tinto."}
+  ]
+}
