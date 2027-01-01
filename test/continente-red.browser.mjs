@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { open } from './browser.mjs';
 const { page, errors, close } = await open({ query: 'test&sw=1&lugar=salento&nivel=medio', mobile: true });
 try {
+  await page.keyboard.press('m');
+  const origen = await page.evaluate(() => quyca.ctx.player.x);
+  await page.route('**/t-741_45.tesela', (route) => route.fulfill({ status: 404 }));
+  await page.getByText('Bogotá', { exact: true }).click();
+  await page.getByText('Reis mislukt. Je blijft hier.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => quyca.ctx.player.x), origen);
+  await page.keyboard.press('Escape');
   const vecino = '**/t-755_46.tesela';
   // Retener la descarga al llegar; el controlador real debe detenerse antes de la frontera.
   let soltar;
@@ -72,7 +79,7 @@ try {
   await page.waitForFunction(() => quyca.ctx.world.listo(707760, 982504));
   await page.context().setOffline(false);
   assert.deepEqual(
-    errors.filter((e) => !e.includes('t-755_46.tesela')),
+    errors.filter((e) => !e.includes('t-755_46.tesela') && !e.includes('t-741_45.tesela')),
     [],
   );
 } finally {

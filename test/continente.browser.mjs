@@ -15,9 +15,47 @@ try {
 
   await page.waitForFunction(() => quyca.frames > 55);
   const cdp = await page.context().newCDPSession(page);
+  // Contar también las memorias aisladas de los trabajadores. No confundir esta
+  // suma con la memoria residente de todo el proceso de Chrome.
+  const sesiones = new Set(),
+    pendientes = new Map();
+  let secuencia = 0;
+  cdp.on('Target.attachedToTarget', ({ sessionId, targetInfo }) => {
+    if (targetInfo.type === 'worker') sesiones.add(sessionId);
+  });
+  cdp.on('Target.detachedFromTarget', ({ sessionId }) => sesiones.delete(sessionId));
+  cdp.on('Target.receivedMessageFromTarget', ({ message }) => {
+    const { id, result } = JSON.parse(message);
+    pendientes.get(id)?.(result);
+    pendientes.delete(id);
+  });
+  await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+  function comando(sessionId, method) {
+    const id = ++secuencia;
+    return new Promise((resolve, reject) => {
+      const reloj = setTimeout(() => reject(Error('Tiempo agotado: ' + method)), 8000);
+      pendientes.set(id, (r) => {
+        clearTimeout(reloj);
+        resolve(r);
+      });
+      cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id, method }) }).catch(reject);
+    });
+  }
   async function memoria() {
+    const bytes = (h) => h.usedSize + h.embedderHeapUsedSize + h.backingStorageSize;
     await cdp.send('HeapProfiler.collectGarbage');
-    return page.evaluate(() => performance.memory.usedJSHeapSize);
+    const pagina = bytes(await cdp.send('Runtime.getHeapUsage'));
+    const workers = [];
+    for (const s of sesiones) {
+      await comando(s, 'HeapProfiler.collectGarbage');
+      workers.push(bytes(await comando(s, 'Runtime.getHeapUsage')));
+    }
+    const lotes = await page.evaluate(() => quyca.info.bytes);
+    console.log({ pagina, workers, lotes });
+    assert.ok(workers.length > 0);
+    const total = pagina + workers.reduce((a, b) => a + b, 0) + lotes;
+    assert.ok(total < 250e6);
+    return total;
   }
   const ciudad = await page.evaluate(() => ({ ...quyca.info, n: quyca.ctx.world.tiles.get('-741_45').edificios }));
   assert.equal(ciudad.n, 41329);
@@ -25,6 +63,9 @@ try {
   console.log('Bogotá', ciudad, await memoria());
   await page.keyboard.press('m');
   assert.ok(await page.getByText('Medellín', { exact: true }).isDisabled());
+  const buscador = page.locator('.co-panel input');
+  await buscador.fill('salento');
+  assert.equal(await page.locator('.co-panel button').filter({ hasText: 'Cali' }).count(), 0);
   await page.evaluate(() => (window.antesDelViaje = quyca.ctx));
   await page.getByText('Salento', { exact: true }).click();
   await page.waitForFunction(() => window.quyca?.ctx.world.tiles.has('-756_46') && quyca.frames > 25);

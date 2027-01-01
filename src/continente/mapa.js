@@ -1,3 +1,4 @@
+import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
   const ciudades = [
@@ -6,13 +7,13 @@ export function destinos(indice) {
     ['cali', 'Cali', -76.532, 3.451],
     ['cartagena', 'Cartagena', -75.548, 10.421],
     ['salento', 'Salento', -75.571, 4.638],
-    ['tolima', 'Nevado del Tolima', -75.3297, 4.667274],
+    ['tolima', 'Nevado del Tolima', -75.324667, 4.664056],
   ];
   return [
     ...ciudades.map(([id, nombre, lon, lat]) => ({
       id,
       nombre,
-      yaw: id === 'tolima' ? Math.PI : 0,
+      yaw: id === 'tolima' ? 2.5 : 0,
       x: (lon + 81.9) * 110585.9,
       z: (13.5 - lat) * 111195.1,
       f: indice.teselaEn(lon, lat),
@@ -47,6 +48,10 @@ export function panel(ctx, lugares, viajar, estado) {
     ctx.drive.toggle();
     subir.blur();
   };
+  const reintentar = crear(barra, 'button', t('Opnieuw proberen', 'Reintentar'));
+  reintentar.onclick = () => {
+    for (const tile of world.tiles.values()) if (tile.error && !tile.listo) tile.reintento = 0;
+  };
   const nota = t(
     'Voorlopige versie · Alleen spelen · Op het platteland ontbreken huizen.',
     'Versión preliminar · Un jugador · En zonas rurales faltan casas.',
@@ -77,6 +82,11 @@ export function panel(ctx, lugares, viajar, estado) {
     g.scale(escala, escala);
     g.translate(-p.x, -p.z);
     for (const b of world.blocks.values())
+      if (b.nivel >= 0) {
+        g.fillStyle = b.datos ? '#315958' : '#2a5154';
+        g.fillRect(b.x, b.z, W, H);
+      }
+    for (const b of world.blocks.values())
       if (b.datos) {
         for (const r of b.datos.roads) {
           g.strokeStyle = r.width < 3 ? '#8fa99a' : '#f3dfa4';
@@ -100,6 +110,11 @@ export function panel(ctx, lugares, viajar, estado) {
     g.fillStyle = '#5ef3d0';
     g.beginPath();
     g.arc(240, 240, 8, 0, 7);
+    g.moveTo(240, 240);
+    g.lineTo(240 - 20 * Math.sin(p.yaw), 240 - 20 * Math.cos(p.yaw));
+    g.lineWidth = 5;
+    g.strokeStyle = '#5ef3d0';
+    g.stroke();
     g.fill();
   }
   canvas.onclick = (e) => {
@@ -149,16 +164,25 @@ export function panel(ctx, lugares, viajar, estado) {
   addEventListener('keydown', (e) => {
     if (!e.repeat && (e.code === 'Escape' || (e.code === 'KeyM' && e.target !== buscar))) alternar();
   });
+  let mapaAnterior = 0;
   const tiempo = performance.now();
   return () => {
+    if (!caja.hidden && performance.now() - mapaAnterior > 600) {
+      pintar();
+      mapaAnterior = performance.now();
+    }
     subir.textContent = p.mode === 'voet' ? t('Instappen · E', 'Subir · E') : t('Lopen · E', 'Bajar · E');
     km.textContent =
       `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +
       (destino ? ` · ${Math.round(Math.hypot(p.x - destino.x, p.z - destino.z))} m` : '');
-    mensaje.textContent = world.esperando
-      ? t('Remmen: kaart ontbreekt of laadt nog.', 'Frenando: mapa no disponible o en descarga.')
-      : performance.now() - tiempo < 9000
-        ? nota
-        : t('Voorlopige versie · Alleen spelen', 'Versión preliminar · Un jugador');
+    const error = world.esperando && [...world.tiles.values()].find((tile) => tile.error);
+    reintentar.hidden = !error;
+    mensaje.textContent = error
+      ? t('Gestopt: kaart niet beschikbaar.', 'Parada: mapa no disponible.') + ' ' + error.error
+      : world.esperando
+        ? t('Remmen: kaart ontbreekt of laadt nog.', 'Frenando: mapa no disponible o en descarga.')
+        : performance.now() - tiempo < 9000
+          ? nota
+          : t('Voorlopige versie · Alleen spelen', 'Versión preliminar · Un jugador');
   };
 }
