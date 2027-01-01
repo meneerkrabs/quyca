@@ -38,7 +38,7 @@ npm run test:smoke  # requiere Google Chrome
 npm run test:p2p    # requiere Google Chrome e internet
 ```
 
-Documentación técnica: [arquitectura](docs/ARQUITECTURA.md) y [CI y construcción del mapa](docs/CI.md).
+Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcción del mapa](docs/CI.md) y [pruebas en teléfonos reales](docs/PRUEBAS-TELEFONO.md).
 
 ## Reglas de este repositorio
 

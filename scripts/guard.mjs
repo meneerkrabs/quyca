@@ -5,11 +5,17 @@ import { fileURLToPath } from 'node:url';
 const keys = /gh[pousr]_[\w]{30,}|github_pat_\w{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[A-Z0-9]{16}|AIza[\w-]{35}|sk-[\w-]{24,}|(?:api[_-]?key|token|secret|password)["']?\s*[:=]\s*["']?[\w.-]{16,}/i;
 const local = /(?:^|[\s"'`(=])(?:\/(?:home|Users|Volumes|opt|tmp|private|var|etc|mnt|root|usr|srv|workspace)\/|[a-z]:[\\/]|file:\/\/\/)/im;
 const field = s => typeof s === 'string' && !!s.trim() && !/^(?:-|\?|tbd|onbekend)$/i.test(s.trim());
+// La calidad (ctx.gfx) solo cambia el dibujo. Solo estos archivos de dibujo pueden leerla; una
+// regla, colisión o lo que ve otro jugador nunca puede depender del nivel elegido (#44).
+const drawOnly = new Set(['src/context.js', 'src/gfx.js', 'src/main.js', 'src/drive/camera.js', 'src/models/people.js', 'src/models/vehicles.js',
+  'src/modules/buildings.js', 'src/modules/interiors.js', 'src/modules/nature.js', 'src/modules/props.js', 'src/modules/roads.js', 'src/modules/terrain.js',
+  'src/nature/coast.js', 'src/nature/forest.js', 'src/nature/land.js', 'src/nature/sea.js']);
 export function inspect(path, text, readme) {
   const hits = [];
   if (text.length > 5e6) return ['groter dan 5 MB'];
   if (keys.test(text) || keys.test(path) || /(?:^|\/)\.env(?:\.|$)|\.(?:pem|p12|key)$/i.test(path)) hits.push('mogelijke sleutel');
   if (local.test(text)) hits.push('absoluut lokaal pad');
+  if (path.startsWith('src/') && path.endsWith('.js') && !path.startsWith('src/gfx/') && !drawOnly.has(path) && /\bgfx\b/.test(text)) hits.push('kwaliteit in de simulatie: alleen tekenen mag van ctx.gfx afhangen');
   if (!['scripts/guard.mjs', '.gitignore'].includes(path) && /portle|doornl|rijdendoor/i.test(path + '\n' + text)) hits.push('verboden bron');
   if (path.startsWith('data/')) {
     const rows = readme.split('\n').map(line => line.split('|').map(v => v.trim()));
