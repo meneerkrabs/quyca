@@ -72,8 +72,19 @@ export function calle(ctx) {
       if (modelo==='bici') c.cruise=4.2;
     }
   }
+  const grupos=[[],[]];
+  // En una pendiente compartir la fila; en un paso elevado ignorar el otro piso.
+  function mismoNivel(c,o) {
+    return !(Math.abs(c.y-o.y)>2.8 && (c.y-o.y)**2>distancia2(c,o)*.09);
+  }
+  function vecinos(c,lista,i) {
+    const grupo=grupos[i];
+    grupo.length=0;
+    for(const o of lista) if (distancia2(c,o)<50**2 && mismoNivel(c,o)) grupo.push(o);
+    return grupo;
+  }
   const flota=traffic({...ctx,localTraffic:true},azar,()=>false,715,{
-    poblar, vigente:e=>red.vias.has(e),
+    poblar, mismoNivel, vecinos, vigente:e=>red.vias.has(e),
     final(e,vuelta) {
       return vuelta && world.listo(e.b.x+25*e.dx,e.b.z+25*e.dz)?vuelta:e;
     },

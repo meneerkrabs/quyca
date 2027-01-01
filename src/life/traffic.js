@@ -167,7 +167,8 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     }
     first=false;
   }
-  function move(c,dt,walkers) {
+  function move(c,dt,walkers,cars) {
+    const comparte=!barrio || barrio.mismoNivel(c,player);
     if(c.fall>0) {
       c.fall=Math.max(0,c.fall-dt); c.speed=c.vx=c.vz=0; return;
     }
@@ -186,7 +187,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
       if(c.duda<0) speed=.85;
       if(c.duda< -1.25) c.duda=17+c.driver.phase*2;
     }
-    if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input?.horn) {
+    if(comparte && c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input?.horn) {
       const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
       if(d>0 && d<24 && lado>1.5 && lado<5) {
         speed=Math.min(speed,Math.sqrt(8*Math.max(0,d-1)));
@@ -241,7 +242,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
     const pasado=(c.x-player.x)*e.dx+(c.z-player.z)*e.dz-c.end-4;
-    if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
+    if(comparte && !e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
         pasado<10) {
       const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
       if(Math.abs(centro)<c.r+1.5) {
@@ -269,10 +270,10 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     if(!c.pass && e.offset && margen>0 && c.wait>1 && cars.some(o=>
         o!==c && dist(c,o)<8**2 && o.dx*c.dx+o.dz*c.dz<-.25)) c.abrir=3;
     const frenteJugador=e.dx*Math.sin(player.yaw)+e.dz*Math.cos(player.yaw);
-    const opuesto=e.offset && player.mode==='voertuig' && frenteJugador>.5 && dist(c,player)<30**2;
+    const opuesto=comparte && e.offset && player.mode==='voertuig' && frenteJugador>.5 && dist(c,player)<30**2;
     if(opuesto && !c.pass) lado=Math.max(lado,margen);
     if(c.abrir>0) { lado=margen; c.abrir-=dt; }
-    if(moto && player.mode==='voet' && dist(c,player)<18**2) {
+    if(comparte && moto && player.mode==='voet' && dist(c,player)<18**2) {
       const peaton=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz-e.offset;
       if(peaton>1) lado=Math.min(lado,peaton-(e.offset<=2?1.42:1.13));
     }
@@ -308,9 +309,9 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
-    if(player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
+    if(comparte && player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
     else c.encuentro=null;
-    if(!riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
+    if(comparte && !riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water && dist(o,c)<32**2) brake(o,o.r,0,true);
@@ -454,12 +455,12 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const fuera=(p.x-edge.a.x-tramo*edge.dx)**2+(p.z-edge.a.z-tramo*edge.dz)**2>(edge.road.width/2)**2;
     const playerGap=(player.mode==='voet'?.38:1.1)+c.r;
     const frente=(player.x-candidate.x)*p.dx+(player.z-candidate.z)*p.dz;
-    const peligro=player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
+    const peligro=comparte && player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
       Math.abs((player.x-p.x)*p.dz-(player.z-p.z)*p.dx)<playerGap;
     if(peligro && c.speed>4 && Math.abs(player.speed)>1) ctx.bus.emit('traffic:fall');
     const riesgo=o=>o && dist(candidate,o)<81 && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
       ocupa(candidate,o) && (!ocupa(c,o) || dist(candidate,o)<=dist(c,o));
-    const blocked=riesgo(player) || riesgo(ctx.drive?.parked) || walkers.some(riesgo);
+    const blocked=(comparte && riesgo(player)) || riesgo(ctx.drive?.parked) || walkers.some(riesgo);
     let unsafe=muro(candidate,ctx.drive?.space?.wall);
     for(const o of ctx.peers.values()) if(riesgo(o)) unsafe=true;
     const choque=o=>o!==c && touches(candidate,o);
@@ -559,7 +560,10 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     }
     if(host) {
       populate(dt);
-      for(const c of cars) if(!c.reserved) move(c,dt,walkers);
+      for(const c of cars) if(!c.reserved) {
+        if(barrio) move(c,dt,barrio.vecinos(c,walkers,0),barrio.vecinos(c,cars,1));
+        else move(c,dt,walkers,cars);
+      }
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
       const giro=Math.atan2(c.target.dx*c.dz-c.target.dz*c.dx,c.target.dx*c.dx+c.target.dz*c.dz)*t;

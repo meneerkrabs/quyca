@@ -111,3 +111,14 @@ test('antes de abrir, el tramo largo de llegada tiene gente y tráfico delante',
   assert.ok(vida.peatones.some(delante));
   assert.ok(vida.cars.some(delante));
 });
+test('quien pasa por arriba no frena por un jugador en la calzada inferior',()=>{
+  const ctx=contexto();
+  const r=via(1,[[-150,0],[80,0],[130,0]],1,{bridge:true,cotas:[18,18,18]});
+  ctx.world.blocks.set(1,bloque(r));
+  Object.assign(ctx.player,{x:0,z:0,vehicle:'auto',mode:'voertuig',speed:0,yaw:0});
+  const vida=calle(ctx);vida.iniciar();
+  const a=vida.cars.find(c=>c.x< -10);
+  assert.ok(a);
+  for(let i=0;i<640 && a.x<5;i++) vida.actualizar(.05);
+  assert.ok(a.x>4,`Detenido en ${a.x}`);
+});
