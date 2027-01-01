@@ -53,6 +53,7 @@ export function vistaParque(a, ctx) {
           float torre=azar(vec2(floor(rumboEste*370.),1.));
           if(altura<texture2D(perfil,vec2(rumboEste,.5)).a*(255./1600.))gl_FragColor.rgb=mix(vec3(.24,.256,.24),vec3(.48,.415,.366),torre);
         }
+        if(hora>=19.||hora<5.)gl_FragColor.rgb*=vec3(.028,.044,.11);
         #include <colorspace_fragment>
       }`,
     }),

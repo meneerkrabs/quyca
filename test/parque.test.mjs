@@ -150,6 +150,10 @@ test('Árboles de la orilla: ramas reales y follaje recortado en vez de sólidos
   v.actualizar();
   const ramas = scene.getObjectByName('Ramas'),
     copa = scene.getObjectByName('Bosque');
+  const cerca = scene.getObjectByName('Troncos'),
+    lejos = scene.getObjectByName('Troncos lejanos');
+  assert.equal(cerca.count + lejos.count, d.arbol.length);
+  assert.ok(lejos.count > cerca.count && lejos.geometry.index.count < cerca.geometry.index.count);
   assert.ok(ramas?.count > 10);
   assert.ok(copa.material.alphaTest > 0.1 && copa.count > 0);
   for (const m of [ramas, copa]) assert.ok(m.instanceMatrix.array.every(Number.isFinite));

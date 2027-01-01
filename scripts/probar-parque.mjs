@@ -156,6 +156,23 @@ for (const mobile of [true, false])
       await page.keyboard.up('a');
       await page.waitForFunction((x) => quyca.ctx.player.x < x - 3, partida.x, { timeout: 6000 });
       await page.keyboard.up('w');
+      const popa = await page.evaluate(() => {
+        const { player: p, camera } = quyca.ctx;
+        const c = camera.clone();
+        c.updateMatrixWorld();
+        return [-1, 1].map((lado) => {
+          const u = Math.sin(p.yaw),
+            v = Math.cos(p.yaw);
+          return c.position
+            .clone()
+            .set(p.x + 1.92 * u + lado * 0.66 * v, p.y + 0.08, p.z + 1.92 * v - lado * 0.66 * u)
+            .project(c).y;
+        });
+      });
+      assert.ok(
+        popa.every((y) => y > -0.68 && y < 0),
+        `Popa fuera de los controles: ${popa}`,
+      );
       if (process.env.FOTOS) await page.screenshot({ path: join(process.env.FOTOS, 'pedales.png') });
       await boton(/Terug naar steiger|Volver al muelle/).click();
       await page.waitForFunction(

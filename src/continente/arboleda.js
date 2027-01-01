@@ -115,6 +115,7 @@ export function arboleda(a, grupo, tiempo) {
     pos.setXYZ(i, x * radio + 0.49 * Math.sin(h * 6.28), h - 0.5, z * radio + 0.24 * Math.sin(h * 9.42));
   }
   fuste.computeVertexNormals();
+  const lejanos = lote('Troncos lejanos', new T.CylinderGeometry(0.27, 0.94, 1, 5, 1, true), corteza, n);
   const troncos = lote('Troncos', fuste, corteza, n);
   const ramas = lote('Ramas', new T.CylinderGeometry(0.26, 1, 1, 5, 1, true), corteza, 6000);
   const g = new T.BufferGeometry(),
@@ -170,18 +171,6 @@ export function arboleda(a, grupo, tiempo) {
     const madera = [0x725a48, 0x4e433a, 0x716859, 0x635549][k % 4];
     const ux = -Math.cos(angulo) * inclinacion * h,
       uz = Math.sin(angulo) * inclinacion * h;
-    poner(
-      troncos,
-      x + ux * 0.31,
-      h * 0.31,
-      z + uz * 0.31,
-      ancho,
-      h * 0.62,
-      ancho,
-      madera,
-      angulo,
-      inclinacion,
-    );
     const variante = (tipo === 0 || tipo === 2) && Math.sin(k * 3.71) > 0 ? 4 + tipo / 2 : tipo;
     sector.setXY(bosque.count, variante % 3, 1 - Math.floor(variante / 3));
     poner(
@@ -197,7 +186,7 @@ export function arboleda(a, grupo, tiempo) {
       inclinacion,
     );
     poner(sombras, x - h * 0.16, 0.047, z - h * 0.13, r * 1.7, 1, r * 1.35, 0x16291a, 0.7);
-    individuos.push({ x, z, k, h, r, ux, uz, madera, tipo });
+    individuos.push({ x, z, k, h, r, ux, uz, madera, tipo, ancho, angulo, inclinacion });
   }
   let px = Infinity,
     pz = Infinity;
@@ -207,9 +196,21 @@ export function arboleda(a, grupo, tiempo) {
     if (Math.hypot(px - x0, pz - z0) < 5) return;
     px = x0;
     pz = z0;
-    ramas.count = 0;
-    for (const { x, z, k, h, r, ux, uz, madera, tipo } of individuos) {
+    troncos.count = lejanos.count = ramas.count = 0;
+    for (const { x, z, k, h, r, ux, uz, madera, tipo, ancho, angulo, inclinacion } of individuos) {
       const distancia = Math.hypot(px - x, pz - z);
+      poner(
+        distancia < 100 ? troncos : lejanos,
+        x + ux * 0.31,
+        h * 0.31,
+        z + uz * 0.31,
+        ancho,
+        h * 0.62,
+        ancho,
+        madera,
+        angulo,
+        inclinacion,
+      );
       if (distancia > 125) continue;
       const factor = Math.min(1, (125 - distancia) / 45);
       if (distancia < 35)
@@ -248,6 +249,11 @@ export function arboleda(a, grupo, tiempo) {
               madera,
             );
       }
+    }
+    for (const lote of [troncos, lejanos]) {
+      lote.instanceMatrix.needsUpdate = true;
+      if (lote.instanceColor) lote.instanceColor.needsUpdate = true;
+      lote.computeBoundingSphere();
     }
     ramas.instanceMatrix.needsUpdate = true;
     if (ramas.instanceColor) ramas.instanceColor.needsUpdate = true;

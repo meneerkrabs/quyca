@@ -143,25 +143,42 @@ export function vida(a, grupo, ctx) {
   }
   const anunciado =
     typeof location !== 'undefined' && new URLSearchParams(location.search).get('evento') === 'sabana';
-  const multitud = lote(new T.IcosahedronGeometry(1, 0), 1200);
+  const multitud = lote(new T.IcosahedronGeometry(1, 0), anunciado ? 1800 : 1);
+  const pantalla = new T.Mesh(
+    new T.PlaneGeometry(17.7, 7.6),
+    new T.ShaderMaterial({
+      uniforms: { reloj: { value: 0 } },
+      vertexShader: `varying vec2 punto;void main(){punto=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 punto;uniform float reloj;void main(){
+      vec2 p=(punto-.5)*vec2(2.3,1.);float f=length(p)+.04*sin(9.*p.x+reloj);
+      vec3 c=mix(vec3(.06,.016,.26),vec3(.94,.08,.33),.5+.5*cos(18.*f-reloj*1.6));
+      gl_FragColor=vec4(c+vec3(.45,.24,.04)*smoothstep(.84,1.,sin(f*27.-reloj)),1.);
+      #include <colorspace_fragment>
+    }`,
+    }),
+  );
+  pantalla.visible = false;
+  pantalla.position.set(442, y + 6.74, -227.45);
+  grupo.add(pantalla);
   multitud.visible = false;
   multitud.count = 0;
   if (anunciado)
     for (let i = 0; i < 600; i++) {
-      const x = 426 + (i % 30) * 1.09 + 0.19 * Math.sin(i),
-        z = -205 + Math.floor(i / 30) * 1.22 + 0.22 * Math.cos(i),
+      const x = 426 + (i % 30) * 1.09 + 0.34 * Math.sin(i * 2.51),
+        z = -205 + Math.floor(i / 30) * 1.22 + 0.41 * Math.cos(i * 1.71),
         h = 1.48 + 0.12 * Math.sin(i * 6.1);
       pieza(
         multitud,
         x,
-        y + h * 0.48,
+        y + h * 0.73,
         z,
-        0.35,
-        h * 0.55,
+        0.32,
+        h * 0.29,
         0.21,
-        [0x333b47, 0x782f40, 0xddbb39, 0x226b89, 0xede3ca][i % 5],
+        [0x333b47, 0x782f40, 0xddbb39, 0x226b89, 0xede3ca][Math.floor(999 * Math.abs(Math.sin(i * 97))) % 5],
         0,
       );
+      pieza(multitud, x, y + h * 0.27, z, 0.22, h * 0.37, 0.17, 0x202333, 0);
       pieza(multitud, x, y + h, z, 0.16, 0.21, 0.18, 0x694638, 0);
     }
   const piezas = lote(new T.BoxGeometry(), 960),
@@ -314,6 +331,8 @@ export function vida(a, grupo, ctx) {
       }
       const evento = concierto(ctx.clock.day, ctx.clock.hours, anunciado);
       multitud.visible = evento && Math.hypot(player.x - 442, player.z + 165) < 300;
+      pantalla.visible = multitud.visible;
+      pantalla.material.uniforms.reloj.value = t;
       for (const { id: i, tipo, x, z, yaw, velocidad } of visita(ctx.clock.day, ctx.clock.hours, t, player)) {
         if (tipo === 'perro') {
           perro(x, z, yaw);
