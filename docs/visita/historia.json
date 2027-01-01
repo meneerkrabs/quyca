@@ -1,0 +1,184 @@
+{
+  "id": "la-ultima-pagina",
+  "version": 1,
+  "titulo": "La última página",
+  "aviso": "Historia inventada sobre una familia, una visita y un regreso. Habla de la ausencia de un papá que estuvo preso. Puede omitir cualquier capítulo, volver un paso o parar cuando quiera. No hay puntos ni respuestas correctas.",
+  "capitulos": [
+    { "id": "afuera", "titulo": "Afuera", "inicio": "afuera", "resumen": "Irene, su hermano Nico y la tía Amparo esperaron afuera buena parte de la mañana. Después, Irene entró a ver a Tobías, su papá." },
+    { "id": "visita", "titulo": "La visita", "inicio": "visita", "resumen": "Irene y Tobías conversaron un rato. Los dos están leyendo la misma novela, cada uno con su ejemplar. Al de él le falta la última página." },
+    { "id": "libro", "titulo": "El libro", "inicio": "libro", "resumen": "Irene terminó la novela en la casa y siguió escribiéndose con su papá. Pasaron los meses." },
+    { "id": "libertad", "titulo": "El primer día", "inicio": "salida", "resumen": "Tobías volvió a la casa. Lo que se dijeron ese día queda entre ellos." }
+  ],
+  "nodos": {
+    "afuera": {
+      "capitulo": "afuera",
+      "texto": [
+        { "dice": "Todavía está oscuro. Irene lleva en el bolso una novela con el lomo pegado con cinta: El farolero de la loma. Su papá está leyendo la misma." },
+        { "dice": "A su lado, Nico patea una piedrita. La tía Amparo reparte pan en una servilleta." },
+        { "dice": "La señora del termo corre su bolsa para hacer campo. Irene no la conoce." },
+        { "quien": "Doña Cleo", "dice": "Vea, mija, aquí cabe otra. El banco es duro, pero el tinto está caliente." }
+      ],
+      "opciones": [
+        { "id": "sentarse", "texto": "Sentarse con la señora y recibirle el tinto.", "ir": "nico", "pone": { "espera": "cleo" } },
+        { "id": "aparte", "texto": "Darle las gracias y quedarse de pie, leyendo.", "ir": "nico", "pone": { "espera": "sola" } }
+      ]
+    },
+    "nico": {
+      "capitulo": "afuera",
+      "texto": [
+        { "quien": "Doña Cleo", "dice": "Yo vengo por mi hijo. Al principio contaba los días. Ahora cuento qué le voy a contar.", "si": { "espera": ["cleo"] } },
+        { "dice": "Irene se ríe sin querer. El tinto sabe a canela.", "si": { "espera": ["cleo"] } },
+        { "dice": "Irene lee tres veces el mismo renglón. Doña Cleo no insiste. Le deja el vasito servido en la punta del banco, por si acaso.", "si": { "espera": ["sola"] } },
+        { "dice": "Nico deja quieta la piedrita." },
+        { "quien": "Nico", "dice": "Yo no sé si quiero entrar. La otra vez no supe qué decirle y me dio rabia toda la semana." },
+        { "quien": "Tía Amparo", "dice": "Si se queda, yo me quedo con él. Por eso no peleen." }
+      ],
+      "opciones": [
+        { "id": "preguntar", "texto": "«¿Y qué quisiera usted, Nico?»", "ir": "visita", "pone": { "nico": "nota" } },
+        { "id": "pedir", "texto": "«Acompáñeme hoy. Si no quiere hablar, no hable.»", "ir": "visita", "pone": { "nico": "entra" } }
+      ]
+    },
+    "visita": {
+      "capitulo": "visita",
+      "texto": [
+        { "dice": "Tobías se peinó con agua. Se le nota el afán de verse bien." },
+        { "dice": "Nico prefirió quedarse afuera con la tía, pero mandó decir una cosa: que el arroz ya le queda suelto.", "si": { "nico": ["nota"] } },
+        { "quien": "Tobías", "dice": "¿Suelto? Dígale que no le creo. Que me toca probarlo.", "si": { "nico": ["nota"] } },
+        { "dice": "Nico lo pensó un rato y entró. Se sienta de medio lado. Tobías lo saluda sin pedirle nada más.", "si": { "nico": ["entra"] } },
+        { "quien": "Tobías", "dice": "Qué bueno verlo, mijo. Así, calladito, también.", "si": { "nico": ["entra"] } },
+        { "quien": "Tobías", "dice": "¿Y mi muchacho?", "si": { "nico": [null] } },
+        { "quien": "Irene", "dice": "Ahí va, pa. Creciendo a las malas.", "si": { "nico": [null] } },
+        { "quien": "Tobías", "dice": "¿Y la casa? Cuénteme de la casa." },
+        { "dice": "Irene piensa en el rincón de la sala. Hace un mes vendieron la máquina de coser de la abuela para ponerse al día." }
+      ],
+      "opciones": [
+        { "id": "verdad", "texto": "Contarle lo de la máquina.", "ir": "silencio", "pone": { "casa": "verdad" } },
+        { "id": "callar", "texto": "Decirle que todo está bien.", "ir": "silencio", "pone": { "casa": "callar" } }
+      ]
+    },
+    "silencio": {
+      "capitulo": "visita",
+      "texto": [
+        { "quien": "Irene", "dice": "Vendimos la máquina de la abuela, pa. Nos tocó.", "si": { "casa": ["verdad"] } },
+        { "dice": "Tobías se mira las manos un rato largo.", "si": { "casa": ["verdad"] } },
+        { "quien": "Tobías", "dice": "Gracias por no dejarme de último en saberlo.", "si": { "casa": ["verdad"] } },
+        { "quien": "Irene", "dice": "Todo bien, pa. Lo de siempre.", "si": { "casa": ["callar"] } },
+        { "quien": "Tobías", "dice": "Lo de siempre. Bueno.", "si": { "casa": ["callar"] } },
+        { "dice": "Él sabe que hay algo más. Ella sabe que él sabe.", "si": { "casa": ["callar"] } },
+        { "quien": "Tobías", "dice": "Oiga, ¿ya acabó la novela? A la mía le falta la última página. Alguien se la llevó de recuerdo." },
+        { "dice": "Irene sonríe, y detrás de la sonrisa le sube otra cosa. Son muchos cumpleaños sin él." }
+      ],
+      "opciones": [
+        { "id": "reclamar", "texto": "«Me hizo falta, pa. Y todavía estoy brava.»", "ir": "libro", "pone": { "palabra": "reclamo" } },
+        { "id": "acompanar", "texto": "Quedarse callada a su lado.", "ir": "libro", "pone": { "palabra": "silencio" } }
+      ]
+    },
+    "libro": {
+      "capitulo": "libro",
+      "texto": [
+        { "dice": "Esa noche, Irene abre su ejemplar en la mesa de la cocina." },
+        { "dice": "Todavía le tiembla un poco la voz de haberlo dicho. Él no se defendió. Le contestó: «Tiene razón. Y aquí la escucho».", "si": { "palabra": ["reclamo"] } },
+        { "dice": "Se acuerda del silencio de los dos. No arregló nada, pero tampoco pesó.", "si": { "palabra": ["silencio"] } },
+        { "dice": "De la visita le quedó sonando la página que falta.", "si": { "palabra": [null] } },
+        { "dice": "En la novela, un farolero enciende cada noche las luces de una loma donde ya casi no vive nadie. En la última página, apaga el último farol y se sienta a ver amanecer." },
+        { "quien": "Nico", "dice": "¿Y se lo va a contar? A mí me dañan el final y dejo de hablarle a la gente." }
+      ],
+      "opciones": [
+        { "id": "copiar", "texto": "Copiarle la página a mano, completa.", "ir": "salida", "pone": { "libro": "copia" } },
+        { "id": "inventar", "texto": "Escribirle un final inventado y avisarle que es inventado.", "ir": "salida", "pone": { "libro": "inventado" } },
+        { "id": "guardar", "texto": "Escribirle: «Esa página se la guardo para cuando salga».", "ir": "salida", "pone": { "libro": "pendiente" } }
+      ]
+    },
+    "salida": {
+      "capitulo": "libertad",
+      "texto": [
+        { "dice": "Meses después, la espera afuera es distinta. Nico se cambió dos veces de camisa. Irene trae la novela." },
+        { "dice": "Tobías sale con una bolsa pequeña y se queda parado en el andén, como si faltara que alguien le dijera que siga." },
+        { "quien": "Tobías", "dice": "Huele a pan." },
+        { "quien": "Nico", "dice": "Es la tía, que trajo para un batallón." },
+        { "dice": "Irene da un paso. No sabe si correr." }
+      ],
+      "opciones": [
+        { "id": "abrazar", "texto": "Abrir los brazos y dejar que él se acerque.", "ir": "puerta", "pone": { "encuentro": "abrazo" } },
+        { "id": "caminar", "texto": "«¿Quiere que caminemos un rato primero?»", "ir": "puerta", "pone": { "encuentro": "caminar" } }
+      ]
+    },
+    "puerta": {
+      "capitulo": "libertad",
+      "texto": [
+        { "dice": "Tobías llegó despacio hasta el abrazo y después no quería soltarse. Nico se metió por un lado, como cuando era chiquito.", "si": { "encuentro": ["abrazo"] } },
+        { "dice": "Caminaron varias cuadras sin hablar de nada importante: un perro con saco, el precio de los mangos. En una esquina, Tobías le cogió el brazo a Irene.", "si": { "encuentro": ["caminar"] } },
+        { "dice": "En la sala, Tobías mira el rincón vacío." },
+        { "quien": "Tobías", "dice": "Aquí estaba la máquina. Me sirvió saberlo desde antes.", "si": { "casa": ["verdad"] } },
+        { "quien": "Tobías", "dice": "¿Y la máquina?", "si": { "casa": ["callar"] } },
+        { "quien": "Irene", "dice": "La vendimos hace rato, pa. Ese día no fui capaz de decírselo.", "si": { "casa": ["callar"] } },
+        { "quien": "Tobías", "dice": "Yo me di cuenta de que algo era. Otro día me cuenta bien.", "si": { "casa": ["callar"] } },
+        { "quien": "Irene", "dice": "La máquina de la abuela se vendió, pa. Hizo falta la plata.", "si": { "casa": [null] } },
+        { "quien": "Tobías", "dice": "Entonces hizo su último trabajo.", "si": { "casa": [null] } },
+        { "dice": "Más tarde, Tobías va hasta la puerta del patio y se detiene. Está sin seguro. Aun así, espera." }
+      ],
+      "opciones": [
+        { "id": "esperar", "texto": "Quedarse cerca y darle tiempo.", "ir": "noche", "pone": { "patio": "esperar" } },
+        { "id": "contarle", "texto": "«Está abierta, pa. Siga cuando quiera.»", "ir": "noche", "pone": { "patio": "contarle" } }
+      ]
+    },
+    "noche": {
+      "capitulo": "libertad",
+      "texto": [
+        { "dice": "Pasó un minuto, o varios. Tobías puso la mano en la manija, abrió, cerró y volvió a abrir.", "si": { "patio": ["esperar"] } },
+        { "quien": "Tobías", "dice": "Cuando quiera. Qué frase tan rara.", "si": { "patio": ["contarle"] } },
+        { "dice": "Abrió él mismo y se quedó en el umbral, mirando la ropa tendida.", "si": { "patio": ["contarle"] } },
+        { "dice": "Comen arroz hecho por Nico. Está suelto. Tobías lo reconoce con la boca llena." },
+        { "dice": "Por la noche, la casa se queda callada y él no se duerme. Irene lo encuentra en la cocina con las dos novelas sobre la mesa." },
+        { "quien": "Tobías", "dice": "La página que me copió la doblé tanto que ya casi no se lee. Pero me la sé.", "si": { "libro": ["copia"] } },
+        { "quien": "Tobías", "dice": "Me gustó más su final, el del farolero que aprende a cocinar. Ahora me falta el de verdad.", "si": { "libro": ["inventado"] } },
+        { "quien": "Tobías", "dice": "Me debe una página, mija.", "si": { "libro": ["pendiente"] } },
+        { "quien": "Tobías", "dice": "La suya sí está completa, ¿cierto?", "si": { "libro": [null] } },
+        { "quien": "Tobías", "dice": "Yo no sé qué se hace mañana. Eso también se lo debo decir." }
+      ],
+      "opciones": [
+        { "id": "leer", "texto": "Leer juntos la última página, por turnos.", "ir": "fin-juntos" },
+        { "id": "escribir", "texto": "Pasarle un lápiz para que escriba al margen.", "ir": "fin-margen" },
+        { "id": "dejar", "texto": "Cerrar el libro y dejarlo para mañana.", "ir": "fin-manana" }
+      ]
+    },
+    "fin-juntos": {
+      "capitulo": "libertad",
+      "fin": true,
+      "texto": [
+        { "dice": "Irene lee un renglón y Tobías el siguiente. En la última línea se les une Nico, que estaba oyendo desde el pasillo." },
+        { "quien": "Nico", "dice": "O sea que se sienta y ya. Ese es el final." },
+        { "quien": "Tobías", "dice": "Sentarse y ya no es poquito, mijo." },
+        { "dice": "Nadie apaga la luz de la cocina." }
+      ]
+    },
+    "fin-margen": {
+      "capitulo": "libertad",
+      "fin": true,
+      "texto": [
+        { "dice": "Tobías muerde el lápiz. Escribe, borra, vuelve a escribir." },
+        { "quien": "Tobías", "dice": "«Aquí el farolero no sabía qué venía. Igual puso el café.»" },
+        { "dice": "Irene escribe debajo: «Que alcance para todos»." },
+        { "dice": "Quedan muchas conversaciones por tener. Esta ya empezó." }
+      ]
+    },
+    "fin-manana": {
+      "capitulo": "libertad",
+      "fin": true,
+      "texto": [
+        { "dice": "Irene pone una servilleta de separador." },
+        { "quien": "Irene", "dice": "Mañana, pa. No se va para ninguna parte." },
+        { "quien": "Tobías", "dice": "¿El libro o yo?" },
+        { "dice": "Los dos se ríen bajito para no despertar a Nico. Tobías deja entreabierta la puerta del patio y se va a acostar." }
+      ]
+    },
+    "fin-omitido": {
+      "capitulo": "libertad",
+      "fin": true,
+      "texto": [
+        { "dice": "En la mesa de la cocina hay una novela con el lomo pegado con cinta y varios pocillos sin lavar." },
+        { "dice": "La historia termina aquí. Puede volver a este capítulo cuando quiera." }
+      ]
+    }
+  }
+}
