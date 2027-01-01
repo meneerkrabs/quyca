@@ -4,10 +4,11 @@ import { dorm, hotels, book, expired, validStay } from '../interiors/stay.js';
 import { lodging } from '../interiors/lodging.js';
 import { rest } from '../interiors/rest.js';
 import { people } from '../models/people.js';
-import { shops, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
+import { shops, restaurant, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
 import { facade, room, dispose } from '../interiors/scene.js';
 
-const places = [...shops,...hotels,dorm];
+import { comedor } from '../interiors/comedor.js';
+const places = [...shops,...hotels,dorm,restaurant].filter(Boolean);
 const money = n => '$' + n.toLocaleString('es-CO');
 const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
 
@@ -42,6 +43,7 @@ export function create(ctx) {
   hud.hidden = true;
   ctx.hud.append(hud);
   const bedroomUI = bedroom(ctx,hud,night.propose);
+  const dining=comedor(ctx,hud,exit);
   function element(name,click) {
     const el = document.createElement(click ? 'button':'div');
     el.className = 'interiors-'+name;
@@ -72,6 +74,7 @@ export function create(ctx) {
     show(shop,false);
   }
   function show(shop,privateRoom) {
+    dining.close();
     bedroomUI.close(false);
     if (active) {
       dispose(active.scene);
@@ -83,6 +86,7 @@ export function create(ctx) {
     light.position.set(3,6,4);
     const sky = new T.HemisphereLight(0xfffaff,0xffdfbf,1.95);
     scene.add(shop.lodging ? lodging(shop,privateRoom) : room(shop), light, sky);
+    if (shop.dining) {bus.emit('interiors:mesa');dining.open(scene);}
     const visit = active = { shop,scene,camera,light,sky,privateRoom,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
     if (!privateRoom) people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
       if (active === visit) visit.crowd = crowd;
@@ -99,6 +103,7 @@ export function create(ctx) {
     frame(0);
   }
   function exit() {
+    dining.close();
     bedroomUI.close(false);
     if (active.privateRoom) {
       show(active.shop,false);
@@ -136,6 +141,11 @@ export function create(ctx) {
     }
     camera.position.set(x,1.58,z);
     camera.rotation.set(pitch,yaw,0,'YXZ');
+    if (shop.dining) {
+      camera.position.set(0,2.25,-.36);
+      camera.lookAt(0,.82,-4.25);
+      dining.draw(crowd);
+    }
     if (shop!==dorm && !active.privateRoom && ctx.peers.size && performance.now()-lastSent >= 110) {
       lastSent = performance.now();
       ctx.net.send('interior',[shop.id,x,z,yaw]);
@@ -152,7 +162,7 @@ export function create(ctx) {
       crowd.flush(dt);
     }
     // Mantener el botón de origen disponible para devolverle el foco al cerrar.
-    if (!bedroomUI.active) display(shop,basket);
+    if (!bedroomUI.active && !shop.dining) display(shop,basket);
   }
   function hasKey(shop) { return validStay(ctx.inventory.stay,shop,clock); }
   function deadline(day) { return t('Dag ','Día ')+day+' · 11:00'; }
@@ -298,6 +308,11 @@ export function create(ctx) {
     if (release && input.brake) return;
     release = false;
     const p = active;
+    if (p.shop.dining) {
+      dining.update();
+      if (active) frame(dt);
+      return;
+    }
     p.yaw = (p.yaw-input.steer*dt*2.3-input.lookX)%(2*Math.PI);
     p.pitch = Math.min(.6,Math.max(-1,p.pitch-input.lookY));
     const step = (input.throttle-input.brake)*Math.min(.1,dt)*2.35;
@@ -317,6 +332,6 @@ export function create(ctx) {
     return { ...place,x,z,name:shop.nombre,door:true };
   }
   return { update, resume, get resting(){return bedroomUI.active;}, returnPoint:id => id===dorm.id?dorm:hotels.find(h => h.id === id), sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
-    closeBedroom:bedroomUI.close,
+    restaurant,closeBedroom:bedroomUI.close,
     get visit() { return ctx.test ? active : undefined; } };
 }

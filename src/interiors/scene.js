@@ -119,6 +119,26 @@ export function room(shop) {
       else for(let k=-1;k<=1;k++) round(x,y+.18,z+k*.08,.1,.02,.025,cream);
     }
   }
+  if (shop.dining) {
+    box(0,.74,-4,1.48,.09,3.2,wood);
+    box(0,.79,-4,.42,.015,3.19,color);
+    for (const side of [-1,1]) {
+      for (const z of [-5.4,-2.6]) box(.61*side,.36,z,.09,.72,.09,dark);
+      for (const z of [-5,-4,-3]) {
+        const x=side*1.08;
+        box(x,.44,z,.52,.09,.53,sun);
+        for (const a of [-1,1]) for (const b of [-1,1])
+          box(x+a*.21,.22,z+b*.21,.055,.44,.055,dark);
+        box(x+side*.24,.72,z,.07,.5,.5,color);
+        box(.48*side,.798,z,.47,.02,.65,cream);
+        round(.48*side,.82,z,.39,.055,.39,'white');
+        round(.32*side,.94,z-.25,.12,.27,.12,'#ff9343');
+      }
+      for (let k=0;k<4;k++) round(.09*side,.845,-4+k*.17,.16,.09,.15,sun);
+      box(side*2.7,.45,-6,.62,.9,.62,wood);
+      for (let k=-2;k<=2;k++) round(side*2.7+k*.14,1.2,k*.12-6,.31,1.35-Math.abs(k)*.23,.33,k%2?'#54a95d':'#278067');
+    }
+  }
   for (const [x,z,width,...ids] of shop.estantes) {
     box(x,.001,z,width+.25,.005,1.09,'#b9a98d');
     const counter = mostrador && z === shop.caja[1];

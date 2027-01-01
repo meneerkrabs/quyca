@@ -111,6 +111,16 @@ Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en l
 
 `ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
 
+### La Olla Azul
+
+Desde el menú de pausa se marca la ruta al corrientazo ficticio de North End. Se entra a pie. E o Y selecciona y F o X confirma. También se puede tocar cada opción. El organizador pide mesa, espera a sus amigos y elige «Sentarse». Cada persona pide su plato y acepta una parte fija de los patacones. La propina individual empieza en No. El turno individual de mesero se juega con un cliente ficticio.
+
+`mesa3` distingue la reserva revocable del acuerdo firme sobre el reparto. Cada invitado guarda su ficha y el organizador elegido al unirse. Al sentarse se guarda la lista ordenada de fichas y remitentes, hasta seis. Ver todas las reservas solo permite elegir «Aceptar reparto» o cancelar. Ni el silencio ni una reserva anterior a una baja en tránsito cuentan como aceptación.
+
+El acuerdo fija el número de porciones, no obliga a pedir y no mueve dinero. Solo se anuncia después de guardarlo. Cada jugador guarda las aceptaciones recibidas directamente de los titulares de esa misma lista. Para pedir en grupo hacen falta todas, incluso tras recargar. Si falta una se puede esperar o elegir «Dejar mi porción sin costo», incluso sin anfitrión. La porción queda sin consumir: no se retira el acuerdo ni se traslada el importe a nadie. Un pedido compartido antiguo sin acuerdos verificables y todavía sin pagar tampoco se cobra.
+
+Tras pedir, la partida conserva la lista, el plato y el paso alcanzado. La cuenta visible suma solo pedidos presentes, sin propinas. La salida de alguien no reparte su deuda. Al volver al local se retoma el pedido o se muestra el recibo. Saldo, energía y recibo `mesa:grupo:puesto` se guardan en la misma operación. El turno sin terminar no se guarda. `node test/mesa-p2p.mjs` prueba la entrega parcial, una cancelación retrasada, la recarga antes de pedir y la caída del anfitrión entre pagos.
+
 ### Noche compartida
 
 El anfitrión consulta a los presentes durante 30 segundos. La solicitud lleva un identificador que el anfitrión devuelve en la consulta. Solo se vota automáticamente si coinciden la solicitud, el anfitrión y el amanecer. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.

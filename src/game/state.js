@@ -1,8 +1,9 @@
+import { validMeal } from '../interiors/mesa.js';
 export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
 // Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
-export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo'];
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo', 'mesa'];
 export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
@@ -15,6 +16,7 @@ export function fresh() {
     home: false,
     stay: null,
     dorm: null,
+    mesa: null,
     returnTo: '',
     debt: 0,
     seconds: 0,
@@ -79,6 +81,7 @@ export function restore(raw) {
     Array.isArray(s.found) &&
       s.found.every((f) => f && ['id', 'kind', 'name'].every((k) => typeof f[k] === 'string' && f[k].length <= 120)),
   );
+  if (s.mesa !== null) check(validMeal(s.mesa,s.ledger));
   if (s.stay !== null) {
     const {id,hotel,unit,until} = s.stay;
     check([id,hotel,unit].every(v => typeof v === 'string' && v.length <= 64) &&
