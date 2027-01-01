@@ -1,13 +1,15 @@
+import {migrarPago,valido} from '../salitre/horario.js';
 export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
 // Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
-export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm'];
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo','terminal','pasaje','minutoBus','ultimaActa'];
 export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
     version: 2,
     cash: 85000,
+    terminal: 'salitre', pasaje: null, minutoBus: 540, ultimaActa:null,
     ledger: [],
     energy: 90,
     ride: 'golfkar',
@@ -22,6 +24,7 @@ export function fresh() {
     photos: {},
     found: [],
     story: 0,
+    vuelo: '',
     crabs: false,
     count: 0,
     job: null,
@@ -56,6 +59,7 @@ export function restore(raw) {
     s.version === 2 &&
       (!s.rental || Object.hasOwn(rentals,s.rental)) &&
       s.story <= 4 &&
+      (!s.vuelo || (s.story === 4 && ['asiento','bogota'].includes(s.vuelo))) &&
       s.hours < 24 &&
       s.day >= 1 &&
       s.debt <= 114000000 &&
@@ -66,6 +70,13 @@ export function restore(raw) {
       ['golfkar', 'scooter', 'motor'].includes(s.ride),
   );
   check(Array.isArray(s.ledger) && s.ledger.every((id) => typeof id === 'string'));
+  // La versión anterior llamaba confirmado al recibo local, sin acta colectiva.
+  if(s.pasaje?.estado==='confirmado'&&s.pasaje.prueba?.tiquete===s.pasaje.id&&
+    Array.isArray(s.pasaje.prueba?.grupo)&&s.pasaje.prueba.grupo.every(id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id))){
+    s.pasaje={id:s.pasaje.id,salida:s.pasaje.salida,estado:'abordo'};
+  }
+  migrarPago(s);
+  check(valido(s));
   check(
     s.photos &&
       !Array.isArray(s.photos) &&

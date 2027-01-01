@@ -8,6 +8,8 @@ export function create(ctx) {
   const drive = controller(ctx), poll = controls(ctx), audio = engine(ctx);
   const camera = follow(ctx, drive.space), draw = models(ctx);
   ctx.drive = {
+    poll,
+    resetInput: poll.reset,
     auto: drive.auto,
     space: drive.space,
     get parked() { return ctx.lent ? null : drive.parked; },
@@ -17,6 +19,7 @@ export function create(ctx) {
     get source() { return drive.source; },
   };
   return {
+    readInput(dt) { poll(dt); audio(); },
     update(dt) {
       poll(dt);
       drive.update(dt);

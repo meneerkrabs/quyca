@@ -31,7 +31,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
   });
   room.onUserJoin(({userId}) => {
     if (closed || blocked.has(userId) || links.size >= 19) return;
-    links.set(userId, { q: [], sent: -Infinity, seen: now(), meter: {} });
+    links.set(userId, { q: [], sent: -Infinity, seen: now(), meter: {}, enlace: {} });
     problem = null;
   });
   room.onUserLeave(({userId}) => remove(userId));
@@ -124,6 +124,8 @@ export function connect(ctx, hash, name, turn, blocked, status) {
   room.getSelf().then(({userId}) => {
     if (!closed) {
       self = net.id = userId;
+      // Identidad local opaca: cambia al reconectar, no al renovar la pose.
+      net.enlace = id => links.get(id)?.enlace;
       net.send = (type,data) => send(['m',type,data]);
       net.direct = (id,type,data) => links.has(id) && send(['m',type,data],[id]);
       elect(now());
@@ -133,7 +135,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
     update,
     block(id) { blocked.add(id); remove(id); },
     async leave() {
-      closed = true; delete net.direct; delete net.morning; links.clear(); ctx.peers.clear();
+      closed = true; delete net.enlace; delete net.direct; delete net.morning; links.clear(); ctx.peers.clear();
       net.send = () => false; self = net.id = 'ik'; elect(now());
       await room.leave();
     },

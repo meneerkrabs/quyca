@@ -1,0 +1,44 @@
+{
+  "bron": "IDRD, Ciclovía. Bogotá D.C., TRM08 (recorte con TRM11), EPSG:4686",
+  "licentie": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "url": "https://datosabiertos.bogota.gov.co/dataset/cc17612d-4a90-4760-8933-e4b390658106/resource/f6b74b85-c991-4177-9fc2-a2ca7a22fe22/download/geojson.geojson",
+  "sha256": "5500f87be646e6505ff8076e6bf974c95ff114546833b207b506c5d6c003b694",
+  "consulta": "2027-01-01",
+  "version": "2025-08-22T00:00:00",
+  "horario": "7:00 a 14:00",
+  "estado": "Activa domingos y festivos",
+  "puntos": [
+    [
+      -74.06990449,
+      4.61125984
+    ],
+    [
+      -74.0695574,
+      4.6131101
+    ],
+    [
+      -74.0695659,
+      4.6138139
+    ],
+    [
+      -74.0687462,
+      4.6162696
+    ],
+    [
+      -74.0685165,
+      4.6176345
+    ],
+    [
+      -74.0681581,
+      4.6189994
+    ],
+    [
+      -74.0666366,
+      4.6226809
+    ],
+    [
+      -74.06645725,
+      4.62336984
+    ]
+  ]
+}
