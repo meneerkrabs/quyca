@@ -103,7 +103,7 @@ export function automatic(ctx,source) {
     while(index+1<edges.length && (along(e)>=e.length ||
       (e.length-along(e)<3 && along(edges[index+1])>0))) e=edges[++index];
     const s=along(e), last=edges.at(-1);
-    if(!last.checked && last.s+last.full-e.s-s<20) {
+    if(last.length<last.full && !last.checked && last.s+last.full-e.s-s<20) {
       last.checked=true;
       chooseStop(last);
     }

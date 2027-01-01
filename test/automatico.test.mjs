@@ -150,3 +150,11 @@ test('la moto deja un metro de margen sin asignar carrocería al peatón',()=>{
   assert.ok(drive.auto.start(meta)); avanzar(300);
   assert.ok(p.x>27 && p.x<27.6 && !p.speed,`${p.x}`);
 });
+test('no acorta el recorrido por un vehículo que solo cruza la meta',()=>{
+  const {drive,ctx,p,meta,avanzar}=recta();
+  assert.ok(drive.auto.start(meta));
+  while(p.x<78 && drive.auto.active) avanzar(1);
+  ctx.dynamic.set('cruza',{x:99,z:2,r:1,end:1,kind:'auto',vx:0,vz:6});
+  avanzar(8); ctx.dynamic.clear(); avanzar(160);
+  assert.ok(!drive.auto.active && p.x>98 && !p.speed,`${p.x}`);
+});
