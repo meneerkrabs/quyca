@@ -166,3 +166,10 @@ test('el automático no conserva las calles de la ciudad anterior',()=>{
   ctx.world.roads=[via(2,[[10000,0],[10100,0]])];
   assert.ok(auto.start({x:10090,z:0}));
 });
+test('la admisión mira más allá del primer arco de una vía sin salida legal',()=>{
+  const ctx=contexto();
+  const r=via(1,[[-120,0],[-50,0],[-20,0],[10,0]],1);
+  ctx.world.blocks.set(1,bloque(r));
+  const vida=calle(ctx); vida.iniciar();
+  assert.equal(vida.cars.length,0);
+});

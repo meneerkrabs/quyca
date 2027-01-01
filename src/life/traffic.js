@@ -122,6 +122,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const libres=salidas.filter(o=>o.ramal===e.ramal || admitir(o,bus,cars));
     const ahead=libres.length?libres:salidas;
     if(!ahead.length) return barrio?barrio.final(e,options[0]):options[0];
+    if(barrio) return barrio.salida(e,bus)??ahead[0];
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
   }

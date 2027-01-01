@@ -58,9 +58,35 @@ export function calle(ctx) {
     }
     return true;
   }
+  // Buscar una continuación transitable antes de entrar. En las trazas
+  // densas varios arcos pequeños seguidos pueden ser una sola esquina.
+  const cerrados=new WeakMap();
+  let tiempo=0;
+  function salida(e,bus) {
+    let giro,mejor=-Infinity;
+    for (const o of e.b.out) {
+      if (o.b===e.a || bus && !o.ring || cerrados.get(o)>tiempo) continue;
+      const libre=o.b.out.some(v=>v.b!==o.a && (!bus || v.ring) && !(cerrados.get(v)>tiempo));
+      const valor=o.dx*e.dx+o.dz*e.dz+(o.road.id===e.road.id?.16:0)-(o.road.kind==='service'?.4:0)+(libre?3:0);
+      if (valor>mejor) { mejor=valor; giro=o; }
+    }
+    return giro;
+  }
+  function corredor(e,bus) {
+    for (let i=0;i<24;i++) {
+      if (cerrados.get(e)>tiempo) return false;
+      if (distancia2(e.b,p)>260**2 && distancia2(e.b,p)>distancia2(e.a,p)) return true;
+      const o=salida(e,bus);
+      if (!o) return distancia2(e.b,p)>110**2 || !bus && e.road.width>=6.5 && e.length>20 && e.b.out.some(v=>v.b===e.a);
+      e=o;
+    }
+    return true;
+  }
   function poblar(dt,cars,crear,quitar) {
+    tiempo+=dt;
     for (let i=cars.length-1;i>=0;i--) {
       const c=cars[i], d=distancia2(c,p);
+      if (c.wait>5) cerrados.set(c.edge,tiempo+20);
       if (d>80**2 && (d>290**2 || c.wait>18 || !red.vias.has(c.edge) || !world.listo(c.x,c.z))) quitar(i);
     }
     reloj-=dt;
@@ -75,6 +101,7 @@ export function calle(ctx) {
       if (d<11**2 || d>(inicio && j<autos*3?80:240)**2 || !permitido(p,q,world.listo,inicio) ||
           cars.some(c=>distancia2(c,q)<10**2) || ctx.drive.space.wall(q.x,q.z,1)) continue;
       const modelo=mezcla(e.road,q,azar(),ctx.clock.hours);
+      if (!corredor(e,tipos[modelo]===9)) continue;
       const c=crear(e,s,tipos[modelo],modelo);
       if (!c) continue;
       c.y=piso(c);
@@ -93,7 +120,7 @@ export function calle(ctx) {
     return grupo;
   }
   const flota=traffic({...ctx,localTraffic:true},azar,()=>false,715,{
-    poblar, mismoNivel, vecinos, vigente:e=>red.vias.has(e),
+    poblar, mismoNivel, vecinos, salida, vigente:e=>red.vias.has(e),
     final(e,vuelta) {
       return vuelta && world.listo(e.b.x+25*e.dx,e.b.z+25*e.dz)?vuelta:e;
     },
