@@ -79,3 +79,11 @@ test('el tinto no repone el combustible consumido desde el último guardado',()=
   assert.equal(s.tanques.auto,2);
   assert.equal(s.cash,83500);
 });
+import { buscarEstaciones } from '../src/combustible/red.js';
+test('ambas consultas encuentran surtidores sin cargar lugares',()=>{
+  for (const q of ['gasolina','Gasolinera']) {
+    const lista=buscarEstaciones(q,{x:784767,z:1023117});
+    assert.equal(lista[0].municipio,'Girardot');
+    assert.equal(new Set(lista.map(l=>l.id)).size,lista.length);
+  }
+});

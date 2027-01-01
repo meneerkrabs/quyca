@@ -19,3 +19,16 @@ export function aviso(id) {
   const {corriente,estimado}=estacion(fila).tarifa;
   return `CORRIENTE $${corriente} ${estimado?'EST.':'REF.'}`;
 }
+export function buscarEstaciones(q,p) {
+  if (!/^gasolin(?:a|era)$/i.test(q.trim())) return null;
+  const d=e=>(p.x-e[4])**2+(p.z-e[5])**2, lista=[], vistos=new Set();
+  for (const e of datos.estaciones.slice().sort((a,b)=>d(a)-d(b))) {
+    const l=estacion(e), lat=13.5-l.z/111195.1, lon=l.x/110585.9-81.9;
+    const id=`${lat.toFixed(6)},${lon.toFixed(6)}`;
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    lista.push({...l,id,lat,lon,sitio:l.nombre,formato:'gasolinera'});
+    if (lista.length===12) break;
+  }
+  return lista;
+}

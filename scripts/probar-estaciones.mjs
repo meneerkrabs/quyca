@@ -26,7 +26,11 @@ try {
   await page.goto(s.url+'?test&lugar=bogota&nivel=laag&mapa=/fuente/mapa/&edificios=/fuente/edificios/&vias=/fuente/vias/&lugares=/fuente/lugares/');
   await page.waitForFunction(()=>window.quyca?.frames>3,null,{timeout:90000});
   const territorios=new Set(); let n=0;
+  const visitadas=new Set();
   for (const fila of filas) {
+    const coordenadas=fila.slice(4,6).join();
+    if (visitadas.has(coordenadas)) continue;
+    visitadas.add(coordenadas);
     const resultado=await page.evaluate(async ([id,,,,x,z,dx,dz,,a,b])=>{
       const {ctx}=quyca,{player:p,world:w,tanqueo:t}=ctx;
       const pausa=ms=>new Promise(r=>setTimeout(r,ms));
