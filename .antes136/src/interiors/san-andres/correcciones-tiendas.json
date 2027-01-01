@@ -1,6 +1,0 @@
-{
-  "bron": "Registro de Quyca; cada cierre requiere su propia fuente",
-  "licentie": "MIT",
-  "nota": "Añadir solo cierres comprobados con id de OSM, fuente y fecha. Sin cierres confirmados en la prueba.",
-  "cierres": []
-}
