@@ -4,6 +4,8 @@ Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor d
 
 ## Mundo
 
+[El mundo público](MUNDO-PUBLICO.md) usa `ctx.visitantes` solo para dibujo. Nunca mezclarlo con `ctx.peers`, que contiene exclusivamente participantes privados. La elección de anfitrión y los mensajes de juego de este documento son del protocolo privado. En público cada equipo mantiene su propia simulación y toma la hora y el clima de `clima(Date.now(), región)`.
+
 - Metros desde 81,715° O, 12,54° N. `x` este, `y` arriba, `z` sur. Yaw 0 mira al norte (`-z`); hacia adelante es `(-sin yaw, -cos yaw)`.
 - `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
 - `levels: 0` en un edificio significa desconocido.

@@ -37,6 +37,18 @@ try {
       const cuenta=document.querySelector('#hud small.net-cifra')?.getBoundingClientRect();
       return cuenta && (cuenta.top>=stats.bottom || cuenta.bottom<=stats.top);
     }),'el contador no tapa el saldo');
+    if(i<2) assert.ok(await page.evaluate(()=>{
+      const {scene,camera}=quyca.ctx;
+      const etiquetas=scene.children.filter(s=>s.isSprite && s.userData.tint && s.visible).map(s=>{
+        const v=s.position.clone().applyMatrix4(camera.matrixWorldInverse);
+        const w=s.scale.x*camera.projectionMatrix.elements[0]/(-2*v.z);
+        const h=s.scale.y*camera.projectionMatrix.elements[5]/(-2*v.z);
+        const {x,y}=v.applyMatrix4(camera.projectionMatrix);return {x,y,w,h};
+      });
+      const [a,b]=etiquetas;
+      return etiquetas.length===2 && etiquetas.every(e=>Math.abs(e.x)+e.w<=1) &&
+        (Math.abs(a.y-b.y)>a.h+b.h || Math.abs(a.x-b.x)>a.w+b.w);
+    }),'etiquetas completas y sin solaparse');
     if(process.env.FOTOS && i<2) await page.screenshot({path:`${process.env.FOTOS}/grupo-${i?'390':'1280'}.png`});
     if(i<2) {
       await page.locator('.game-net').click();

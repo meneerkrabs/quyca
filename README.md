@@ -14,15 +14,15 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Empezar un misterio que lleva a Bogotá.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
-- Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. Los demás jugadores te ven dentro.
-- Jugar con otras personas mediante un enlace de invitación.
+- Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. En privado, los compañeros te ven dentro.
+- Entrar en el [mundo público](docs/MUNDO-PUBLICO.md), invitar a un grupo privado por enlace o jugar a solas.
 
 ## Cómo funciona
 
 - Los jugadores se conectan directamente entre sí por WebRTC ([Trystero](https://github.com/dmotz/trystero), MIT). Los relés públicos solo sirven para que se encuentren.
-- Cada mundo admite hasta 20 jugadores. Uno de ellos coordina la hora, el clima y el tráfico; si se va, otro toma su lugar.
+- En público cada equipo conecta hasta con 20 personas (10 con puntero táctil). El grupo privado admite hasta 20 jugadores. Uno de ellos coordina la hora, el clima y el tráfico; si se va, otro toma su lugar.
 - El juego revisa los datos de los demás antes de usarlos.
-- Los jugadores pueden ver sus direcciones IP. Juega con gente de confianza.
+- Antes de conectarte en público, decides si aceptas que desconocidos puedan ver tu dirección IP. Comparte los enlaces privados solo con gente de confianza.
 - Algunas redes bloquean la conexión directa.
 
 ## Idioma
