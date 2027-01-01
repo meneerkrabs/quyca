@@ -1,0 +1,80 @@
+{
+  "esquema": "quyca.centros.v1",
+  "fuente": {
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "autor": "© OpenStreetMap contributors",
+    "bytes": 336672140,
+    "dataset": "OpenStreetMap, extracto de Colombia de Geofabrik",
+    "fecha": "2026-12-30T21:21:26Z",
+    "licencia": "ODbL 1.0",
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "url": "https://download.geofabrik.de/south-america/colombia.html"
+  },
+  "limitaciones": [
+    "Solo cuenta elementos con etiqueta shop=mall del extracto; los nodos no tienen contorno y no se incluyen en la cobertura de contornos.",
+    "El contorno proviene de vias cerradas y relaciones multipoligono validas. Vias abiertas, relaciones type=site y geometrias invalidas o incompletas no cuentan como contorno; no se completan areas faltantes.",
+    "Las pruebas de punto en poligono usan longitud y latitud sin proyeccion geodesica; la frontera cuenta como interior. Los anillos invalidos se reparan con make_valid y buffer(0), lo que puede alterar levemente el area o el borde.",
+    "Las distancias de las senales de duplicado usan una aproximacion equirectangular de 111320 m por grado y coseno de la latitud; el umbral es de 20 m. Es una senal espacial, no una confirmacion.",
+    "Las entradas solo se detectan en nodos con entrance distinto de no o building=entrance, dentro o sobre el contorno. Entradas en vias o relaciones, accesos privados y accesos no mapeados no se distinguen ni se cuentan.",
+    "Los pisos solo se toman de building:levels numerico positivo en el mismo elemento shop=mall; no se infieren del edificio vecino, de roof:levels, de niveles subterraneos ni de otra fuente.",
+    "Los comercios son nodos y vias cerradas con shop distinto de mall, shop=no y shop=vacant: un local cerrado o vacante no cuenta como comercio ni genera senales de duplicado. Valores genericos como shop=yes o shop=retail cuentan como comercio y no se distinguen de locales activos.",
+    "sumas_por_contorno suma cada entrada, comercio y area una vez por cada contorno que lo contiene. No son entradas, comercios o areas unicos: cuando dos contornos shop=mall se solapan, un mismo elemento suma en ambos y puede haber doble conteo. Los contornos con entradas o comercios si se cuentan una sola vez cada uno.",
+    "senales_de_duplicado son senales espaciales, no duplicados unicos ni confirmados: un mismo nodo puede formar varios pares, un nodo dentro de un area tambien puede formar un par y, con contornos solapados, un mismo par o nodo suma en cada contorno. Compara el valor shop y la geometria sin leer nombres; puede sobrecontar sucursales o etiquetas genericas y subcontar duplicados lejanos o con etiquetas distintas.",
+    "otros_contornos_dentro cuenta puntos representativos de otros contornos shop=mall dentro de cada contorno e indica solape entre contornos, no duplicados.",
+    "Los datos de OpenStreetMap pueden estar incompletos, desactualizados o contener duplicados y errores de etiquetado; las cifras describen el archivo con el SHA indicado y no la realidad comercial.",
+    "Solo se publican agregados nacionales; no se leen ni publican nombres, contactos, identificadores, coordenadas ni posiciones individuales. No se mezclan fuentes externas ni listas de sucursales.",
+    "La licencia ODbL 1.0 y la atribucion a OpenStreetMap contributors se aplican a los datos de origen; la salida es un resumen agregado y no una base de datos derivada de elementos individuales."
+  ],
+  "resumen": {
+    "cobertura": {
+      "con_nombre": 87.7,
+      "contorno": 80.8,
+      "contorno_con_ingreso": 16.7,
+      "contorno_con_pisos": 12.8,
+      "contorno_con_senales_de_duplicado": 6.7,
+      "contorno_con_tiendas": 44.5,
+      "pisos": 10.3
+    },
+    "contornos": {
+      "con_ingreso_mapeado": 149,
+      "con_tiendas_mapeadas": 396,
+      "senales_de_duplicado": {
+        "contornos_con_nodo_en_area": 4,
+        "contornos_con_otros_contornos": 50,
+        "contornos_con_pares_nodos": 56,
+        "contornos_con_senales": 60,
+        "nodos_en_area_mismo_comercio": 4,
+        "nota": "Senales espaciales, no duplicados unicos ni confirmados. Un nodo puede formar varios pares, un nodo dentro de un area tambien puede formar un par y, con contornos solapados, un mismo par o nodo suma en cada contorno.",
+        "otros_contornos_dentro": 56,
+        "pares_nodos_mismo_comercio": 153,
+        "radio_metros": 20.0,
+        "suma_de_senales": 157
+      },
+      "sin_ingreso_mapeado": 741,
+      "sin_tiendas_mapeadas": 494,
+      "sumas_por_contorno": {
+        "areas_comerciales": 137,
+        "comercios": 1280,
+        "entradas": 428,
+        "nota": "Cada entrada, comercio y area cuenta una vez por cada contorno que lo contiene. Son sumas por contorno, no entradas, comercios o areas unicos: con contornos shop=mall solapados un mismo elemento suma en cada contorno."
+      },
+      "total": 890
+    },
+    "shop_mall": {
+      "con_contorno": 890,
+      "con_contorno_y_pisos": 114,
+      "con_nombre": 967,
+      "con_pisos": 114,
+      "contornos_por_tipo": {
+        "relacion": 59,
+        "via": 831
+      },
+      "elementos": 1102,
+      "por_tipo": {
+        "nodo": 207,
+        "relacion": 64,
+        "via": 831
+      }
+    }
+  }
+}
