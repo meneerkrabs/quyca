@@ -1,5 +1,6 @@
 import { mobility } from '../game/mobility.js';
 import { acceso } from '../bogota/acceso.js';
+import { abordar } from '../flight/visit.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -473,13 +474,40 @@ export function create(ctx) {
         save();
         story();
       });
-    } else
-      text(
-        t(
-          'Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado\nWordt vervolgd',
-          'Expediente SJ-17 guardado\nBillete ADZ → BOG · Bogotá El Dorado\nContinuará',
-        ),
-      );
+    } else {
+      text(t('Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado',
+        'Expediente SJ-17 guardado\nTiquete ADZ → BOG · Bogotá El Dorado'));
+      const reanudar = s.vuelo === 'asiento';
+      if (!reanudar && !near(airport)) return button(airport.name, () => go(airport));
+      if (!plaza.disponible()) return text(t('Reis alleen en rond eerst je activiteit af.',
+        'Viaja en solitario y termina primero la actividad en curso.'));
+      const anterior = s.vuelo === 'bogota' ? 'bogota' : '';
+      function guardar(etapa) {
+        const previa = s.vuelo;
+        s.vuelo = etapa || anterior;
+        if (save()) return true;
+        s.vuelo = etapa ? previa : anterior;
+        return false;
+      }
+      const entrada = button(reanudar ? t('Vlucht hervatten','Reanudar vuelo') :
+        t('Instappen voor Bogotá','Abordar vuelo a Bogotá'), () => {
+        if (!entrada.isConnected || !plaza.disponible() || s.story !== 4 || (!reanudar && !near(airport))) return;
+        if (!guardar('asiento')) {
+          entrada.textContent = t('Opslaan mislukt · Opnieuw','No se pudo guardar · Reintentar');
+          return;
+        }
+        const volver = retorno();
+        close();
+        abordar(ctx,plaza,guardar,volver,reanudar);
+      });
+    }
+  }
+  function retorno() {
+    const foco = returnFocus;
+    return () => {
+      held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
+      (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
+    };
   }
   function album() {
     show(t('Spotboek', 'Bitácora'));
@@ -802,11 +830,7 @@ export function create(ctx) {
       const entrada = button('Bogotá · Plaza de Bolívar', async () => {
         entrada.disabled = true;
         try {
-          const foco = returnFocus;
-          await plaza.entrar(close, () => {
-            held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
-            (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
-          });
+          await plaza.entrar(close, retorno());
         } catch (error) {
           console.warn(error);
           entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
@@ -916,8 +940,9 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
-      if (ctx.plaza) {
-        if (e.code === 'Escape' && !e.repeat) ctx.plaza.salir();
+      if (ctx.plaza || ctx.vuelo) {
+        if (e.code === 'Escape' && !e.repeat) (ctx.plaza || ctx.vuelo).salir();
+        if (e.code === 'KeyB') e.stopImmediatePropagation();
         return;
       }
       if (ctx.netOpen) {
@@ -1092,6 +1117,7 @@ export function create(ctx) {
     ...(ctx.test
       ? {
           target,
+          plaza,
           action,
           menu,
           story,

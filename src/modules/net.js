@@ -26,7 +26,7 @@ export function create(ctx) {
     close.onclick=()=>open.click();
   }
   open.onclick = () => {
-    if (ctx.plaza) return;
+    if (ctx.plaza || ctx.vuelo) return;
     panel.hidden = !panel.hidden;
     if (ctx.drive) {
       ctx.netOpen=!panel.hidden;
@@ -71,7 +71,7 @@ export function create(ctx) {
   function translate() { labels.forEach(f => f()); text.textContent = ''; status(state); prev = ''; }
   ctx.bus.on('lang', translate); translate();
   join.onclick = () => {
-    if (ctx.plaza) return;
+    if (ctx.plaza || ctx.vuelo) return;
     if (!goodName(name.value.trim())) return status('name');
     const urls = url.value.trim();
     if (urls && !/^turns?:[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i.test(urls)) return status('turn');

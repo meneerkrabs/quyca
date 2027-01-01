@@ -146,9 +146,10 @@ try {
     frames = 0;
   const step = (dt) => {
     // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
-    if (ctx.plaza) {
+    const visita = ctx.vuelo || ctx.plaza;
+    if (visita) {
       modules.drive.readInput(dt);
-      return ctx.plaza.update(dt);
+      return visita.update(dt);
     }
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
