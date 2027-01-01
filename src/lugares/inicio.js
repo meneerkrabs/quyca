@@ -13,7 +13,7 @@ export function visitas(
   ctx,
   url,
   estado,
-  firma = '1b12c8f3aefc27f45bfd9aadeabe04f2f7d2ebde7141fe51fc37217107c505a7',
+  firma = '6b93580ecf179f2c1b0a40f321f544aec4bde947177089291baaad5b44bae6bb',
 ) {
   const capa = fuente(url, firma),
     { player: p, world, camera, scene, t } = ctx;
