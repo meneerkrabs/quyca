@@ -31,7 +31,6 @@ export function visitas(
   const exterior = ambiente?.color.clone();
   let paredes = [],
     ultimo = 0;
-  Object.assign(ctx.clock, { hours: estado.hours, day: estado.day });
   let dibujados = [];
   let cerca,
     edificio,

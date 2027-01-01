@@ -13,7 +13,11 @@ export function efectuar(estado, reloj, clave, almacenamiento, accion, disco) {
     if (accion === 'Dormir') {
       if (!pay(siguiente, token, -precios.Dormir)) return false;
       siguiente.energy = 100;
-      night({ clock: siguiente, net: { host: true }, peers: new Map() }).request();
+      const noche = { hours: reloj.hours, day: reloj.day };
+      night({ clock: noche, net: { host: true }, peers: new Map() }).request();
+      siguiente.day += noche.day - reloj.day;
+      siguiente.hours = noche.hours;
+      siguiente.amanecer = { minuto: Math.floor(Date.now() / 60000), dia: noche.day % 7 };
     } else {
       const cesta = accion === 'Comer' ? ['pan', 'jugo'] : ['agua'];
       if (!checkout(siguiente, token, cesta)) return false;
@@ -27,7 +31,7 @@ export function efectuar(estado, reloj, clave, almacenamiento, accion, disco) {
       if (almacenamiento.getItem(clave) !== valor) return false;
     }
     Object.assign(estado, siguiente);
-    Object.assign(reloj, { hours: estado.hours, day: estado.day });
+    if (accion === 'Dormir') Object.assign(reloj, { hours: estado.hours, day: estado.amanecer.dia });
     return true;
   } catch {
     return false;

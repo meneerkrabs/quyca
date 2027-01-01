@@ -71,6 +71,13 @@ export async function iniciar(q, status) {
     const ahora = Math.floor(Date.now() / 60000);
     if (ahora === minuto) return;
     minuto = ahora;
+    if (estado.amanecer) {
+      const { minuto: inicio, dia } = estado.amanecer;
+      const minutos = 7 * 60 + Math.max(0, ahora - inicio);
+      ctx.clock.day = (dia + Math.floor(minutos / 1440)) % 7;
+      ctx.clock.hours = (minutos % 1440) / 60;
+      return;
+    }
     const fecha = new Date(ahora * 60000 - 5 * 3600000);
     ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
     ctx.clock.hours =

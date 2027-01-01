@@ -40,8 +40,8 @@ try{
  await caso('checkpoint obsoleto de isla',async(p,c)=>{
   await ir(p,isla);const otra=await c.newPage();await ir(otra,continente);await entrar(otra,'tienda');await accion(otra).click();
   const nuevo=await leer(otra);assert.ok(nuevo.cash<85000);
-  await p.waitForSelector('[data-partida-antigua]');
-  await p.evaluate(()=>quyca.modules.game.update(11));assert.equal((await leer(p)).cash,nuevo.cash);
+  const aviso=await p.locator('[data-partida-antigua]').count();
+  await p.evaluate(()=>quyca.modules.game.update(11));assert.equal((await leer(p)).cash,nuevo.cash);assert.equal(aviso,1);
   await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));assert.deepEqual(await leer(p),nuevo);
   assert.equal(await p.locator('[data-partida-antigua]').count(),1);
  });
@@ -86,6 +86,29 @@ try{
   await p.evaluate(()=>{Storage.prototype.setItem=()=>{};});
   await accion(p).click();assert.deepEqual(await leer(p),antes);
   assert.equal(await p.evaluate(()=>quyca.ctx.lugares.estado.cash),antes.cash);
+ });
+ await caso('mañana continua al cambiar de minuto, recargar y viajar',async p=>{
+  await p.addInitScript(()=>{Date.now=()=>Date.UTC(2026,0,2,3)+Number(sessionStorage.avance||0);});
+  await ir(p,continente);await entrar(p,'hotel');await accion(p).click();
+  const hora=()=>p.evaluate(()=>[quyca.ctx.clock.day,quyca.ctx.clock.hours]);
+  assert.equal((await leer(p)).cash,61000);
+  assert.deepEqual(await hora(),[5,7]);
+  await p.evaluate(()=>{sessionStorage.avance=60000;quyca.step(0);});
+  assert.deepEqual(await hora(),[5,7+1/60]);
+  await p.reload();await p.waitForFunction(()=>window.quyca?.frames>4);
+  assert.deepEqual(await hora(),[5,7+1/60]);
+  await ir(p,continente.replace('bogota','salento').split('&hora')[0]);
+  assert.deepEqual(await hora(),[5,7+1/60]);
+  await p.evaluate(()=>{sessionStorage.avance=41*3600000;quyca.step(0);});
+  assert.deepEqual(await hora(),[0,0]);
+ });
+ await caso('la compra respeta la hora de prueba y dormir no cobra si falla',async p=>{
+  await ir(p,continente);await entrar(p,'tienda');await accion(p).click();
+  assert.deepEqual(await p.evaluate(()=>[quyca.ctx.clock.day,quyca.ctx.clock.hours]),[4,22]);
+  await ir(p,continente);await entrar(p,'hotel');const antes=await leer(p);
+  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('cuota');};});
+  await accion(p).click();assert.deepEqual(await leer(p),antes);
+  assert.deepEqual(await p.evaluate(()=>[quyca.ctx.clock.day,quyca.ctx.clock.hours]),[4,22]);
  });
  assert.deepEqual(fallos,[]);
 }finally{await browser.close();s.close();}
