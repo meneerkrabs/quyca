@@ -11,10 +11,11 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 En San Andrés, busca **New Point Plaza** en el mapa y entra a pie. El pasillo no tiene escalones. Avanza hasta cada puesto, usa F o X para interactuar y E o Y para salir desde cualquier punto. También puedes tocar los botones. Los cinco locales, el acceso y la distribución son ficticios, no una guía del edificio ni un patrocinio. Nombre y ubicación de referencia: [vía 374898224](https://www.openstreetmap.org/way/374898224), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
-- En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). No llega a Monserrate.
+- En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
+- Desde la plaza, elegir **Pintar muro** para [crear un diseño propio en un taller ficticio](docs/MURO.md). Solo se guarda en el navegador.
 - Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
 - Jugar un partido de fútbol playa tres contra tres en la arena de Spratt Bight, con amigos si están conectados.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
@@ -50,6 +51,8 @@ Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcci�
 Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm run guard` lo revisa en la CI.
 
 ## Fuentes
+
+Investigación fuera del juego: [Muro Intervenido - Distrito Grafiti. Bogotá D.C.](docs/MURO.md), Secretaría Distrital de Cultura, Recreación y Deporte, CC BY 4.0. Selección de metadatos sin imágenes.
 
 [Licencia de Copernicus GLO-30, artículo 6](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf). Relieve de San Andrés (data/san-andres/hoogte.bin) y de las teselas (data/teselas), sin aval oficial: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 
