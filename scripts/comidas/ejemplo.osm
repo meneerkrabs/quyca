@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="ejemplo-comidas" osm_base="2027-01-01T00:00:00Z">
+  <!-- Datos sintéticos para pruebas. Nombres y valores ficticios. -->
+  <node id="1" lat="4.60971" lon="-74.08175">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="cuisine" v="colombian;regional"/>
+    <tag k="name" v="Restaurante Falso"/>
+    <tag k="operator" v="Dueño Falso"/>
+    <tag k="addr:street" v="Calle Falsa"/>
+    <tag k="addr:housenumber" v="10"/>
+    <tag k="phone" v="no-leer"/>
+    <tag k="contact:email" v="no-leer"/>
+    <tag k="website" v="no-leer"/>
+    <tag k="opening_hours" v="no-leer"/>
+  </node>
+  <node id="2" lat="4.61000" lon="-74.08000">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="cuisine" v="Colombiana; ajiaco"/>
+    <tag k="addr:street" v="Carrera Falsa"/>
+  </node>
+  <node id="5" lat="4.65000" lon="-74.05000">
+    <tag k="amenity" v="cafe"/>
+    <tag k="shop" v="bakery"/>
+    <tag k="cuisine" v="cafe;bakery;colombian"/>
+    <tag k="operator" v="Dueño Falso"/>
+  </node>
+  <node id="6" lat="4.66000" lon="-74.06000">
+    <tag k="amenity" v="cafe"/>
+    <tag k="cuisine" v="coffee_shop"/>
+    <tag k="name" v="Café Falso"/>
+    <tag k="phone" v="no-leer"/>
+  </node>
+  <node id="7" lat="4.67000" lon="-74.07000">
+    <tag k="amenity" v="fast_food"/>
+    <tag k="cuisine" v="burger;fast_food"/>
+    <tag k="name" v="Comida Falsa"/>
+    <tag k="website" v="no-leer"/>
+  </node>
+  <node id="8" lat="4.68000" lon="-74.08000">
+    <tag k="amenity" v="fast_food"/>
+    <tag k="opening_hours" v="no-leer"/>
+  </node>
+  <node id="9" lat="4.69000" lon="-74.09000">
+    <tag k="amenity" v="fast_food"/>
+    <tag k="shop" v="bakery"/>
+    <tag k="cuisine" v="fast_food;bakery"/>
+    <tag k="contact:email" v="no-leer"/>
+  </node>
+  <node id="10" lat="4.70000" lon="-74.11000">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="shop" v="bakery"/>
+    <tag k="cuisine" v="italian"/>
+  </node>
+  <node id="13" lat="4.73000" lon="-74.14000">
+    <tag k="amenity" v="bar"/>
+    <tag k="name" v="Bar Falso"/>
+    <tag k="cuisine" v="tapas"/>
+  </node>
+  <node id="14" lat="4.74000" lon="-74.15000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Super Falso"/>
+  </node>
+  <node id="15" lat="4.75000" lon="-74.16000">
+    <tag k="shop" v="pastry"/>
+    <tag k="name" v="Pastelería Falsa"/>
+  </node>
+  <node id="16" lat="4.76000" lon="-74.17000">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="cuisine" v="pizza;pizza"/>
+  </node>
+  <node id="17" lat="4.77000" lon="-74.18000">
+    <tag k="amenity" v="cafe"/>
+  </node>
+  <node id="18" lat="4.78000" lon="-74.19000">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="cuisine" v=""/>
+  </node>
+  <node id="201" lat="6.00000" lon="-75.00100"/>
+  <node id="202" lat="6.00000" lon="-74.99900"/>
+  <node id="203" lat="6.00100" lon="-74.99900"/>
+  <node id="204" lat="6.00100" lon="-75.00100"/>
+  <way id="4">
+    <nd ref="201"/>
+    <nd ref="202"/>
+    <nd ref="203"/>
+    <nd ref="204"/>
+    <nd ref="201"/>
+    <tag k="shop" v="bakery"/>
+    <tag k="cuisine" v="bread;bakery"/>
+    <tag k="name" v="Panadería Falsa"/>
+    <tag k="phone" v="no-leer"/>
+  </way>
+  <way id="12">
+    <nd ref="998"/>
+    <nd ref="999"/>
+    <tag k="shop" v="bakery"/>
+    <tag k="cuisine" v="bread"/>
+  </way>
+  <relation id="11">
+    <tag k="type" v="multipolygon"/>
+    <tag k="amenity" v="restaurant"/>
+    <tag k="cuisine" v="regional"/>
+    <tag k="name" v="Restaurante Falso"/>
+  </relation>
+</osm>
