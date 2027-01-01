@@ -2,6 +2,11 @@
 export function patience(kind) {
   return kind==='motor'||kind==='scooter' ? .45 : kind==='bus' ? 6 : 2.8;
 }
+// La red sustituye la pose interpolada de cada par en cada fotograma.
+export function sameObstacle(a,b) {
+  return a===b || (!!a && !!b && a.mode==='voertuig' && b.mode===a.mode && b.vehicle===a.vehicle &&
+    (a.x-b.x)**2+(a.z-b.z)**2<.25);
+}
 export function stationary(o) {
   if (o.dwell || o.reserved || o.busy || o.mode==='bus' || o.pass || o.vehicle==='bus') return false;
   if (o.fall) return true;
@@ -23,6 +28,8 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
       (e.a.degree>2 && s<end+4)) return false;
   const {dx,dz}=e, x=e.a.x+s*dx, z=e.a.z+s*dz;
   const distance=plan.end-s, time=distance/4+1.6;
+  const target=plan.obstacle;
+  if(Math.abs((target.x-x)*dz-(target.z-z)*dx-e.offset)<r+(target.r??1.1)+.2) return false;
   function conflict(o) {
     if (!o || o===self || o===plan.obstacle || o.air || o.water || o.small) return false;
     const a=o.x-x,b=o.z-z, along=a*dx+b*dz, side=a*dz-b*dx;
@@ -40,7 +47,8 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
   const space=ctx.drive?.space;
   if (space) for(let i=-end;i<=distance+end+.5;i+=.5) {
     const side=lateral(plan,s+i)-e.offset;
-    if (space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3)) return false;
+    if (space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3) ||
+        space.wall(x+i*dx+e.offset*dz,z+i*dz-e.offset*dx,r+.3)) return false;
   }
   return true;
 }

@@ -47,3 +47,13 @@ test('espera ante un peatón y avisa del bloqueo',()=>{
   assert.ok(drive.auto.start(meta)); avanzar(700);
   assert.ok(!drive.auto.active && p.x<29 && p.speed===0 && avisos.length===2);
 });
+test('se desvía en la recta libre y no roza el carro parado',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  ctx.peers.set('otro',{x:40,z:2,mode:'voertuig',vehicle:'auto',speed:0,yaw:-Math.PI/2});
+  assert.ok(drive.auto.start(meta));
+  for(let i=0;i<600;i++) {
+    avanzar(1);
+    if(Math.abs(p.x-40)<3) assert.ok(p.z<-.3 && p.z>=-3);
+  }
+  assert.ok(!drive.auto.active && p.x>94 && p.z>1);
+});

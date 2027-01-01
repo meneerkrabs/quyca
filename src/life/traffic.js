@@ -1,4 +1,4 @@
-import { clear, lateral, maneuver, patience, stationary } from './pass.js';
+import { clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
 
@@ -168,10 +168,14 @@ export function traffic(ctx,rand,visible,seed) {
     function brake(o,r,end=0,crossing=false) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
       if(gap<=0 || gap>25) return;
-      const side=x*c.dz-z*c.dx;
+      let side=x*c.dz-z*c.dx;
+      if(c.pass) {
+        if(sameObstacle(c.pass.obstacle,o) && stationary(o)) return;
+        const future=side+lateral(c.pass,c.s)-lateral(c.pass,c.s+gap);
+        if(side*future<0 || Math.abs(future)<Math.abs(side)) side=future;
+      }
       const drift=crossing?(o.vx*c.dz-o.vz*c.dx)*Math.min(1.2,gap/(c.speed+1)):0;
       if(Math.min(Math.abs(side),Math.abs(side+drift))>r+c.r+.24 && side*(side+drift)>0) return;
-      if(c.pass?.obstacle===o && stationary(o)) return;
       const stopped=!crossing && (o.fall || o.type==null && stationary(o));
       if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
       speed=Math.min(speed,Math.max(0,(gap-r-end-c.r-c.end-(stopped?3.5:.9))*.85));
@@ -195,7 +199,7 @@ export function traffic(ctx,rand,visible,seed) {
       }
     }
     if(!c.pass && obstacle && nearest<10 && !c.dwell && c.speed<2) {
-      if(c.behind!==obstacle) { c.behind=obstacle; c.delay=0; }
+      if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
       const wait=patience(c.kind);
       if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
         ctx.bus.emit('traffic:horn');
@@ -250,7 +254,10 @@ export function traffic(ctx,rand,visible,seed) {
       const o=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>o && o!==c && stationary(o) && dist(o,c)<10**2);
       if(o) {
         c.pass=maneuver(edge,s,c.r,c.end,o,side);
-        if((o.x-p.x)*edge.dx+(o.z-p.z)*edge.dz<=0) c.pass.width=side;
+        if((o.x-p.x)*edge.dx+(o.z-p.z)*edge.dz<=0) {
+          c.pass.width=side;
+          c.pass.back=Math.max(s,c.pass.back);
+        }
       } else c.pass={start:s,initial:side,width:side,at:s,back:s,end:s+7};
     }
     return true;

@@ -65,3 +65,34 @@ for(const caso of ['estrecha','peatón','frente','muro','cruce','bus']) test('es
   paso(260,caso==='peatón'?[{x:6,z:-2,r:.35,vx:0,vz:0}]:[]);
   assert.ok(c.x<0 && c.z===ctx.player.z);
 });
+test('las poses nuevas del mismo par conservan la espera y el adelantamiento',()=>{
+  const {ctx,c,paso}=tramo();
+  const otro={...ctx.player};
+  ctx.player.z=40;
+  for(let i=0;i<240;i++) {
+    ctx.peers.set('conductor',{...otro});
+    paso();
+  }
+  assert.ok(c.x>4 && c.z===2);
+});
+test('un relevo al regresar no duplica la corrección lateral',()=>{
+  const a=tramo();
+  for(let i=0;i<220 && a.c.x<7;i++) a.paso();
+  assert.ok(a.c.x>=7);
+  const b=tramo(7,8,a.f.snapshot());
+  b.paso();
+  assert.ok(Math.hypot(a.c.x-b.c.x,a.c.z-b.c.z)<.5);
+});
+test('un peatón que entra después de salir obliga a frenar',()=>{
+  const a=tramo();
+  for(let i=0;i<200 && !a.c.pass;i++) a.paso();
+  const persona={x:-2,z:-2,vx:0,vz:0,r:.35};
+  a.paso(60,[persona]);
+  assert.ok(a.c.x<persona.x-1.3);
+});
+test('una moto puede evitar otra caída',()=>{
+  const {ctx,c,paso}=tramo(1,8,[[1,1,-800,200,300,0,157,0],[2,1,0,200,0,0,157,800]]);
+  ctx.player.z=20;
+  paso(45);
+  assert.ok(c.z<1.9);
+});

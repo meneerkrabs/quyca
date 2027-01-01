@@ -1,5 +1,5 @@
 import { network, distance } from '../game/map.js';
-import { clear, lateral, maneuver, patience, stationary } from '../life/pass.js';
+import { clear, lateral, maneuver, patience, sameObstacle, stationary } from '../life/pass.js';
 import { clamp, profiles, DT } from './physics.js';
 
 // Seguimiento por distancia de arco. Conserva las rectas completas para comprobar la visibilidad.
@@ -81,7 +81,7 @@ export function automatic(ctx,source) {
     let obstacle,nearest=Infinity;
     if(pass && (e!==pass.edge || s>=pass.end)) pass=null;
     function avoid(o) {
-      if(!o || o.air || o.small || o.water || o===p || (pass?.obstacle===o && stationary(o))) return;
+      if(!o || o.air || o.small || o.water || o===p || (pass && sameObstacle(pass.obstacle,o) && stationary(o))) return;
       const x=o.x-p.x,z=o.z-p.z, gap=x*dx+z*dz;
       if(gap<0 || gap>30) return;
       const side=x*dz-z*dx, vx=o.vx||0,vz=o.vz||0;
@@ -96,7 +96,7 @@ export function automatic(ctx,source) {
     for(const o of ctx.dynamic.values()) avoid(o);
     for(const o of ctx.peers.values()) avoid(o);
     avoid(ctx.drive?.parked);
-    if(waiting!==obstacle) { waiting=obstacle; delay=0; }
+    if(!sameObstacle(waiting,obstacle)) { waiting=obstacle; delay=0; }
     if(!pass && obstacle && p.speed<1 && (delay+=DT)>patience(p.vehicle) && (retry-=DT)<=0) {
       retry=.4;
       const candidate=maneuver(e,s,r,end,obstacle);
