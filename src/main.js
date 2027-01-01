@@ -1,3 +1,4 @@
+import { inicio } from './net/aviso.js';
 import { initial, storageKey } from './gfx.js';
 import { renderer } from './gfx/depth.js';
 import { monitor } from './gfx/monitor.js';
@@ -270,6 +271,7 @@ try {
     loadSea().catch(failed);
   });
   ctx.openNet = async () => {
+    if(ctx.cerrarAviso) return ctx.cerrarAviso();
     try {
       (await loadNet()).toggle?.();
     } catch {
@@ -277,11 +279,12 @@ try {
     }
   };
   addEventListener('keydown', (e) => {
+    if(e.code==='KeyB') ctx.cerrarAviso?.();
     if (!water && !e.repeat && e.code === 'KeyB' && !ctx.player.busy && !ctx.paused && !ctx.netOpen) ctx.openSea();
   });
   if (test) {
     await loadSea();
-    await loadNet();
+    if(!q.has('publico')) await loadNet();
     await loadBus();
     await loadDance();
   }
@@ -289,7 +292,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.interiors = await start('interiors', interiors);
   await start('game', game);
-  if (!test) loadNet().catch(() => {});
+  if (!test || (q.has('publico') && q.get('net')==='1')) await inicio(ctx,()=>loadNet().catch(failed));
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);
   progress('Klaar', 'Listo');

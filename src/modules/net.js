@@ -137,9 +137,10 @@ export function create(ctx) {
     name.onkeydown=e=>{if(e.key==='Enter' && session?.publico) publico.click()};
     panel.append(list);
     if(location.hash && invite(location.hash)===location.hash) join.click();
-    else if(pref.modo==='publico') publico.click();
+    else if(ctx.modoInicial==='solo') solo.click();
+    else if(ctx.modoInicial==='publico' || pref.modo==='publico') publico.click();
     else if(pref.modo==='privado') join.click();
-    else if(pref.modo!=='solo') {open.click();ctx.avisoPublico=true;publico.focus()}
+    else if(!ctx.drive && pref.modo!=='solo') {open.click();ctx.avisoPublico=true;publico.focus()}
     addEventListener('pagehide',()=>{session?.leave().catch(()=>{});session=null});
     addEventListener('pageshow',e=>{if(e.persisted && pref.modo==='publico') publico.click()});
   } else addEventListener('pagehide', () => { if (session) leave.click(); });
