@@ -4,6 +4,7 @@ import { open } from './browser.mjs';
 
 const dir = process.env.SCREENS || 'dist/schermen';
 await mkdir(dir,{ recursive:true });
+let atlas;
 for (const quality of ['laag','hoog']) {
   const { page, errors, close } = await open({ query:`test&kwaliteit=${quality}` });
   try {
@@ -26,6 +27,13 @@ for (const quality of ['laag','hoog']) {
       }
       if (bajas!==anteriores.length || !cerca().some(m=>m.visible)) throw Error('No cambió el barrio');
     });
+    const actual = await page.evaluate(() => {
+      const signs = quyca.ctx.scene.children.find(m=>m.material?.map?.image?.width===2048 &&
+        m.material.map.image.height%48===0 && m.material.map.isCanvasTexture);
+      return signs.material.map.image.toDataURL();
+    });
+    if (atlas) assert.ok(actual===atlas,'Mismo atlas para todos los perfiles');
+    atlas = actual;
     let day;
     for (const [name,x,z,dx,dz] of [
       ['centro',1894,-4758,-1,.3], ['luis',691,1050,1,-.7], ['loma',-200,-2500,1,.4], ['sur',-1577.8,6573.8,-1,-.1],

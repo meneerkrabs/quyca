@@ -193,7 +193,7 @@ export function makeBlock(styles, detail, sign, height) {
       const at = (t,y,d) => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w, floor+y, a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
       if (sign && front && !s.entrance && (s.signs.length || s.notice)) {
         const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
-        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
+        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice,id);
       }
       if (!detail) continue;
       // Dos caras cruzadas por poste; comparten el lote de la fachada.

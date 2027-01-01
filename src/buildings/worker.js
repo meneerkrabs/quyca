@@ -39,6 +39,8 @@ self.onmessage = ({ data: { files, low, test } }) => {
     b.far = geometry(makeBlock(b.items, false, (...aviso) => signs.push(aviso), world.height), buffers);
     delete b.items;
   }
+  // La partición cambia según el perfil, el atlas no.
+  signs.sort((a,b) => a[3]-b[3]);
   const fences = [];
   for (const s of styles) for (const ring of s.fences || []) fences.push({id:s.id,ring});
   self.postMessage({ fences, blocks, heights, signs, styles: test ? styles : [] }, buffers);
