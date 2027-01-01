@@ -236,3 +236,9 @@ test('el automático no frena ante un vecino paralelo con separación real',()=>
   assert.ok(auto.start({x:90,z:0}));
   assert.ok(auto.controls().throttle>0);
 });
+test('una fila a más de 80 metros dentro del encuadre no se borra',async()=>{
+  const {aLaVista}=await import('../src/continente/vida/calle.js');
+  const camara={position:{x:0,y:3,z:0},quaternion:{x:0,y:0,z:0,w:1},fov:60,aspect:1.78};
+  assert.ok(aLaVista(camara,{x:10,y:0,z:-100}));
+  assert.ok(!aLaVista(camara,{x:0,y:0,z:100}));
+});

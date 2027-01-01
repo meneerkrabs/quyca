@@ -3,6 +3,16 @@ import { traffic } from '../../life/traffic.js';
 import { point } from '../../life/graph.js';
 import { redLocal, altura, distancia2, permitido, frente } from './red.js';
 
+// Cono circunscrito al encuadre, ampliado para incluir la carrocería.
+// La cámara vuelve al marco nacional después de cada dibujo.
+export function aLaVista(camara,c) {
+  if(!camara?.quaternion) return false;
+  const {x,y,z,w}=camara.quaternion, p=camara.position;
+  const dx=c.x-p.x,dy=c.y-p.y,dz=c.z-p.z;
+  const frente=-2*(x*z+w*y)*dx-2*(y*z-w*x)*dy+(2*(x*x+y*y)-1)*dz;
+  const apertura=Math.tan(camara.fov*Math.PI/360)*Math.hypot(1,camara.aspect);
+  return frente+6>Math.hypot(dx,dy,dz)/Math.hypot(1,apertura);
+}
 const principal = r => ['primary','secondary','trunk'].includes(r.kind);
 // Pesos de juego, no aforos. Coordenadas del marco nacional, en metros.
 export function mezcla(r,p,u,h) {
@@ -90,7 +100,8 @@ export function calle(ctx,semilla=715) {
     for (let i=cars.length-1;i>=0;i--) {
       const c=cars[i], d=distancia2(c,p);
       if (c.wait>5) cerrados.set(c.edge,tiempo+20);
-      if (d>80**2 && (d>290**2 || c.wait>18 || !red.vias.has(c.edge) || !world.listo(c.x,c.z))) {
+      if (d>80**2 && (d>290**2 || c.wait>18 || !red.vias.has(c.edge) || !world.listo(c.x,c.z)) &&
+          !aLaVista(ctx.camera,c)) {
         if(c.wait>18 && d<=290**2) retiros++;
         quitar(i);
       }
