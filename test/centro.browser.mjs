@@ -11,7 +11,7 @@ for(const mobile of [false,true]) {
     const step=(n=1)=>page.evaluate(n=>{while(n--) quyca.step(.05);},n);
     const shot=async label=>{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{quyca.ctx.draw();resolve();})));
-      await page.screenshot({path:`dist/schermen/plaza-${mobile?'movil':'pc'}-${label}.png`});
+      await page.screenshot({path:`dist/schermen/centro-${mobile?'movil':'pc'}-${label}.png`});
     };
     await page.evaluate(([x,z,yaw])=>{
       const {ctx}=quyca;
