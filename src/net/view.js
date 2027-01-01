@@ -26,6 +26,8 @@ export function view(ctx) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }
     for (const [id,p] of peers) {
+      // Quien baila lo dibuja siempre esta vista, con el paso del ritmo si el módulo de baile lo
+      // conoce (peerStep): así un espectador también lo ve y nadie queda dibujado dos veces.
       if (!labels.has(id)) {
         p.color = `hsl(${Array.from(id).reduce((v,c) => (v*31+c.charCodeAt(0))%360,0)},82%,62%)`;
         const s = tag(p.name,p.color); s.userData.tint = p.color; s.userData.look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0); labels.set(id,s);
@@ -43,7 +45,8 @@ export function view(ctx) {
         crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
           yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
       } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
-        clip:p.mode === 'buszit' ? 'sit' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'});
+        clip:p.mode === 'buszit' ? 'sit' : p.mode === 'baile' ? (ctx.baile?.peerStep(id)?.clip ?? 'idle') : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle',
+        tempo:ctx.baile?.peerStep(id)?.tempo});
     }
     const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;
     crowd?.flush(dt); fleet.flush(dt);

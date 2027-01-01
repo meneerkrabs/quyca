@@ -51,6 +51,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       if (!accept(link.q, { ...readPose(x), speed: y, vehicle: base.get(link.model) === z ? link.model : z, mode, name: label, t })) return;
       link.seen = t; link.start = epoch; elect(t);
     } else if (kind === 'm' && x === 'drive:version') link.extended = y === 2;
+    else if (kind === 'm' && x === 'traffic:version') link.traffic = y === 1;
     else if (kind === 'm' && x === 'night:version') link.night = y === 1;
     else if (kind === 'm' && x === 'drive:model') link.model = base.has(y) ? y : null;
     else if (link.start && t-link.seen < 4500) {
@@ -93,6 +94,7 @@ export function connect(ctx, hash, name, turn, blocked, status) {
         if (!link.last) {
           send(['m','drive:version',2],[id]);
           send(['m','night:version',1],[id]);
+          send(['m','traffic:version',1],[id]);
         }
         // La pose básica sigue siendo legible para clientes anteriores.
         if (link.last?.vehicle !== p.vehicle && (base.has(p.vehicle) || base.has(link.last?.vehicle)))
@@ -106,15 +108,15 @@ export function connect(ctx, hash, name, turn, blocked, status) {
       lastWorld = t;
       const c = ctx.clock, w = ctx.weather;
       const a = ['w',[c.hours,c.day,c.rate],[w.rain,w.cloud,w.wind,w.windDir,w.wet,w.live,w.fog ?? 0,w.storm ?? false],ctx.life?.snapshot?.() ?? null];
-      const current = [], modern = [], legacy = [];
-      for (const [id,link] of links) (link.extended ? (link.night ? current : modern) : legacy).push(id);
-      for (const group of [current,modern,legacy]) {
+      const full = [], current = [], modern = [], legacy = [];
+      for (const [id,link] of links) (link.extended ? (link.night ? (link.traffic ? full : current) : modern) : legacy).push(id);
+      for (const group of [full,current,modern,legacy]) {
         if (!group.length) continue;
         a[1] = [c.hours,c.day,c.rate];
         const m = net.morning;
-        if (group === current && m && (c.day > m.day || (c.day === m.day && c.hours >= m.hours)))
+        if ((group === full || group === current) && m && (c.day > m.day || (c.day === m.day && c.hours >= m.hours)))
           a[1].push(m);
-        if (group === legacy && a[3]) a[3] = a[3].map(row => row.slice(0,7));
+        if (group !== full && a[3]) a[3] = a[3].map(row => row.slice(0,group === legacy ? 7 : 8));
         if (!send(a,group) && a[3] !== null) send([...a.slice(0,3), null],group);
       }
     }

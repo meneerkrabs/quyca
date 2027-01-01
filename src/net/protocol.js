@@ -42,9 +42,14 @@ function traffic(rows) {
   if (!Array.isArray(rows) || rows.length > 40) return false;
   const seen = new Set();
   for (const row of rows) {
-    if ((!tuple(row,7) && !tuple(row,8)) || !row.every(Number.isSafeInteger)) return false;
+    if ((!tuple(row,7) && !tuple(row,8) && !tuple(row,22)) || !row.every(Number.isSafeInteger)) return false;
     const [id,type,x,z,vx,vz,yaw] = row;
-    if (row.length === 8 && (!range(row[7],0,831) || (row[7]&6) === 6 || (type >= 6 && row[7]))) return false;
+    if (row.length === 22 && (row[8]!==1 || !range(row[9],0,800) || !range(row[10],0,3000) ||
+      // La abscisa es longitud acumulada, no una coordenada del mapa.
+      !range(row[11],-100,1e7) || !range(row[12],0,2) || !row.slice(13).every(n=>range(n,-2e6,2e6)) ||
+      row[12] && !(row[13]>=0 && row[13]<=row[16] && row[16]<=row[17] && row[17]<row[18] &&
+        range(row[14],0,2000) && range(row[15],0,2000) && range(row[19],0,row[18])))) return false;
+    if (row.length >= 8 && (!range(row[7],0,831) || (row[7]&6) === 6 || (type >= 6 && row[7]))) return false;
     if (id < 0 || seen.has(id) || !range(type,0,9) || Math.abs(x)>2e6 || Math.abs(z)>2e6 ||
         Math.hypot(vx,vz)>3000 || Math.abs(yaw)>315) return false;
     seen.add(id);
@@ -82,7 +87,9 @@ export function valid(a) {
   const [kind, x, y, z] = a;
   switch (kind) {
     case 'p': return a.length === 7 && !!readPose(x) && range(y,-80,80) && vehicles.includes(z) &&
-      ['voet','voertuig','bus','buszit'].includes(a[4]) && (z === 'bus') === (a[4] === 'bus' || a[4] === 'buszit') && goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
+      ['voet','voertuig','baile','bus','buszit'].includes(a[4]) &&
+      (a[4] === 'baile' ? z === 'voet' : true) && (z === 'bus') === (a[4] === 'bus' || a[4] === 'buszit') &&
+      goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
     case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
       bounded(y) && JSON.stringify(a).length <= 2048;
     case 'w': return a.length === 4 && validClock(x) && range(x[0],0,24) && Number.isInteger(x[1]) &&
