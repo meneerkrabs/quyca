@@ -49,7 +49,7 @@ export function calle(ctx,semilla=715) {
   let serie=0,tiempo=0,proximo=0,pendiente;
   const peatones=[], caminar=anden(ctx,peatones,azar);
   function limpiar() {
-    for (const c of cars) { c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); }
+    for (const c of cars) { c.fuera=true; c.turno=c.repliegue=c.cedido=null; c.reservas.length=0; dynamic.delete('life:v'+c.id); }
     for (const a of peatones) dynamic.delete(a.id);
     pendiente=null; indice.clear(); cars.length=peatones.length=0;
     red=redLocal(); muestra=[]; cursor=null; reloj=0; inicio=true;
@@ -105,8 +105,6 @@ export function calle(ctx,semilla=715) {
     }
     return true;
   }
-  // La cámara puede alcanzar una salida prevista fuera de escena. Enlazar
-  // por una recta sin perder la distancia que esperan los demás conductores.
   function apartadero(c) {
     // Aprovechar un ensanche antes de encontrarse con un obstáculo parado.
     const otro=!ctx.sinJugador && Math.abs(p.speed)<.4 && distancia2(c,p)<55**2?p:
@@ -122,6 +120,7 @@ export function calle(ctx,semilla=715) {
     for(let j=i+nuevo.length;j<c.ruta.length;j++) c.ruta[j].d+=extra;
     c.reservas.length=0; c.turno=null; registrar(c,true);
   }
+  // La cámara puede alcanzar una salida prevista fuera de escena.
   function* prolongar(c) {
     const fin=c.ruta.at(-1);
     if(fin.d-c.avance>105 || (distancia2(fin,p)>155**2 && !aLaVista(ctx.camera,fin) &&
@@ -149,7 +148,7 @@ export function calle(ctx,semilla=715) {
       const c=cars[i],d=distancia2(c,p);
       if(d>80**2 && (d>290**2 || c.avance>=c.ruta.at(-1).d-.001 || !red.vias.has(c.edge)) && !aLaVista(ctx.camera,c)) {
         if(c.wait>18 && d<=290**2) retiros++;
-        registrar(c,false); c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); cars.splice(i,1);
+        registrar(c,false); c.fuera=true; c.turno=c.repliegue=c.cedido=null; c.reservas.length=0; dynamic.delete('life:v'+c.id); cars.splice(i,1);
       }
     }
     reloj-=dt;
@@ -167,9 +166,12 @@ export function calle(ctx,semilla=715) {
   function* preparar() {
     if(cars.length) {
       const c=cars[proximo++%cars.length];
-      yield* prolongar(c);
-      if(c.fuera) return;
-      apartadero(c);
+      if(c.wait>2 && !c.repliegue && !c.cedido) yield* desbloquear(c);
+      if(!c.repliegue && !c.fuera && !c.cedido) {
+        yield* prolongar(c);
+        if(c.fuera) return;
+        apartadero(c);
+      }
     }
     if(!muestra.length) return;
     const {autos}=demanda(ctx);
@@ -231,6 +233,43 @@ export function calle(ctx,semilla=715) {
       }
     }
   }
+  // Si nos cerraron el paso, volver por las huellas ya recorridas hasta
+  // el inicio de un desvío completo. Nunca retroceder a ciegas ni saltar.
+  function* desbloquear(c) {
+    if(c.fall || c.ultimoIntento>tiempo) return;
+    c.ultimoIntento=tiempo+4;
+    const obstaculo=c.causa==='jugador'?p:dynamic.get(c.causa)??cars.find(o=>o.id===c.causa);
+    const fin=c.ruta.at(-1);
+    // Si el de delante necesita retroceder, hacer espacio una sola vez por
+    // encuentro. No competir por cambiar de carril en la misma dirección.
+    if(obstaculo?.repliegue && !obstaculo.cedido && obstaculo!==c.cedido &&
+        (obstaculo.x-c.x)*c.dx+(obstaculo.z-c.z)*c.dz>0 && c.wait>4) {
+      const i=c.ruta.findLastIndex(q=>q.d<=c.avance-23);
+      if(i>=0) {
+        c.repliegue={i,salida:c.ruta.slice(i)};
+        c.cedido=obstaculo; c.hasta=tiempo+20; c.revision=(c.revision??0)+1;
+        c.turno=null; c.reservas.length=0;
+        return;
+      }
+    }
+    const i=c.ruta.findLastIndex(q=>q.d<c.avance-19 && q.dx===q.edge.dx && q.dz===q.edge.dz);
+    if(i<0) return;
+    const a=c.ruta[i];
+    let salida;
+    if(obstaculo && fin.d-c.avance>18) {
+      const tramo=c.ruta.slice(i);
+      salida=rodear(ctx,c,tramo,obstaculo,a.d);
+      if(salida===tramo) salida=null;
+    }
+    if(!salida && (fin.d-c.avance<18 || obstaculo===p)) {
+      salida=yield* itinerario(ctx,c,a.edge,a.s,true);
+      if(!salida || distancia2(a,salida[0])>.0001) return;
+      for(const q of salida) q.d+=a.d;
+    }
+    if(!salida || c.fuera || c.wait<2 || salida.some(q=>!red.vias.has(q.edge))) return;
+    c.repliegue={i,salida}; c.turno=null; c.reservas.length=0;
+    c.revision=(c.revision??0)+1;
+  }
   function mover(c,dt) {
     let espacio=c.ruta.at(-1).d-c.avance;
     c.causa='fin';
@@ -251,9 +290,13 @@ export function calle(ctx,semilla=715) {
       if(libre<espacio) { espacio=libre; c.causa=a.id; }
     }
     c.fall=Math.max(0,c.fall-dt);
+    if(c.cedido && (!c.cedido.repliegue || c.cedido.fuera || tiempo>=c.hasta)) c.cedido=null;
+    else if(c.cedido && !c.repliegue && distancia2(c,c.cedido)<25**2) espacio=0;
     const meta=Math.min(c.limite,Math.sqrt(7*Math.max(0,espacio)));
-    const v=c.fall?0:Math.min(meta,c.speed+2.6*dt);
-    const d=c.avance+Math.min(v*dt,Math.max(0,espacio));
+    const maniobra=c.repliegue;
+    const v=c.fall?0:Math.min(maniobra?2:meta,c.speed+2.6*dt);
+    const d=maniobra?Math.max(c.avance-v*dt,c.ruta[maniobra.i].d):
+      c.avance+Math.min(v*dt,Math.max(0,espacio));
     const q=ejes(c.ruta,d,c);
     const otro=cars.find(o=>o!==c && touches(q,o))??peatones.find(o=>ocupa(q,o));
     const jugador=!ctx.sinJugador && Math.abs(q.y-p.y)<2.8 && ocupa(q,p);
@@ -262,8 +305,17 @@ export function calle(ctx,semilla=715) {
     } else {
       c.vx=(q.x-c.x)/dt; c.vz=(q.z-c.z)/dt;
       Object.assign(c,q); c.avance=d; c.speed=v;
+      if(maniobra && d===c.ruta[maniobra.i].d) {
+        registrar(c,false);
+        c.ruta=c.ruta.slice(0,maniobra.i).concat(maniobra.salida);
+        c.repliegue=null; c.turno=null; c.speed=0;
+        registrar(c,true);
+      }
     }
     c.wait=c.speed<.15?c.wait+dt:0;
+    // Si alguien entró por detrás, cancelar la marcha atrás antes de
+    // volver a evaluar el carril original. Nunca borrar al que estorba.
+    if(maniobra && !c.speed && c.wait>3) { c.repliegue=null; c.ultimoIntento=tiempo+3; }
     if(c.wait>=3 && c.wait-dt<3) ctx.bus.emit('traffic:horn',{x:c.x,z:c.z,kind:c.kind,motivo:'espera',toque:'corto'});
   }
   function actualizar(dt) {

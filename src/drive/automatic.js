@@ -74,7 +74,7 @@ export function automatic(ctx,source) {
       const {x,z,dx,dz}=ruta.at(-1);
       endpoint={x,z,yaw:Math.atan2(-dx,-dz),vehicle:p.vehicle};
       if(!free(endpoint)) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
-      edges=carril=ruta; metros=blocked=revision=0;
+      edges=carril=ruta; metros=blocked=revision=cruce=0; retroceso=null; reintento=-1;
       if(distance(endpoint,goal)>5.5) notify(t('Geen route tot het doel. Naar het dichtstbijzijnde bereikbare punt','Sin ruta hasta la meta. Al punto accesible más cercano'));
       else notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
       return true;
@@ -116,7 +116,7 @@ export function automatic(ctx,source) {
   }
   // Avanzar solo lo recorrido: un contacto físico no autoriza saltar al
   // siguiente punto de la tabla. Conservar el resolvedor de golpes de control.
-  let revision=0, cruce=0, ceder=false;
+  let revision=0, cruce=0, ceder=false, retroceso, reintento;
   function pasoPeatonal() {
     // Parar antes del margen que necesita el peatón para terminar de cruzar.
     for(const a of ctx.dynamic.values()) {
@@ -150,6 +150,15 @@ export function automatic(ctx,source) {
   }
   function seguir() {
     if(!carril) return;
+    if(retroceso!=null) {
+      const d=Math.max(retroceso,metros-1.8*DT), atras=pose(carril,d);
+      if(distance(p,atras)>.05 || ctx.drive.space.contact(p,atras.x,atras.z)) {
+        retroceso=null; p.speed=0; return {dx:0,dz:0};
+      }
+      metros=d; p.speed=-1.8;
+      if(d===retroceso) { retroceso=null; revision=d; blocked=0; p.speed=0; }
+      return {dx:atras.x-p.x,dz:atras.z-p.z};
+    }
     if(metros>=revision) { apartar(); revision=metros+4; }
     const fin=carril.at(-1).d;
     if(distance(p,endpoint)<.3 || blocked>17) {
@@ -171,7 +180,13 @@ export function automatic(ctx,source) {
     const diferencia=Math.atan2(Math.sin(giro),Math.cos(giro));
     p.steer=clamp(-diferencia*4,-.55,.55);
     p.yaw+=clamp(diferencia,-DT*1.8,DT*1.8);
-    if(ctx.drive.space.contact(p,p.x+dx,p.z+dz)) {
+    const contacto=ctx.drive.space.contact(p,p.x+dx,p.z+dz);
+    if(contacto) {
+      // Dejar libre la boca antes de volver a negociar. Un solo intento
+      // por obstáculo y tramo, siempre sobre los metros ya recorridos.
+      if(blocked>2 && metros>reintento && metros>3 && ctx.dynamic.has(contacto.id)) {
+        retroceso=Math.max(0,metros-17); reintento=metros+4;
+      }
       blocked+=DT; p.speed=0; return {dx:0,dz:0};
     }
     if(cerca<=.001) metros=Math.min(fin,metros+paso);
