@@ -30,7 +30,7 @@ export async function validar(b, t) {
 // La caché es opcional. No compartir la caducidad de los recursos de la aplicación.
 // Versión fija del mapa nacional. Las pruebas usan las muestras locales.
 export const MAPA = 'https://meneerkrabs.github.io/quyca-mapa/mapa/v2026-12-30/';
-export function transporte(base, interpretar = leerIndice) {
+export function transporte(base, interpretar = leerIndice, sumaIndice) {
   const raiz = new URL((base || './data/teselas').replace(/\/?$/, '/'), location.href);
   const disco = globalThis.caches?.open('quyca-qts1-v2').catch(() => null);
   async function traer(t, signal) {
@@ -40,7 +40,10 @@ export function transporte(base, interpretar = leerIndice) {
     async function leer(res) {
       const b = await limitado(res, t?.bytes ?? 6000000);
       const valor = t ? await validar(b, t) : interpretar(JSON.parse(new TextDecoder().decode(b)));
-      if (!t) valor.suma = await suma(b);
+      if (!t) {
+        valor.suma = await suma(b);
+        if (sumaIndice && valor.suma !== sumaIndice) throw Error('SHA-256 del índice incorrecto');
+      }
       return { b, valor };
     }
     async function guardado() {

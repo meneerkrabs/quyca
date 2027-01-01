@@ -61,3 +61,15 @@ test('El índice adicional no puede mezclar versiones ni salir del directorio', 
   assert.throws(() => indiceExtra({ ...datos, mapa_sha256: '0'.repeat(64) }, base));
   assert.throws(() => indiceExtra({ ...datos, teselas: [{ ...f, archivo: '../archivo' }] }, base));
 });
+import { transporte } from '../src/continente/red.js';
+test('La suma del índice publicado se comprueba antes de aceptar la capa', async (t) => {
+  const anterior = globalThis.location;
+  globalThis.location = { href: 'http://localhost/' };
+  t.after(() => {
+    if (anterior) globalThis.location = anterior;
+    else delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}'));
+  const traer = transporte('./capa', (json) => json, 'a'.repeat(64));
+  await assert.rejects(traer(null, new AbortController().signal), /SHA-256/);
+});

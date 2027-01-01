@@ -3,6 +3,7 @@ export const capas = [
   { nombre: 'base', url: MAPA, obligatoria: true },
   {
     nombre: 'edificios',
+    suma: '8576a692b2226a2ff60646204270481e3977be579cd929fffd159e555bd13bd7',
     url: 'https://meneerkrabs.github.io/quyca-edificios/edificios/v1/',
     obligatoria: false,
   },
@@ -72,7 +73,11 @@ export function fuentes(url, extra) {
   const traer = (f, s) => turno(() => principal(f, s));
   if (extra)
     traer.extra = async (f, base, signal) => {
-      opcional ??= transporte(extra, (json) => indiceExtra(json, base));
+      opcional ??= transporte(
+        extra,
+        (json) => indiceExtra(json, base),
+        extra === capas[1].url ? capas[1].suma : undefined,
+      );
       indice ??= turno(() => opcional(null, AbortSignal.timeout(10000)), true).catch(() => null);
       const t = (await indice)?.mapa.get(f.id);
       if (!t || signal.aborted) return;

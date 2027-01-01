@@ -90,6 +90,7 @@ export function panel(ctx, lugares, viajar, estado) {
     location.assign(u);
   };
   crear(caja, 'p', nota);
+  crear(caja, 'small', '© OpenStreetMap · Google Open Buildings v3 (ODbL 1.0)');
   const local = crear(caja, 'details');
   crear(local, 'summary', t('Lokale kaart · kies bestemming', 'Mapa local · marcar destino'));
   const canvas = crear(local, 'canvas');
