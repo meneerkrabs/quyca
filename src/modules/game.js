@@ -123,9 +123,12 @@ export function create(ctx) {
     );
   addEventListener('pagehide', save);
   bus.on('interiors:morning',save);
+  bus.on('interiors:dorm',()=>{ if (focus?.id==='segunda-almohada') focus=null; });
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
     get stay() { return s.stay; },
+    get dorm() { return s.dorm; },
+    get audible() { return audio.enabled; },
     expireStay() {
       const stay = s.stay;
       s.stay = null;
@@ -845,6 +848,8 @@ export function create(ctx) {
         'F: acción · Esc: volver · M: mapa. Las tareas, los personajes y los puestos de venta son ficticios.',
       ),
     );
+    const dorm = ctx.interiors?.returnPoint('segunda-almohada');
+    if (dorm && !p.busy) button(t('Route · ','Ruta · ')+dorm.nombre+' · $12.000', () => go(ctx.interiors.destination(dorm)));
     const lodging = ctx.interiors?.returnPoint(s.returnTo);
     if (lodging && !p.busy && !p.passenger)
       button(t('Terug · ', 'Volver · ')+lodging.nombre, () => {
@@ -968,7 +973,8 @@ export function create(ctx) {
         return;
       }
       if (e.repeat) return;
-      if (e.code === 'Escape') ctx.baile?.escape?.() || toggle();
+      if (e.code === 'Escape' && !screen && ctx.interiors?.resting) ctx.interiors.closeBedroom();
+      else if (e.code === 'Escape') ctx.baile?.escape?.() || toggle();
       else if (e.code === 'KeyP') screen ? panel.querySelector('.game-automatic')?.click() : pilot();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
@@ -1040,7 +1046,7 @@ export function create(ctx) {
         save();
       }
     }
-    s.energy = Math.max(0, s.energy - dt * 0.045);
+    if (!ctx.interiors?.resting) s.energy = Math.max(0, s.energy - dt * 0.045);
     if (crabTime > 0) {
       if (!near(cross) || Math.abs(p.speed) > 0.5) crabTime = 8;
       else if ((crabTime -= dt) <= 0) {

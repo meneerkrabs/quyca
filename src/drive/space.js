@@ -96,6 +96,9 @@ const depth = d => d * .11;
 export function makeSpace(world, dynamic, trunks = [], bed) {
   const stems = grid(), walls = grid(), land = coastline(world), route = roads(world);
   for (const b of world.buildings) walls.add(b, b.ring, 1.2);
+  function addFences(fences) {
+    for (const {id,ring} of fences) walls.add({id,ring},ring,1.2);
+  }
   function addTrees(trees) { for (const t of trees) stems.add(t, [[t.x, t.z]], t.r + 1.2); }
   addTrees(trunks);
   const edges = grid();
@@ -207,5 +210,5 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
     if (start) return nearest(p);
   }
-  return { addTrees, move, free, dry, shore, ground, wall, nearest, contact, ...route };
+  return { addFences, addTrees, move, free, dry, shore, ground, wall, nearest, contact, ...route };
 }
