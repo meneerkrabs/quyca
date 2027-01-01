@@ -87,7 +87,7 @@ export function automatic(ctx,source) {
     index=blocked=delay=retry=0;
     pass=waiting=null;
     remaining=Infinity;
-    notify(t('Automatisch rijden','Conducción automática'));
+    notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
     return true;
   }
   function cancel() {

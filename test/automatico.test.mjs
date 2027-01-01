@@ -158,3 +158,9 @@ test('no acorta el recorrido por un vehículo que solo cruza la meta',()=>{
   avanzar(8); ctx.dynamic.clear(); avanzar(160);
   assert.ok(!drive.auto.active && p.x>98 && !p.speed,`${p.x}`);
 });
+test('el aviso de activación identifica el destino',()=>{
+  const {ctx,drive,meta}=recta(),avisos=[];
+  ctx.bus.on('notify',e=>avisos.push(e.text));
+  assert.ok(drive.auto.start({...meta,name:'Hotel Bahía'}));
+  assert.match(avisos.at(-1),/Hotel Bahía/);
+});
