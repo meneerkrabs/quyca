@@ -128,3 +128,13 @@ test('seizoen, zee, drukte en remweg',()=>{
   for(let i=0;i<80;i++) life.update(.05);
   assert.ok(c.speed<.4 && Math.hypot(ctx.player.x-c.x,ctx.player.z-c.z)>2);
 });
+test('la persona que salta de la silla no se queda sentada en la vía',()=>{
+  const ctx=makeContext(world), life=create(ctx,42);
+  Object.assign(ctx.player,{x:1800,z:-5191});
+  life.update(.05);
+  const sentado=life.near(ctx.player.x,ctx.player.z,200,'mens').find(a=>a.sit);
+  assert.ok(sentado);
+  Object.assign(ctx.player,{x:sentado.x+1,z:sentado.z});
+  life.update(.05);
+  assert.ok(!sentado.sit && sentado.pace>0);
+});

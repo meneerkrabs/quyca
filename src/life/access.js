@@ -26,7 +26,10 @@ export function witness(c, actors, wall) {
 // La oferta solo sale cuando las posibles sucesoras ya conocen la reserva.
 const same = (a,b) => a && a.host===b.host && a.to===b.to && a.id===b.id && a.token===b.token && a.taxi===b.taxi;
 export function access(ctx, cars, remove) {
-  const { net, bus, player, dynamic, peers } = ctx;
+  const { bus, player, dynamic } = ctx;
+  // El préstamo local no necesita confirmaciones ni comparte identificadores.
+  const net = ctx.localTraffic ? {host:true,id:'local',send(){}} : ctx.net;
+  const peers = ctx.localTraffic ? new Map() : ctx.peers;
   const drivers = [], holds = new Map(), done = new Map(), last = new Map();
   const receipts = new Map();
   const host = () => net.host ? net.id : net.hostId;
@@ -100,7 +103,7 @@ export function access(ctx, cars, remove) {
     if (h.wait.size) net.send('drive:hold',data);
     offer(h);
   }
-  bus.on('net:msg', ({from,type,data:d}) => {
+  if (!ctx.localTraffic) bus.on('net:msg', ({from,type,data:d}) => {
     if (!d || !Number.isSafeInteger(d.id) || !Number.isSafeInteger(d.token) || typeof d.taxi!=='boolean' ||
         typeof d.host!=='string' || typeof d.to!=='string') return;
     if (type==='drive:reserve') return decide(from,d);

@@ -7,6 +7,8 @@ import { fuente } from './carga.js';
 import { rotulo, fachadas, visibles } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
+export const URL_LUGARES = '';
+
 export function visitas(
   ctx,
   url,
@@ -216,6 +218,7 @@ export function visitas(
       for (const l of item.lista ?? []) {
         const [x, z] = l.puerta ?? [l.x, l.z];
         if (l.centro || Math.abs(x - p.x) > 150 || Math.abs(z - p.z) > 150 || !world.listo(x, z)) continue;
+        if (world.parque?.dentro(l.x,l.z) || world.parque?.dentro(x,z)) continue;
         dentro.push(l);
       }
     const lista = visibles(dentro, casas, p);

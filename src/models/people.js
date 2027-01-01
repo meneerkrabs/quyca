@@ -81,7 +81,7 @@ function material(texture) {
           local.xz*=.48;
           local.z+=.305;
         }
-        vec4 v = vec4(local+anchor,1.);
+        vec4 v = vec4(local+(anchor.z < -99.?vec3(0.):anchor),1.);
         return vec3(dot(texelFetch(poses,p,0),v),dot(texelFetch(poses,p+ivec2(1,0),0),v),dot(texelFetch(poses,p+ivec2(2,0),0),v));
       }
       vec3 pose(float row) {
@@ -95,6 +95,11 @@ function material(texture) {
           '#include <begin_vertex>',
           `
       vec3 transformed=mix(pose(framePair.x),pose(framePair.y),framePair.z);
+      // Fase opcional en los dos canales libres del ancla corporal (no la de la cabeza).
+      if(anchor.z < -99.){
+        float peso=sign(position.x)*(1.-smoothstep(.26,2.16,position.y));
+        transformed.yz+=peso*anchor.xy;
+      }
     `,
         )
         .replace(
@@ -257,6 +262,8 @@ export async function people(ctx, max) {
       if (!data) return;
       attrs.fashion.setXYZ(j, !head && p.beach ? 1 : 0, model === 1 ? 1 : 0, cap ? -1 : seed % 4 === 1 ? 1 : 0);
       if (head) attrs.anchor.setXYZ(j, ...head);
+      else if(Number.isFinite(p.pedal)) attrs.anchor.setXYZ(j,.34*Math.cos(p.pedal),.29*Math.sin(p.pedal),-100);
+      else attrs.anchor.setXYZ(j,0,0,0);
       attrs.framePair.setXYZ(j, row + i, row + ((i + 1) % n), f - i);
       rgb.setHex(skin[(seed >>> 11) % 8]).toArray(attrs.complexion.array, j * 3);
       rgb.set(p.shirt ?? tops[(seed >>> 16) % 8]).toArray(attrs.topColor.array, j * 3);

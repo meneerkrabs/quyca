@@ -56,7 +56,10 @@ export function mundo(spawn) {
     roads: [],
     buildings: [],
     areas: [],
-    height: (x, z) => localAltura ? localAltura(x,z,false,nivel) : dem(x,z),
+    height(x,z) {
+      const h=localAltura ? localAltura(x,z,false,nivel) : dem(x,z);
+      return world.parque ? world.parque.altura(x,z,h) : h;
+    },
     onLand: (x, z) => listo(x, z) && buscar(x, z)?.tierra(x, z),
     distancia: (x, z) => buscar(x, z)?.distancia(x, z),
     limitar(p, d) {

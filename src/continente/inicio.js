@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { visitas } from '../lugares/inicio.js';
+import { visitas, URL_LUGARES } from '../lugares/inicio.js';
 import { initial } from '../gfx.js';
 import { renderer } from '../gfx/depth.js';
 import { monitor } from '../gfx/monitor.js';
@@ -10,6 +10,7 @@ import { mundo, idEn, origen } from './mundo.js';
 import { fuentes, capas } from './capas.js';
 import { perfiles, seleccion } from './vias.js';
 import { carga } from './carga.js';
+import { actividades, llegada } from './parque-acciones.js';
 import { panel, destinos } from './mapa.js';
 
 export async function iniciar(q, status) {
@@ -55,11 +56,22 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
+  let minuto = -1;
+  function horaLocal() {
+    const ahora = Math.floor(Date.now() / 60000);
+    if (ahora === minuto) return;
+    minuto = ahora;
+    const fecha = new Date(ahora * 60000 - 5 * 3600000);
+    ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
+    ctx.clock.hours =
+      test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours() + fecha.getUTCMinutes() / 60;
+  }
+  horaLocal();
   ctx.setLang(ctx.lang);
   ctx.net.host = false;
   ctx.origen = origen(p);
   ctx.helmet = estado.helmet && estado.wear;
-  if (continuar && Number.isFinite(anterior.y)) p.y=anterior.y;
+  if (continuar && Number.isFinite(anterior.y)) p.y = anterior.y;
   p.vehicle = estado.ride;
   const gl = renderer(ctx, q.get('diepte')),
     render = monitor(ctx, pref, mobile, false);
@@ -92,18 +104,33 @@ export async function iniciar(q, status) {
   let grupo = new T.Group();
   scene.add(grupo);
   let gestor = carga(
-    { estacionado, world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen },
+    {
+      estacionado,
+      clock: ctx.clock,
+      calidad: ctx.quality,
+      world: activo,
+      scene: grupo,
+      player: p,
+      gfx: ctx.gfx,
+      origen: ctx.origen,
+    },
     indice,
     traer,
   );
   await gestor.inicio();
-  Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima'));
+  Object.assign(
+    activo.spawn,
+    posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
+  );
   await gestor.completar(activo.spawn);
   const drive = create(ctx);
+  llegada(ctx,id);
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
       estacionado,
+      clock: ctx.clock,
+      calidad: ctx.quality,
       world: nuevo,
       scene: new T.Group(),
       gfx: ctx.gfx,
@@ -115,7 +142,7 @@ export async function iniciar(q, status) {
     try {
       await siguiente.inicio(signal);
       signal.throwIfAborted();
-      pos = posicion(nuevo, estado.ride, l.id !== 'tolima');
+      pos = posicion(nuevo, estado.ride, l.id !== 'tolima' && l.id !== 'simon-bolivar');
       await siguiente.completar(pos, signal);
       signal.throwIfAborted();
     } catch (error) {
@@ -123,6 +150,7 @@ export async function iniciar(q, status) {
       throw error;
     }
     // Hasta aquí el viaje se puede cancelar sin tocar al jugador ni a su escena.
+    if(p.bote) {p.busy=false;p.bote=null;}
     gestor.dispose();
     scene.remove(grupo);
     activo = nuevo;
@@ -134,15 +162,17 @@ export async function iniciar(q, status) {
     Object.assign(p, pos, { vehicle: estado.ride, mode: 'voertuig', speed: 0, steer: 0, fall: 0 });
     ctx.bus.emit('vehicle', { vehicle: estado.ride });
     gestor.actualizar();
+    llegada(ctx,l.id);
     const url = new URL(location.href);
     url.searchParams.set('lugar', l.id);
     history.replaceState(null, '', url);
   }
-  const urlLugares = q.get('lugares');
+  const urlLugares = q.get('lugares') ?? URL_LUGARES;
   if (urlLugares) ctx.lugares = visitas(ctx, urlLugares, estado);
+  const acciones = actividades(ctx, estado);
   const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
-    if (world.listo(p.x, p.z))
+    if (!p.bote && world.listo(p.x, p.z))
       try {
         localStorage.setItem(key + '.continente', JSON.stringify({ x: p.x, z: p.z, yaw: p.yaw, y: p.y }));
       } catch {}
@@ -152,9 +182,14 @@ export async function iniciar(q, status) {
     last = performance.now();
   const errors = [];
   function step(dt) {
-    gestor.actualizar();
+    horaLocal();
+    gestor.actualizar(ctx.paused ? 0 : dt);
     if (!ctx.paused) drive.update(dt);
     ctx.lugares?.actualizar();
+    const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
+    sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
+    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
+    acciones(dt);
     hud();
   }
   status.remove();
