@@ -19,7 +19,10 @@ const filas = centros.filter(c => c.tipo_centro_poblado === 'CM').map(c => {
 const codigos = new Set(filas.map(f => f[0]));
 if (codigos.size !== filas.length || municipios.some(m => m.tipo_municipio !== 'Área no municipalizada' && !codigos.has(m.cod_mpio))) throw Error('Lista incompleta');
 console.log(filas.length, 'Sin cobertura:', filas.filter(([, , ,x,y]) => !indice.teselaEn(x,y)));
-await writeFile('data/cabeceras.json',JSON.stringify(filas)+'\n');
+await writeFile('data/cabeceras.json',JSON.stringify({
+  bron:'DANE, DIVIPOLA. https://www.datos.gov.co/d/xaxy-8nri y https://www.datos.gov.co/d/gdxc-w37w. Selección de cabeceras y normalización.',
+  licentie:'CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/', filas,
+})+'\n');
 const mascara = new Uint8Array(160*190/8);
 for (const {ix,iz} of indice.teselas) {
   const n = (139-iz)*160+ix+820;

@@ -10,7 +10,7 @@ import { mundo, N, W, H, clave } from '../src/continente/mundo.js';
 import { posicionSegura } from '../src/continente/llegar.js';
 import { cubierto } from '../src/inicio/buscar.js';
 const indice = leerIndice(await (await fetch(MAPA+'indice.json')).json());
-const filas = JSON.parse(readFileSync('data/cabeceras.json'));
+const filas = JSON.parse(readFileSync('data/cabeceras.json')).filas;
 const bits = readFileSync('data/cobertura.bin');
 const faltan = filas.filter(([, , ,lon,lat]) => {
   const f = indice.teselaEn(lon,lat);

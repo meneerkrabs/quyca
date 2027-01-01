@@ -1,0 +1,176 @@
+// El diálogo se instala antes de los controles del mundo, también al entrar por enlace.
+export function protegerTeclas() {
+  for (const tipo of ['keydown','keyup','keypress']) addEventListener(tipo,e => {
+    const panel=document.querySelector('dialog.inicio[open]');
+    if (!panel) return;
+    e.stopImmediatePropagation();
+    if (tipo !== 'keydown') return;
+    if (e.key === 'Escape') { e.preventDefault(); panel.volver(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); mover(panel,e.key==='ArrowUp'?-1:1);
+    }
+    if (e.key==='Enter' && e.target.type==='search' && !e.isComposing) {
+      e.preventDefault(); panel.querySelector('.resultados button')?.click();
+    }
+  },true);
+}
+function mover(panel,paso) {
+  const opciones=[...panel.querySelectorAll('button:enabled,input')];
+  const i=opciones.indexOf(document.activeElement);
+  opciones[(i+paso+opciones.length)%opciones.length]?.focus();
+}
+export function mando(accion) {
+  let anterior;
+  function leer() {
+    const b=Array.from(navigator.getGamepads?.() ?? []).find(Boolean)?.buttons ?? [];
+    const ahora=b.map(x=>x.pressed);
+    if (anterior) accion(i=>ahora[i]&&!anterior[i]);
+    anterior=ahora;
+    requestAnimationFrame(leer);
+  }
+  leer();
+}
+let activo;
+export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,continuar,guardar,riesgo,fuentes=[]}={}) {
+  if (activo) return;
+  const {t}=ctx, key=ctx.test?'quyca.test.game':'quyca.game';
+  const pausa=ctx.paused;
+  ctx.paused=true;
+  ctx.drive?.resetInput();
+  const panel=activo=document.createElement('dialog');
+  panel.className='inicio';
+  document.body.append(panel);
+  let volver, anterior, revision=0;
+  panel.oncancel=e=>{e.preventDefault();panel.volver();};
+  panel.volver=()=>volver?.();
+  function cerrar() {
+    panel.close(); panel.remove(); activo=null; ctx.paused=pausa; ctx.drive?.resetInput();
+  }
+  function control() {
+    if (!panel.open) return;
+    const b=Array.from(navigator.getGamepads?.() ?? []).find(Boolean)?.buttons ?? [];
+    const ahora=b.map(x=>x.pressed);
+    const pulso=i=>anterior && ahora[i]&&!anterior[i];
+    if (pulso(1)||pulso(9)) volver?.();
+    else if (pulso(12)||pulso(13)) mover(panel,pulso(12)?-1:1);
+    else if (pulso(0)) document.activeElement?.click();
+    anterior=ahora;
+    requestAnimationFrame(control);
+  }
+  function crear(tag,texto='',padre=panel) {
+    const el=document.createElement(tag); el.textContent=texto; padre.append(el); return el;
+  }
+  function boton(texto,fn,padre) {
+    const b=crear('button',texto,padre); b.onclick=fn; return b;
+  }
+  function pagina(titulo,atras) {
+    revision++;
+    panel.replaceChildren(); volver=atras;
+    panel.ariaLabel=titulo;
+    if (atras) boton(t('Terug','Volver'),atras).className='volver';
+    crear('h1',titulo); panel.scrollTop=0;
+  }
+  function leer(sufijo='') {
+    try {return JSON.parse(localStorage.getItem(key+sufijo));} catch {return null;}
+  }
+  function salir(l) {
+    if (guardar && !guardar()) {
+      const error=panel.querySelector('[role=alert]') ?? crear('p');
+      error.role='alert'; error.textContent=t('Opslaan mislukt. Je blijft hier.','No se pudo guardar. Sigues aquí.');
+      error.scrollIntoView({block:'nearest'}); return;
+    }
+    const url=new URL(location.href), q=url.searchParams;
+    url.hash='';
+    for (const k of ['plek','stand','kijk','lugar','regreso','visita','plaza','grupo','wereld','sleutel','inicio','evento']) q.delete(k);
+    if (!l) q.set('regreso','1');
+    else if (l.id==='88001') q.set('visita','1');
+    else q.set('lugar',/^\d{5}$/.test(l.id)?`${l.lat},${l.lon}`:l.id);
+    if (l) try {sessionStorage.setItem(key+'.destino',JSON.stringify([url.href,l.id]));} catch {}
+    location.assign(url);
+  }
+  function confirmar(l) {
+    if (!l && continuar) { cerrar(); continuar(); return; }
+    const aviso=riesgo?.();
+    if (!aviso) return salir(l);
+    pagina(l?.nombre ?? t('Verhaal','Historia'),l?buscar:historiaDirecta?cerrar:portada);
+    crear('p',aviso);
+    boton(t('Vertrekken','Salir'),()=>salir(l)).focus();
+  }
+  function portada() {
+    const partida=leer();
+    pagina(inicio?'Quyca':t('Menu','Menú'),inicio?null:cerrar);
+    if (inicio) {
+      crear('small','COLOMBIA');
+      const arte=crear('div'); arte.className='cordillera'; arte.ariaHidden='true';
+      arte.innerHTML=`<svg viewBox="0 0 400 78" fill="none"><circle cx="270" cy="35" r="27" fill="#ffc874"/>
+        <path fill="#36857f" d="M0 62L42 47 56 50 104 14 142 39 190 9 247 50 306 30 338 42 400 25V78H0Z"/>
+        <path fill="#b3ded1" d="M156 30L190 9 218 29 193 20 185 24 180 20Z"/>
+        <path fill="#17535a" d="M0 40L88 63 159 38 202 59 260 42 281 46 333 26 400 54V78H0Z"/>
+        <path fill="#092f3c" d="M0 47Q90 65 174 68T400 44V78H0Z"/></svg>`;
+    }
+    const historia=boton(partida||!inicio?t('Verdergaan met het verhaal','Continuar la historia'):t('Verhaal','Historia'),()=>confirmar());
+    // Los valores 0 a 4 son pasos del primer capítulo, no capítulos distintos.
+    if (partida) {
+      const detalle = partida.vuelo==='asiento' ? t('Vlucht naar Bogotá','Vuelo a Bogotá')
+        : partida.story===4 ? 'ADZ → BOG' : t('De bagageband','La cinta de equipaje');
+      crear('span',t('Hoofdstuk 01 · ','Capítulo 01 · ')+detalle,historia);
+    }
+    boton(t('Naar een locatie','Ir a un lugar'),buscar);
+    historia.focus();
+  }
+  async function buscar() {
+    pagina(t('Naar een locatie','Ir a un lugar'),busqueda?cerrar:portada);
+    const token=revision;
+    const input=crear('input'); input.type='search'; input.maxLength=90;
+    input.ariaLabel=input.placeholder=t('Plaats of coördinaten','Lugar o coordenadas');
+    input.focus();
+    const estado=crear('div',t('Laden…','Cargando…')); estado.role='status';
+    const lista=crear('div'); lista.className='resultados';
+    try {
+      const {cargar}=await import('./fuentes.js');
+      const fuente=await cargar(fuentes);
+      if (token!==revision || !panel.open) return;
+      const sorpresa=boton(t('Verras me','Sorpréndeme'),()=>mostrar([fuente.azar()]));
+      sorpresa.className='azar';
+      const mapa=crear('canvas'); mapa.ariaLabel=t('Kaart van Colombia','Mapa de Colombia');
+      fuente.mapa(mapa,l=>{input.value=l.nombre;mostrar([l]);});
+      function mostrar(filas,recientes=false) {
+        lista.replaceChildren();
+        estado.textContent=recientes ? (filas.length?t('Recent','Recientes'):'') : filas.length ? t('Resultaten','Resultados') : t('Geen resultaat. Probeer een andere naam.','Sin resultados. Prueba otro nombre.');
+        for (const l of filas.slice(0,8)) {
+          const destino=fuente.destino(l);
+          if (!fuente.enMapa(l)) estado.textContent=t('Buiten de kaart. Dichtstbijzijnde plek:','Sin cobertura. Lugar más cercano:');
+          const b=boton(destino.nombre,()=>confirmar(destino),lista);
+          if (destino.departamento) crear('span',destino.id==='88001'?'Archipiélago de San Andrés':destino.departamento,b);
+        }
+      }
+      let turno=0;
+      input.oninput=async()=>{
+        const n=++turno, q=input.value.trim();
+        if (!q) return mostrar(fuente.recientes(leer('.recientes')),true);
+        const filas=await fuente.buscar(q);
+        if (turno===n) mostrar(filas);
+      };
+      input.oninput();
+    } catch {
+      estado.textContent=t('Laden mislukt','Error al cargar');
+      boton(t('Opnieuw proberen','Reintentar'),buscar);
+    }
+  }
+  panel.showModal();
+  if (busqueda) buscar();
+  else if (historiaDirecta) {
+    pagina(t('Verhaal','Historia'),cerrar);
+    confirmar();
+  } else portada();
+  control();
+}
+export function recordar(key) {
+  try {
+    const [url,id]=JSON.parse(sessionStorage.getItem(key+'.destino') || '[]');
+    if (url!==location.href) return;
+    sessionStorage.removeItem(key+'.destino');
+    const anteriores=JSON.parse(localStorage.getItem(key+'.recientes')||'[]');
+    localStorage.setItem(key+'.recientes',JSON.stringify([...new Set([id,...anteriores])].slice(0,4)));
+  } catch { /* El historial es opcional. */ }
+}
