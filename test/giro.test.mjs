@@ -22,7 +22,7 @@ for(const hz of [30,60,20]) for(const [caso,tipo,radio] of [
   ['retirada',7,4.5],['derecha',1,2.2],['curva',9,7],['scooter',0,1.9]
 ]) test(`${caso} a ${hz} Hz`,()=>{
   const curva=caso==='curva', derecha=caso==='derecha';
-  const line=curva?[[-150,0],[0,0],[0,150]]:[[-200,0],[200,0]];
+  const line=curva?[[-200,0],[-150,0],[0,0],[0,150]]:[[-250,0],[-200,0],[200,0],[250,0]];
   const ctx=makeContext({roads:[{kind:'trunk',width:8,name:'Circunvalar',line}],height:()=>0});
   Object.assign(ctx.player,{x:0,z:2,vehicle:'auto',yaw:-Math.PI/2});
   if(caso==='lento') ctx.player.speed=1;
