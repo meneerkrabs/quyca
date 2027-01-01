@@ -31,6 +31,24 @@ function medir(seed,quality='hoog',n=36000) {
   // Vista fija a pie de calle, no la cámara por defecto a kilómetros del tráfico.
   const {x,y,z}=ctx.player;
   ctx.camera.position.set(x+4,y+3,z+7); ctx.camera.lookAt(x,y,z);
+  const registro=new Map(), episodios=[], causas={};
+  let red=0, retirados=0, retiradosParados=0, deriva=0, inmovil=0;
+  function causa(c,coches) {
+    const e=c.edge;
+    if(c.pass && c.s>=c.pass.back) return 'regreso';
+    const cerca=o=>{
+      const x=o.x-c.x,z=o.z-c.z,d=x*e.dx+z*e.dz;
+      return d>0 && d<c.end+c.r+(o.r??1)+(o.end??1)+4 && Math.abs(x*e.dz-z*e.dx)<c.r+(o.r??1)+.6;
+    };
+    const delante=coches.find(o=>o!==c && cerca(o) && o.wait>1);
+    if(delante && e.dx*delante.dx+e.dz*delante.dz>.4) return 'fila';
+    if(e.b.degree===1 || c.next?.b===e.a || c.prev?.a===e.b && c.s<12) return 'callejón';
+    if(delante) return 'frente';
+    for(const o of ctx.dynamic.values()) if(o.kind==='mens' && cerca(o)) return 'peatón';
+    if(cerca(ctx.player)) return 'jugador';
+    if(Math.abs(c.lado)>.8 || e.dx*c.dx+e.dz*c.dz<.85 || e.length-c.s<6) return 'curva';
+    return 'otros';
+  }
   let anteriores=new Set(), roces=0, paradas=0, espera=0, pitos=0;
   const pasos={}, grupos={}, cruces={};
   let minimo=Infinity,maximo=0;
@@ -43,6 +61,26 @@ function medir(seed,quality='hoog',n=36000) {
     if(coste) {
       if(i<500 || coches.length!==(quality==='laag'?15:40)) tiempos.pop();
       continue;
+    }
+    for(const [c,f] of registro) if(!ctx.dynamic.has('life:v'+c.id)) {
+      retirados++; if(f.n>=200) retiradosParados++;
+      registro.delete(c);
+    }
+    for(const c of coches) {
+      let f=registro.get(c);
+      if(!f) registro.set(c,f={n:0,x:c.x,z:c.z});
+      const a=c.x-f.x,b=c.z-f.z,d=Math.hypot(a,b);
+      if(d>.000001) deriva=Math.max(deriva,Math.atan2(Math.abs(a*c.dz-b*c.dx),Math.abs(a*c.dx+b*c.dz))*180/Math.PI);
+      if(!c.speed) inmovil=Math.max(inmovil,d);
+      f.x=c.x; f.z=c.z;
+      f.n=d<.0075?f.n+1:0;
+      red=Math.max(red,f.n/20);
+      if(f.n===200) {
+        const motivo=causa(c,coches);
+        causas[motivo]=(causas[motivo]||0)+1;
+        f.ficha={id:c.id,t:i/20-10,x:c.x,z:c.z,motivo}; episodios.push(f.ficha);
+      }
+      if(f.n>=200) f.ficha.segundos=f.n/20;
     }
     for(const a of ctx.dynamic.values()) {
       const t=a.travesia;
@@ -95,9 +133,10 @@ function medir(seed,quality='hoog',n=36000) {
     return;
   }
   for(const g of Object.values(grupos)) { g.v=pct(g.v); g.h=pct(g.h); }
-  console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,peatones,grupos,cruces}));
+  console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,red,retirados,retiradosParados,deriva,inmovil,causas,episodios,peatones,grupos,cruces}));
 }
-if(coste) {
+if(process.env.SEMILLA) medir(Number(process.env.SEMILLA));
+else if(coste) {
   for(const quality of ['laag','hoog']) medir(715,quality,6500);
 } else {
   for(const seed of [715,136,120]) medir(seed);
