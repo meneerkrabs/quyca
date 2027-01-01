@@ -1,3 +1,5 @@
+import { calle } from './vida/calle.js';
+import { vista } from './vida/vista.js';
 import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
 import { punto } from '../inicio/buscar.js';
@@ -65,6 +67,7 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
+  activo.dynamic = ctx.dynamic;
   ctx.partida = disco;
   let minuto = -1;
   function horaLocal() {
@@ -104,7 +107,9 @@ export async function iniciar(q, status) {
   sol.position.set(5, 8, 4);
   scene.background = new T.Color(0xadd7ef);
   scene.fog = new T.FogExp2(0xc9dfeb, 0.0017);
-  scene.add(sol, new T.HemisphereLight(0xfffaff, 0xbdc5cb, 1.75));
+  const ambiente = new T.HemisphereLight(0xfffaff, 0xbdc5cb, 1.75);
+  const noche = new T.Color(0x122338);
+  scene.add(sol, ambiente);
   const mar = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshLambertMaterial({ color: 0x208fa2 }));
   mar.rotation.x = -Math.PI / 2;
   scene.add(mar);
@@ -143,6 +148,10 @@ export async function iniciar(q, status) {
   await gestor.completar(activo.spawn);
   const drive = create(ctx);
   llegada(ctx,id);
+  const dibujar = await vista(ctx), vida = calle(ctx);
+  // No exponer el grafo cíclico en el contexto serializable de las pruebas.
+  ctx.vida = { datos: vida.datos, peatones: () => vida.peatones };
+  vida.iniciar();
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
@@ -169,9 +178,11 @@ export async function iniciar(q, status) {
     }
     // Hasta aquí el viaje se puede cancelar sin tocar al jugador ni a su escena.
     if(p.bote) {p.busy=false;p.bote=null;}
+    ctx.drive.auto.stop();
     gestor.dispose();
     scene.remove(grupo);
     activo = nuevo;
+    activo.dynamic = ctx.dynamic;
     gestor = siguiente;
     grupo = destino.scene;
     scene.add(grupo);
@@ -181,6 +192,7 @@ export async function iniciar(q, status) {
     if (p.mode !== 'voet') ctx.bus.emit('vehicle', { vehicle: estado.ride });
     gestor.actualizar();
     llegada(ctx,l.id);
+    vida.iniciar();
     const url = new URL(location.href);
     url.searchParams.set('lugar', l.id);
     url.searchParams.delete('sitio');
@@ -210,7 +222,14 @@ export async function iniciar(q, status) {
     gestor.actualizar(ctx.paused ? 0 : dt);
     if (!ctx.paused) drive.update(dt);
     ctx.lugares?.actualizar();
+    if (!ctx.paused && dt>0) vida.actualizar(dt);
+    dibujar(vida,ctx.paused?0:dt);
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
+    const luz = Math.max(0, Math.min(1, ctx.clock.hours - 5, 19 - ctx.clock.hours));
+    scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
+    scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
+    ambiente.intensity = .39 + 1.36*luz;
+    sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
     acciones(dt);
