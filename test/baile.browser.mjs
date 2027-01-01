@@ -232,15 +232,17 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
     // Un espectador que no baila ve a quien baila: la vista de red lo dibuja con el paso del ritmo.
-    // La jugadora se pone a cinco metros, algo a la izquierda, y quien baila al borde delantero.
+    // La jugadora se pone delante de la tarima, algo a la izquierda, y quien baila al borde delantero.
+    // En el teléfono el campo es estrecho: algo más lejos y más cerca del centro, para que la etiqueta quepa.
     const spot = await page.evaluate(() => ({ ...quyca.modules.baile.spot }));
-    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x - 1.5, z: modules.baile.spot.z + 5, yaw: 0 }); });
+    const mira = mobile ? { x: -1, z: 7, luz: -0.3, luzZ: 2.8 } : { x: -1.5, z: 5, luz: 0.3, luzZ: 2.5 };
+    await page.evaluate((m) => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x + m.x, z: modules.baile.spot.z + m.z, yaw: 0 }); }, mira);
     await page.waitForTimeout(500);
-    await page.evaluate(() => {
+    await page.evaluate((m) => {
       const { ctx, modules } = quyca;
-      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 0.3, z: modules.baile.spot.z + 2.5, y: ctx.drive.space.ground(modules.baile.spot.x, modules.baile.spot.z), speed: 0 });
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + m.luz, z: modules.baile.spot.z + m.luzZ, y: ctx.drive.space.ground(modules.baile.spot.x, modules.baile.spot.z), speed: 0 });
       ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'salsa' } });
-    });
+    }, mira);
     // La vista de red solo se dibuja con una sesión abierta; aquí la llama la prueba.
     await page.evaluate(() => { for (let i = 0; i < 5; i++) quyca.step(1 / 60); quyca.modules.net.draw(); });
     await page.waitForTimeout(300);
@@ -249,7 +251,15 @@ for (const mobile of [false, true]) {
       const s = quyca.ctx.scene.children.find((o) => o.userData?.tint && o.userData.look !== undefined);
       return s && { x: s.position.x, z: s.position.z };
     });
-    assert.ok(donde && Math.abs(donde.x - (spot.x + 0.3)) < 0.01 && Math.abs(donde.z - (spot.z + 2.5)) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    assert.ok(donde && Math.abs(donde.x - (spot.x + mira.luz)) < 0.01 && Math.abs(donde.z - (spot.z + mira.luzZ)) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    // La etiqueta entera cabe en la pantalla, también en el teléfono.
+    const etiqueta = await page.evaluate(() => {
+      const { ctx } = quyca, c = ctx.camera;
+      const s = ctx.scene.children.find((o) => o.userData?.tint && o.userData.look !== undefined);
+      const d = c.position.distanceTo(s.position), medio = s.scale.x / 2 / (d * Math.tan((c.fov * Math.PI) / 360) * c.aspect);
+      return { centro: +s.position.clone().project(c).x.toFixed(2), medio: +medio.toFixed(2) };
+    });
+    assert.ok(Math.abs(etiqueta.centro) + etiqueta.medio < 1, 'la etiqueta de quien baila cabe en la pantalla: ' + JSON.stringify(etiqueta));
     // Su figura también: el lote de gente de la vista de red tiene una figura más con ella que sin ella.
     const cuenta = await page.evaluate(() => {
       const { ctx, modules } = quyca;
