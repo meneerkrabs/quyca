@@ -169,6 +169,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     first=false;
   }
   function move(c,dt,walkers,cars) {
+    if(barrio) c.causa='maniobra';
     const comparte=!barrio || barrio.mismoNivel(c,player);
     if(c.fall>0) {
       c.fall=Math.max(0,c.fall-dt); c.speed=c.vx=c.vz=0; return;
@@ -305,14 +306,32 @@ export function traffic(ctx,rand,visible,seed,barrio) {
       const stopped=!crossing && (o.fall || o.type==null && stationary(o));
       if(stopped && !(o===player && opuesto) && gap<nearest) { obstacle=o; nearest=gap; }
       const room=gap-r-end-c.r-c.end;
+      const antes=speed;
       const follow=o.edge && !stopped && o.edge.dx*e.dx+o.edge.dz*e.dz>.85;
       speed=Math.min(speed,Math.max(0,follow?(room-.65)/c.driver.headway:(room-(stopped && e.offset>=1.25 && !opuesto?10:.9))*.85));
+      if(barrio && speed<antes) c.causa=o===player?'jugador':o.id??'otro';
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
     if(comparte && player.mode==='voet' && !player.busy) speed=Math.min(speed,negociar(c,player,ctx.input?.horn,ctx.world.crossings,dt));
     else c.encuentro=null;
-    if(comparte && !riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
+    // En las calles partidas en arcos cortos el desvío no cabe en un solo
+    // arco. Conservar el costado elegido mientras quede espacio en la vía.
+    let rodear=false;
+    if(barrio && comparte && player.mode==='voertuig' && stationary(player) && !c.pass &&
+        dist(c,player)<24**2 && pasado<7 && curva>.88) {
+      const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
+      const ancho=1.32+1.25*Math.sqrt(Math.max(0,1-frenteJugador**2))+c.r;
+      const borde=e.road.width/2-c.r-.12;
+      if(Math.abs(centro-e.offset)<ancho && Math.abs(centro)+borde>=ancho) {
+        const meta=centro+(centro>=0?-ancho:ancho);
+        const t=Math.max(0,pasado/7);
+        lado=(meta-e.offset)*(1-t*t*(3-2*t));
+        speed=Math.min(speed,4);
+        rodear=true;
+      }
+    }
+    if(comparte && !riding(player) && !rodear) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water && dist(o,c)<32**2) brake(o,o.r,0,true);
@@ -466,6 +485,7 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     for(const o of ctx.peers.values()) if(riesgo(o)) unsafe=true;
     const choque=o=>o!==c && touches(candidate,o);
     if(fuera || peligro || blocked || unsafe || cars.some(choque) || barrio && !barrio.paso(c,p,edge,s)) {
+      if(barrio) c.causa=fuera?'geometría':unsafe?'muro':riesgo(player)?'jugador':walkers.find(riesgo)?.id??cars.find(choque)?.id??'borde';
       c.speed=0;
     }
     else {

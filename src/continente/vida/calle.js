@@ -29,9 +29,9 @@ export function demanda({clock:{hours:h,day},world,quality}) {
   return {autos:Math.round(factor*((via?6:2)+18*ciudad)),gente:Math.round(factor*(1+28*ciudad))};
 }
 const tipos={motor:1,bici:1,motocarro:6,auto:7,willys:7,taxi:8,bus:9,chiva:9,camion:9};
-export function calle(ctx) {
+export function calle(ctx,semilla=715) {
   const {world,player:p,dynamic}=ctx;
-  let red=redLocal(), inicio=true, reloj=0, semilla=715, muestra=[], cursor;
+  let red=redLocal(), inicio=true, reloj=0, retiros=0, muestra=[], cursor;
   const azar=()=>((semilla=(Math.imul(semilla,22695477)+1)>>>0)/4294967296);
   const piso=c=>Number.isFinite(c.edge.y0)?altura(c.edge,c.s):world.height(c.x,c.z);
   const peatones=[], caminar=anden(ctx,peatones,azar);
@@ -73,7 +73,10 @@ export function calle(ctx) {
     return giro;
   }
   function corredor(e,bus) {
-    for (let i=0;i<24;i++) {
+    const vistos=new Set();
+    for (let i=0;i<64;i++) {
+      if (vistos.has(e)) return false;
+      vistos.add(e);
       if (cerrados.get(e)>tiempo) return false;
       if (distancia2(e.b,p)>260**2 && distancia2(e.b,p)>distancia2(e.a,p)) return true;
       const o=salida(e,bus);
@@ -87,7 +90,10 @@ export function calle(ctx) {
     for (let i=cars.length-1;i>=0;i--) {
       const c=cars[i], d=distancia2(c,p);
       if (c.wait>5) cerrados.set(c.edge,tiempo+20);
-      if (d>80**2 && (d>290**2 || c.wait>18 || !red.vias.has(c.edge) || !world.listo(c.x,c.z))) quitar(i);
+      if (d>80**2 && (d>290**2 || c.wait>18 || !red.vias.has(c.edge) || !world.listo(c.x,c.z))) {
+        if(c.wait>18 && d<=290**2) retiros++;
+        quitar(i);
+      }
     }
     reloj-=dt;
     if (reloj>0 || !muestra.length) return;
@@ -154,5 +160,5 @@ export function calle(ctx) {
     caminar(.001,muestra,demanda(ctx).gente,true,cars);
     inicio=false;
   }
-  return {cars,peatones,actualizar,iniciar,limpiar,datos:()=>({autos:cars.length,gente:peatones.length,arcos:red.vias.size})};
+  return {cars,peatones,actualizar,iniciar,limpiar,datos:()=>({autos:cars.length,gente:peatones.length,arcos:red.vias.size,retiros})};
 }

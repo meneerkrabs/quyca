@@ -185,3 +185,24 @@ test('la dirección visual amortigua una media vuelta sin alterar la simulación
   assert.ok(Math.abs(rumbo(a,.01))<.4);
   assert.equal(a.dz,-1);
 });
+test('en arcos cortos de una sola calzada se rodea al jugador estacionado',()=>{
+  const ctx=contexto();
+  const r=via(10,Array.from({length:45},(_,i)=>[i*8-220,0]),0,{width:8});
+  ctx.world.blocks.set(1,bloque(r));
+  Object.assign(ctx.player,{x:0,z:2,vehicle:'auto',mode:'voertuig',speed:0,yaw:Math.PI/2});
+  const vida=calle(ctx); vida.iniciar();
+  const a=vida.cars.find(c=>c.x< -20 && c.dx>0);
+  assert.ok(a,'hay un vehículo entrante');
+  for(let i=0;i<1400 && a.x<8;i++) {
+    vida.actualizar(.05);
+    assert.ok(Math.abs(a.z)<=4);
+    if(Math.abs(a.x)<2) assert.ok(Math.abs(a.z-2)>a.r+.8);
+  }
+  assert.ok(a.x>7,`detenido en ${a.x}, ${a.causa}`);
+});
+test('no se alimenta un circuito sin salida que vuelve al mismo cruce',()=>{
+  const ctx=contexto();
+  ctx.world.blocks.set(1,bloque(via(7,[[0,0],[25,0],[25,20],[0,20],[0,0]],1)));
+  const vida=calle(ctx); vida.iniciar();
+  assert.ok(vida.cars.length<=1);
+});
