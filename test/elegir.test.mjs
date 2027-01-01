@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buscar, punto, cercano, catalogo } from '../src/inicio/buscar.js';
+const datos = JSON.parse(readFileSync('data/cabeceras.json'));
+const lista = catalogo(datos);
+test('todas las cabeceras y sus homónimos', () => {
+  assert.equal(datos.length, 1104);
+  for (const [id, nombre] of datos) assert.ok(buscar(lista, nombre).some(l => l.id === id), id);
+  assert.ok(new Set(buscar(lista, 'san andres').map(l => l.departamento)).size >= 3);
+  assert.equal(buscar(lista, 'medelin')[0].nombre, 'Medellín');
+  assert.equal(buscar(lista, 'simon bolivar')[0].id, 'simon-bolivar');
+  assert.equal(buscar(lista, 'qzzzx').length, 0);
+});
+test('coordenadas y alternativa cercana', () => {
+  assert.equal(punto('4.596, -74.073').lon, -74.073);
+  assert.equal(punto('91, 200'), null);
+  assert.equal(cercano(lista, punto('12.578, -81.707')).id, '88001');
+});
