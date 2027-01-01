@@ -1,3 +1,4 @@
+import { fondo, reserva, retornar } from './retorno.js';
 import { touches, ocupa, muro } from '../drive/cuerpo.js';
 import { conducir, desvio } from './giro.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
@@ -157,8 +158,12 @@ export function traffic(ctx,rand,visible,seed) {
       c.fall=Math.max(0,c.fall-dt); c.speed=c.vx=c.vz=0; return;
     }
     const e=c.edge, left=e.length-c.s;
+    const final=fondo(c), espacio=reserva(c);
+    if(c.cambio>0) { c.cambio-=dt; c.speed=c.vx=c.vz=0; return; }
+    if(c.retorno || final && left<=espacio && !c.pass && !c.dwell) return retornar(c,dt,ctx,cars,walkers,route);
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
     const curva=e.dx*c.next.dx+e.dz*c.next.dz;
+    if(final) speed=Math.min(speed,Math.sqrt(4+9*Math.max(0,left-espacio)));
     if(curva<.8) speed=Math.min(speed,Math.sqrt(9+10*Math.max(0,left-6)));
     if(c.type===6) {
       c.duda=(c.duda??(10+c.driver.phase))-dt;
@@ -291,6 +296,10 @@ export function traffic(ctx,rand,visible,seed) {
     for(const o of walkers) if(!o.air && !o.water && dist(o,c)<32**2) brake(o,o.r,0,true);
     for(const o of cars) {
       if(c===o || dist(c,o)>32**2) continue;
+      if(final && o.edge===e && (o.s>c.s || o.retorno)) {
+        const libre=left-reserva(o)-c.end-c.r-4;
+        speed=Math.min(speed,Math.max(0,libre*.85));
+      }
       if(e.b.degree>2 && left<14 && e.b===o.edge.b && e!==o.edge) {
         const d=o.edge.length-o.s;
         // Una vez dentro manda el avance; desempatar por el giro y luego por ID.
@@ -371,6 +380,7 @@ export function traffic(ctx,rand,visible,seed) {
       else { speed=0; c.retry=0; }
     }
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+(c.type===9?3.45:2.6)*dt));
+    if(final && left<espacio+20) lado=moto?Math.max(0,(c.kind==='motor'?2.3:2)-e.offset):0;
     if(c.speed<0 && speed>=0 || Math.abs(c.speed)<1e-7) c.speed=0;
     if(!c.speed) {
       c.vx=c.vz=0; c.wait=c.dwell?0:c.wait+dt;
