@@ -28,7 +28,7 @@ export function actividades(ctx, estado) {
   const { player: p, t, clock, world } = ctx;
   const barra = document.createElement('div');
   barra.style.cssText =
-    'position:absolute;top:126px;left:12px;right:12px;pointer-events:none;display:flex;flex-wrap:wrap;gap:6px';
+    'position:absolute;top:var(--acciones,126px);left:12px;right:12px;pointer-events:none;display:flex;flex-wrap:wrap;gap:6px';
   ctx.hud.append(barra);
   let lugar,
     hasta = 0,
