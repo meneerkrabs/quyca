@@ -487,7 +487,7 @@ export function create(ctx) {
         const previa = s.vuelo;
         s.vuelo = etapa || anterior;
         if (save()) return true;
-        s.vuelo = etapa ? previa : anterior;
+        s.vuelo = previa;
         return false;
       }
       const entrada = button(reanudar ? t('Vlucht hervatten','Reanudar vuelo') :

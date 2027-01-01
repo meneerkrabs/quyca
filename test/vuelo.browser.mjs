@@ -96,33 +96,74 @@ for (const mobile of [false,true]) {
       return [g.balance,g.state.story,JSON.parse(localStorage['quyca.test.game']).vuelo,
         isla.every((v,i)=>v===[ctx.player.x,ctx.player.z,ctx.draw,ctx.camera][i]),!!ctx.player.busy,!!ctx.vuelo];
     }),[saldo,4,'bogota',true,false,false]);
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(()=>{
       window.carga=Promise.withResolvers();
       quyca.modules.game.plaza.preparar=()=>carga.promise.then(original);
       quyca.modules.game.story();
     });
-    await pulsar(/Abordar/); await reloj(); await paso(2); await paso(6);
-    await page.keyboard.press('Escape');
-    await page.evaluate(async()=>{carga.resolve(); await original();});
+    await pulsar(/Abordar/);
+    assert.deepEqual(await page.evaluate(()=>{
+      const {ctx,step} = quyca;
+      const pad={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+      const tecla=i=>{pad.buttons[i]={pressed:true,value:1}; step(.05);};
+      tecla(2);
+      const fase=ctx.vuelo.fase, lienzo=document.querySelector('.vuelo canvas');
+      const antes=lienzo.toDataURL();
+      step(2);
+      const quieto=antes===lienzo.toDataURL();
+      step(5);
+      Storage.prototype.setItem=()=>{throw Error('cuota');};
+      tecla(3);
+      return [fase,quieto,ctx.vuelo?.fase,quyca.modules.game.state.vuelo,JSON.parse(localStorage['quyca.test.game']).vuelo];
+    }),['despegue',true,'nubes','asiento','asiento']);
+    await page.evaluate(async()=>{carga.resolve(); await original(); Storage.prototype.setItem=escribir;});
+    assert.match(await page.locator('.vuelo output').innerText(),/cancelación/);
+    await pulsar(/Reintentar/);
     assert.ok(await page.evaluate(()=>!quyca.ctx.plaza && !quyca.ctx.vuelo && document.activeElement.matches('.game-menu')));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage['quyca.test.game']).vuelo),'bogota');
     assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
+    await page.reload();
+    await page.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:90000});
+    assert.equal(await page.evaluate(()=>quyca.modules.game.state.vuelo),'bogota');
     // Reloj real, cancelación por sala pendiente y recuperación de una partida en vuelo.
-    await page.evaluate(()=>quyca.modules.game.story());
+    await page.evaluate(()=>{
+      quyca.ctx.bus.emit('teleport',{x:1409,z:-5097,yaw:0});
+      quyca.modules.game.story();
+    });
     await pulsar(/Abordar/);
     await page.evaluate(()=>{quyca.ctx.net.enSala=()=>true;});
     await page.waitForFunction(()=>!quyca.ctx.vuelo);
     await page.evaluate(()=>{quyca.ctx.net.enSala=()=>false; quyca.modules.game.story();});
     await pulsar(/Abordar/);
     await pulsar(/Saltar/);
+    // Volver al punto inicial de la Circunvalar para arrancar allí el piloto.
+    await page.evaluate(()=>history.replaceState(null,'','?test&taal=es&net=1'));
     await page.reload();
     await page.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:90000});
     await page.locator('.game-menu').click();
     await pulsar(/La cinta de equipaje/);
+    assert.ok(await page.evaluate(()=>{
+      const {world,drive,player}=quyca.ctx;
+      const [x,z]=world.roads.find(r=>r.name?.includes('Circunvalar')).line[40];
+      window.inicio=[player.x,player.z];
+      return drive.auto.start({x,z}) && drive.auto.active;
+    }));
     await pulsar(/Reanudar vuelo/);
+    await page.keyboard.press('p');
+    await page.keyboard.down('w');
     await page.waitForFunction(()=>quyca.ctx.vuelo?.listo);
     await page.waitForFunction(()=>!!quyca.ctx.plaza,null,{timeout:90000});
     assert.equal(await page.evaluate(()=>quyca.modules.game.state.vuelo),'bogota');
-    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(()=>{
+      const {ctx,step}=quyca;
+      const pausa=ctx.player.x===inicio[0] && ctx.player.z===inicio[1];
+      ctx.plaza.salir();
+      step(.05);
+      return [pausa,ctx.drive.auto.active,ctx.input.throttle,ctx.player.mode];
+    }),[true,true,0,'voertuig']);
+    await page.keyboard.up('w');
     assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     assert.deepEqual(errors,[]);
   } finally { await close(); }

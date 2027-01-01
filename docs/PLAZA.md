@@ -14,6 +14,8 @@ Viajas como pasajero en el asiento 12A. El ala, las pistas, la isla y los cerros
 
 El campo opcional `vuelo` de la partida v2 guarda el asiento o la llegada sin cambiar `story` de 4. Al recargar en vuelo, elige **Reanudar vuelo** en la misión para volver a la ventanilla entre las nubes. El tiquete se conserva. Tras compilar, `node test/vuelo.browser.mjs` recorre la misión, retrasa la carga, prueba errores y guarda imágenes en los dos perfiles.
 
+Si pasan 30 segundos sin que esté lista la plaza, puedes reintentar la carga o volver. El resultado del intento vencido se descarta. Si no se puede guardar la cancelación, sigues en el asiento: libera espacio y pulsa **Reintentar** para confirmar el regreso. La conducción automática queda en pausa durante el vuelo y la visita. Suelta los controles antes de volver a usarlos.
+
 ## Lo medido y lo inventado
 
 - El relieve procede exclusivamente de la sección de alturas de la muestra QTS1 `-741_45` del PR #95. Centro de referencia: 4,5981° N, 74,0721° O. Se pasa de grados a metros nacionales antes de llamar a `altura`, sin descontar el origen de la tesela. En el eje central, de 20 m al oeste a 15 m al este, las cotas del modelo pasan de 2622,07 a 2625,29 m. No es una medición de la pendiente del pavimento. GLO-30 es un modelo de superficie de unos 30 m que puede incluir techos y vegetación.

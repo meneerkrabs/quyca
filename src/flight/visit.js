@@ -46,8 +46,12 @@ export function abordar(ctx, plaza, guardar, volver, reanudar) {
   }
   function salir() {
     if (ctx.vuelo!==vuelo) return;
+    if (!guardar('')) {
+      fallo(t('Annuleren niet opgeslagen. Maak ruimte vrij en probeer opnieuw.',
+        'No se pudo guardar la cancelación. Libera espacio y vuelve a intentarlo.'),salir);
+      return;
+    }
     desmontar();
-    guardar('');
     volver();
   }
   function fallo(mensaje, fn) {
@@ -58,9 +62,10 @@ export function abordar(ctx, plaza, guardar, volver, reanudar) {
   async function cargar() {
     try {
       const destino=await plaza.preparar();
-      if (ctx.vuelo===vuelo) abrir=destino;
+      if (ctx.vuelo===vuelo && reintento!==salir) abrir=destino;
     } catch {
-      if (ctx.vuelo===vuelo) fallo(t('Bogotá laden mislukt.','No se pudo cargar Bogotá.'),()=>iniciar('nubes'));
+      if (ctx.vuelo===vuelo && reintento!==salir)
+        fallo(t('Bogotá laden mislukt.','No se pudo cargar Bogotá.'),()=>iniciar('nubes'));
     }
   }
   function llegar() {
@@ -108,7 +113,7 @@ export function abordar(ctx, plaza, guardar, volver, reanudar) {
     avanzar();
   }
   function update(dt) {
-    if (!plaza.disponible(vuelo) || ctx.input.enter) return salir();
+    if (ctx.input.enter || (reintento!==salir && !plaza.disponible(vuelo))) return salir();
     if (ctx.input.action) return pulsar();
     if (reintento) return;
     tiempo+=dt;

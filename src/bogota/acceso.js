@@ -13,7 +13,17 @@ export function acceso(ctx, cargar = () => import('./visita.js').then(m => m.pre
       (!origen || origen === 'rental');
   }
   function preparar() {
-    carga ??= cargar().catch(error => { carga = null; throw error; });
+    if (carga) return carga;
+    const destino = cargar();
+    let alarma;
+    const plazo = new Promise((_,rechazar) => {
+      alarma = setTimeout(()=>rechazar(Error('Se agotó el plazo para cargar Bogotá')),30000);
+    });
+    // Un import no se puede abortar. Solo el ganador modifica la caché;
+    // un intento vencido no abre la escena ni invalida el siguiente.
+    carga = Promise.race([destino,plazo])
+      .finally(()=>clearTimeout(alarma))
+      .catch(error => { carga = null; throw error; });
     return carga;
   }
   return {
