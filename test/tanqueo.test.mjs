@@ -71,3 +71,11 @@ test('sin datos de rasante no se corrompe el tanque', () => {
   motor(p,()=>s).avanzar(null,0,0,NaN,'asphalt',.01);
   assert.ok(Number.isFinite(s.tanques.auto));
 });
+import { efectuar } from '../src/lugares/compra.js';
+test('el tinto no repone el combustible consumido desde el último guardado',()=>{
+  const s=fresh(), bruto=JSON.stringify(s);
+  s.tanques.auto=2;
+  assert.ok(efectuar(s,{},'prueba',{getItem:()=>bruto},'Tinto',{vigente:()=>true,guardar:()=>true}));
+  assert.equal(s.tanques.auto,2);
+  assert.equal(s.cash,83500);
+});

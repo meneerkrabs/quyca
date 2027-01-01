@@ -189,6 +189,16 @@ export function visitas(
           ? `$${estado.cash} · ${t('Energie', 'Energía')} ${Math.round(estado.energy)}%`
           : t('Betaling of opslag mislukt', 'No se pudo pagar o guardar'));
     });
+    if (l.formato==='gasolinera') {
+      boton(t('Koffie','Tinto')+' $1500',()=>{
+        if (performance.now()-cobro<450) return;
+        const ok=efectuar(estado,ctx.clock,clavePartida,localStorage,'Tinto',ctx.partida);
+        if (ok) cobro=performance.now();
+        texto.textContent=ok ? `Tinto · $${estado.cash}` : t('Betaling mislukt','No se pudo pagar');
+      });
+      boton(t('Banden oppompen','Inflar llantas'),()=>{texto.textContent=t('Banden op spanning','Llantas calibradas');});
+      boton(t('Toilet','Baño'),()=>{texto.textContent=t('Toilet bezocht','Usaste el baño');});
+    }
     boton(t('Naar buiten', 'Salir'), salir);
     boton(t('Menu', 'Menú'), () => ctx.lugares.menu());
     accion.focus();
