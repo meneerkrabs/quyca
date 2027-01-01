@@ -79,3 +79,15 @@ test('un préstamo vencido detiene el piloto y no permite reiniciarlo',()=>{
   ctx.loanValid=()=>false; avanzar(1);
   assert.ok(!drive.auto.active && !drive.auto.start(meta) && !p.speed);
 });
+test('el alto de policía frena sin reanudar la marcha',()=>{
+  const {ctx,drive,p,avanzar,meta}=recta();
+  ctx.bus.emit('vehicle',{vehicle:'motor'});
+  assert.ok(drive.auto.start(meta)); avanzar(80);
+  const v=p.speed;
+  ctx.bus.emit('police:signal'); avanzar(1);
+  assert.ok(p.speed>0 && p.speed<v);
+  avanzar(75);
+  assert.ok(!drive.auto.active && !p.speed && p.x<80);
+  avanzar(50); assert.equal(p.speed,0);
+  assert.ok(drive.auto.start(meta));
+});

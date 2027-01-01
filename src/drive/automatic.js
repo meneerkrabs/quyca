@@ -23,18 +23,23 @@ function lanes(path) {
 }
 export function automatic(ctx,source) {
   const {player:p,input,t,bus}=ctx;
-  let hold=false,turn,plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
+  let braking=false,hold=false,turn,plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
   const allowed=()=>p.mode==='voertuig' && !p.busy && !p.passenger && !p.fall &&
     p.vehicle!=='taxi' && profiles[p.vehicle]?.wheelbase>0 && source()!=='guest' &&
     source()!=='taxi' && (source()!=='loan'||ctx.loanValid?.());
   const notify=text=>bus.emit('notify',{kind:'info',text});
+  bus.on('police:signal',()=>{
+    if(edges) { park(); braking=true; }
+  });
   function stop(message) {
+    braking=false;
     hold=false;
     edges=pass=waiting=null;
     if(message) notify(message);
   }
   function start(goal) {
-    if(!allowed()) return false;
+    if(!allowed() || ctx.police?.stopping) return false;
+    braking=false;
     plan??=network(ctx.world.roads);
     const path=goal?plan(p,goal,true):[];
     if(path.length<2 || distance(path[0],p)>16 || distance(path.at(-1),goal)>100) {
@@ -55,6 +60,8 @@ export function automatic(ctx,source) {
     if((edges || hold) && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
   }
   function controls() {
+    if(braking && Math.abs(p.speed)>.55) return p.speed>0?{brake:.55}:{throttle:.55};
+    braking=false;
     if(!edges) return hold?{handbrake:true}:input;
     const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
     let e=edges[index];
