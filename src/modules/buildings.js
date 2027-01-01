@@ -14,13 +14,22 @@ function geometry({ attrs, index, sphere }) {
   return g;
 }
 
-export async function create({ world, drive, scene, player, quality, gfx, clock, test }, upload) {
+// Un worker que falla o no contesta se sustituye una vez; después se informa del error.
+function launch(message, wait) {
   const worker = new Worker(document.querySelector('meta[name=bouw]').content, { type: 'module' });
-  const { fences, blocks, heights, styles, signs } = await new Promise((resolve, reject) => {
-    worker.onmessage = (e) => resolve(e.data);
-    worker.onerror = (e) => reject(Error(e.message));
-    worker.postMessage({ files: packet(world, true), low: quality === 'laag', test });
-  }).catch(error => { worker.terminate(); throw error; });
+  let timer;
+  return new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(Error('Edificios: sin respuesta')), wait);
+    worker.onmessage = (e) => resolve({ worker, data: e.data });
+    worker.onerror = (e) => reject(Error(e.message || 'Edificios: error del worker'));
+    worker.postMessage(message);
+  }).finally(() => clearTimeout(timer)).catch(error => { worker.terminate(); throw error; });
+}
+
+export async function create({ world, drive, scene, player, quality, gfx, clock, test, bus }, upload) {
+  const message = { files: packet(world, true), low: quality === 'laag', test };
+  const { worker, data } = await launch(message, 20000).catch(() => launch(message, 40000));
+  const { fences, blocks, heights, styles, signs } = data;
   const low = quality === 'laag',
     night = { value: 0 },
     close = facade(night);
@@ -48,6 +57,11 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
     if (performance.now() - start > 4) await pause();
   }
   drive.space.addFences(fences);
+  // Un enlace o una partida anterior puede caer justo sobre una reja nueva.
+  const release = () => {
+    if (!player.busy && !drive.space.free(player)) bus.emit('teleport', { x: player.x, z: player.z });
+  };
+  release();
   scene.add(...meshes, atlas.mesh());
   // La precarga de programas de escritorio recorre también las mallas
   // ocultas. Compartir una geometría hasta que llegue la primera fachada.
@@ -59,14 +73,18 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
   }
   // Un único encargo en vuelo. Cada cuadro elige de nuevo el barrio más
   // próximo, incluso si el jugador acaba de saltar al otro lado de la isla.
-  let pending = false, ready, failed = false;
+  let pending = false, ready, failed = false, waiting = 0;
   worker.onmessage = ({data}) => { ready = data; };
-  worker.onerror = () => {
+  function fail() {
     failed = true;
     pending = false;
     worker.terminate();
-  };
-  function update() {
+  }
+  worker.onerror = fail;
+  function update(dt = 0) {
+    // Tiempo de juego, no de reloj: una pestaña suspendida no cuenta como fallo.
+    // Sin detalle quedan las casas lejanas, que ya están completas.
+    if (pending && !ready && (waiting += dt) > 20) fail();
     night.value = T.MathUtils.smoothstep(Math.abs(clock.hours - 12), 5.7, 6.7);
     const view = (gfx?.view ?? 1) / (low ? 1 : 1.25);
     const limit = low ? 110 : 205;
@@ -100,10 +118,11 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
     if (ready) { ready = null; pending = false; }
     if (!pending && !failed && next !== undefined) {
       pending = true;
+      waiting = 0;
       worker.postMessage(next);
     }
     if (mask) paintContact(mask, blocks, player);
   }
   update();
-  return { update, heights, styleOf: (id) => styles[id], get pending() { return pending; } };
+  return { update, release, fences, heights, styleOf: (id) => styles[id], get pending() { return pending; } };
 }

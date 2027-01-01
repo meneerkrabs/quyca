@@ -215,7 +215,9 @@ try {
   const bytes = await plants;
   const layout = streets(ctx, bytes);
   layout.catch(() => {});
+  let noHouses = false;
   const blocks = start('buildings', buildings).catch((e) => {
+    noHouses = true;
     errors.push(e.message);
     console.error(e);
   });
@@ -293,6 +295,7 @@ try {
   ready = true;
   last = performance.now();
   status.remove();
+  if (noHouses) ctx.bus.emit('notify', { kind: 'info', text: ctx.t('De huizen zijn niet geladen. Ververs de pagina.', 'No se cargaron las casas. Recarga la página.') });
   window.quyca = {
     ctx,
     step,
