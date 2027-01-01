@@ -123,7 +123,7 @@ export function calle(ctx,semilla=715) {
   // La cámara puede alcanzar una salida prevista fuera de escena.
   function* prolongar(c) {
     const fin=c.ruta.at(-1);
-    if(fin.d-c.avance>105 || (distancia2(fin,p)>155**2 && !aLaVista(ctx.camera,fin) &&
+    if(fin.d-c.avance>105 || (distancia2(fin,p)>(110+Math.min(45,Math.abs(p.speed||0)*5))**2 && !aLaVista(ctx.camera,fin) &&
       !ctx.drive.auto?.necesita?.(fin))) return;
     const i=c.ruta.findIndex(q=>q.d>c.avance+2 && q.dx===q.edge.dx && q.dz===q.edge.dz);
     if(i<0) return;

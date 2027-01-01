@@ -130,7 +130,7 @@ export function* itinerario(ctx,c,inicial,s,volver=false) {
   const p=ctx.player, vistos=new Set(), ruta=[];
   let presupuesto=90;
   function* avanzar(e,inicio) {
-    if(--presupuesto<0 || vistos.has(e) || inicio>e.length-corte(e)) return false;
+    if(--presupuesto<0 || vistos.has(e) || inicio>e.length-Math.min(6,corte(e))) return false;
     vistos.add(e);
     const salidas=e.b.out.filter(o=>o.b!==e.a && !vistos.has(o));
     salidas.sort((a,b)=>(b.dx-a.dx)*e.dx+(b.dz-a.dz)*e.dz);
@@ -145,7 +145,7 @@ export function* itinerario(ctx,c,inicial,s,volver=false) {
     }
     const exterior=distancia2(e.b,p)>245**2 && distancia2(e.b,p)>distancia2(e.a,p);
     if(!exterior) for(const o of salidas) {
-      const recorte=Math.min(corte(e),corte(o));
+      const recorte=Math.min(6,corte(e),corte(o));
       yield;
       if(unir(o,e.length-recorte) && (yield* avanzar(o,recorte))) return true;
       ruta.length=base;

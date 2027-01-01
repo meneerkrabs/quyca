@@ -12,9 +12,10 @@ test('cada espera desciende en orden de admisión y caduca aunque nadie avance',
   });
   for(let i=0;i<10000;i++) {
     const c=agentes[azar()],o=agentes[azar()];
-    const t=turno(c,o,2,i);
+    const t=turno(c,o,azar()*10,i);
     assert.equal(!!t,o.id<c.id);
     if(!t) continue;
+    assert.ok(t.vence<=i+90 && t.vence>i);
     t.salida=10;
     assert.ok(vigente(t,i,vias));
     assert.ok(!vigente(t,t.vence,vias));
