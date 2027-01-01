@@ -14,7 +14,8 @@ for(const mobile of [false,true]) {
       ctx.renderer.setAnimationLoop(null);
       ctx.setLang('es'); ctx.clock.rate=0;
       ctx.bus.emit('vehicle',{vehicle:'voet'});
-      window.now=performance.now();
+      // Pasos enteros: al restar un origen fraccionario, 34 s podían quedar en 33,99999999999999.
+      window.now=Math.floor(performance.now());
       performance.now=()=>window.now;
       // El grafo y los buffers son reales, incluso en ?test.
       window.audio=[];
@@ -118,6 +119,7 @@ for(const mobile of [false,true]) {
     assert.match(await panel.innerText(),mobile?/tornillo/:/somos ocho aquí/);
     assert.ok(await page.evaluate(()=>window.audio[0].sources.filter(n=>n.buffer?.getChannelData(0).some(v=>v>.01)).length>=5));
     for(const ms of [4000,2000,2000]) await tick(ms);
+    assert.match(await panel.innerText(),/05:10/);
     await page.evaluate(()=>{
       const write=Storage.prototype.setItem;
       try {
