@@ -19,6 +19,10 @@ export function unicas(roads) {
 export function limitar(p, d, listo) {
   const l = Math.hypot(d.dx, d.dz);
   if (!l) return false;
+  if (!listo(p.x + d.dx, p.z + d.dz)) {
+    p.speed = d.dx = d.dz = 0;
+    return true;
+  }
   const u = d.dx / l,
     v = d.dz / l;
   const mirar = 4 + p.speed ** 2 / 8;

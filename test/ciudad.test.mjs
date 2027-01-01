@@ -77,3 +77,10 @@ test('Cada bloque atravesado conserva su tramo aunque el punto medio quede fuera
   assert.equal(a.tramos[0][2][0], W);
   assert.deepEqual(a.tramos[0][2], b.tramos[0][1]);
 });
+import { limitar } from '../src/continente/mundo.js';
+test('Un paso oblicuo no salta una esquina ausente de menos de un metro', () => {
+  const d = { dx: 0.1, dz: 0.1 },
+    p = { x: -0.05, z: -0.15, speed: 17 };
+  assert.ok(limitar(p, d, (x, z) => x < 0 || z > 0));
+  assert.equal(d.dx, 0);
+});
