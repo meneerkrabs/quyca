@@ -174,3 +174,17 @@ test('Entre un talud y una pared la cámara queda por encima del suelo', () => {
     }
   }
 });
+
+test('Tras un salto de lugar la cámara no arrastra el brazo recogido', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const player = { x: 0, y: 0, z: 0, yaw: 0, vehicle: 'voet', speed: 0 };
+  const mirar = follow({ THREE, camera, player, input: {} }, { ground: () => 0, wall: (x,z,r) => x < 50 && z+r >= 1.2 });
+  for (let i = 0; i < 60; i++) mirar(DT);
+  assert.ok(camera.position.z < 1.2);
+  player.x = 100;
+  mirar(DT);
+  const largo = camera.position.z;
+  assert.ok(largo > 3, `brazo ${largo}`);
+  for (let i = 0; i < 60; i++) mirar(DT);
+  assert.ok(Math.abs(camera.position.z - largo) < .1);
+});
