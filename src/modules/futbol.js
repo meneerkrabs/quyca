@@ -400,6 +400,8 @@ export function create(ctx) {
         return;
       }
       waitUntil = 0;
+      if (d.offer && (d.offer.grant ? d.offer.id === myId() : d.ids.includes(myId())))
+        ctx.net.send('futbol:seat2',session.command());
       if (d.pending) ctx.net.send('futbol:ack2',session.command());
       if (previous === match.phase) return;
       if (d.ph === 'goal') announce([{kind:'goal', team:d.ls}]);
@@ -410,6 +412,9 @@ export function create(ctx) {
     }
     if (!leader() || d.owner !== myId() || d.round !== session.round) return;
     if (type === 'futbol:join2' && match.phase !== 'end' && session.join(from,d)) {
+      publish();
+    } else if (type === 'futbol:seat2' && session.offer && ids.includes(session.offer.id) &&
+        match.humans.every(id=>ids.includes(id)) && session.admit(from,d)) {
       publish();
     } else if (type === 'futbol:ack2') {
       if (session.ack(from,d) && !session.pending) {
@@ -607,6 +612,7 @@ export function create(ctx) {
     if (leader()) {
       const active = match.humans.filter(id => present.includes(id));
       const departed = active.length !== match.humans.length;
+      if (departed || (session.offer && !present.includes(session.offer.id))) session.offer = null;
       match.setHumans(active, {me:myId()});
       if (departed || session.changed()) publish();
     } else if (session.owner && waiting() && match.clock >= joinAt) {

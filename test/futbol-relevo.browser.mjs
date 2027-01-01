@@ -37,7 +37,7 @@ try {
       ctx.net.send = (type,data) => { queue.push({type,data,from:id}); return true; };
     },id);
   }
-  for (const goal of [true,false]) for (const split of [true,false]) {
+  async function prepare(idsOnPitch) {
     for (const id of ids) poses[id] = await pages[id].evaluate(() => {
       const {ctx} = quyca;
       ctx.peers.clear(); f.stop(); queue.length = 0;
@@ -49,10 +49,39 @@ try {
       const {ctx} = quyca;
       for (const [key,pose] of Object.entries(poses)) if (key !== ctx.net.id) ctx.peers.set(key,pose);
     },poses);
-    await pages.a.evaluate(() => {
-      f.match.setHumans(['a','b','c']); f.match.score[0]=2; f.place({ball:[0,0]}); f.step(.01);
-    });
+    await pages.a.evaluate(team => {
+      f.match.setHumans(team); f.match.score[0]=2; f.place({ball:[0,0]}); f.step(.01);
+    },idsOnPitch);
     await send('a','bc'); await send('b','a'); await send('c','a'); await send('a','bc');
+  }
+  for (const first of ['b','c']) {
+    await prepare(['a','b']);
+    assert.ok((await step('c',1)).waiting);
+    await send('c','a'); await send('a','bc');
+    assert.ok((await step('c',1)).waiting, 'sin testigo no hay puesto');
+    await send('b','a'); await send('a','c');
+    assert.equal((await step('c',1)).me.slot,2);
+    await send('c','a'); await send('a',first);
+    for (const id of ['b','c']) await pages[id].evaluate(() => { quyca.ctx.peers.clear(); f.step(.05,8); });
+    assert.ok((await step('c')).suspended);
+    for (const id of ['b','c']) await pages[id].evaluate(poses => {
+      const {ctx} = quyca, other = ctx.net.id === 'b' ? 'c' : 'b';
+      ctx.peers.set(other,poses[other]);
+    },poses);
+    await exchange();
+    if (first === 'c') {
+      assert.ok((await step('b')).suspended && (await step('c')).suspended);
+      await restart('c'); await restart('b'); await exchange();
+    }
+    const b = await step('b',1), c = await step('c',1);
+    assert.ok(b.leader && !c.leader && !b.suspended && !c.suspended);
+    assert.deepEqual(b.humans,['b','c']); assert.deepEqual(c.humans,b.humans);
+    assert.deepEqual(b.score,first === 'c' ? [0,0] : [2,0]);
+    assert.deepEqual(b.score,c.score);
+    console.log('Admisión parcial',first,b.score,b.me.slot,c.me.slot);
+  }
+  for (const goal of [true,false]) for (const split of [true,false]) {
+    await prepare(ids);
     await pages.a.evaluate(goal => { f.place({ball:goal ? [10.5,0] : [1,7]}); f.step(.01); },goal);
     await send('a',split ? 'bc' : 'c');
     for (const id of ['b','c']) {

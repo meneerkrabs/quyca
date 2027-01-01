@@ -399,6 +399,63 @@ test('corte antes o después de entregar el tercer gol y el saque: solo se confi
   }
 });
 
+test('admisión parcial: C nunca juega sin testigo y B conserva el relevo de dos', () => {
+  for (const first of ['b','c']) {
+    const [a,b,c] = Array.from({length:3}, () => new Session(new Match()));
+    const ids = ['a','b','c'];
+    a.begin('a'); a.match.setHumans(['a','b']);
+    const old = a.state();
+    assert.ok(b.receive('a',old,'b',ids) && c.receive('a',old,'c',ids));
+    assert.ok(a.join('c',c.command()));
+    const offer = a.state();
+    const legacy = {...offer,ids:['a','b','c',null,null,null]};
+    delete legacy.offer;
+    assert.ok(!c.receive('a',legacy,'c',ids));
+    const client = first==='b' ? b : c;
+    assert.ok(client.receive('a',offer,first,ids));
+    assert.equal(c.match.me,null);
+    assert.deepEqual(b.match.humans,['a','b']);
+    assert.ok(!a.admit('c',c.command()));
+    b.reconcile(['b']); c.reconcile(['c']);
+    assert.equal(b.owner,'b'); assert.equal(c.owner,null);
+  }
+});
+
+test('admisión: si solo C recibe la plaza tras la reserva, B y C pueden reiniciar juntos', () => {
+  for (const first of ['b','c']) {
+    const [a,b,c] = Array.from({length:3}, () => new Session(new Match()));
+    const ids = ['a','b','c'], both = ['b','c'];
+    a.begin('a'); a.match.setHumans(['a','b']);
+    const old = a.state();
+    assert.ok(b.receive('a',old,'b',ids) && c.receive('a',old,'c',ids));
+    assert.ok(a.join('c',c.command()));
+    const offer = a.state();
+    assert.ok(b.receive('a',offer,'b',ids));
+    assert.ok(!a.admit('b',{...b.command(),seq:old.seq}));
+    assert.ok(a.admit('b',b.command()));
+    const grant = a.state();
+    assert.ok(c.receive('a',grant,'c',ids)); assert.equal(c.match.me.index,2);
+    assert.ok(b.receive('a',grant,'b',ids)); assert.deepEqual(b.match.humans,['a','b']);
+    assert.ok(a.admit('c',c.command()));
+    const active = a.state();
+    if (first === 'c') assert.ok(c.receive('a',active,'c',ids));
+    else assert.ok(b.receive('a',active,'b',ids));
+    b.reconcile(['b']); c.reconcile(['c']);
+    if (first === 'c') {
+      assert.equal(b.owner,'b'); b.state();
+      assert.ok(!b.collect('c',c.vote(both),both));
+    }
+    assert.ok(b.relay && c.relay);
+    b.requestRestart(); c.requestRestart();
+    b.collect('c',c.vote(both),both); c.collect('b',b.vote(both),both);
+    assert.ok(b.collect('c',c.vote(both),both));
+    assert.ok(c.receive('b',b.state(),'c',both));
+    assert.ok(b.ack('c',c.command())); assert.ok(c.receive('b',b.state(),'c',both));
+    assert.deepEqual(b.match.humans,['b','c']); assert.deepEqual(c.match.humans,b.match.humans);
+    assert.equal(c.match.me.index,2); assert.equal(b.match.me.index,1);
+  }
+});
+
 function tres(goal, recipients, confirmed = false) {
   const [a,b,c] = Array.from({length:3}, () => new Session(new Match()));
   const ids = ['a','b','c'];
