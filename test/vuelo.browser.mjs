@@ -90,13 +90,31 @@ for (const mobile of [false,true]) {
     await pulsar(/Reintentar/);
     await page.locator('.plaza-volver').waitFor();
     await foto('llegada');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await pulsar(/Ir al pie de Monserrate/);
+    await pulsar(/Teleférico/);
+    const postal=()=>page.evaluate(()=>{
+      const contar=s=>[s.vuelo,s.found.filter(f=>f.id==='postal:monserrate').length];
+      return [contar(quyca.modules.game.state),contar(JSON.parse(localStorage['quyca.test.game']))];
+    });
+    const aviso=page.locator('.cerro [role=status]');
+    await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('cuota');};});
+    await pulsar(/^Postal$/);
+    assert.match(await aviso.innerText(),/No se pudo guardar/);
+    assert.deepEqual(await postal(),[['bogota',0],['bogota',0]]);
+    await page.evaluate(()=>{Storage.prototype.setItem=escribir;});
+    await pulsar(/^Postal$/);
+    assert.match(await aviso.innerText(),/álbum/);
+    await pulsar(/^Postal$/);
+    assert.deepEqual(await postal(),[['bogota',1],['bogota',1]]);
+    await pulsar(/← Plaza de Bolívar/);
+    assert.ok(await page.evaluate(()=>document.activeElement.matches('.plaza-cerro')));
     await pulsar(/Volver.*San Andrés/);
     assert.deepEqual(await page.evaluate(()=>{
       const {ctx,modules:{game:g}} = quyca;
       return [g.balance,g.state.story,JSON.parse(localStorage['quyca.test.game']).vuelo,
         isla.every((v,i)=>v===[ctx.player.x,ctx.player.z,ctx.draw,ctx.camera][i]),!!ctx.player.busy,!!ctx.vuelo];
     }),[saldo,4,'bogota',true,false,false]);
-    await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(()=>{
       window.carga=Promise.withResolvers();
       quyca.modules.game.plaza.preparar=()=>carga.promise.then(original);
@@ -126,7 +144,7 @@ for (const mobile of [false,true]) {
     assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     await page.reload();
     await page.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:90000});
-    assert.equal(await page.evaluate(()=>quyca.modules.game.state.vuelo),'bogota');
+    assert.deepEqual(await postal(),[['bogota',1],['bogota',1]]);
     // Reloj real, cancelación por sala pendiente y recuperación de una partida en vuelo.
     await page.evaluate(()=>{
       quyca.ctx.bus.emit('teleport',{x:1409,z:-5097,yaw:0});
