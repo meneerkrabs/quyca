@@ -264,6 +264,8 @@ export function panel(ctx, lugares, viajar, estado) {
       pintar();
       mapaAnterior = performance.now();
     }
+    const auto=ctx.drive.parked;
+    subir.hidden=!!p.busy || p.mode==='voet' && (!auto || Math.hypot(auto.x-p.x,auto.z-p.z)>4);
     subir.textContent = p.mode === 'voet' ? t('Instappen · E', 'Subir · E') : t('Lopen · E', 'Bajar · E');
     km.textContent =
       `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +

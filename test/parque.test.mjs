@@ -170,3 +170,22 @@ test('El horizonte conserva la pendiente aparente del DEM y la pradera se renuev
  const pasto=scene.getObjectByName('Hierba');assert.ok(pasto.count>100);
  const antes=pasto.instanceMatrix.version;ctx.player.x+=10;v.actualizar();assert.ok(pasto.instanceMatrix.version>antes);v.dispose();
 });
+import { alquilar, navegar, devolver, navegable, paseos } from '../src/continente/pedales.js';
+test('Pedales: alquilar, impulsar, girar, detenerse ante obstáculos y volver a tierra',()=>{
+ const a=parque(d);
+ for(const plazas of [2,4]){
+  const p={x:X+76,z:Z-19,y:a.suelo,yaw:0,mode:'voet',vehicle:'voet'},estado={cash:30000};
+  assert.ok(!alquilar(a,p,estado,plazas,3));assert.equal(estado.cash,30000);
+  assert.ok(alquilar(a,p,estado,plazas,14));assert.equal(p.bote.plazas,plazas);assert.equal(estado.cash,plazas===2?10000:5000);
+  assert.ok(!alquilar(a,p,estado,plazas,14));
+  const x=p.x,yaw=p.yaw;
+  for(let i=0;i<100;i++)navegar(a,p,{throttle:1,steer:.08},.1);
+  assert.ok(p.x<x-9 && p.yaw!==yaw && p.speed<3);
+  for(let i=0;i<600;i++)navegar(a,p,{throttle:1},.1);
+  assert.ok(navegable(a,p.x-X,p.z-Z,plazas));assert.equal(p.speed,0);
+  devolver(p); assert.equal(p.x,X+76);assert.equal(p.z,Z-19);assert.ok(!a.contacto(p.x,p.z,.32)&&!p.busy);
+ }
+ assert.ok(!navegable(a,-196,213,2));assert.ok(!navegable(a,-212,152,2));assert.ok(!navegable(a,75,-20,2));
+ assert.ok(paseos(0,14,0).length>paseos(1,7,0).length);
+ for(let t=0;t<1200;t+=3)for(const b of paseos(0,14,t))assert.ok(navegable(a,b.x,b.z,b.plazas));
+});

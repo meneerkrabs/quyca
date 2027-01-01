@@ -9,7 +9,7 @@ import { mundo, idEn, origen } from './mundo.js';
 import { fuentes, capas } from './capas.js';
 import { perfiles, seleccion } from './vias.js';
 import { carga } from './carga.js';
-import { actividades } from './parque-acciones.js';
+import { actividades, llegada } from './parque-acciones.js';
 import { panel, destinos } from './mapa.js';
 
 export async function iniciar(q, status) {
@@ -123,6 +123,7 @@ export async function iniciar(q, status) {
   );
   await gestor.completar(activo.spawn);
   const drive = create(ctx);
+  llegada(ctx,id);
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
@@ -148,6 +149,7 @@ export async function iniciar(q, status) {
       throw error;
     }
     // Hasta aquí el viaje se puede cancelar sin tocar al jugador ni a su escena.
+    if(p.bote) {p.busy=false;p.bote=null;}
     gestor.dispose();
     scene.remove(grupo);
     activo = nuevo;
@@ -159,6 +161,7 @@ export async function iniciar(q, status) {
     Object.assign(p, pos, { vehicle: estado.ride, mode: 'voertuig', speed: 0, steer: 0, fall: 0 });
     ctx.bus.emit('vehicle', { vehicle: estado.ride });
     gestor.actualizar();
+    llegada(ctx,l.id);
     const url = new URL(location.href);
     url.searchParams.set('lugar', l.id);
     history.replaceState(null, '', url);
@@ -166,7 +169,7 @@ export async function iniciar(q, status) {
   const acciones = actividades(ctx, estado);
   const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
-    if (world.listo(p.x, p.z))
+    if (!p.bote && world.listo(p.x, p.z))
       try {
         localStorage.setItem(key + '.continente', JSON.stringify({ x: p.x, z: p.z, yaw: p.yaw, y: p.y }));
       } catch {}
@@ -182,7 +185,7 @@ export async function iniciar(q, status) {
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
-    acciones();
+    acciones(dt);
     hud();
   }
   status.remove();

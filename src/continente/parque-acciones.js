@@ -1,3 +1,4 @@
+import { alquilar, navegar, devolver, cercaMuelle, tarifas, abierto } from './pedales.js';
 import { afluencia } from './parque-vida.js';
 
 // El continente mantiene su saldo de sesión separado de la partida de la isla.
@@ -11,6 +12,16 @@ export function accion(a, p, dia, hora) {
   const [X, Z] = a.d.origen;
   const cerca = ([x, z]) => Math.hypot(x + X - p.x, z + Z - p.z) < 4;
   return { banca: a.bancas.find(cerca), venta: afluencia(dia, hora) > 0 && a.ventas.some(cerca) };
+}
+export function llegada(ctx,id){
+ if(id!=='simon-bolivar'||!ctx.world.parque)return;
+ const p=ctx.player, [X,Z]=ctx.world.parque.d.origen;
+ const destino={x:p.x,z:p.z,yaw:p.yaw};
+ const estacion={x:X+101.4,z:Z-44.2,yaw:2.54};
+ if(!ctx.drive.space.dry({...p,...estacion}))return;
+ ctx.bus.emit('teleport',estacion);
+ ctx.drive.toggle();
+ if(p.mode==='voet')ctx.bus.emit('teleport',destino);
 }
 export function actividades(ctx, estado) {
   const { player: p, t, clock, world } = ctx;
@@ -54,16 +65,37 @@ export function actividades(ctx, estado) {
       : t('Te weinig geld', 'Saldo insuficiente');
     hasta = performance.now() + 2600;
   });
-  return () => {
+  const alquileres=[2,4].map(plazas=>{
+    const b=boton(()=>{
+      if(!ctx.paused && !alquilar(world.parque,p,estado,plazas,clock.hours)){
+        b.textContent=t('Te weinig geld of geen vrije plek','Saldo o espacio insuficiente');
+      }
+    });
+    b.textContent=t(`Waterfiets · ${plazas} pers. $${tarifas[plazas]}`,`Bote de pedal · ${plazas} pers. $${tarifas[plazas]}`);
+    return b;
+  });
+  const volver=boton(()=>devolver(p));
+  return dt => {
+    if(p.bote&&!ctx.paused){
+      navegar(world.parque,p,ctx.input,dt);
+      if(p.bote){
+        const u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+        ctx.camera.position.set(p.x+u*5,p.y+2.58,p.z+v*5);
+        ctx.camera.lookAt(p.x-u*2,p.y+.9,p.z-v*2);
+      }
+    }
     lugar = accion(world.parque, p, clock.day, clock.hours);
     barra.style.display = lugar && !ctx.paused ? 'flex' : 'none';
     if (!lugar) {
       p.sentado = p.trote = p.bici = false;
       return;
     }
-    correr.hidden = bici.hidden = !!p.sentado;
-    silla.hidden = !lugar.banca || !!p.bici;
-    comida.hidden = !lugar.venta || !!p.bici;
+    volver.hidden=!p.bote;
+    if(p.bote)volver.textContent=t('Terug naar steiger','Volver al muelle')+' · E · '+Math.ceil((1200-p.bote.tiempo)/60)+' min';
+    for(const b of alquileres)b.hidden=!!(p.bote||p.bici||p.sentado)||!cercaMuelle(world.parque,p)||!abierto(clock.hours);
+    correr.hidden = bici.hidden = !!(p.sentado||p.bote);
+    silla.hidden = !lugar.banca || !!p.bici || !!p.bote;
+    comida.hidden = !lugar.venta || !!p.bici || !!p.bote;
     correr.textContent = p.trote ? t('Wandelen', 'Caminar') : t('Joggen', 'Trotar');
     bici.textContent = p.bici ? t('Afstappen', 'Bajar') : t('Fietsen', 'Bicicleta');
     silla.textContent = p.sentado ? t('Opstaan', 'Levantarse') : t('Zitten', 'Sentarse');

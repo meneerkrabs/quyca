@@ -118,6 +118,12 @@ export function equipamiento(a, poner) {
         cara([b - 0.06, -0.37, f], [b + 0.06, -0.37, f], [b + 0.1, h, f + 0.15], [b + 0.08, h, f + 0.15]);
       }
     }
+  // Embarcadero estimado. Las tablas cruzan la orilla y los pilotes bajan al fondo.
+  for(let i=0;i<=28;i++) {
+    const x=76-i*.25,z=-19-i*5/28;
+    tramo([x-.61,z+.86],[x+.61,z-.86],.29,.075,i%3===0?0x896442:0xa47b55,.15);
+    if(i%7===0)for(const lado of [-1,1])caja(x+lado*.57,z-lado*.8,.14,.14,.42,2.9,madera);
+  }
   for (const [, p] of d.reja) for (let i = 1; i < p.length; i++) baranda(p[i - 1], p[i], 0);
   for (const [, p] of d.plaza) piso(p, 0.061, 0xaaa49d);
   for (const [, p, tipo] of d.cancha) {
