@@ -149,6 +149,7 @@ export function automatic(ctx,source) {
     }
     let obstacle,nearest=Infinity;
     if(pass && (e!==pass.edge || s>=pass.end)) pass=null;
+    let resguardo=0;
     function avoid(o) {
       if(!o || o.air || o.small || o.water || o===p || (pass && sameObstacle(pass.obstacle,o) && stationary(o))) return;
       const x=o.x-p.x,z=o.z-p.z, gap=x*dx+z*dz;
@@ -156,6 +157,13 @@ export function automatic(ctx,source) {
       const side=x*dz-z*dx, vx=o.vx||0,vz=o.vz||0;
       const drift=(vx*dz-vz*dx)*clamp(gap/(p.speed+1),0,1.4);
       const width=o.r??1.1;
+      // Al pasar junto a un vehículo de frente aún girado, contar el
+      // extremo trasero que sobresale hacia nuestra mitad de la calle.
+      if(e.offset && !pass && o.edge && gap<8 && aim===e && Math.abs(o.speed)<1 && side>0 && o.dx*e.dx+o.dz*e.dz<-.7) {
+        const saliente=(o.dx*e.dz-o.dz*e.dx)*(width+o.end);
+        const espacio=e.offset+(o.x-e.a.x)*e.dz-(o.z-e.a.z)*e.dx;
+        if(saliente>.4 && espacio>width+r) resguardo=Math.max(resguardo,Math.min(width+r+saliente+.35-espacio,e.offset-r-.16));
+      }
       if(side*(side+drift)>0 && Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.22) return;
       const stopped=stationary(o), margin=width+r+end+spanOf(o)+(stopped?6:1);
       const flow=Math.max(0,vx*dx+vz*dz);
@@ -184,7 +192,7 @@ export function automatic(ctx,source) {
     // del eje delantero. Mirar más allá evita girar primero al lado equivocado.
     const tight=aim!==e && e.dx*aim.dx+e.dz*aim.dz<-.2;
     const u=Math.max(tight?wheelbase*2: -Infinity,e.s+s+(pass?.retreat?-3.2:look)-aim.s);
-    const offset=aim.offset-(pass?lateral(pass,u):0);
+    const offset=aim.offset+resguardo-(pass?lateral(pass,u):0);
     const x=aim.a.x+u*aim.dx-offset*aim.dz-p.x,z=aim.a.z+u*aim.dz+offset*aim.dx-p.z;
     const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
     const limit=Math.min(.58,Math.atan(10*(1-.32*ctx.weather.wet)*wheelbase/(1+p.speed**2)));
