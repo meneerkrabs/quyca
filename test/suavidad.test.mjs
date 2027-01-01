@@ -52,6 +52,24 @@ test('Una acera superpuesta no sustituye la calzada de la carrera en Bogotá', (
   for (let x = 0; x <= 3.25; x += .05) assert.equal(h(x, 10, false, 2639.52), 2639.39);
 });
 import { despejar } from '../src/lugares/fachadas.js';
+test('Salida de la calzada 49628822 al sendero 99977046 en Cartagena', () => {
+  const via = { width: 8, line: [[702405.6,342347.25],[702394.6,342358.5]], cotas: [4.687,5.245] };
+  const senda = { width: 2, line: [[702398.3,342347.75],[702391.4,342355]], cotas: [4.536,4.997] };
+  const p = { x: 702392.912, z: 342354.551, yaw: .719 };
+  const h = plataforma([via, senda], () => 5, p);
+  let y = h(p.x, p.z, false, 5.187);
+  assert.equal(h.via(p.x,p.z,y), via);
+  for (let i=0; i<30; i++) {
+    p.x -= .044;
+    p.z -= .049;
+    const siguiente = h(p.x, p.z, false, y);
+    const distancia = Math.abs((p.x-702391.4)*7.25 + (p.z-342355)*6.9) / Math.hypot(7.25,6.9);
+    assert.equal(h.via(p.x,p.z,y), distancia <= 1 ? senda : undefined);
+    assert.ok(Math.abs(siguiente-y) < .15, `${y} a ${siguiente}`);
+    y = siguiente;
+  }
+  assert.ok(Math.abs(y-4.927) < .01);
+});
 import { arbolado, plantar } from '../src/continente/arbolado.js';
 
 test('Un lote por bloque, sin árboles en la calzada y sin recursos al salir', () => {

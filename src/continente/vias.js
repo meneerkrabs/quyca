@@ -128,7 +128,7 @@ export function plataforma(roads, dem, conductor) {
     const base=dem(X,Z);
     const orientar=Number.isFinite(conductor?.yaw) && Math.hypot(conductor.x-X,conductor.z-Z)<5;
     const dx=orientar?Math.sin(conductor.yaw):0, dz=orientar?Math.cos(conductor.yaw):0;
-    let mejor=Infinity, y=base, via;
+    let mejor=Infinity, y=base, via, senda=false, distancia=1.5, orilla;
     const inicio=celdas.get(celda(X)*100000+celda(Z));
     if (inicio===undefined) return soloVia ? undefined : base;
     for (let k=inicio+1;k<=inicio+pares[inicio];k+=2) {
@@ -146,16 +146,27 @@ export function plataforma(roads, dem, conductor) {
       // de los dos ejes. Comparar cotas del firme, no la altura del asiento.
       const salto = nivel === undefined ? 0 : Math.abs(h - nivel);
       const peatonal = r.width < 3 && !r.tunnel && !r.bridge;
+      // Conectar el firme con el sendero durante el primer metro y medio
+      // de berma, sin extender la zona transitable ni unir pisos distintos.
+      if (!soloVia && !terreno && r.width >= 3 && !r.bridge && !r.tunnel && margen > 0 && margen < distancia) {
+        distancia = margen;
+        orilla = h;
+      }
       const coste = margen > 0 ? 32 + d : d + giro - preferencia +
         (peatonal ? 5 : 0) + Math.min(18, 12 * Math.max(0, salto - .04));
       if (coste>=mejor) continue;
       mejor=coste;
+      senda=peatonal;
       via=margen<=0?r:undefined;
       // La diagonal de la retícula de 1/8 de celda mide unos 5,45 m.
       const plano=terreno && r.tunnel ? 5.6 : 3;
       const paso=Math.max(0,Math.min(1,(margen-plano)/(12-plano)));
       const linea=terreno ? h-0.34 : h;
       y=paso===0 ? linea : linea+(base-linea)*paso*paso*(3-2*paso);
+    }
+    if (senda && orilla !== undefined && Math.abs(y-orilla) < .45) {
+      const f = distancia / 1.5;
+      y = orilla + (y-orilla)*f*f*(3-2*f);
     }
     return soloVia ? via : y;
   }
