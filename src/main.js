@@ -97,7 +97,7 @@ try {
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   async function start(name, module) {
     const count = ctx.trunks?.length ?? 0;
-    const made = await module.create(ctx);
+    const made = await module.create(ctx, name === 'buildings' ? upload : undefined);
     if (name === 'roads' || name === 'buildings') ctx.scene.traverse(upload);
     if (name === 'props') ctx.drive.space.addTrees(ctx.trunks.slice(count));
     modules[name] = made;
@@ -215,7 +215,9 @@ try {
   const bytes = await plants;
   const layout = streets(ctx, bytes);
   layout.catch(() => {});
+  let noHouses = false;
   const blocks = start('buildings', buildings).catch((e) => {
+    noHouses = true;
     errors.push(e.message);
     console.error(e);
   });
@@ -293,6 +295,7 @@ try {
   ready = true;
   last = performance.now();
   status.remove();
+  if (noHouses) ctx.bus.emit('notify', { kind: 'info', text: ctx.t('De huizen zijn niet geladen. Ververs de pagina.', 'No se cargaron las casas. Recarga la página.') });
   window.quyca = {
     ctx,
     step,

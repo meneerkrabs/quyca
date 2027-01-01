@@ -46,5 +46,5 @@ export function rest(ctx) {
     bus.emit('notify',{text:t('Uitgerust · opgeslagen','Descanso guardado')});
     return true;
   }
-  return {update,sleep};
+  return {update,sleep,propose:vote.request};
 }
