@@ -44,6 +44,7 @@ export function mundo(spawn) {
   const buscar = (x, z) => tiles.get(idEn(x, z))?.relieve;
   const listo = (x, z) => !!blocks.get(clave(x, z))?.datos;
   const dem = (x,z) => buscar(x,z)?.height(x,z) ?? NaN;
+  const conductor = {};
   let localAltura, nivel, local,
     anterior = '',
     aviso = 0;
@@ -72,6 +73,9 @@ export function mundo(spawn) {
       return performance.now() < aviso;
     },
     actualizar(p) {
+      conductor.x=p.x;
+      conductor.z=p.z;
+      conductor.yaw=p.yaw;
       nivel = Number.isFinite(p.y) ? p.y : undefined;
       const zona = [];
       for (const b of blocks.values())
@@ -81,7 +85,7 @@ export function mundo(spawn) {
       if (local && firma === anterior) return;
       anterior = firma;
       world.roads = unicas(zona.flatMap((b) => b.datos.roads));
-      localAltura = plataforma(world.roads, dem);
+      localAltura = plataforma(world.roads, dem, conductor);
       world.enlaces = extremos(world.roads);
       world.buildings = zona.flatMap((b) => b.datos.buildings);
       local = makeSpace(

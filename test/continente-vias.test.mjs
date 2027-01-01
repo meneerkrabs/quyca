@@ -98,6 +98,17 @@ test('El contacto trasero en la boca no depende del DEM vecino pendiente', () =>
   assert.equal(h(-1,0,false,25),25);
   assert.ok(Number.isNaN(h(-20,0,false,25)));
 });
+test('En el cruce a nivel no cambiar de carril por una vía transversal más próxima', () => {
+  const w=mundo({x:10,z:10});
+  const a={id:1,width:8,line:[[0,10],[10,10],[20,10]],cotas:[99.2,100,100.8]};
+  const b={id:2,width:4,line:[[10,0],[10,10],[10,20]],cotas:[101,100,99]};
+  w.tiles.set('-819_134',{relieve:{height:()=>100,tierra:()=>true}});
+  w.blocks.set(0,{x:0,z:0,key:0,datos:{roads:[a,b],buildings:[],trees:[]}});
+  for(const yaw of [Math.PI/2,-Math.PI/2,0,Math.PI]) {
+    const p={x:10.4,z:10.6,y:100,yaw};w.actualizar(p);
+    assert.equal(w.space.at(p.x,p.z),Math.abs(Math.sin(yaw))>.5?a:b);
+  }
+});
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
 test('Perfil milimétrico sin inclinación transversal', () => {

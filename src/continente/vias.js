@@ -80,7 +80,7 @@ export function rasante(r, tramo, fraccion, lateral) {
   return y+(r.cotas[tramo+1]-y)*fraccion;
 }
 // Índice local en metros nacionales. Nunca elevar el suelo hasta un puente.
-export function plataforma(roads, dem) {
+export function plataforma(roads, dem, conductor) {
   if (!roads.some(r => r.cotas)) return;
   // Dos pasadas: un único vector de pares (vía, segmento) para toda la tesela.
   // No conservar objetos geométricos ni listas independientes por celda.
@@ -126,6 +126,8 @@ export function plataforma(roads, dem) {
   altura.via=(x,z,nivel)=>altura(x,z,false,nivel,true);
   function altura(X,Z,terreno=false,nivel,soloVia=false) {
     const base=dem(X,Z);
+    const orientar=Number.isFinite(conductor?.yaw) && Math.hypot(conductor.x-X,conductor.z-Z)<5;
+    const dx=orientar?Math.sin(conductor.yaw):0, dz=orientar?Math.cos(conductor.yaw):0;
     let mejor=Infinity, y=base, via;
     const inicio=celdas.get(celda(X)*100000+celda(Z));
     if (inicio===undefined) return soloVia ? undefined : base;
@@ -137,7 +139,9 @@ export function plataforma(roads, dem) {
       const d=Math.hypot(X-x-u*f,Z-z-v*f), margen=d-r.width/2;
       if (margen>12 || ((r.bridge||r.tunnel) && !terreno && margen>0)) continue;
       const h=rasante(r,i,f,d);
-      const coste=d+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
+      // El sentido no importa al girar en U. La diferencia de nivel sigue dominando.
+      const giro=orientar && margen<=0 ? 1.5*(1-Math.abs(u*dx+v*dz)/Math.sqrt(l)) : 0;
+      const coste=d+giro+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
       if (coste>=mejor) continue;
       mejor=coste;
       via=margen<=0?r:undefined;
