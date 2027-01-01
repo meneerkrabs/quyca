@@ -6,7 +6,7 @@ const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
-  let shorten = 0, ultimoAngulo;
+  let shorten = 0, ultimoAngulo, ultimoX, ultimoZ;
   // Proyectar la carrocería completa, incluso cuando cruza en diagonal.
   function blocked(x, z, u, v, reach) {
     let most = 0, cut = 0;
@@ -26,6 +26,13 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
   }
   return (dt, jugador = p) => {
     const p = jugador;
+    // Un salto de lugar empieza de nuevo; no debe recuperar poco a poco el brazo anterior.
+    if (Math.hypot(p.x - ultimoX, p.z - ultimoZ) > 2 + 2 * Math.abs(p.speed) * dt) {
+      distance = 0;
+      ultimoAngulo = undefined;
+    }
+    ultimoX = p.x;
+    ultimoZ = p.z;
     if (input.zoom) {
       // Uitzoomen vanuit de cabine brengt je weer naar buiten.
       if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
@@ -117,6 +124,11 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       if (a<=0 || frente>distance+1 || lado>1) continue;
       const techo = o.y + (o.kind==='bus'?4.1:2.65);
       altura = Math.max(altura, altura + (techo-altura)*clamp(2-2*lado,0,1)*clamp(2+2*(distance-frente),0,1));
+    }
+    // Con el brazo recogido, la pendiente limitada no basta para salvar un talud cercano.
+    if (!high && distance < 1.6) for (let s = paso; s < distance + paso; s += paso) {
+      const d = Math.min(s, distance), suelo = space.ground(x + ux * d, z + uz * d);
+      if (Number.isFinite(suelo)) altura = Math.max(altura, suelo + .35);
     }
     camera.position.set(x + ux * distance, altura, z + uz * distance);
     anchor.y += (narrow ? (p.passenger ? .035 : .078) : .12) * distance;
