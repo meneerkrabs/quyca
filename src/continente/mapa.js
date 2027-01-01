@@ -1,8 +1,14 @@
+import { rotulo } from '../lugares/fachadas.js';
 import { elegir, mando } from '../inicio/panel.js';
 import { ciudades } from '../inicio/ciudades.js';
 import { concierto } from './parque-vida.js';
 import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
+// Flecha hacia el destino desde el rumbo del jugador: el frente es -Z cuando yaw vale 0.
+export function flecha(p, d) {
+  const x = d.x - p.x, z = d.z - p.z, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  return '↑↗→↘↓↙←↖'[(Math.round(Math.atan2(x * c - z * s, -x * s - z * c) / (Math.PI / 4)) + 8) % 8];
+}
 export function destinos(indice) {
   return [
     ...ciudades.map(([id, nombre, lon, lat]) => ({
@@ -22,7 +28,7 @@ export function destinos(indice) {
     })),
   ];
 }
-export function panel(ctx, lugares, viajar, estado, guardar) {
+export function panel(ctx, lugares, viajar, estado, guardar, llegada) {
   const { hud, t, player: p, world } = ctx;
   function crear(padre, tag, texto = '') {
     const el = document.createElement(tag);
@@ -39,6 +45,7 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
   const menu=crear(barra,'button',t('Menu','Menú'));
   const riesgo=()=>p.busy||p.bote?t('Bij vertrek stopt de activiteit.','Al salir termina la actividad.'):'';
   menu.onclick=()=>elegir(ctx,{guardar,soloPosicion:true,riesgo});
+  if (ctx.lugares) ctx.lugares.menu = () => menu.click();
   mando(pulso=>{if (pulso(9) && !document.querySelector('dialog.inicio[open]') && caja.hidden) menu.click();});
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
     km = crear(barra, 'span'),
@@ -65,13 +72,42 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
   isla.onclick = () => elegir(ctx,{guardar,soloPosicion:true,riesgo,historiaDirecta:true});
   crear(caja, 'p', nota);
   crear(caja, 'small', '© OpenStreetMap · Google Open Buildings v3 (ODbL 1.0)');
+  if (ctx.lugares) {
+    const sitios = crear(caja, 'details');
+    crear(sitios, 'summary', t('Plekken in Colombia', 'Lugares de Colombia'));
+    crear(sitios, 'p', t('OSM 30-12-2026. De toestand kan veranderd zijn.', 'OSM 30-12-2026. El estado puede haber cambiado.'));
+    const filtro = crear(sitios, 'input');
+    filtro.placeholder = t('Naam, soort of stad', 'Nombre, tipo o ciudad');
+    filtro.onkeydown = e => e.stopPropagation();
+    const resultados = crear(sitios, 'div');
+    resultados.className = 'co-lista';
+    let turno = 0;
+    filtro.oninput = async () => {
+      const actual = ++turno;
+      resultados.replaceChildren();
+      if (filtro.value.trim().length < 2) return;
+      resultados.textContent = t('Zoeken…', 'Buscando…');
+      try {
+        const filas = await ctx.lugares.consultar(filtro.value);
+        if (turno !== actual) return;
+        resultados.textContent = filas.length ? '' : t('Geen resultaten', 'Sin resultados');
+        for (const l of filas) {
+          const b = crear(resultados, 'button', [rotulo(l), l.nombre && l.formato, l.nombre && l.red, l.municipio, l.estado].filter(Boolean).join(' · '));
+          b.disabled = l.restringido;
+          b.onclick = () => { destino = l; alternar(); };
+        }
+      } catch {
+        if (turno === actual) resultados.textContent = t('Zoeken mislukt. Probeer opnieuw.', 'No se pudo buscar. Intenta de nuevo.');
+      }
+    };
+  }
   const local = crear(caja, 'details');
   crear(local, 'summary', t('Lokale kaart · kies bestemming', 'Mapa local · marcar destino'));
   const canvas = crear(local, 'canvas');
   canvas.width = canvas.height = 480;
   const g = canvas.getContext('2d'),
     escala = 0.22;
-  let destino, viaje;
+  let destino = llegada, viaje;
   function pintar() {
     g.fillStyle = '#234552';
     g.fillRect(0, 0, 480, 480);
@@ -235,6 +271,7 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
   const anunciado = new URLSearchParams(location.search).get('evento') === 'sabana';
   const tiempo = performance.now();
   return () => {
+    barra.hidden = !!ctx.lugares?.dentro;
     if (!caja.hidden && performance.now() - mapaAnterior > 600) {
       pintar();
       mapaAnterior = performance.now();
@@ -244,7 +281,7 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
     subir.textContent = p.mode === 'voet' ? t('Instappen · E', 'Subir · E') : t('Lopen · E', 'Bajar · E');
     km.textContent =
       `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +
-      (destino ? ` · ${Math.round(Math.hypot(p.x - destino.x, p.z - destino.z))} m` : '');
+      (destino ? ` · ${destino.nombre ? destino.nombre + ' ' : ''}${flecha(p, destino)} ${Math.round(Math.hypot(p.x - destino.x, p.z - destino.z))} m` : '');
     const error = world.esperando && [...world.tiles.values()].find((tile) => tile.error);
     reintentar.hidden = !error;
     mensaje.textContent = error

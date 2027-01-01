@@ -21,15 +21,25 @@ test('coordenadas y alternativa cercana', () => {
 test('fuente de sitios: omitir predios restringidos y convertir metros nacionales', async () => {
   const { sitios } = await import('../src/inicio/fuentes.js');
   const fuente = sitios(texto => [
-    { nombre:texto, municipio:'Bogotá', x:7.9*110585.9, z:9*111195.1 },
+    { nombre:texto, municipio:'Bogotá Distrito Capital - Municipio', x:7.9*110585.9, z:9*111195.1 },
     { nombre:'Patio privado', restringido:true, x:0, z:0 },
   ]);
   const filas=await fuente.buscar('Museo');
   assert.equal(filas.length,1);
   assert.equal(filas[0].id,'4.500000,-74.000000');
+  assert.equal(filas[0].departamento,'Bogotá');
 });
 
 test('las partículas de los nombres van en minúscula', () => {
   for (const [, nombre, departamento] of datos)
     assert.doesNotMatch(nombre + '|' + departamento, / (De|Del) | de (La|Las|Los|El) /);
+});
+
+test('la flecha apunta al sitio según el rumbo', async () => {
+  const { flecha } = await import('../src/continente/mapa.js');
+  const p = { x:0, z:0, yaw:0 };
+  assert.deepEqual([[0,-9],[9,0],[0,9],[-9,0]].map(([x,z])=>flecha(p,{x,z})),['↑','→','↓','←']);
+  // Mirando al oeste, el norte queda a la derecha.
+  assert.equal(flecha({...p,yaw:Math.PI/2},{x:-9,z:0}),'↑');
+  assert.equal(flecha({...p,yaw:Math.PI/2},{x:0,z:-9}),'→');
 });

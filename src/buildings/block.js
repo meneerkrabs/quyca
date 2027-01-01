@@ -153,7 +153,7 @@ export function streetFronts(styles, roads, height) {
   }
 }
 
-export function makeBlock(styles, detail, sign, height) {
+export function makeBlock(styles, detail, sign, height, entrada = true) {
   const pos = [], colors = [], indices = [], uv = [], types = [], normals = [];
   const cache = new Map(), color = new T.Color(), normal = new T.Vector3(), edge = new T.Vector3(), origin = new T.Vector3();
   function face(points, tint, type = 0, coords = []) {
@@ -245,9 +245,9 @@ export function makeBlock(styles, detail, sign, height) {
         face(lid,0x17252c);
       }
       if (s.tank && w>5 && r.length===4 && s.area/w>3) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
-      const porch = !s.signs.length && wood && w > 3.8 && w < 20 && s.clearance > 2.05;
+      const porch = entrada && !s.signs.length && wood && w > 3.8 && w < 20 && s.clearance > 2.05;
       const panel = (a,b,y,t,d,c) => face([at(a,y,d),at(a,t,d),at(b,t,d),at(b,y,d)],c);
-      if (height && !s.signs.length && !shed && w>3 && s.clearance>.45) {
+      if (entrada && height && !s.signs.length && !shed && w>3 && s.clearance>.45) {
         const depth = Math.min(3.8,s.clearance), half = (s.notice ? 1.45 : 1)/w;
         const suelo = (t,d) => {
           const [x,,z] = at(t,0,d);
