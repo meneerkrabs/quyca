@@ -5,9 +5,15 @@ const motor={firefox,webkit,chromium}[process.env.MOTOR||'chromium'];
 const b=await motor.launch(motor===chromium?{channel:'chrome',args:['--use-mock-keychain']}:{});
 const s=await serve(0,'/quyca/');
 try {
-  for (const caso of ['ahorro','reduce','3g','error','espera','directo','pausa']) {
+  for (const caso of ['ahorro','reduce','3g','2g','error','espera','directo','destino','pausa']) {
     const p=await b.newPage({reducedMotion:caso==='reduce'?'reduce':'no-preference'});
     await p.addInitScript(caso=>{
+      const original=window.fetch;
+      window.descargas=[];
+      window.fetch=(url,opciones)=>{
+        if (String(url).endsWith('.mp4')) descargas.push({signal:opciones.signal,activo:!!document.querySelector('video.visible')});
+        return original(url,opciones);
+      };
       Object.defineProperty(navigator,'connection',{value:{saveData:caso==='ahorro',effectiveType:caso}});
     },caso);
     let pedidos=0;
@@ -24,7 +30,7 @@ try {
     } else {
       await p.waitForSelector('.inicio button');
       assert.equal(await p.locator('.inicio img').count(),1,caso);
-      if (['ahorro','reduce','3g'].includes(caso)) {
+      if (['ahorro','reduce','3g','2g'].includes(caso)) {
         await p.waitForTimeout(300);
         assert.equal(pedidos,0);
       } else if (caso==='error') {
@@ -32,11 +38,26 @@ try {
         assert.ok(pedidos>0);
         assert.equal(await p.locator('video').count(),0);
         assert.ok(await p.locator('.inicio img').isVisible());
+      } else if (caso==='destino') {
+        await p.waitForFunction(()=>descargas.length===2);
+        assert.deepEqual(await p.evaluate(()=>descargas.map(d=>d.activo)),[false,true]);
+        await p.evaluate(()=>document.querySelector('video.visible').currentTime=5);
+        await p.waitForFunction(()=>document.querySelector('.destino').textContent.includes('Bogotá'));
+        await p.click('.destino');
+        await p.waitForURL(/lugar=simon-bolivar/);
       } else if (caso==='espera') {
         await p.waitForTimeout(300);
         assert.equal(pedidos,1);
+        await p.evaluate(()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        assert.ok(await p.evaluate(()=>descargas[0].signal.aborted));
+        await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
+        await p.waitForFunction(()=>descargas.length===2);
         await p.locator('.inicio>button').nth(1).click();
         await p.waitForSelector('input[type=search]');
+        assert.ok(await p.evaluate(()=>descargas.every(d=>d.signal.aborted)));
         await p.keyboard.press('Escape');
         await p.locator('.inicio>button').first().click();
         await p.waitForURL(/regreso=1/);

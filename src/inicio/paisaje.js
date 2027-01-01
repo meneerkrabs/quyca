@@ -1,7 +1,7 @@
 const tomas=[
   ['isla','San Andrés','88001'],
   ['lago','Bogotá · Simón Bolívar','simon-bolivar'],
-  ['via','Quindío','4.609,-75.604'],
+  ['via','Salento · Quindío','4.636,-75.574'],
   ['centro','Cartagena','10.426,-75.551'],
   ['luna','San Andrés · Spratt Bight','88001'],
 ];
@@ -23,7 +23,7 @@ export function paisaje(panel,t,viajar) {
   rotulo(0);
   const red=navigator.connection, reducir=matchMedia('(prefers-reduced-motion: reduce)');
   const cancelar=new AbortController(), {signal}=cancelar;
-  let detenido=false, actual, siguiente, cargando=false, indice=0, fundido;
+  let detenido=false, actual, siguiente, descarga, indice=0, fundido;
   function soltar(v) {
     v.pause();
     URL.revokeObjectURL(v.src);
@@ -38,6 +38,7 @@ export function paisaje(panel,t,viajar) {
   function fija() {
     if (signal.aborted) return;
     cancelar.abort();
+    descarga?.abort();
     clearTimeout(fundido);
     fondo.querySelectorAll('video').forEach(soltar);
     rotulo(0);
@@ -46,14 +47,15 @@ export function paisaje(panel,t,viajar) {
   const quieto=()=>detenido || document.hidden || signal.aborted;
   // Un único fetch en curso. El siguiente no empieza hasta recibir playing.
   async function cargar() {
-    if (quieto() || cargando || siguiente) return;
-    cargando=true;
+    if (quieto() || descarga || siguiente) return;
+    const pedido=descarga=new AbortController();
     try {
-      const res=await fetch(`./tomas/${tomas[indice][0]}.mp4`,{signal,priority:'low'});
+      const res=await fetch(`./tomas/${tomas[indice][0]}.mp4`,{signal:pedido.signal,priority:'low'});
       if (!res.ok) throw Error(res.status);
       const datos=await res.blob();
-      if (signal.aborted) return;
+      if (pedido.signal.aborted) return;
       const v=siguiente=document.createElement('video');
+      v.dataset.toma=tomas[indice][0];
       v.muted=v.playsInline=true;
       v.ariaHidden='true';
       v.preload='auto';
@@ -72,8 +74,8 @@ export function paisaje(panel,t,viajar) {
       v.src=URL.createObjectURL(datos);
       fondo.append(v);
       avanzar();
-    } catch { fija(); }
-    finally { cargando=false; }
+    } catch { if (!pedido.signal.aborted) fija(); }
+    finally { if (descarga===pedido) descarga=null; }
   }
   function reproducir(v) {
     if (v.paused && !v.ended) v.play().catch(()=>{if(!quieto() && v.isConnected) fija();});
@@ -85,8 +87,11 @@ export function paisaje(panel,t,viajar) {
     if (reducir.matches || red?.saveData || ['slow-2g','2g','3g'].includes(red?.effectiveType)) return fija();
     pausa.textContent=detenido?'▶':'Ⅱ';
     pausa.ariaLabel=detenido?t('Afspelen','Reproducir'):t('Pauzeren','Pausar');
-    if (quieto()) fondo.querySelectorAll('video').forEach(v=>v.pause());
-    else {
+    if (quieto()) {
+      descarga?.abort();
+      descarga=null;
+      fondo.querySelectorAll('video').forEach(v=>v.pause());
+    } else {
       if (actual) reproducir(actual);
       avanzar();
       cargar();

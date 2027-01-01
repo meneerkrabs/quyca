@@ -66,7 +66,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     const b=crear('button',texto,padre); b.onclick=fn; return b;
   }
   function pagina(titulo,atras) {
-    liberar?.();
+    liberar?.(); liberar=null;
     panel.classList.remove('portada');
     revision++;
     panel.replaceChildren(); volver=atras;
