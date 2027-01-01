@@ -22,7 +22,10 @@ export function efectuar(estado, reloj, clave, almacenamiento, accion, disco) {
     const valor = JSON.stringify(restore(siguiente));
     if (disco) {
       if (!disco.guardar(valor)) return false;
-    } else almacenamiento.setItem(clave, valor);
+    } else {
+      almacenamiento.setItem(clave, valor);
+      if (almacenamiento.getItem(clave) !== valor) return false;
+    }
     Object.assign(estado, siguiente);
     Object.assign(reloj, { hours: estado.hours, day: estado.day });
     return true;

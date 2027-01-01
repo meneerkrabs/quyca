@@ -40,6 +40,7 @@ try{
  await caso('checkpoint obsoleto de isla',async(p,c)=>{
   await ir(p,isla);const otra=await c.newPage();await ir(otra,continente);await entrar(otra,'tienda');await accion(otra).click();
   const nuevo=await leer(otra);assert.ok(nuevo.cash<85000);
+  await p.waitForSelector('[data-partida-antigua]');
   await p.evaluate(()=>quyca.modules.game.update(11));assert.equal((await leer(p)).cash,nuevo.cash);
   await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));assert.deepEqual(await leer(p),nuevo);
   assert.equal(await p.locator('[data-partida-antigua]').count(),1);
@@ -79,6 +80,12 @@ try{
   await accion(p).click();assert.deepEqual(await leer(p),antes);
   assert.equal(await p.evaluate(()=>quyca.ctx.lugares.estado.cash),antes.cash);
   await p.evaluate(()=>Storage.prototype.setItem=window.escribir);await accion(p).click();assert.equal((await leer(p)).cash,83500);
+ });
+ await caso('escritura ignorada sin modificar el saldo',async p=>{
+  await ir(p,continente);await entrar(p,'tienda');const antes=await leer(p);
+  await p.evaluate(()=>{Storage.prototype.setItem=()=>{};});
+  await accion(p).click();assert.deepEqual(await leer(p),antes);
+  assert.equal(await p.evaluate(()=>quyca.ctx.lugares.estado.cash),antes.cash);
  });
  assert.deepEqual(fallos,[]);
 }finally{await browser.close();s.close();}

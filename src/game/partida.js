@@ -26,6 +26,11 @@ export function partida(clave, t) {
   function guardar(valor) {
     if (!vigente()) return false;
     localStorage.setItem(clave, valor);
+    const escrito = localStorage.getItem(clave);
+    if (escrito !== valor) {
+      if (escrito !== base) caducar();
+      throw Error('No se pudo guardar la partida');
+    }
     base = valor;
     return true;
   }

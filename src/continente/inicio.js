@@ -37,8 +37,10 @@ export async function iniciar(q, status) {
   let estado = fresh(),
     anterior;
   try {
-    anterior = JSON.parse(localStorage.getItem(key + '.continente'));
     estado = restore(JSON.parse(disco.inicial));
+  } catch {}
+  try {
+    anterior = JSON.parse(localStorage.getItem(key + '.continente'));
   } catch {}
   const continuar =
     id === 'continuar' &&
