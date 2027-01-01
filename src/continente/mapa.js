@@ -58,6 +58,7 @@ export function panel(ctx, lugares, viajar, estado) {
   }
   const estilo = crear(hud, 'style');
   estilo.textContent = `.co-bar,.co-panel{position:absolute;top:12px;left:12px;max-width:calc(100% - 24px);background:#092838db;color:white;border-radius:16px;padding:10px;pointer-events:auto;font-size:13px}.co-panel{max-height:85vh;overflow:auto;z-index:12;width:370px}.co-panel canvas{width:100%;cursor:crosshair}.co-panel button,.co-bar button,.co-panel input{font:inherit;font-weight:bold;color:white;border:1px solid #ffffff55;background:#136157;padding:9px;border-radius:10px;margin:3px}.co-panel button:disabled{opacity:.45}.co-panel input{width:94%}.co-bar span{margin:0 8px}`;
+  estilo.textContent += `.co-panel{box-sizing:border-box;max-height:calc(100dvh - 24px);background:#082735f7;overscroll-behavior:contain;font-size:15px}.co-panel button{min-height:44px}.co-panel input{box-sizing:border-box;width:calc(100% - 6px);background:#fff;color:#123440;font-size:16px}.co-panel .co-pais{display:block;width:min(320px,100%);margin:auto;border-radius:10px;cursor:pointer}.co-lista{display:grid;grid-template-columns:1fr 1fr;max-height:210px;overflow:auto}.co-lista button{text-align:left}.co-panel summary{padding:14px;cursor:pointer}.co-panel p{font-size:13px;margin:5px}`;
   const barra = crear(hud, 'div');
   barra.className = 'co-bar';
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
@@ -89,8 +90,9 @@ export function panel(ctx, lugares, viajar, estado) {
     location.assign(u);
   };
   crear(caja, 'p', nota);
-  crear(caja, 'div', t('Klik voor een bestemming', 'Toca para marcar un destino'));
-  const canvas = crear(caja, 'canvas');
+  const local = crear(caja, 'details');
+  crear(local, 'summary', t('Lokale kaart · kies bestemming', 'Mapa local · marcar destino'));
+  const canvas = crear(local, 'canvas');
   canvas.width = canvas.height = 480;
   const g = canvas.getContext('2d'),
     escala = 0.22;
@@ -146,14 +148,79 @@ export function panel(ctx, lugares, viajar, estado) {
     };
     pintar();
   };
+  const ciudades = lugares
+    .filter((l) => l.nombre !== l.id)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const pais = crear(caja, 'canvas');
+  pais.className = 'co-pais';
+  pais.width = 640;
+  pais.height = 504;
+  const lapiz = pais.getContext('2d');
+  lapiz.scale(2, 2);
+  const punto = (l) => [23 + (l.x / 110585.9) * 14, (l.z / 111195.1) * 14 - 3];
+  const mosaico = document.createElement('canvas');
+  mosaico.width = 640;
+  mosaico.height = 504;
+  const fondo = mosaico.getContext('2d');
+  fondo.scale(2, 2);
+  fondo.fillStyle = '#103949';
+  fondo.fillRect(0, 0, 320, 252);
+  fondo.fillStyle = '#326861';
+  for (const l of lugares)
+    if (l.nombre === l.id) {
+      const [x, y] = punto(l);
+      fondo.fillRect(x - 0.75, y - 0.75, 1.55, 1.55);
+    }
   const buscar = crear(caja, 'input');
-  buscar.placeholder = t('Zoek stad of tegel', 'Buscar ciudad o tesela');
+  buscar.placeholder = t('Zoek een stad', 'Buscar ciudad');
   const aviso = crear(caja, 'div'),
     lista = crear(caja, 'div');
   const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  lista.className = 'co-lista';
+  let cercanas;
+  pais.onclick = (e) => {
+    const rect = pais.getBoundingClientRect();
+    const distancia = (l) => {
+      const [x, y] = punto(l);
+      return Math.hypot(
+        x - ((e.clientX - rect.left) * 320) / rect.width,
+        y - ((e.clientY - rect.top) * 252) / rect.height,
+      );
+    };
+    buscar.value = '';
+    cercanas = ciudades.filter((l) => distancia(l) < 15).sort((a, b) => distancia(a) - distancia(b));
+    if (!cercanas.length) cercanas = null;
+    mostrar();
+    if (cercanas?.length === 1) lista.lastChild.click();
+  };
   function mostrar() {
     lista.replaceChildren();
-    for (const l of lugares.filter((l) => normal(l.nombre).includes(normal(buscar.value))).slice(0, 40)) {
+    lapiz.drawImage(mosaico, 0, 0, 320, 252);
+    const visibles = (cercanas ?? ciudades).filter((l) =>
+      normal(l.nombre).includes(normal(buscar.value.trim())),
+    );
+    for (const l of ciudades) {
+      const [x, y] = punto(l);
+      lapiz.fillStyle = !l.f ? '#94aba7' : visibles.includes(l) ? '#ffda76' : '#688681';
+      lapiz.beginPath();
+      lapiz.arc(x, y, 3.1, 0, 7);
+      lapiz.fill();
+      if (['bogota', 'medellin', 'cali', 'cartagena', 'leticia', 'cucuta', 'pasto'].includes(l.id)) {
+        const oeste = ['medellin', 'cartagena', 'cali', 'pasto'].includes(l.id);
+        lapiz.font = 'bold 11px sans-serif';
+        lapiz.textAlign = oeste ? 'right' : 'left';
+        lapiz.fillStyle = '#fff';
+        lapiz.fillText(l.nombre, x + (oeste ? -6 : 6), y + 3);
+      }
+    }
+    if (cercanas) {
+      const todos = crear(lista, 'button', t('Alle steden', 'Todas las ciudades'));
+      todos.onclick = () => {
+        cercanas = null;
+        mostrar();
+      };
+    }
+    for (const l of visibles) {
       const b = crear(lista, 'button', l.nombre);
       b.disabled = !l.f;
       b.onclick = async () => {
@@ -172,7 +239,10 @@ export function panel(ctx, lugares, viajar, estado) {
       };
     }
   }
-  buscar.oninput = mostrar;
+  buscar.oninput = () => {
+    cercanas = null;
+    mostrar();
+  };
   function alternar() {
     ctx.paused = caja.hidden;
     caja.hidden = !caja.hidden;
