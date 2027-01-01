@@ -92,6 +92,12 @@ test('Tablero cerrado, pasamanos y pilas fuera de la calzada inferior', () => {
   const pila=calles(t,g,0,0).position;
   assert.ok(pila.some((n,i)=>i%3===1 && n<10));
 });
+test('El contacto trasero en la boca no depende del DEM vecino pendiente', () => {
+  const tubo={tunnel:true,width:8,line:[[0,0],[12,0]],cotas:[25,25.6]};
+  const h=plataforma([tubo],x=>x<0?NaN:28);
+  assert.equal(h(-1,0,false,25),25);
+  assert.ok(Number.isNaN(h(-20,0,false,25)));
+});
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
 test('Perfil milimétrico sin inclinación transversal', () => {

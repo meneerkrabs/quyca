@@ -113,7 +113,7 @@ export function plataforma(roads, dem) {
       via=margen<=0?r:undefined;
       const paso=Math.max(0,Math.min(1,(margen-3)/9));
       const linea=terreno ? h-0.34 : h;
-      y=linea+(base-linea)*paso*paso*(3-2*paso);
+      y=paso===0 ? linea : linea+(base-linea)*paso*paso*(3-2*paso);
     }
     return soloVia ? via : y;
   }
