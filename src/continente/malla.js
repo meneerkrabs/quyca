@@ -250,12 +250,14 @@ export function casas(t, g, x, z, detalle) {
   for (const [i, s] of styles.entries()) {
     const zona = region(x + s.x, z + s.z, s.ground);
     s.conPisos = !!buildings[i].levels;
+    // Sin colisión propia en el continente no se dibuja la reja.
+    s.fences = undefined;
     adaptar(s, zona);
     if (!grupos.has(zona)) grupos.set(zona, []);
     grupos.get(zona).push(s);
   }
   const partes = Array.from(grupos, ([zona, lista]) => {
-    const geo = makeBlock(lista, detalle, () => {});
+    const geo = makeBlock(lista, detalle, () => {}, height);
     pintar(geo.attributes, zona);
     return geo;
   });
