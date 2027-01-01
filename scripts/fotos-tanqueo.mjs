@@ -11,7 +11,7 @@ try {
     page.on('pageerror',e=>console.error(e.message));
     await page.goto(s.url+'?test&nivel=laag');
     await page.waitForFunction(()=>window.quyca?.frames>6,null,{timeout:60000});
-    for (const [tipo,i,litros,hora] of [['medidor',-1,16,12],['reserva',-1,2,18],['vacio',-1,0,20],['grande',2,12,12],['sencilla',0,12,18.5],['tanqueo',2,1,12]]) {
+    for (const [tipo,i,litros,hora] of [['medidor',-1,16,12],['reserva',-1,2,18],['vacio',-1,0,20],['grande',1,12,12],['sencilla',3,12,18.5],['tanqueo',1,1,12]]) {
       await page.evaluate(([fila,n,h])=>{
         const {ctx,modules}=quyca;
         ctx.clock.hours=h;

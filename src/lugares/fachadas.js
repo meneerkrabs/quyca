@@ -223,7 +223,7 @@ export function fachadas(ctx, lista) {
       }
     }
     if (puerta) {
-      if (l.formato === 'gasolinera') l.isla = isla(cara, world.space, h);
+      if (l.formato === 'gasolinera') l.isla = !l.surtidorExterior && isla(cara, world.space, h);
       edificios.push({ l, h });
       const y = l.formato === 'templo' ? 4.57 : l.isla ? 3.68 : 2.86;
       if (['templo', 'museo'].includes(l.formato) && ancho < 4.5) {

@@ -6,7 +6,7 @@ import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
 import { FIRMA_LUGARES } from './publicado.js';
-import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
+import { rotulo, fachadas, visibles, despejar } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export function visitas(
@@ -276,8 +276,7 @@ export function visitas(
     const lista = visibles(dentro, casas, p);
     dibujados = lista;
     for (const l of lista)
-      if (l.formato === 'gasolinera' && l.frente)
-        l.isla = isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+      if (l.formato === 'gasolinera') l.surtidorExterior = !!ctx.tanqueo;
     const nueva = [
       ctx.origen.x,
       ctx.origen.z,
