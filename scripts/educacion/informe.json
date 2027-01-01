@@ -1,0 +1,152 @@
+{
+  "esquema": 1,
+  "titulo": "Equipamientos educativos en Colombia: agregados nacionales desde OpenStreetMap",
+  "fuente": {
+    "descripcion": "OpenStreetMap, extracto local de Colombia de Geofabrik",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor_institucional": "OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright",
+    "licencia_comprobada": "ODbL 1.0, declarada en el README del repositorio y en la pagina de derechos de autor de OpenStreetMap",
+    "fecha": "2026-12-30T21:21:26Z"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_pbf": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "claves": [
+        "amenity",
+        "building"
+      ],
+      "valores_amenity": [
+        "school",
+        "kindergarten",
+        "college",
+        "university"
+      ],
+      "valor_building": "school",
+      "regla": "elementos de OpenStreetMap con amenity igual a school, kindergarten, college o university, o con building igual a school",
+      "solapamiento": "un elemento educativo cuenta como con_building_school si en el mismo elemento building es igual a school"
+    },
+    "etiquetas_leidas": [
+      "amenity",
+      "building"
+    ],
+    "categorias": [
+      "school",
+      "kindergarten",
+      "college",
+      "university"
+    ],
+    "conteo_unico": "cada elemento (nodo, via o relacion) se cuenta una sola vez; los elementos building=school sin amenity educativa se informan aparte y no se suman a los educativos",
+    "geometria": "nodo: coordenada propia; via: con coordenadas si al menos un nodo referenciado tiene ubicacion; relacion: sin coordenadas en esta ronda. Solo se publica cuantos elementos tienen ubicacion disponible, nunca la ubicacion",
+    "privacidad": "solo se consultan localmente amenity y building; las coordenadas se usan en memoria para contar disponibilidad de ubicacion. No se leen ni publican nombres, contactos, direcciones, operadores, horarios, rutas, alumnado ni otros campos personales, ni identificadores, coordenadas o valores de etiquetas no reconocidos",
+    "estado": "no se emite estado de apertura, disponibilidad, calendario, horario ni consejo educativo; la presencia en el extracto no confirma que un centro exista o preste servicio",
+    "reproducibilidad": "la salida no incluye fecha de ejecucion; con el mismo archivo de entrada el JSON es identico; el SHA256 se calcula por bloques; la fecha del PBF sale de la cabecera"
+  },
+  "conteos": {
+    "elementos_educativos": 38193,
+    "por_categoria": {
+      "school": 35712,
+      "kindergarten": 694,
+      "college": 1024,
+      "university": 763
+    },
+    "por_tipo": {
+      "nodo": 30037,
+      "via": 7855,
+      "relacion": 301
+    },
+    "con_coordenadas": 37892,
+    "sin_coordenadas": 301,
+    "porcentaje_con_coordenadas": 99.2,
+    "con_building_school": 201,
+    "sin_building_school": 37992,
+    "porcentaje_con_building_school": 0.5,
+    "building_school": {
+      "total": 6949,
+      "por_tipo": {
+        "nodo": 35,
+        "via": 6769,
+        "relacion": 145
+      },
+      "con_amenity_educativa": 201,
+      "sin_amenity_educativa": 6748
+    }
+  },
+  "categorias": {
+    "school": {
+      "total": 35712,
+      "por_tipo": {
+        "nodo": 29132,
+        "via": 6369,
+        "relacion": 211
+      },
+      "con_coordenadas": 35501,
+      "sin_coordenadas": 211,
+      "con_building_school": 177,
+      "sin_building_school": 35535,
+      "porcentaje_con_building_school": 0.5
+    },
+    "kindergarten": {
+      "total": 694,
+      "por_tipo": {
+        "nodo": 337,
+        "via": 349,
+        "relacion": 8
+      },
+      "con_coordenadas": 686,
+      "sin_coordenadas": 8,
+      "con_building_school": 8,
+      "sin_building_school": 686,
+      "porcentaje_con_building_school": 1.2
+    },
+    "college": {
+      "total": 1024,
+      "por_tipo": {
+        "nodo": 397,
+        "via": 603,
+        "relacion": 24
+      },
+      "con_coordenadas": 1000,
+      "sin_coordenadas": 24,
+      "con_building_school": 10,
+      "sin_building_school": 1014,
+      "porcentaje_con_building_school": 1.0
+    },
+    "university": {
+      "total": 763,
+      "por_tipo": {
+        "nodo": 171,
+        "via": 534,
+        "relacion": 58
+      },
+      "con_coordenadas": 705,
+      "sin_coordenadas": 58,
+      "con_building_school": 6,
+      "sin_building_school": 757,
+      "porcentaje_con_building_school": 0.8
+    }
+  },
+  "limitaciones": [
+    "Las cifras corresponden al extracto local de Colombia de Geofabrik y a la fecha de replicacion de su cabecera. Otra fecha, otro extracto u otra consulta pueden dar resultados distintos.",
+    "La seleccion es literal: amenity igual a school, kindergarten, college o university. No se deducen variantes de escritura, mayusculas, traducciones ni valores compuestos con punto y coma. Otros valores de amenity no se cuentan ni se copian a la salida.",
+    "Solo se consultan localmente amenity y building. No se leen ni publican nombres, contactos, telefonos, correos, sitios web, direcciones, operadores, horarios, rutas, alumnado ni otros campos personales. Las coordenadas se usan solo en memoria para contar si un nodo o una via tienen ubicacion disponible; no se publican coordenadas, puntos medios ni identificadores de OpenStreetMap.",
+    "El solapamiento con building=school se mide en el mismo elemento de OpenStreetMap: un elemento seleccionado cuenta como con_building_school solo si ademas lleva building=school. No se mide solapamiento espacial con contornos de edificios separados, ni cercania, ni pertenencia a un mismo predio.",
+    "Los elementos building=school se cuentan aunque no tengan amenity educativa. Los que no la tienen se informan como sin_amenity_educativa y no se suman a los elementos educativos.",
+    "Cada elemento de OpenStreetMap se cuenta una sola vez. Contar elementos unicos no equivale a contar sedes reales unicas: dos elementos distintos que representan el mismo lugar no se fusionan ni se detectan por proximidad en esta ronda.",
+    "Las relaciones se cuentan pero no reciben coordenadas en esta ronda. Las vias cuentan como con coordenadas si al menos uno de sus nodos referenciados tiene ubicacion; no se publica su punto medio.",
+    "La presencia en el extracto no confirma que un centro exista, este abierto, cerrado, preste servicio o tenga matricula. No se emite estado de apertura, calendario, horario ni consejo educativo, y no se leen esos campos.",
+    "OpenStreetMap puede tener datos incompletos, desactualizados, duplicados o con errores de etiquetado. Las cifras describen el archivo con el SHA256 indicado y no la realidad educativa del pais.",
+    "No se consultan fuentes externas, cifras publicadas, directorios oficiales ni listas de sedes. No se mezclan bases con licencias distintas ni se redistribuye una base de elementos: solo se publican agregados admisibles bajo ODbL 1.0.",
+    "Los porcentajes se redondean a un decimal. Los agregados por tipo y por categoria se calculan sobre el mismo conjunto de elementos unicos.",
+    "Datos de © OpenStreetMap contributors bajo ODbL 1.0. Se publican unicamente resultados agregados admisibles bajo esa licencia."
+  ]
+}
