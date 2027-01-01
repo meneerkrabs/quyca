@@ -1,5 +1,6 @@
 import { mobility } from '../game/mobility.js';
 import { acceso } from '../bogota/acceso.js';
+import { servicio } from '../cable/linea.js';
 import { abordar } from '../flight/visit.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
@@ -10,6 +11,8 @@ import { ui, element } from '../game/ui.js';
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
   const plaza = acceso(ctx);
+  ctx.linea = servicio(ctx);
+  bus.on('net:msg',ctx.linea.recibir);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),
     audio = sound(ctx),
@@ -873,6 +876,11 @@ export function create(ctx) {
         } finally { entrada.disabled = false; }
       });
     }
+    if (puedeEntrar()) {
+      const entrada = button('Bogotá · TransMiCable', () => entrarCable(entrada));
+    } else if (p.mode === 'voertuig' && !p.busy) {
+      text(t('TransMiCable: stap eerst uit.', 'TransMiCable: baja primero del vehículo.'));
+    }
     button(shareLabel(), () => share(p));
     if (!p.busy)
       button(t('Zee · B', 'Mar · B'), () => {
@@ -966,6 +974,30 @@ export function create(ctx) {
     refresh = 0;
   });
   u.map.onclick = map;
+  function puedeEntrar() {
+    return p.mode==='voet' && !p.busy && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
+      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+  }
+  async function entrarCable(entrada) {
+    if(!puedeEntrar()) return;
+    entrada.disabled=true;
+    try {
+      const {abrir}=await import('../cable/visita.js');
+      if(!screen || !entrada.isConnected || !puedeEntrar()) return;
+      const volver=retorno();
+      close();
+      abrir(ctx,volver);
+    } catch (error) {
+      console.warn(error);
+      entrada.textContent=t('Opnieuw laden','Reintentar')+' · TransMiCable';
+    } finally { entrada.disabled=false; }
+  }
+  // Contrato local para #11: después de bajar, nunca desde un mensaje de red.
+  bus.on('transmilenio:anden',evento=>{
+    if(evento?.portal!=='Tunal' || screen || !puedeEntrar()) return;
+    menu();
+    [...panel.querySelectorAll('button')].find(b=>b.textContent==='Bogotá · TransMiCable')?.focus();
+  });
   u.menu.onclick = menu;
   function toggle() {
     screen ? close() : menu();
@@ -978,6 +1010,13 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.cable) {
+        if(e.code==='Escape') {
+          e.preventDefault();
+          if(!e.repeat) ctx.cable.salir();
+        }
+        return;
+      }
       if (ctx.plaza || ctx.vuelo) {
         if (e.code === 'Escape' && !e.repeat) (ctx.plaza || ctx.vuelo).salir();
         if (e.code === 'KeyB') e.stopImmediatePropagation();
