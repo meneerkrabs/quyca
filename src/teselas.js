@@ -26,7 +26,7 @@ export function leerIndice(json) {
 }
 
 // Perfil publicado: 0,1°. Las otras rejillas solo sirven para medir el coste de construcción.
-function cabecera(buffer) {
+export function cabecera(buffer) {
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < CABECERA || buffer.byteLength >= LIMITE)
     throw Error('Longitud QTS1 no válida');
   const v = new DataView(buffer);
@@ -100,6 +100,10 @@ export async function abrirAlturas(buffer) {
     const vista = new DataView(crudo.buffer);
     for (let i = 0; i < n; i++) m[i] = vista.getUint16(4 + 2 * i, true);
   }
+  return interpolador(t,base,m);
+}
+
+export function interpolador(t,base,m) {
   // Ajusta solo el error de coma flotante al volver a un vértice del DEM.
   function celda(u) {
     const entero = Math.round(u);
