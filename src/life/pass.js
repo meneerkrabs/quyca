@@ -34,6 +34,8 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
     if (!o || o===self || o===plan.obstacle || o.air || o.water || o.small) return false;
     const a=o.x-x,b=o.z-z, along=a*dx+b*dz, side=a*dz-b*dx;
     const margin=(o.r??1.2)+(o.end??1.1)+r+end+.5;
+    // Un seguidor del mismo carril frena antes del inicio reservado.
+    if(o.edge===e && !o.pass && along< -margin-2 && self.edge===e) return false;
     const vx=o.vx??(-Math.sin(o.yaw||0)*(o.speed||0)), vz=o.vz??(-Math.cos(o.yaw||0)*(o.speed||0));
     const to=along+time*(vx*dx+vz*dz), across=side+time*(vx*dz-vz*dx);
     if (Math.min(along,to)>distance+margin || Math.max(along,to)<-margin) return false;

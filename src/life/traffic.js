@@ -1,3 +1,4 @@
+import { conducir, desvio } from './giro.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
 import { circuitoPrincipal } from '../world.js';
 import { negociar } from './cruces.js';
@@ -157,7 +158,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(bus && cars.some(o=>o.type===9 && dist(o,p)<220**2)) continue;
       const c=vehicle(++serial,bus?9:serial%9);
       if(c.type<6) dress(c,seed,ctx.helmetRate);
-      Object.assign(c,p,{edge,s,next,prev:edge,speed:3}); add(c);
+      Object.assign(c,p,{dx:edge.dx,dz:edge.dz,edge,s,next,prev:edge,speed:3}); add(c);
     }
     first=false;
   }
@@ -167,6 +168,8 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const e=c.edge, left=e.length-c.s;
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
+    const curva=e.dx*c.next.dx+e.dz*c.next.dz;
+    if(curva<.8) speed=Math.min(speed,Math.sqrt(9+10*Math.max(0,left-6)));
     if(c.type===6) {
       c.duda=(c.duda??(10+c.driver.phase))-dt;
       if(c.duda<0) speed=.85;
@@ -226,14 +229,14 @@ export function traffic(ctx,rand,visible,seed) {
       c.salida=Math.max(0,c.salida-dt);
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
-    if(!e.offset && stationary(player) && dist(c,player)<19**2 && !c.pass) {
+    if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass) {
       const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
       if(Math.abs(centro)<c.r+1.5) {
-        const ancho=c.r+1.36;
-        if(margen>=ancho-Math.abs(centro)) {
+        const ancho=Math.min(c.r+1.58,margen+Math.abs(centro));
+        if(ancho>=c.r+1.32) {
           const izquierda=centro>.3 || Math.abs(centro)<.3 && c.lado<-.5 && ancho-centro<=margen;
           lado=centro+(izquierda?-ancho:ancho);
-          if(left<15 && e.b.degree>2) {
+          if(e.b.degree>2) {
             const recta=e.b.out.find(o=>o.dx*e.dx+o.dz*e.dz>.95 && !o.offset);
             if(recta) c.next=recta;
           }
@@ -250,36 +253,34 @@ export function traffic(ctx,rand,visible,seed) {
     if(!c.pass && e.offset && margen>0 && c.wait>1 && cars.some(o=>
         o!==c && dist(c,o)<8**2 && o.dx*c.dx+o.dz*c.dz<-.25)) c.abrir=3;
     if(c.abrir>0) { lado=margen; c.abrir-=dt; }
-    const previo=c.lado||0;
-    lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
-    if(c.pass && !c.pass.movil) speed=Math.min(speed,4.8);
+    if(c.pass && !c.pass.movil) speed=Math.min(speed,5.2);
     if(!c.pass && !c.dwell && (c.type===7 || c.type===8) && (c.revisar=(c.revisar||0)-dt)<=0) {
       c.revisar=.4;
       for(const o of cars) {
         if(o.edge!==e || o.type!==6 || o.pass || o.s-c.s<6 || o.s-c.s>15 || c.cruise-o.cruise<2) continue;
-        const plan=maneuver(e,c.s,c.r,c.end,o);
+        const plan=desvio(c,o,true);
         // Reservar también la distancia que recorrerá el carrito durante la maniobra.
         const tiempo=(plan.back-c.s+3)/(c.cruise-o.cruise)+1;
-        plan.back+=tiempo*o.cruise; plan.end=plan.back+8; plan.movil=true;
+        plan.back+=tiempo*o.cruise; plan.end=plan.back+15; plan.movil=true;
         if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) { c.pass=plan; break; }
       }
     }
     function brake(o,r,end=0,crossing=false) {
-      const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
+      const x=o.x-c.x,z=o.z-c.z, gap=x*e.dx+z*e.dz;
       if(gap<=0 || gap>25) return;
-      let side=x*c.dz-z*c.dx;
+      let side=x*e.dz-z*e.dx;
       if(c.pass) {
         if(sameObstacle(c.pass.obstacle,o) && (stationary(o) || c.pass.movil)) return;
         const future=side+lateral(c.pass,c.s)-lateral(c.pass,c.s+gap);
         if(side*future<0 || Math.abs(future)<Math.abs(side)) side=future;
       }
-      const drift=crossing?(o.vx*c.dz-o.vz*c.dx)*Math.min(1.2,gap/(c.speed+1)):0;
+      const drift=crossing?(o.vx*e.dz-o.vz*e.dx)*Math.min(1.2,gap/(c.speed+1)):0;
       if(Math.min(Math.abs(side),Math.abs(side+drift))>r+c.r+.24 && side*(side+drift)>0) return;
       const stopped=!crossing && (o.fall || o.type==null && stationary(o));
       if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
       const room=gap-r-end-c.r-c.end;
-      const follow=o.edge && !stopped && o.dx*c.dx+o.dz*c.dz>.85;
-      speed=Math.min(speed,Math.max(0,follow?(room-.65)/c.driver.headway:(room-(stopped?3.5:.9))*.85));
+      const follow=o.edge && !stopped && o.edge.dx*e.dx+o.edge.dz*e.dz>.85;
+      speed=Math.min(speed,Math.max(0,follow?(room-.65)/c.driver.headway:(room-(stopped && e.offset>=1.25?10:.9))*.85));
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
@@ -303,8 +304,8 @@ export function traffic(ctx,rand,visible,seed) {
           speed=Math.min(speed,Math.max(0,left-3-borde-c.end-c.driver.gap));
         }
       }
-      if(o.dx*c.dx+o.dz*c.dz<-.25 && !c.pass &&
-          (c.abrir>0 || Math.abs((o.x-c.x)*c.dz-(o.z-c.z)*c.dx)>c.r+o.r+.08)) {
+      if(o.edge.dx*e.dx+o.edge.dz*e.dz<-.25 && !c.pass &&
+          (c.abrir>0 || Math.abs((o.x-c.x)*e.dz-(o.z-c.z)*e.dx)>c.r+o.r+.08)) {
         if(c.abrir>0) speed=Math.min(speed,1.6);
       } else if(o.edge!==e || o.s>c.s || o.pass) brake(o,o.r,o.end);
       // La fila conserva el hueco de quien aún podría volver en reversa.
@@ -314,17 +315,22 @@ export function traffic(ctx,rand,visible,seed) {
       }
 
     }
-    if(!c.pass && obstacle && nearest<10 && !c.dwell && c.speed<2) {
+    if(!c.pass && obstacle && nearest<22 && !c.dwell) {
       if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
       const wait=patience(c.kind)*c.driver.wait;
       if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
         pitar(c,'obstáculo',c.driver.horn>.5?'largo':'corto');
       c.delay+=dt;
-      if(c.delay>=wait && (c.retry=(c.retry||0)-dt)<=0) {
+      if((nearest>14 || moto || c.delay>=wait || c.speed<2) && (c.retry=(c.retry||0)-dt)<=0) {
         c.retry=.35;
-        const plan=maneuver(e,c.s,c.r,c.end,obstacle);
-        if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) {
-          c.pass=plan; c.centrado=true;
+        const plan=desvio(c,obstacle);
+        if(plan.start>=0 && (clear(ctx,e,plan.start,c.r,c.end,plan,c,walkers) ||
+            plan.start<c.s-.01 && e.offset>=1.25 && plan.end+c.end+c.r+2<e.length && c.wait>1)) {
+          if(plan.start<c.s-.01) {
+            c.preparar=plan.start;
+            if(c.type>=7 && !c.avisoAtras) { pitar(c,'obstáculo','corto'); c.avisoAtras=true; }
+          } else { c.pass=plan; c.centrado=true; c.preparar=null; }
+
         }
       }
     } else c.behind=null;
@@ -335,34 +341,42 @@ export function traffic(ctx,rand,visible,seed) {
     if(c.cortesia>0) { speed=Math.min(speed,2); c.cortesia-=dt; }
     const giro=e.dx*c.next.dz-e.dz*c.next.dx;
     c.giro=c.driver.phase/6.28<c.driver.signal?(c.pass?1:left<12?-Math.sign(Math.abs(giro)>.3?giro:0):0):0;
-    const previousMerge=c.pass?.merge;
     if(c.pass) {
-      const {rear,danger}=reconsider(ctx,e,c.s,c.r,c.end,c.pass,c,walkers);
-      if(c.pass.retreat) speed=rear?-1.65:0;
-      else if(c.pass.merge || danger && c.s>=c.pass.back) {
-        // La vuelta sigue aun cuando el tráfico de frente obliga a detenerse.
-        c.pass.merge=Math.min(c.pass.end,Math.max(c.s,c.pass.merge||0)+dt*3);
-      }
+      lado=0;
+      const {rear}=reconsider(ctx,e,c.s,c.r,c.end,c.pass,c,walkers);
+      if(c.pass.retreat) speed=rear?-2.4:0;
+    }
+    if((!obstacle && e.offset) || c.pass) c.preparar=null;
+    if(!e.offset && !c.abrirIzquierda && obstacle && nearest<5 && Math.abs(lado)>1 && Math.abs(c.lado||0)<1) c.preparar=c.s+nearest-10;
+    if(!e.offset && c.preparar!=null && c.s<=c.preparar+.01) { c.preparar=null; c.abrirIzquierda=true; }
+    if(c.abrirIzquierda && !e.offset && Math.abs(lado)>1) lado=-Math.abs(lado);
+    else c.abrirIzquierda=false;
+    if(c.preparar!=null) {
+      lado=0;
+      if(c.s>c.preparar+.01) speed=-2.6;
+      else { speed=0; c.retry=0; }
     }
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+(c.type===9?3.45:2.6)*dt));
-    if(c.pass?.retreat && speed===0 && c.speed<0) c.speed=0;
-    let edge=e, s=c.s+c.speed*dt, prev=c.prev, next=c.next;
-    if(c.pass?.retreat) s=Math.max(s,c.pass.start);
+    if(c.speed<0 && speed>=0) c.speed=0;
+    const p=conducir(c,lado,dt,c.pass?.retreat?c.pass.start:c.preparar);
+    let edge=e, s=c.s+p.avance, prev=c.prev, next=c.next;
+    if(!c.pass && p.avance>0) s=Math.max(s,(p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz);
     while(s>=edge.length && next) {
       s-=edge.length; prev=edge; edge=next; next=route(edge,c.type===9);
     }
     if(!next && s<edge.length) next=edge;
     if(!next || edge===e && c.next===e && s<c.s && !c.pass) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
-    const p=point(edge,s,prev,next);
-    if(c.pass) {
-      const side=lateral(c.pass,Math.max(s,c.pass.merge||0));
-      p.x+=side*edge.dz; p.z-=side*edge.dx;
-    }
-    if(!c.pass && lado && (edge===e || !edge.offset && edge.dx*e.dx+edge.dz*e.dz>.95) && Math.abs(lado)<=edge.road.width/2-edge.offset && !ctx.drive?.space?.wall?.(p.x-lado*e.dz,p.z+lado*e.dx,c.r)) {
-      p.x-=lado*e.dz; p.z+=lado*e.dx;
-    } else lado=0;
-    const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
+    lado=(p.z-edge.a.z)*edge.dx-(p.x-edge.a.x)*edge.dz-edge.offset;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
+    // No girar la esquina trasera contra quien quedó pegado al costado.
+    if(!c.pass && e===edge && cars.some(o=>o!==c && touches(p,o))) {
+      p.x=c.x+c.dx*c.speed*dt; p.z=c.z+c.dz*c.speed*dt;
+      p.dx=c.dx; p.dz=c.dz; p.volante=0;
+      s=c.s+c.speed*dt*(c.dx*e.dx+c.dz*e.dz);
+      lado=(p.z-e.a.z)*e.dx-(p.x-e.a.x)*e.dz-e.offset;
+    }
+    const tramo=Math.max(0,Math.min(edge.length,(p.x-edge.a.x)*edge.dx+(p.z-edge.a.z)*edge.dz));
+    const fuera=(p.x-edge.a.x-tramo*edge.dx)**2+(p.z-edge.a.z-tramo*edge.dz)**2>(edge.road.width/2)**2;
     const playerGap=(player.mode==='voet'?.38:1.1)+c.r;
     const frente=(player.x-candidate.x)*p.dx+(player.z-candidate.z)*p.dz;
     const peligro=player.mode==='voet' && !player.busy && frente>=0 && frente<c.end+playerGap &&
@@ -374,19 +388,15 @@ export function traffic(ctx,rand,visible,seed) {
     const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
       !sameObstacle(c.pass.obstacle,o) && closer(o)));
     const choque=o=>o!==c && touches(candidate,o);
-    if(!blocked && !unsafe && !c.pass && lado!==previo && (edge===e || !edge.offset && edge.dx*e.dx+edge.dz*e.dz>.95) && cars.some(choque)) {
-      // No cerrar el hueco de la moto que sigue al lado al volver al centro.
-      p.x+=(lado-previo)*e.dz; p.z-=(lado-previo)*e.dx; lado=previo;
-    }
-    if(peligro || blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
+    if(fuera || peligro || blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
       c.speed=0;
-      if(c.pass) c.pass.merge=previousMerge;
+
     }
     else {
       Object.assign(c,p,{edge,s,next,prev,lado});
       if(edge!==e) c.centrado=false;
-      if(c.pass?.retreat && s<=c.pass.start) { c.pass=null; c.speed=0; }
-      if(c.pass && Math.max(s,c.pass.merge||0)>=c.pass.end) c.pass=null;
+      if(c.pass?.retreat && s<=c.pass.start+.00001) { c.pass=null; }
+      if(c.pass && s>=c.pass.end) c.pass=null;
     }
     c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
