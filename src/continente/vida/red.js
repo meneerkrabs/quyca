@@ -1,0 +1,77 @@
+// Los bloques contiguos traen copias de la misma línea, incluso la parte
+// exterior. Conservar la identidad de cada arco hasta retirar la última copia.
+const transitables = new Set('trunk primary secondary tertiary residential unclassified living_street service track'.split(' '));
+export const distancia2 = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
+export const permitido = (p,q,listo,inicio) => (inicio || distancia2(p,q)>=80**2) && listo(q.x,q.z);
+export function altura(e,s) {
+  return e.y0 + (e.y1-e.y0)*Math.max(0,Math.min(1,s/e.length));
+}
+export function redLocal() {
+  const nodos = new Map(), tramos = new Map(), vias = new Set(), activos = new Map(), bajas = [];
+  function nodo(r,i) {
+    const [x,z] = r.line[i];
+    // Una boca puede enlazar con la superficie. En el interior distinguir
+    // la obra por su cota, o por la bandera si falta la capa de rasantes.
+    const nivel = r.cotas ? Math.round(r.cotas[i]/2) : i && i<r.line.length-1 ? +!!r.bridge - +!!r.tunnel : 0;
+    const k = `${Math.round(x*100)}:${Math.round(z*100)}:${nivel}`;
+    if (!nodos.has(k)) nodos.set(k,{k,x,z,degree:0,out:[]});
+    return nodos.get(k);
+  }
+  function* abrir(roads) {
+    for (const r of roads) {
+      if (!transitables.has(r.kind)) { yield; continue; }
+      for (let i=1;i<r.line.length;i++) {
+        const a=nodo(r,i-1), b=nodo(r,i);
+        if (a===b) { if (!a.degree) nodos.delete(a.k); yield; continue; }
+        const k=`${r.id}/${a.k}/${b.k}`;
+        let t=tramos.get(k);
+        if (!t) {
+          t={k,a,b,n:0,arcos:[]};
+          tramos.set(k,t);
+          a.degree++; b.degree++;
+          const sentido = r.sentido ?? (r.oneway===-1 ? -1 : r.oneway && r.oneway!=='no' ? 1 : 0);
+          const arco = (u,v,j,h) => {
+            const length=Math.sqrt(distancia2(u,v));
+            const e={a:u,b:v,road:r,length,dx:(v.x-u.x)/length,dz:(v.z-u.z)/length,
+              offset:sentido?0:r.width/4, y0:r.cotas?.[j], y1:r.cotas?.[h],ring:r.width>=5.5};
+            vias.add(e); u.out.push(e); t.arcos.push(e);
+          };
+          if (sentido!==-1) arco(a,b,i-1,i);
+          if (sentido<=0) arco(b,a,i,i-1);
+        }
+        t.n++;
+        yield t;
+      }
+    }
+  }
+  function retirar(t) {
+    if (--t.n) return;
+    tramos.delete(t.k);
+    for (const e of t.arcos) {
+      vias.delete(e);
+      e.a.out.splice(e.a.out.indexOf(e),1);
+    }
+    for (const n of [t.a,t.b]) if (!--n.degree) nodos.delete(n.k);
+  }
+  function actualizar(bloques,presupuesto=256) {
+    for (const [k,b] of activos) if (bloques.get(k)?.datos!==b.datos) {
+      activos.delete(k);
+      if (b.lista.length) bajas.push(b.lista);
+    }
+    for (const [k,{datos}] of bloques) if (datos && !activos.has(k))
+      activos.set(k,{datos,lista:[],iter:abrir(datos.roads)});
+    while (bajas.length && presupuesto>0) {
+      const l=bajas.at(-1);
+      retirar(l.pop()); presupuesto--;
+      if (!l.length) bajas.pop();
+    }
+    for (const b of activos.values()) while (b.iter && presupuesto>0) {
+      const {done,value}=b.iter.next();
+      if (done) b.iter=null;
+      if (value) b.lista.push(value);
+      presupuesto--;
+    }
+    return presupuesto>0;
+  }
+  return {actualizar,nodos,vias};
+}
