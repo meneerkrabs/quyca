@@ -4,6 +4,20 @@ import { avance } from '../src/flight/ruta.js';
 import { fresh, restore } from '../src/game/state.js';
 import { acceso } from '../src/bogota/acceso.js';
 import { abordar } from '../src/flight/visit.js';
+import { ventana } from '../src/flight/ventana.js';
+
+test('con movimiento reducido solo se pinta una imagen por fase', t => {
+  let dibujos=0;
+  const g=new Proxy({save(){dibujos++;},addColorStop(){}},{get:(obj,key)=>obj[key]??(()=>g)});
+  globalThis.matchMedia=()=>({matches:true});
+  t.after(()=>{delete globalThis.matchMedia;});
+  const pintar=ventana({getContext:()=>g});
+  pintar('despegue',0,0);
+  pintar('despegue',.4,2.4);
+  assert.equal(dibujos,1);
+  pintar('nubes',0,6);
+  assert.equal(dibujos,2);
+});
 
 test('el plazo libera la carga y un resultado tardío no sustituye al nuevo', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
@@ -29,11 +43,13 @@ test('una cancelación sin cuota mantiene el asiento y da prioridad a reintentar
   globalThis.document={createElement:()=>panel};
   globalThis.matchMedia=()=>({matches:true});
   t.after(()=>{delete globalThis.document; delete globalThis.matchMedia;});
-  const ctx={player:{},hud:{append(){}},drive:{resetInput(){}},input:{},t:(_,es)=>es};
+  const ctx={player:{mode:'voertuig',speed:6},hud:{append(){}},drive:{resetInput(){},
+    auto:{active:true,park(){this.active=false;}}},input:{},t:(_,es)=>es};
   const plaza={disponible:()=>true,preparar:()=>carga.promise};
   let intentos=0, salidas=0;
   abordar(ctx,plaza,etapa=>{assert.equal(etapa,''); return ++intentos===2;},()=>salidas++,true);
   const vuelo=ctx.vuelo;
+  assert.deepEqual([ctx.drive.auto.active,ctx.player.speed],[false,0]);
   vuelo.salir();
   assert.equal(ctx.vuelo,vuelo);
   assert.equal(ctx.player.busy,'vuelo');

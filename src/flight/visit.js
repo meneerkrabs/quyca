@@ -1,5 +1,6 @@
 import { avance, duracion } from './ruta.js';
 import { ventana } from './ventana.js';
+import { aparcar } from '../bogota/acceso.js';
 
 export function abordar(ctx, plaza, guardar, volver, reanudar) {
   const {player,hud,t,drive,draw} = ctx;
@@ -123,6 +124,7 @@ export function abordar(ctx, plaza, guardar, volver, reanudar) {
   accion.onclick=pulsar;
   regreso.textContent=t('Terug naar San Andrés','Volver a San Andrés');
   regreso.onclick=salir;
+  aparcar(ctx);
   montar();
   iniciar(reanudar?'nubes':'abordaje');
 }

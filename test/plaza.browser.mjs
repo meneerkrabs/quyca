@@ -26,7 +26,13 @@ for (const mobile of [false,true]) {
       await cargando;
     });
     assert.equal(await page.evaluate(()=>!!quyca.ctx.plaza),false);
+    assert.ok(await page.evaluate(()=>{
+      const {world,drive}=quyca.ctx;
+      const [x,z]=world.roads.find(r=>r.name?.includes('Circunvalar')).line[40];
+      return drive.auto.start({x,z}) && drive.auto.active;
+    }));
     await entrar();
+    assert.equal(await page.evaluate(()=>quyca.ctx.drive.auto.active),false);
     assert.equal(await page.evaluate(async () => {
       await quyca.ctx.openNet();
       return !quyca.ctx.netOpen && !quyca.ctx.net.enSala() && document.activeElement.matches('.plaza-volver');
@@ -99,6 +105,7 @@ for (const mobile of [false,true]) {
     if (mobile) await page.locator('.plaza-volver').tap();
     else await page.locator('.plaza-volver').click();
     await page.waitForFunction(() => !quyca.ctx.plaza && !quyca.ctx.player.busy);
+    await page.evaluate(()=>{for(let i=0;i<40;i++) quyca.step(.05);});
     assert.deepEqual(await isla(),antes);
     await entrar();
     assert.equal(await page.evaluate(() => quyca.ctx.plaza.p.x),-16);

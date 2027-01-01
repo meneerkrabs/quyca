@@ -160,9 +160,16 @@ for (const mobile of [false,true]) {
       const {ctx,step}=quyca;
       const pausa=ctx.player.x===inicio[0] && ctx.player.z===inicio[1];
       ctx.plaza.salir();
-      step(.05);
-      return [pausa,ctx.drive.auto.active,ctx.input.throttle,ctx.player.mode];
-    }),[true,true,0,'voertuig']);
+      let quieto=true;
+      for (let i=0;i<40;i++) {
+        step(.05);
+        quieto &&= ctx.player.x===inicio[0] && ctx.player.z===inicio[1] && ctx.player.speed===0 && !ctx.input.throttle;
+      }
+      return [pausa,ctx.drive.auto.active,quieto,ctx.player.mode];
+    }),[true,false,true,'voertuig']);
+    await page.keyboard.up('w');
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>quyca.ctx.input.throttle>0 && quyca.ctx.player.speed>0);
     await page.keyboard.up('w');
     assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     assert.deepEqual(errors,[]);

@@ -2,6 +2,7 @@
 export function ventana(canvas) {
   const g = canvas.getContext('2d');
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let imagen;
   function forma(color,...p) {
     g.fillStyle=color;
     g.beginPath();
@@ -30,7 +31,14 @@ export function ventana(canvas) {
   return (fase,u,reloj)=>{
     const ciudad = fase==='aterrizaje';
     const aire = fase==='espera'||fase==='nubes';
-    if (quieto) { reloj=0; u=.55; }
+    if (quieto) {
+      // No repintar bordes semitransparentes sobre la misma imagen.
+      if (imagen===fase) return;
+      imagen=fase;
+      reloj=0;
+      u=.55;
+    }
+    g.clearRect(0,0,500,600);
     const altura = aire ? 1 : ciudad ? Math.max(0,1-u*1.35) : fase==='despegue' ? Math.max(0,(u-.2)*1.25) : 0;
     const giro = quieto ? 0 : fase==='espera' ? Math.sin(u*2*Math.PI)*.17 : (ciudad?1:-1)*.09*Math.sin(altura*Math.PI);
     g.save(); g.translate(250,300); g.rotate(giro); g.translate(-250,-300);

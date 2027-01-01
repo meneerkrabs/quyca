@@ -14,7 +14,7 @@ Viajas como pasajero en el asiento 12A. El ala, las pistas, la isla y los cerros
 
 El campo opcional `vuelo` de la partida v2 guarda el asiento o la llegada sin cambiar `story` de 4. Al recargar en vuelo, elige **Reanudar vuelo** en la misión para volver a la ventanilla entre las nubes. El tiquete se conserva. Tras compilar, `node test/vuelo.browser.mjs` recorre la misión, retrasa la carga, prueba errores y guarda imágenes en los dos perfiles.
 
-Si pasan 30 segundos sin que esté lista la plaza, puedes reintentar la carga o volver. El resultado del intento vencido se descarta. Si no se puede guardar la cancelación, sigues en el asiento: libera espacio y pulsa **Reintentar** para confirmar el regreso. La conducción automática queda en pausa durante el vuelo y la visita. Suelta los controles antes de volver a usarlos.
+Si pasan 30 segundos sin que esté lista la plaza, puedes reintentar la carga o volver. El resultado del intento vencido se descarta. Si no se puede guardar la cancelación, sigues en el asiento: libera espacio y pulsa **Reintentar** para confirmar el regreso. Al abordar, reanudar el vuelo o entrar directamente a la plaza, el vehículo se estaciona y se cancela la conducción automática. Para volver a conducir, suelta los controles y vuelve a pulsarlos.
 
 ## Lo medido y lo inventado
 
