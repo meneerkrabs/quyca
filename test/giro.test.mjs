@@ -77,3 +77,26 @@ test('no mete la fila en un callejón que obliga a girar en el sitio',()=>{
   for(let i=0;i<300;i++) f.update(.05,[]);
   assert.ok(f.cars[0].x>30);
 });
+
+test('el relevo no salta a la última muestra durante la interpolación',()=>{
+  const roads=[{kind:'trunk',width:8,line:[[-200,0],[-100,0],[100,0],[200,0]]}];
+  const crear=()=>{
+    const ctx=makeContext({roads,height:()=>0});
+    Object.assign(ctx.player,{x:0,z:2,vehicle:'auto',yaw:-Math.PI/2});
+    ctx.net.host=false;
+    return {ctx,f:traffic(ctx,()=>0,()=>true,715)};
+  };
+  const a=crear(), b=crear(), dt=1/60;
+  a.f.apply([[1,7,-3000,200,600,0,157,0]]); a.ctx.net.host=true;
+  for(let i=0;i<300 && a.f.cars[0].x< -16;i++) a.f.update(dt,[]);
+  b.f.apply(a.f.snapshot()); b.f.update(.1,[]);
+  const c=b.f.cars[0], {dx,dz}=c;
+  for(let i=0;i<6;i++) a.f.update(dt,[]);
+  b.f.apply(a.f.snapshot());
+  assert.deepEqual([c.dx,c.dz],[dx,dz]);
+  b.f.update(dt,[]);
+  const {x,z}=c;
+  b.ctx.net.host=true;
+  medir(c,dt,()=>b.f.update(dt,[]),4.5);
+  assert.ok(c.pass && c.edge.dx===1 && Math.hypot(c.x-x,c.z-z)<.1);
+});

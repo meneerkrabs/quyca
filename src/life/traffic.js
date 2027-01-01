@@ -115,13 +115,13 @@ export function traffic(ctx,rand,visible,seed) {
   });
   function route(e,bus) {
     const options=e.b.out.filter(o=>!bus||o.ring);
-    const salidas=options.filter(o=>o.b!==e.a);
-    // No elegir un ramal sin salida si hay una ruta que continúa.
-    const viables=salidas.filter(o=>o.b.out.some(n=>n.b!==o.a && (!bus || n.ring)));
-    const ahead=viables.length?viables:salidas;
+    const ahead=options.filter(o=>o.b!==e.a);
     if(!ahead.length) return options[0];
-    if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
-    return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
+    const elegido=ahead.length===1 || rand()<.3?ahead[Math.floor(rand()*ahead.length)]:
+      ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
+    // No elegir un ramal sin salida si hay una ruta que continúa.
+    const salida=o=>o.b.out.some(n=>n.b!==o.a && (!bus || n.ring));
+    return salida(elegido)?elegido:ahead.find(salida)??elegido;
   }
   const riders=c=>c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
   function populate(dt) {
@@ -145,7 +145,7 @@ export function traffic(ctx,rand,visible,seed) {
       const list=bus?ring:pool;
       const edge=list[Math.floor(rand()**2*list.length)], s=rand()*edge.length;
       const next=route(edge,bus);
-      if(!next || next.b===edge.a) continue;
+      if(!next) continue;
       const p=point(edge,s,edge,next);
       if(dist(p,player)<10**2 || dist(p,player)>370**2 || (!first && visible(p)) || cars.some(c=>dist(c,p)<9**2)) continue;
       if(bus && cars.some(o=>o.type===9 && dist(o,p)<220**2)) continue;
@@ -424,7 +424,9 @@ export function traffic(ctx,rand,visible,seed) {
   }
   // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
   function resume(c) {
-    const p=c.target??c;
+    // El relevo parte de la pose visible para no saltar al final de la
+    // interpolación. Si se perdió una actualización entera, resincronizar.
+    const p=c.target && dist(c,c.target)>2.25?c.target:c;
     let best=Infinity, edge, s;
     for(const e of edges) {
       if(c.type===9 && !e.ring) continue;
@@ -440,7 +442,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(score<best) { best=score; edge=e; s=along; }
     }
     if(!edge) return false;
-    Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
+    Object.assign(c,{x:p.x,z:p.z,dx:p.dx,dz:p.dz,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
       speed:Math.hypot(c.vx,c.vz)});
     if(c.type===9 && track && c.stopPos!=null) {
       const sign=track.project(c.x,c.z).dx*edge.dx+track.project(c.x,c.z).dz*edge.dz>=0?1:-1;
@@ -501,6 +503,9 @@ export function traffic(ctx,rand,visible,seed) {
       for(const c of cars) if(!c.reserved) move(c,dt,walkers);
     } else for(const c of cars) if(c.target) {
       const t=Math.min(1,dt/c.remaining);
+      const giro=Math.atan2(c.target.dx*c.dz-c.target.dz*c.dx,c.target.dx*c.dx+c.target.dz*c.dz)*t;
+      const angulo=Math.atan2(c.dx,c.dz)+giro;
+      c.dx=Math.sin(angulo); c.dz=Math.cos(angulo);
       c.x+=(c.target.x-c.x)*t; c.z+=(c.target.z-c.z)*t; c.remaining-=dt;
       if(t===1) c.target=null;
     }
@@ -532,7 +537,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(boarding.done.has(id)) continue;
       seen.add(id);
       let c=cars.find(o=>o.id===id);
-      const target={x:x/100,z:z/100};
+      const target={x:x/100,z:z/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100)};
       if(c && (c.edge || c.type!==type)) { remove(cars.indexOf(c)); c=null; }
       if(!c) { c=vehicle(id,type); Object.assign(c,target); add(c); }
       const [dwell,waited,pos,phase,start,initial,width,at,back,end,merge,ox,oz]=row.slice(9).map(v=>v/100);
@@ -542,7 +547,7 @@ export function traffic(ctx,rand,visible,seed) {
         obstacle:{x:ox,z:oz,mode:'voertuig'}}:null;
       if(type<6) Object.assign(c,{helmet:!!(bits&1),passengers:Math.min(2,(bits>>1)&3),
         armHelmet:!!(bits&8),groceries:!!(bits&16),fall:Math.min(25,bits>>>5)/10});
-      Object.assign(c,{vx:vx/100,vz:vz/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100),target,remaining:.1});
+      Object.assign(c,{vx:vx/100,vz:vz/100,target,remaining:.1});
     }
     for(let i=cars.length-1;i>=0;i--) if(!cars[i].reserved && !seen.has(cars[i].id)) remove(i);
   }
