@@ -1,0 +1,159 @@
+{
+  "esquema": 1,
+  "titulo": "Estadios y canchas de todos los deportes en Colombia: conteo agregado de OpenStreetMap",
+  "fuente": {
+    "bron": "OpenStreetMap, extracto local co.osm.pbf",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor": "© OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_replicacion": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "estadios": "leisure=stadium",
+      "canchas": "leisure=pitch"
+    },
+    "etiquetas_leidas": [
+      "leisure",
+      "sport",
+      "capacity"
+    ],
+    "etiquetas_estructura_relacion": [
+      "type"
+    ],
+    "clasificacion_deporte": {
+      "clases": [
+        "futbol",
+        "desconocido",
+        "otros"
+      ],
+      "futbol": "algún token de sport en: soccer, football, futbol, fútbol",
+      "desconocido": "sin etiqueta sport o sport vacío",
+      "otros": "sport presente sin ningún token explícito de fútbol; incluye multi, futsal, microfútbol y variantes",
+      "futbol_con_otros_deportes": "fútbol acompañado de otro deporte en la misma etiqueta; se cuenta dentro de fútbol y se informa aparte"
+    },
+    "capacidad": "entero positivo estricto con dígitos; vacío o ausente cuenta como ausente; cualquier otro texto como inválida",
+    "duplicados": {
+      "regla": "mismo tipo de elemento (estadio con estadio, cancha con cancha) y distancia de puntos representativos dentro del radio, o un punto representativo dentro de un anillo exterior del otro elemento del mismo tipo",
+      "radio_estadio_m": 50.0,
+      "radio_cancha_m": 10.0
+    },
+    "punto_representativo": "centroide de área de los anillos exteriores para way y relation; coordenada para node",
+    "canchas_dentro_de_estadio": "punto representativo de la cancha dentro de algún anillo exterior de un estadio con polígono; los huecos interiores no se descuentan",
+    "canchas_cerca_de_estadio_nodo": {
+      "radio_m": 150.0,
+      "regla": "canchas que no están dentro de un polígono de estadio y quedan a ese radio o menos de un estadio representado solo como nodo"
+    },
+    "privacidad": "solo se leen leisure, sport, capacity y type en relaciones; no se leen ni escriben nombres, clubes, operadores, direcciones, teléfonos, correos, sitios web, identificadores de elementos ni datos personales",
+    "reproducibilidad": "la salida no incluye fecha de ejecución; con el mismo PBF el JSON es idéntico; el SHA256 se calcula por bloques y la fecha de replicación sale de la cabecera del PBF"
+  },
+  "conteos": {
+    "estadios": {
+      "total": 416,
+      "por_elemento": {
+        "node": 51,
+        "way": 342,
+        "relation": 23
+      },
+      "por_deporte": {
+        "futbol": 109,
+        "desconocido": 243,
+        "otros": 64
+      },
+      "futbol_con_otros_deportes": 18,
+      "sin_geometria": 2
+    },
+    "canchas": {
+      "total": 20751,
+      "por_elemento": {
+        "node": 410,
+        "way": 20318,
+        "relation": 23
+      },
+      "por_deporte": {
+        "futbol": 6320,
+        "desconocido": 5789,
+        "otros": 8642
+      },
+      "futbol_con_otros_deportes": 520,
+      "sin_geometria": 0
+    }
+  },
+  "capacidad": {
+    "valida": 0,
+    "ausente": 416,
+    "invalida": 0,
+    "min": null,
+    "max": null,
+    "mediana": null
+  },
+  "espacial": {
+    "canchas_dentro_de_estadio": {
+      "total": 167,
+      "por_deporte": {
+        "futbol": 118,
+        "desconocido": 17,
+        "otros": 32
+      },
+      "estadios_con_canchas": 145,
+      "estadios_con_poligono": 363,
+      "que_tambien_son_duplicado_de_cancha": 18
+    },
+    "canchas_cerca_de_estadio_nodo": {
+      "radio_m": 150.0,
+      "total": 51,
+      "por_deporte": {
+        "futbol": 25,
+        "desconocido": 5,
+        "otros": 21
+      },
+      "estadios_nodo": 51
+    },
+    "posibles_duplicados": {
+      "estadios": {
+        "grupos": 13,
+        "elementos": 26,
+        "exceso": 13,
+        "pares": 13,
+        "pares_por_proximidad": 13,
+        "pares_por_contencion": 11,
+        "radio_m": 50.0
+      },
+      "canchas": {
+        "grupos": 170,
+        "elementos": 383,
+        "exceso": 213,
+        "pares": 219,
+        "pares_por_proximidad": 133,
+        "pares_por_contencion": 184,
+        "radio_m": 10.0
+      }
+    },
+    "sin_geometria": {
+      "estadios": 2,
+      "canchas": 0
+    }
+  },
+  "limitaciones": [
+    "Los conteos corresponden al extracto local de Colombia y a su fecha de replicación. Otra fecha, otro extracto u otra consulta pueden dar cifras distintas.",
+    "El extracto no trae departamento ni municipio utilizables en este análisis, así que solo se publican conteos nacionales.",
+    "La selección cubre todos los deportes y solo usa leisure=stadium y leisure=pitch. Un edificio etiquetado únicamente como building=stadium, sin etiqueta leisure, queda fuera de la selección y no se cuenta en ningún total.",
+    "Sin etiqueta sport, o con sport vacío, el elemento queda en desconocido y no se suma a fútbol. Fútbol agrupa los tokens soccer, football, futbol y fútbol; futsal, microfútbol, five-a-side, multi y variantes con errores quedan en otros, aunque en la práctica puedan usarse para fútbol o para varios deportes.",
+    "La capacidad solo se mide en estadios y exige un entero positivo estricto. Un estadio sin capacity puede tener aforo real; el dato simplemente no está en OpenStreetMap.",
+    "Los posibles duplicados son una señal conservadora: mismo tipo de elemento con puntos representativos a menos del radio indicado o con un punto representativo dentro de un anillo exterior del otro. No detecta solapamientos parciales con centroides lejanos ni elementos sin geometría, y no confirma que sean duplicados reales.",
+    "Una cancha dentro de un estadio no se cuenta como duplicado: es otro tipo de elemento y se informa en una categoría separada. Los anillos interiores de un multipolígono no se descuentan, de modo que la cancha del campo, situada en el hueco entre tribunas, cuenta como dentro del estadio.",
+    "Los estadios representados solo como nodo no tienen polígono; la cercanía a 150 m es solo una aproximación y se publica aparte, sin afirmar que la cancha esté dentro.",
+    "Las relaciones de estadio que no son multipolígono y los elementos sin geometría suficiente se cuentan en los totales, pero quedan fuera de los cruces espaciales.",
+    "No se leen ni publican nombres, clubes, operadores, direcciones, contactos, identificadores de elementos ni datos personales. Solo se leen leisure, sport y capacity, además de type y los miembros en relaciones para reconstruir la geometría.",
+    "Datos de © OpenStreetMap contributors bajo ODbL 1.0. Se publican únicamente agregados; no se redistribuye una base de elementos."
+  ]
+}
