@@ -76,3 +76,7 @@ test('rodear un vehículo en la unión de dos calles de sentido único',()=>{
   for(let i=0;i<200;i++) { f.update(.05,[]); assert.ok(Math.hypot(f.cars[0].x,f.cars[0].z)>2); }
   assert.ok(f.cars[0].x>5);
 });
+test('dos sentidos se abren en el estrechamiento',()=>{
+  const {f,paso}=calle([fila(1,7,-3,0,1),[2,7,300,-100,0,0,-157,0]],715,4);
+  paso(240); assert.ok(f.cars[0].x>3 && f.cars[1].x< -3);
+});

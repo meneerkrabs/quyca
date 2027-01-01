@@ -227,6 +227,9 @@ export function traffic(ctx,rand,visible,seed) {
         if(Math.abs(sep)>c.r+o.r-.1) lado=Math.sign(sep)*Math.min(margen,Math.abs(c.lado||0)+.5);
       }
     }
+    if(!c.pass && e.offset && margen>0 && c.wait>1 && cars.some(o=>
+        o!==c && dist(c,o)<8**2 && o.dx*c.dx+o.dz*c.dz<-.25)) c.abrir=3;
+    if(c.abrir>0) { lado=margen; c.abrir-=dt; }
     const previo=c.lado||0;
     lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
     if(c.pass && !c.pass.movil) speed=Math.min(speed,4.8);
@@ -276,7 +279,10 @@ export function traffic(ctx,rand,visible,seed) {
           speed=Math.min(speed,Math.max(0,left-3-c.end-c.driver.gap));
         }
       }
-      if(o.edge!==e || o.s>c.s || o.pass) brake(o,o.r,o.end);
+      if(o.dx*c.dx+o.dz*c.dz<-.25 && !c.pass &&
+          (c.abrir>0 || Math.abs((o.x-c.x)*c.dz-(o.z-c.z)*c.dx)>c.r+o.r+.08)) {
+        if(c.abrir>0) speed=Math.min(speed,1.6);
+      } else if(o.edge!==e || o.s>c.s || o.pass) brake(o,o.r,o.end);
       // La fila conserva el hueco de quien aún podría volver en reversa.
       if(o.pass && o.edge===e && c.s<o.s && (o.s<o.pass.back || o.pass.retreat)) {
         const room=o.pass.start-c.s-o.r-o.end-c.r-c.end-2;
