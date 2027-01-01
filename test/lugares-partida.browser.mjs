@@ -47,8 +47,18 @@ try{
  });
  await caso('compra obsoleta de continente',async(p,c)=>{
   await ir(p,continente);await entrar(p,'tienda');const otra=await c.newPage();await ir(otra,isla);
-  await otra.evaluate(()=>{quyca.modules.game.state.cash=63000;quyca.modules.game.update(11);});
-  assert.equal((await leer(p)).cash,63000);await accion(p).click();assert.equal((await leer(p)).cash,63000);
+  // Usar la transacción de la isla, no forzar un checkpoint con un salto de
+  // simulación. La prueba anterior ya cubre el checkpoint de una pestaña antigua.
+  const guardo = await otra.evaluate(() => quyca.ctx.inventory.change(s => {
+   s.cash = 63000;
+   return true;
+  }, 'Prueba de compra obsoleta'));
+  assert.equal(guardo, true, 'La isla confirma el guardado de 63.000');
+  const guardado = await leer(otra);
+  assert.equal(guardado.cash,63000);
+  assert.deepEqual(await leer(p),guardado);
+  await accion(p).click();
+  assert.deepEqual(await leer(p),guardado,'La compra antigua no cambia saldo, recibos ni inventario');
   assert.equal(await p.locator('[data-partida-antigua]').count(),1);
  });
  await caso('viaje y regreso en una pestaña sin revisión previa',async p=>{
