@@ -62,3 +62,17 @@ test('el carrito duda y vuelve a acelerar',()=>{
   for(let i=0;i<800;i++) { paso(); if(c.speed<1.5) duda=true; }
   assert.ok(duda && c.speed>2);
 });
+test('dos entradas simultáneas se turnan aunque ambas estén dentro del cruce',()=>{
+  const {f,paso}=calle([fila(1,7,-3,0),[2,7,200,300,0,0,314,0]],715,8,[{kind:'trunk',width:8,line:[[0,100],[0,-100]]}]);
+  paso(240);
+  assert.ok(f.cars.slice(0,2).every(c=>Math.hypot(c.x,c.z)>10));
+});
+test('rodear un vehículo en la unión de dos calles de sentido único',()=>{
+  const via={kind:'trunk',width:6.5,oneway:1,line:[[-100,0],[-50,0],[0,0],[50,0]]};
+  const ctx=makeContext({height:()=>0,roads:[via]});
+  Object.assign(ctx.player,{x:0,z:0});ctx.net.host=false;
+  const f=traffic(ctx,()=>0,()=>true,715);
+  f.apply([fila(10,7,-16,7,0)]);ctx.net.host=true;
+  for(let i=0;i<200;i++) { f.update(.05,[]); assert.ok(Math.hypot(f.cars[0].x,f.cars[0].z)>2); }
+  assert.ok(f.cars[0].x>5);
+});

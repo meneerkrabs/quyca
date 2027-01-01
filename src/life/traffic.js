@@ -8,17 +8,16 @@ const widths=[.4,.4,.4,.4,.4,.4,.75,.88,.88,1.06];
 const ends=[.6,.65,.6,.65,.6,.65,.68,1.13,1.13,2.42];
 const dist=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 
-// Drie cirkels voor de carrosserie, meer voor de bus.
+// Proyectar ambas carrocerías sobre los cuatro ejes, incluidas las esquinas.
 function touches(a,b) {
-  const r=a.r+b.r+.08;
-  if(dist(a,b)>(a.end+b.end+r)**2) return false;
-  const n=a.kind==='bus'?2:1, m=b.kind==='bus'?2:1;
-  for(let i=-n;i<=n;i++) for(let j=-m;j<=m;j++) {
-    const x=a.x-b.x+i*a.dx*a.end/n-j*b.dx*b.end/m;
-    const z=a.z-b.z+i*a.dz*a.end/n-j*b.dz*b.end/m;
-    if(x*x+z*z<r*r) return true;
-  }
-  return false;
+  const x=a.x-b.x,z=a.z-b.z;
+  if(x*x+z*z>81) return false;
+  const cos=Math.abs(a.dx*b.dx+a.dz*b.dz), sin=Math.abs(a.dx*b.dz-a.dz*b.dx);
+  const l=a.end+a.r,m=b.end+b.r;
+  return Math.abs(a.dx*x+a.dz*z)<l+cos*m+sin*b.r+.03 &&
+    Math.abs(a.dz*x-a.dx*z)<a.r+sin*m+cos*b.r+.03 &&
+    Math.abs(b.dx*x+b.dz*z)<m+cos*l+sin*a.r+.03 &&
+    Math.abs(b.dz*x-b.dx*z)<b.r+sin*l+cos*a.r+.03;
 }
 function vehicle(id,type) {
   return {id,type,kind:kinds[type],r:widths[type],end:ends[type],vx:0,vz:0,wait:0,behind:null,pass:null,delay:0,retry:0};
@@ -142,6 +141,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(!next) continue;
       const p=point(edge,s,edge,next);
       if(dist(p,player)<10**2 || dist(p,player)>370**2 || (!first && visible(p)) || cars.some(c=>dist(c,p)<9**2)) continue;
+      if(bus && cars.some(o=>o.type===9 && dist(o,p)<220**2)) continue;
       const c=vehicle(++serial,bus?9:serial%9);
       if(c.type<6) dress(c,seed,ctx.helmetRate);
       Object.assign(c,p,{edge,s,next,prev:edge,speed:3}); add(c);
@@ -195,17 +195,37 @@ export function traffic(ctx,rand,visible,seed) {
       const libre=Math.min(.65,margen);
       lado=libre*(.55*Math.sin(c.s*.17+c.driver.phase)+c.driver.side);
       for(const o of cars) {
-        if(o===c || o.edge!==e || o.pass || o.dwell || o.reserved) continue;
+        if(o===c || o.edge!==e || o.pass || o.dwell || o.reserved || o.type<6 || left<9) continue;
         const d=o.s-c.s;
         if(d< -o.end-4 || d>15 || d>0 && o.speed>c.cruise-1.4) continue;
         const borde=(o.z-e.a.z)*e.dx-(o.x-e.a.x)*e.dz+o.r+c.r+.28-e.offset;
         if(borde<=margen) lado=Math.max(lado,borde);
       }
-      lado*=Math.min(1,left/3,c.s/3);
+      lado*=Math.min(1,left/7,c.s/5);
     }
     if(c.salida>0) {
       c.salida=Math.max(0,c.salida-dt);
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
+    }
+    if(!e.offset && stationary(player) && dist(c,player)<19**2 && !c.pass) {
+      const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
+      if(Math.abs(centro)<c.r+1.5) {
+        const ancho=c.r+1.36;
+        if(margen>=ancho-Math.abs(centro)) {
+          lado=centro+(centro>.3?-ancho:ancho);
+          if(left<15 && e.b.degree>2) {
+            const recta=e.b.out.find(o=>o.dx*e.dx+o.dz*e.dz>.95 && !o.offset);
+            if(recta) c.next=recta;
+          }
+        }
+      }
+    }
+    if(moto && c.wait>.55 && !c.pass) {
+      for(const o of cars) {
+        if(o===c || o.edge!==e || Math.abs(o.s-c.s)>o.end+2) continue;
+        const sep=(c.z-o.z)*e.dx-(c.x-o.x)*e.dz;
+        if(Math.abs(sep)>c.r+o.r-.1) lado=Math.sign(sep)*Math.min(margen,Math.abs(c.lado||0)+.5);
+      }
     }
     const previo=c.lado||0;
     lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
@@ -240,26 +260,29 @@ export function traffic(ctx,rand,visible,seed) {
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
-    if(!riding(player)) brake(player,player.mode==='voet'?.36:1.3);
+    if(!riding(player)) brake(player,player.mode==='voet'?.36:e.offset?1.3:1.1);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water) brake(o,o.r,0,true);
     for(const o of cars) {
       if(c===o || dist(c,o)>32**2) continue;
-      brake(o,o.r,o.end);
+      if(e.b.degree>2 && left<14 && e.b===o.edge.b && e!==o.edge) {
+        const d=o.edge.length-o.s;
+        // Una vez dentro manda el avance; desempatar por el giro y luego por ID.
+        const turno=left-c.speed*.35+(e.dx*c.next.dx+e.dz*c.next.dz)*.1;
+        const otro=d-o.speed*.35+(o.edge.dx*o.next.dx+o.edge.dz*o.next.dz)*.1;
+        if(turno<otro || turno===otro && c.id<o.id) continue;
+        if(d<14 && d<Math.max(5,o.speed*c.driver.gap+3)) {
+          speed=Math.min(speed,Math.max(0,left-3-c.end-c.driver.gap));
+        }
+      }
+      if(o.edge!==e || o.s>c.s || o.pass) brake(o,o.r,o.end);
       // La fila conserva el hueco de quien aún podría volver en reversa.
       if(o.pass && o.edge===e && c.s<o.s && (o.s<o.pass.back || o.pass.retreat)) {
         const room=o.pass.start-c.s-o.r-o.end-c.r-c.end-2;
         speed=Math.min(speed,Math.max(0,room*.85));
       }
-      // Voorrang voor bredere weg, daarna aankomst en stabiel volgnummer.
-      if(e.b.degree>2 && left<14 && e.b===o.edge.b && e!==o.edge) {
-        const d=o.edge.length-o.s;
-        if(d<14 && (d<4 || (left>=4 && (o.edge.road.width>e.road.width ||
-          (o.edge.road.width===e.road.width && (d<left || (d===left && o.id<c.id))))))) {
-          speed=Math.min(speed,Math.max(0,left-5-c.end));
-        }
-      }
+
     }
     if(!c.pass && obstacle && nearest<10 && !c.dwell && c.speed<2) {
       if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
@@ -291,13 +314,14 @@ export function traffic(ctx,rand,visible,seed) {
     while(s>=edge.length && next) {
       s-=edge.length; prev=edge; edge=next; next=route(edge,c.type===9);
     }
-    if(!next) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
+    if(!next && s<edge.length) next=edge;
+    if(!next || edge===e && c.next===e && s<c.s && !c.pass) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
     const p=point(edge,s,prev,next);
     if(c.pass) {
       const side=lateral(c.pass,Math.max(s,c.pass.merge||0));
       p.x+=side*edge.dz; p.z-=side*edge.dx;
     }
-    if(!c.pass && lado && edge===e && !ctx.drive?.space?.wall?.(p.x-lado*e.dz,p.z+lado*e.dx,c.r)) {
+    if(!c.pass && lado && (edge===e || !edge.offset && edge.dx*e.dx+edge.dz*e.dz>.95) && Math.abs(lado)<=edge.road.width/2-edge.offset && !ctx.drive?.space?.wall?.(p.x-lado*e.dz,p.z+lado*e.dx,c.r)) {
       p.x-=lado*e.dz; p.z+=lado*e.dx;
     } else lado=0;
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
@@ -308,7 +332,12 @@ export function traffic(ctx,rand,visible,seed) {
       dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
     const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
       !sameObstacle(c.pass.obstacle,o) && closer(o)));
-    if(blocked || unsafe || cars.some(o=>o!==c && touches(candidate,o))) {
+    const choque=o=>o!==c && touches(candidate,o);
+    if(!blocked && !unsafe && !c.pass && lado!==previo && (edge===e || !edge.offset && edge.dx*e.dx+edge.dz*e.dz>.95) && cars.some(choque)) {
+      // No cerrar el hueco de la moto que sigue al lado al volver al centro.
+      p.x+=(lado-previo)*e.dz; p.z-=(lado-previo)*e.dx; lado=previo;
+    }
+    if(blocked || unsafe || cars.some(choque) || dist(candidate,player)<playerGap**2 && !riding(player) && dist(candidate,player)<dist(c,player)) {
       c.speed=0;
       if(c.pass) c.pass.merge=previousMerge;
     }
