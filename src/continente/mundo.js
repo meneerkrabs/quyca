@@ -44,7 +44,7 @@ export function mundo(spawn) {
   const buscar = (x, z) => tiles.get(idEn(x, z))?.relieve;
   const listo = (x, z) => !!blocks.get(clave(x, z))?.datos;
   const dem = (x,z) => buscar(x,z)?.height(x,z) ?? NaN;
-  const conductor = {};
+  let conductor;
   let localAltura, nivel, local,
     anterior = '',
     aviso = 0;
@@ -73,9 +73,8 @@ export function mundo(spawn) {
       return performance.now() < aviso;
     },
     actualizar(p) {
-      conductor.x=p.x;
-      conductor.z=p.z;
-      conductor.yaw=p.yaw;
+      if (conductor!==p) anterior='';
+      conductor=p;
       nivel = Number.isFinite(p.y) ? p.y : undefined;
       const zona = [];
       for (const b of blocks.values())

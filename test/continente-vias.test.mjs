@@ -109,6 +109,13 @@ test('En el cruce a nivel no cambiar de carril por una vía transversal más pr�
     assert.equal(w.space.at(p.x,p.z),Math.abs(Math.sin(yaw))>.5?a:b);
   }
 });
+test('Un ramal de servicio no sustituye el eje al rozar la bifurcación', () => {
+  const principal={width:9,line:[[0,0],[10,0]],cotas:[100,100.6]};
+  const rama={width:4,line:[[0,0],[10,3]],cotas:[100,99.4]};
+  const h=plataforma([rama,principal],()=>100,{x:1,z:.24,yaw:Math.PI/2});
+  assert.equal(h.via(1,.24,100),principal);
+  assert.equal(h.via(6,1.8,100),rama);
+});
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
 test('Perfil milimétrico sin inclinación transversal', () => {

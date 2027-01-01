@@ -141,7 +141,8 @@ export function plataforma(roads, dem, conductor) {
       const h=rasante(r,i,f,d);
       // El sentido no importa al girar en U. La diferencia de nivel sigue dominando.
       const giro=orientar && margen<=0 ? 1.5*(1-Math.abs(u*dx+v*dz)/Math.sqrt(l)) : 0;
-      const coste=d+giro+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
+      const preferencia=margen<=0 ? Math.min(1,r.width*.09) : 0;
+      const coste=d+giro-preferencia+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
       if (coste>=mejor) continue;
       mejor=coste;
       via=margen<=0?r:undefined;
