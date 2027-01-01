@@ -1,11 +1,13 @@
-import { hotels, book, expired, validStay } from '../interiors/stay.js';
+import { bedroom } from '../interiors/bedroom.js';
+import { hasBreakfast } from '../interiors/dormitory.js';
+import { dorm, hotels, book, expired, validStay } from '../interiors/stay.js';
 import { lodging } from '../interiors/lodging.js';
 import { rest } from '../interiors/rest.js';
 import { people } from '../models/people.js';
 import { shops, products, hours, openAt, clear, total, checkout, edible, consume } from '../interiors/rules.js';
 import { facade, room, dispose } from '../interiors/scene.js';
 
-const places = [...shops,...hotels];
+const places = [...shops,...hotels,dorm];
 const money = n => '$' + n.toLocaleString('es-CO');
 const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
 
@@ -39,6 +41,7 @@ export function create(ctx) {
   hud.className = 'interiors-hud';
   hud.hidden = true;
   ctx.hud.append(hud);
+  const bedroomUI = bedroom(ctx,hud,night.propose);
   function element(name,click) {
     const el = document.createElement(click ? 'button':'div');
     el.className = 'interiors-'+name;
@@ -65,9 +68,11 @@ export function create(ctx) {
     const shop = near();
     if (!shop) return;
     if (!openAt(shop,clock)) return notify(label());
+    if (shop===dorm) bus.emit('interiors:dorm');
     show(shop,false);
   }
   function show(shop,privateRoom) {
+    bedroomUI.close(false);
     if (active) {
       dispose(active.scene);
       active.scene.clear();
@@ -76,8 +81,9 @@ export function create(ctx) {
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(68,1,.045,32);
     const light = new T.DirectionalLight(0xfff4de,1.65);
     light.position.set(3,6,4);
-    scene.add(shop.lodging ? lodging(shop,privateRoom) : room(shop), light, new T.HemisphereLight(0xfffaff,0xffdfbf,1.95));
-    const visit = active = { shop,scene,camera,privateRoom,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
+    const sky = new T.HemisphereLight(0xfffaff,0xffdfbf,1.95);
+    scene.add(shop.lodging ? lodging(shop,privateRoom) : room(shop), light, sky);
+    const visit = active = { shop,scene,camera,light,sky,privateRoom,x:0,z:-.65,yaw:0,pitch:-.095,basket:[],token:null };
     if (!privateRoom) people({scene,camera,quality:ctx.quality,gfx:ctx.gfx},23).then(crowd => {
       if (active === visit) visit.crowd = crowd;
       else dispose(scene);
@@ -93,6 +99,7 @@ export function create(ctx) {
     frame(0);
   }
   function exit() {
+    bedroomUI.close(false);
     if (active.privateRoom) {
       show(active.shop,false);
       release = true;
@@ -117,7 +124,7 @@ export function create(ctx) {
     if (!data) return visitors.delete(from);
     const [id,x,z,yaw] = Array.isArray(data) ? data : [];
     const shop = places.find(s => s.id === id);
-    if (!shop || ![x,z,yaw].every(Number.isFinite) || Math.abs(yaw)>7 || !clear(shop,x,z)) return;
+    if (!shop || shop===dorm || ![x,z,yaw].every(Number.isFinite) || Math.abs(yaw)>7 || !clear(shop,x,z)) return;
     visitors.set(from,{shop,x,z,yaw,time:performance.now()});
   });
   function frame(dt) {
@@ -129,7 +136,7 @@ export function create(ctx) {
     }
     camera.position.set(x,1.58,z);
     camera.rotation.set(pitch,yaw,0,'YXZ');
-    if (!active.privateRoom && ctx.peers.size && performance.now()-lastSent >= 110) {
+    if (shop!==dorm && !active.privateRoom && ctx.peers.size && performance.now()-lastSent >= 110) {
       lastSent = performance.now();
       ctx.net.send('interior',[shop.id,x,z,yaw]);
     }
@@ -144,7 +151,8 @@ export function create(ctx) {
       }
       crowd.flush(dt);
     }
-    display(shop,basket);
+    // Mantener el botón de origen disponible para devolverle el foco al cerrar.
+    if (!bedroomUI.active) display(shop,basket);
   }
   function hasKey(shop) { return validStay(ctx.inventory.stay,shop,clock); }
   function deadline(day) { return t('Dag ','Día ')+day+' · 11:00'; }
@@ -184,6 +192,13 @@ export function create(ctx) {
     const {shop,x,z,basket} = active;
     if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
     if (shop.lodging) {
+      if (shop===dorm) {
+        const d=ctx.inventory.dorm;
+        const breakfast=hasBreakfast(d,ctx.inventory.stay,clock);
+        if (desk() && breakfast && (!hasKey(shop) || !d.choice)) return {dorm:true,label:t('Ontbijt','Desayuno')};
+        if (active.privateRoom && z< -2 && Math.abs(x)<1.23)
+          return {dorm:true,label:breakfast ? t('Ontbijt','Desayuno') : t('Slaapzaal','Dormitorio compartido')};
+      }
       if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:ctx.peers.size ?
         t('Uitrusten en voorstellen de nacht over te slaan','Descansar y proponer pasar la noche') :
         t('Slapen tot 07:00','Dormir hasta las 07:00')};
@@ -208,6 +223,7 @@ export function create(ctx) {
     if (option.exit) return exit();
     const {inventory} = ctx;
     const {basket,token,shop} = active;
+    if (option.dorm) return bedroomUI.open(active);
     if (option.sleep) {
       if (hasKey(shop) && !active.rested) {
         active.rested = night.sleep(shop);
@@ -261,6 +277,11 @@ export function create(ctx) {
     night.update();
     for (const [id,p] of visitors)
       if (!ctx.peers.has(id) || performance.now()-p.time>1800) visitors.delete(id);
+    if (bedroomUI.active) {
+      bedroomUI.update();
+      if (active) frame(dt);
+      return;
+    }
     if (ctx.paused || ctx.netOpen) {
       if (active && ctx.peers.size) frame(dt);
       return;
@@ -295,6 +316,7 @@ export function create(ctx) {
     const [x,z] = shop.puerta;
     return { ...place,x,z,name:shop.nombre,door:true };
   }
-  return { update, resume, returnPoint:id => hotels.find(h => h.id === id), sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+  return { update, resume, get resting(){return bedroomUI.active;}, returnPoint:id => id===dorm.id?dorm:hotels.find(h => h.id === id), sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+    closeBedroom:bedroomUI.close,
     get visit() { return ctx.test ? active : undefined; } };
 }

@@ -1,29 +1,11 @@
 import * as T from 'three';
 import { groundShadows, contact } from '../gfx/contact.js';
 import { centro } from '../buildings/style.js';
-import { drape, length, mix, smoothLine } from '../roads/geometry.js';
+import { drape, mix, sections } from '../roads/geometry.js';
 import { lighting, pavement } from '../roads/material.js';
 
 const asphalt = 0x595c62, sand = 0xdab884;
 const colors = { runway:0x484d53, taxiway:0x515760, pedestrian:0xcdbfa9, footway:0xcdbfa9, path:sand, track:sand };
-function sections(line, fixed, runway) {
-  const points = smoothLine(line,fixed), rows = [];
-  let distance = 0;
-  for (let i=0;i<points.length;i++) {
-    const p = points[i], a = points[i-1] || p, b = points[i+1] || p;
-    const l = length(a,p), r = length(p,b);
-    distance += l;
-    // Bisect adjacent normals; limit the miter at acute angles.
-    let nx = (p[1]-a[1])/(l||1)+(b[1]-p[1])/(r||1);
-    let nz = (a[0]-p[0])/(l||1)+(p[0]-b[0])/(r||1);
-    const scale = l && r ? Math.max(.55,(nx*nx+nz*nz)/2) : 1;
-    nx /= scale; nz /= scale;
-    const joint = runway ? !l || !r : fixed.has(p.join());
-    rows.push({ p, nx, nz, distance, joint });
-  }
-  return rows;
-}
-
 export function create({ scene, world, player, quality, gfx, clock, t }) {
   const foot = new Set(), estimatedCrossings = [];
   const nodes = new Map(), fixed = new Set(), blocks = new Map();

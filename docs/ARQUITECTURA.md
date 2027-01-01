@@ -8,6 +8,18 @@ Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor d
 - `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
 - `levels: 0` en un edificio significa desconocido.
 
+### Casas de San Andrés
+
+`src/buildings/style.js` separa la geometría conocida de las decisiones visuales. La semilla es el identificador del contorno. `regiones['san-andres']` distingue North End del resto de la isla; las proporciones de madera, concreto y comercio son decisiones del juego, no un inventario de materiales. Los pisos conocidos prevalecen. Los lugares con nombre se asignan antes de elegir cortinas y avisos ficticios. La calidad gráfica no decide la posición de los obstáculos.
+
+Recorrido de prueba: 90 m de la Avenida La Loma Barrack desde `(-162.13, -2454.96)` hasta `(-114, -2530.6)`, siguiendo la curva hacia el norte. Buscar la placa con esperas y tanque (14167), la casa sobre pilotes (1296) y la tienda con cortina (6958). Son ejemplos del generador común, no excepciones por identificador. La [arquitectura isleña](https://catedra-raizal.org/pages/cultura/arquitectura) inspira los canales y la cisterna; ver también el [estudio sobre pilotes](https://repositorio.unal.edu.co/bitstreams/d5b329b2-b10d-412f-9ace-9313a96255c4/download) y las [casas frente a la vía en La Loma](https://revistaaleph.com.co/casa-islena-patrimonio-cultural-san-andres).
+
+- `streetFronts` elige una cara sin mover ningún vértice. Si hay un interior, mandan la posición y la orientación de `puerta`. Solo `interiors` dibuja el acceso y su letrero. Una cortina cerrada identifica los locales ficticios.
+- El trabajador envía al inicio alturas, mallas lejanas, avisos por orden de edificio y tramos de reja. Los dos tramos dejan dos metros libres en el centro. Para admitir el antejardín se comprueban los accesos, las otras casas y tanto el eje original como las secciones de la calzada. `drive.space` conserva esos segmentos aunque se descargue el barrio.
+- `buildings.update` elige el bloque pendiente más próximo. A los 110 m de detalle móvil o 205 m de escritorio se suman 22 m y dos segundos de marcha (hasta 75 m adicionales), a escala de la distancia de visión. Solo hay un pedido en vuelo. Se descarta una respuesta que ya no se necesita. Cada cuadro incorpora y retira como máximo un lote de cada tipo. Se conserva la malla cercana hasta 130 m más allá del umbral y se libera con `dispose`; los materiales se comparten. La malla lejana cubre la espera. La máscara de contacto no depende de la llegada del detalle.
+- `makeBlock` agrupa pilotes, terrazas, antejardines y accesorios. La base oscura cierra las casas elevadas y la veranda. En vez de peldaños altos sin apoyo, la entrada sigue los triángulos del terreno a 4,7 cm de altura. Los postigos estrechos, la canal, la bajante y la cisterna comparten el lote.
+- En `material.js` el byte `surface` reserva los códigos 8 y 16 para barandas y postigos. En los muros los tres bits bajos identifican la superficie, los dos siguientes el dibujo de reja y los tres altos la baldosa, la cortina y el segundo piso gris. Las juntas y barras usan `fwidth`. La reja de la ventana atenúa también la luz nocturna. La del jardín se dibuja en un solo plano por tramo y el zócalo permanece en ambos niveles.
+
 ## Módulos
 
 Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, ... }`. Los archivos auxiliares están en `src/<module>/`. Un módulo no importa otro módulo: se comunican mediante `ctx`.

@@ -41,7 +41,7 @@ export function paintContact({ map, center }, blocks, player) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,.17)';
   for (const block of blocks.values()) {
-    if (!block.near.visible) continue;
+    if (!block.close) continue;
     for (const width of [2, 1.25, .65]) {
       ctx.lineWidth = width;
       ctx.stroke(block.path);
