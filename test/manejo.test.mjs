@@ -192,3 +192,32 @@ test('el relevo durante el adelantamiento usa la última posición del carrito, 
   assert.deepEqual(otro.driver,coche.driver);
   b.paso(160); assert.ok(otro.x>b.f.cars[0].x+4);
 });
+for(const ancho of [8,9]) test(`la moto solo pasa por el borde si cabe: ${ancho} m`,()=>{
+  const {f,ctx,paso}=calle([fila(10,1,-16,7,ancho/4),fila(20,7,-5,0,ancho/4)],715,ancho);
+  const [moto,carro]=f.cars;
+  Object.assign(ctx.player,{mode:'voet',vehicle:'voet',x:0,z:ancho/2+.4});
+  carro.encuentro={umbral:1,tiempo:0,cede:true};
+  let pasa=false;
+  for(let i=0;i<90;i++) {
+    paso();
+    if(Math.abs(moto.x-carro.x)<1) {
+      assert.equal(carro.speed,0);
+      assert.ok(moto.z-carro.z>moto.r+carro.r);
+      pasa=true;
+    }
+  }
+  if(ancho===9) assert.ok(pasa && moto.x>carro.x);
+  else assert.ok(!pasa && moto.x<carro.x);
+});
+test('la doble fila es breve y queda fuera de la intersección',()=>{
+  const {c,paso}=calle([fila(10,7,-75,8)]);
+  c.km=2000;
+  paso(30);assert.ok(c.speed===0 && c.dwell>0 && c.edge.length-c.s>20);
+  paso(95);assert.ok(c.speed>2 && !c.dwell);
+});
+test('un conductor dispuesto a ceder responde al pito y vuelve a acelerar',()=>{
+  const {ctx,c,paso}=calle([fila(10,7,-10,7)]);
+  ctx.player.z=10; ctx.input.horn=true; paso(20);
+  assert.ok(c.cortesia>0 && c.speed<=2);
+  paso(60);assert.ok(c.speed>4 && c.cortesia<=0);
+});
