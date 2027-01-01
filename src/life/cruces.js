@@ -46,9 +46,12 @@ export function cruzar(a,cars,dt,player) {
   const dx=h.dz*sign,dz=-h.dx*sign;
   const ritmo=a.phase>4 || t.espera>6?3.2:1.65;
   a.vx=a.vz=0;
+  // Si queda atrapado en el margen de cortesía, conservar el radio
+  // físico del peatón pero permitirle salir de ese margen.
+  const margen=t.quieto>8?.32:.42;
   const ocupado=(x,z)=>player?.mode==='voertuig' && (x-player.x)**2+(z-player.z)**2<5 ||
-    cars.some(o=>Math.abs((x-o.x)*o.dx+(z-o.z)*o.dz)<o.end+o.r+.45 &&
-      Math.abs((x-o.x)*o.dz-(z-o.z)*o.dx)<o.r+.42);
+    cars.some(o=>Math.abs((x-o.x)*o.dx+(z-o.z)*o.dz)<o.end+o.r+margen+.03 &&
+      Math.abs((x-o.x)*o.dz-(z-o.z)*o.dx)<o.r+margen);
   // Si el camino queda ocupado, buscar el extremo libre sin saltar el vehículo.
   function bordear() {
     t.quieto=(t.quieto||0)+dt;
