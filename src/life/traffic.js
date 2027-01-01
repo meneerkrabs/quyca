@@ -250,7 +250,7 @@ export function traffic(ctx,rand,visible,seed) {
   }
   // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
   function resume(c) {
-    const p=c;
+    const p=c.target??c;
     let best=Infinity, edge, s;
     for(const e of edges) {
       if(c.type===9 && !e.ring) continue;
@@ -263,6 +263,16 @@ export function traffic(ctx,rand,visible,seed) {
     if(!edge) return false;
     Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
       speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+    if(c.type===9 && track && c.stopPos!=null) {
+      const sign=track.project(c.x,c.z).dx*edge.dx+track.project(c.x,c.z).dz*edge.dz>=0?1:-1;
+      c.stop=track.served[sign].find(o=>Math.abs(o.pos-c.stopPos)<.02);
+      if(!c.dwell) c.cleared=c.stop;
+    }
+    if(c.pass && c.pass.end<=edge.length && c.pass.start<=s+.1 && c.pass.end>=s-.1) {
+      if(c.pass.retreat) c.speed=-c.speed;
+      return true;
+    }
+    c.pass=null;
     // La posición transmitida conserva la fase lateral incluso con siete columnas.
     const side=edge.offset+(p.x-edge.a.x)*edge.dz-(p.z-edge.a.z)*edge.dx;
     if(side>.01 && side<=edge.offset*2+.1 && edge.offset>=1.25) {
@@ -298,7 +308,15 @@ export function traffic(ctx,rand,visible,seed) {
   }
   // Centimeters, inclusief snelheidsvector. Geen afhankelijkheid van lokale graaf-ID's.
   function snapshot() {
-    return cars.filter(c=>dist(c,player)<=400**2).map(c=>[c.id,c.type,...[c.x,c.z,c.vx,c.vz,Math.atan2(c.dx,c.dz)].map(x=>Math.round(x*100)),c.type<6?pack(c):0]);
+    const cm=x=>Math.round(x*100);
+    return cars.filter(c=>dist(c,player)<=400**2).map(c=>{
+      const row=[c.id,c.type,...[c.x,c.z,c.vx,c.vz,Math.atan2(c.dx,c.dz)].map(cm),c.type<6?pack(c):0];
+      const p=c.pass;
+      if(p || c.dwell || c.stop) row.push(1,...[c.dwell||0,c.waited||0,c.stop?.pos??-1].map(cm),
+        p?.retreat?2:p?1:0,...[p?.start,p?.initial,p?.width,p?.at,p?.back,p?.end,p?.merge,
+          p?.obstacle?.x,p?.obstacle?.z].map(v=>cm(v??0)));
+      return row;
+    });
   }
   function apply(rows) {
     if(ctx.net.host || !Array.isArray(rows)) return;
@@ -306,7 +324,7 @@ export function traffic(ctx,rand,visible,seed) {
     host=false;
     const seen=new Set();
     for(const row of rows.slice(0,40)) {
-      if(!Array.isArray(row)||(row.length!==7 && row.length!==8)||!row.every(Number.isSafeInteger)) continue;
+      if(!Array.isArray(row)||(![7,8,22].includes(row.length) || row.length===22 && row[8]!==1)||!row.every(Number.isSafeInteger)) continue;
       const [id,type,x,z,vx,vz,yaw,bits=1]=row;
       if(!kinds[type] || Math.abs(x)>2e6 || Math.abs(z)>2e6 || Math.hypot(vx,vz)>3000) continue;
       serial=Math.max(serial,id);
@@ -316,6 +334,11 @@ export function traffic(ctx,rand,visible,seed) {
       const target={x:x/100,z:z/100};
       if(c && (c.edge || c.type!==type)) { remove(cars.indexOf(c)); c=null; }
       if(!c) { c=vehicle(id,type); Object.assign(c,target); add(c); }
+      const [dwell,waited,pos,phase,start,initial,width,at,back,end,merge,ox,oz]=row.slice(9).map(v=>v/100);
+      c.dwell=type===9?Math.min(DWELL,dwell||0):0;
+      c.waited=waited||0; c.stopPos=pos;
+      c.pass=phase?{start,initial,width,at,back,end,merge,retreat:row[12]===2,
+        obstacle:{x:ox,z:oz,mode:'voertuig'}}:null;
       if(type<6) Object.assign(c,{helmet:!!(bits&1),passengers:Math.min(2,(bits>>1)&3),
         armHelmet:!!(bits&8),groceries:!!(bits&16),fall:Math.min(25,bits>>>5)/10});
       Object.assign(c,{vx:vx/100,vz:vz/100,dx:Math.sin(yaw/100),dz:Math.cos(yaw/100),target,remaining:.1});

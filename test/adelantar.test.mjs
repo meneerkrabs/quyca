@@ -127,3 +127,25 @@ for(const caso of ['frente','peatón','otro adelantamiento']) test('cede y retro
   ctx.peers.clear(); paso(240);
   assert.ok(c.x>10 && c.z===2);
 });
+test('no se reserva un vehículo desviado ni detenido en el otro carril',async()=>{
+  const {available}=await import('../src/life/access.js');
+  const {c,paso}=tramo();
+  for(let i=0;i<200 && c.z>0;i++) paso();
+  c.speed=0;
+  assert.ok(!available(c,{x:c.x,z:c.z,mode:'voet'}));
+});
+for(const x of [-2,7]) test('el relevo conserva el plan y su objetivo en x='+x,()=>{
+  const a=tramo();
+  for(let i=0;i<220 && a.c.x<x;i++) a.paso();
+  const b=tramo(7,8,JSON.parse(JSON.stringify(a.f.snapshot())));
+  b.ctx.player.z=40; b.paso();
+  assert.ok(b.c.pass?.obstacle && Math.abs(b.c.pass.start-a.c.pass.start)<.02);
+  b.paso(150); assert.ok(b.c.x>10 && b.c.z===2);
+});
+test('relevo en la parada conserva los segundos pendientes',()=>{
+  const a=tramo(7,8,[[1,7,-800,200,300,0,157,0],[2,9,2000,200,0,0,157,0]]);
+  a.paso(); Object.assign(a.f.cars[1],{dwell:3.5,waited:4.5,speed:0,vx:0});
+  const b=tramo(7,8,a.f.snapshot()); b.paso(40);
+  assert.ok(Math.abs(b.f.cars[1].dwell-1.5)<.01);
+  b.paso(50); assert.ok(b.f.cars[1].speed>0);
+});
