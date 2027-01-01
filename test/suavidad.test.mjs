@@ -51,3 +51,23 @@ test('Una acera superpuesta no sustituye la calzada de la carrera en Bogotá', (
   const h = plataforma([via, anden], () => 2638, { x: 2, z: 10, yaw: 0 });
   for (let x = 0; x <= 3.25; x += .05) assert.equal(h(x, 10, false, 2639.52), 2639.39);
 });
+import { arbolado, plantar } from '../src/continente/arbolado.js';
+
+test('Un lote por bloque, sin árboles en la calzada y sin recursos al salir', () => {
+  const trees = Array.from({ length: 100 }, (_, x) => ({ x, z: 5, r: .21 }));
+  const datos = plantar({ height: () => 2600 }, { trees, tramos: [[{ width: 6 }, [20,0], [20,10]]] }, 0, 0);
+  assert.equal(datos.length / 3, 93);
+  assert.equal(trees.length, 100);
+  const vivero = arbolado();
+  const m = vivero.bloque(datos, 0, 0);
+  assert.ok(m.isInstancedMesh && m.count === 93);
+  assert.ok(m.geometry.index.count / 3 <= 72);
+  const especies = new Set();
+  for (let i = 0; i < m.count; i++) especies.add(m.geometry.attributes.especie.getX(i));
+  assert.ok(especies.size >= 5);
+  let bajas = 0;
+  for (const o of [m, m.geometry, m.material, m.material.map]) o.addEventListener('dispose', () => bajas++);
+  vivero.quitar(m);
+  vivero.dispose();
+  assert.equal(bajas, 4);
+});

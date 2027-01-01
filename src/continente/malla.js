@@ -319,17 +319,6 @@ export function calles(t, g, x, z) {
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
     }
   }
-  for (const a of g.trees) {
-    const u = a.x - x,
-      v = a.z - z,
-      h = t.height(a.x, a.z);
-    for (let i = 0; i < 5; i++) {
-      const punto = (k, y, r) => [u + Math.cos(k * 1.257) * r, h + y, v + Math.sin(k * 1.257) * r];
-      cara([punto(i, 0, 0.18), punto(i, 4, 0.14), punto(i + 1, 4, 0.14), punto(i + 1, 0, 0.18)], 0x714c31);
-      cara([punto(i, 2.6, 1.8), punto(i, 5, 2.1), punto(i + 1, 5, 2.1), punto(i + 1, 2.6, 1.8)], 0x357342);
-      cara([punto(i, 5, 2.1), [u, h + 7, v], punto(i + 1, 5, 2.1)], 0x529441);
-    }
-  }
   return fin();
 }
 export function casas(t, g, x, z, detalle) {

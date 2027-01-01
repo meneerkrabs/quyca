@@ -1,3 +1,4 @@
+import { arbolado } from './arbolado.js';
 import { centro, parque } from './parque.js';
 import { vistaParque } from './parque-vista.js';
 import { profiles } from '../drive/physics.js';
@@ -33,13 +34,15 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const vivero = arbolado();
   const fachada = facade({ value: 0 });
   let descargas = 0;
   const cola = [];
   function quitar(b) {
     for (const m of b.meshes) {
       scene.remove(m);
-      m.geometry.dispose();
+      if (m.isInstancedMesh) vivero.quitar(m);
+      else m.geometry.dispose();
     }
     b.meshes = [];
     b.bytes = 0;
@@ -147,6 +150,13 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         b.datos = d.datos;
         b.ampliado = b.intentado = false;
       }
+      if (d.arboles?.length) {
+        const m = vivero.bloque(d.arboles, b.x, b.z);
+        b.bytes += [...Object.values(m.geometry.attributes), m.geometry.index, m.instanceMatrix, m.instanceColor]
+          .reduce((n, a) => n + a.array.byteLength, 0);
+        b.meshes.push(m);
+        scene.add(m);
+      }
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),
@@ -181,6 +191,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   }
   function actualizar(dt = 0) {
     ctx.dt = dt;
+    vivero.tiempo.value += dt;
     const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
     const vista = 1250 * gfx.view,
@@ -242,6 +253,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
             blocks.set(key, b);
           }
           for (const m of b.meshes) {
+            if (m.isInstancedMesh) vivero.detalle(m, d, gfx.level === 'basico');
             m.position.set(x - ctx.origen.x, 0, z - ctx.origen.z);
             m.visible = distancia(p, x, z, W, H) < vista;
           }
@@ -334,6 +346,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     cola.length = 0;
     material.dispose();
     fachada.dispose();
+    vivero.dispose();
   }
   return { actualizar, inicio, completar, salir, dispose };
 }
