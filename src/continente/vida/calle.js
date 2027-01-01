@@ -1,7 +1,7 @@
 import { anden } from './anden.js';
 import { traffic } from '../../life/traffic.js';
 import { point } from '../../life/graph.js';
-import { redLocal, altura, distancia2, permitido } from './red.js';
+import { redLocal, altura, distancia2, permitido, frente } from './red.js';
 
 const principal = r => ['primary','secondary','trunk'].includes(r.kind);
 // Pesos de juego, no aforos. Coordenadas del marco nacional, en metros.
@@ -59,7 +59,8 @@ export function calle(ctx) {
     reloj=.45;
     const {autos}=demanda(ctx);
     for (let j=0;j<(inicio?autos*9:18) && cars.length<autos;j++) {
-      const e=muestra[Math.floor(azar()*muestra.length)], s=azar()*e.length;
+      const cerca=inicio && autos>6 && j<3 && frente(muestra,p,20+j*16);
+      const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)], s=cerca?.s??azar()*e.length;
       if (!red.vias.has(e) || e.road.kind==='service' && azar()<.8) continue;
       const q=point(e,s), d=distancia2(q,p);
       if (d<11**2 || d>(inicio && j<autos*3?80:240)**2 || !permitido(p,q,world.listo,inicio) ||
@@ -89,7 +90,7 @@ export function calle(ctx) {
   const {cars}=flota;
   function actualizar(dt) {
     red.actualizar(world.blocks);
-    if (!cursor) muestra=[];
+    if (!cursor) muestra.length=0;
     muestrear(320);
     caminar(dt,muestra,demanda(ctx).gente,inicio,cars);
     flota.update(dt,peatones);

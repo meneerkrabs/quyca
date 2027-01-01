@@ -1,5 +1,5 @@
 import { cruzar } from '../../life/cruces.js';
-import { distancia2, permitido } from './red.js';
+import { distancia2, permitido, frente } from './red.js';
 
 // El catálogo expone formato y frente, no un horario comprobado por puerta.
 export function afluencia(formato,{hours:h,day}) {
@@ -20,9 +20,10 @@ export function anden(ctx,lista,azar) {
       }
     }
     for(let j=0;j<(inicio?180:15) && muestra.length && lista.length<meta;j++) {
-      const e=muestra[Math.floor(azar()*muestra.length)];
+      const cerca=inicio && meta>6 && j<10 && frente(muestra,p,11+Math.floor(j/2)*6);
+      const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
-      const {dx,dz}=e, s=1+azar()*(e.length-2), w=(azar()<.5?-1:1)*(e.road.width/2+.8);
+      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.8);
       const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
       if (distancia2(q,p)<6**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
           !libre(x,z) || lista.some(a=>distancia2(a,q)<2) || cars.some(c=>distancia2(c,q)<12)) continue;

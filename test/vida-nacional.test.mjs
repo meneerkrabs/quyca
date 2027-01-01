@@ -101,3 +101,13 @@ test('contactos del continente solo a nivel del jugador',()=>{
   o.y=8;p.x=0;
   assert.ok(!world.space.move(p,.4,0));
 });
+test('antes de abrir, el tramo largo de llegada tiene gente y tráfico delante',()=>{
+  const ctx=contexto();
+  Object.assign(ctx.player,{x:0,z:0,yaw:-Math.PI/2});
+  const r=via(6,[[-200,0],[100,0],[130,0]],1);
+  ctx.world.blocks.set(1,bloque(r,...Array.from({length:40},(_,i)=>via(i+40,[[-100,40+i],[100,40+i]]))));
+  const vida=calle(ctx); vida.iniciar();
+  const delante=a=>a.x>10 && a.x<38 && Math.abs(a.z)<5;
+  assert.ok(vida.peatones.some(delante));
+  assert.ok(vida.cars.some(delante));
+});

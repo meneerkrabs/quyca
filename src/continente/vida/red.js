@@ -75,3 +75,16 @@ export function redLocal() {
   }
   return {actualizar,nodos,vias};
 }
+// Al llegar, muestrear por distancia a lo largo de la vista, no por longitud
+// de la lista: una cuadra recta puede tener un solo arco entre miles.
+export function frente(muestra,p,metros) {
+  if (!Number.isFinite(p.yaw)) return;
+  const x=p.x-Math.sin(p.yaw)*metros,z=p.z-Math.cos(p.yaw)*metros;
+  let mejor=36, candidato;
+  for(const e of muestra) {
+    const s=Math.max(1,Math.min(e.length-1,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz));
+    const d=(x-e.a.x-s*e.dx)**2+(z-e.a.z-s*e.dz)**2;
+    if(d<mejor) { mejor=d; candidato={e,s}; }
+  }
+  return candidato;
+}
