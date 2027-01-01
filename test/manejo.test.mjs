@@ -154,3 +154,15 @@ test('el tráfico local no espera anfitrión, ni envía o acepta vehículos',()=
   c.type=7; c.kind='auto'; c.speed=0;
   f.take(c); assert.ok(!f.cars.includes(c));
 });
+test('al lado izquierdo de un carro parado no intenta atravesarlo para salir',()=>{
+  const via={kind:'trunk',width:9,oneway:1,line:[[-100,0],[-50,0],[0,0],[50,0]]};
+  const ctx=makeContext({height:()=>0,roads:[via]});
+  Object.assign(ctx.player,{x:0,z:0});ctx.net.host=false;
+  const f=traffic(ctx,()=>0,()=>true,715);
+  f.apply([fila(3,1,-1.34,0,-.76)]);ctx.net.host=true;
+  for(let i=0;i<200;i++) {
+    f.update(.05,[]);
+    const c=f.cars[0]; assert.ok(Math.hypot(c.x,c.z)>1.5);
+  }
+  assert.ok(f.cars[0].x>5);
+});

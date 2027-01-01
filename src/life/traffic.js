@@ -225,7 +225,8 @@ export function traffic(ctx,rand,visible,seed) {
       if(Math.abs(centro)<c.r+1.5) {
         const ancho=c.r+1.36;
         if(margen>=ancho-Math.abs(centro)) {
-          lado=centro+(centro>.3?-ancho:ancho);
+          const izquierda=centro>.3 || Math.abs(centro)<.3 && c.lado<-.5 && ancho-centro<=margen;
+          lado=centro+(izquierda?-ancho:ancho);
           if(left<15 && e.b.degree>2) {
             const recta=e.b.out.find(o=>o.dx*e.dx+o.dz*e.dz>.95 && !o.offset);
             if(recta) c.next=recta;
@@ -420,6 +421,7 @@ export function traffic(ctx,rand,visible,seed) {
     c.pass=null;
     // La posición transmitida conserva la fase lateral incluso con siete columnas.
     const side=edge.offset+(p.x-edge.a.x)*edge.dz-(p.z-edge.a.z)*edge.dx;
+    if(!edge.offset && Math.abs(side)<=edge.road.width/2-c.r) c.lado=-side;
     if(c.type<6 && side<0) c.lado=Math.min(-side,edge.road.width/2-edge.offset-c.r);
     if(side>.01) c.centrado=true;
     if(side>.01 && side<=edge.offset*2+.1 && edge.offset>=1.25) {
