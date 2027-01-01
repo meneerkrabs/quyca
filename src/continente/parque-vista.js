@@ -1,6 +1,7 @@
+import { panorama } from './horizonte.js';
 import { vida } from './parque-vida.js';
 import { equipamiento } from './equipamiento.js';
-import { arboleda, pradera } from './arboleda.js';
+import { arboleda, pradera, sotobosque } from './arboleda.js';
 import * as T from 'three';
 import { superficie } from './parque.js';
 
@@ -15,20 +16,24 @@ export function vistaParque(a, ctx) {
     grupo.add(mesh);
     return mesh;
   }
+  const perfil=new T.DataTexture(new Uint8Array(4096),1024,1);
+  perfil.magFilter=T.LinearFilter;
+  perfil.needsUpdate=true;
+  let relieve;
   const cielo = poner(
     'Cielo de la sabana',
     new T.SphereGeometry(1, 24, 12),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { hora: { value: ctx.clock?.hours ?? 12 } },
+      uniforms: { perfil:{value:perfil}, hora: { value: ctx.clock?.hours ?? 12 } },
       vertexShader: `varying vec3 rumbo;
       void main(){rumbo=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;
       #ifdef USE_REVERSED_DEPTH_BUFFER
       gl_Position.z=0.;
       #endif
       }`,
-      fragmentShader: `varying vec3 rumbo;uniform float hora;
+      fragmentShader: `uniform sampler2D perfil;varying vec3 rumbo;uniform float hora;
       float azar(vec2 p){return fract(sin(dot(p,vec2(45.18,56.32)))*4215.53);}
       float niebla(vec2 p){vec2 i=floor(p),f=smoothstep(vec2(0.),vec2(1.),fract(p));
         return mix(mix(azar(i),azar(i+vec2(1,0)),f.x),mix(azar(i+vec2(0,1)),azar(i+1.),f.x),f.y);}
@@ -37,6 +42,16 @@ export function vistaParque(a, ctx) {
         vec3 luz=hora<9.?vec3(.96,.81,.66):vec3(.71,.82,.9);
         vec3 c=mix(luz,vec3(.18,.41,.68),smoothstep(0.,.52,h));
         gl_FragColor=vec4(mix(c,vec3(.88,.9,.94),smoothstep(.46,.76,n)*smoothstep(0.,.13,h)),1.);
+        if(d.x>0. && h<.17){
+          float rumboEste=atan(d.z,d.x)/3.14159265+.5;
+          vec3 cerros=texture2D(perfil,vec2(rumboEste,.5)).rgb*(255./1600.);
+          float altura=d.y/max(.01,length(d.xz));
+          float surco=niebla(vec2(rumboEste*190.,h*58.))*.045;
+          if(altura<cerros.r)gl_FragColor.rgb=vec3(.26,.34,.426)+surco;
+          if(altura<cerros.g)gl_FragColor.rgb=vec3(.201,.28,.319)+surco;
+          float torre=azar(vec2(floor(rumboEste*370.),1.));
+          if(altura<cerros.b+pow(torre,6.)*.011)gl_FragColor.rgb=mix(vec3(.24,.256,.24),vec3(.48,.415,.366),torre);
+        }
         #include <colorspace_fragment>
       }`,
     }),
@@ -58,6 +73,7 @@ export function vistaParque(a, ctx) {
     side: T.DoubleSide,
   });
   const tiempo = { value: 0 };
+  const hierba=sotobosque(a,grupo);
   const bosque = arboleda(a, grupo, tiempo);
   agua.onBeforeCompile = (s) => {
     s.uniforms.segundos = tiempo;
@@ -105,12 +121,21 @@ export function vistaParque(a, ctx) {
   return {
     bytes: [...buffers].reduce((n, b) => n + b.byteLength, 0),
     actualizar() {
+      const t=ctx.world?.tiles.get('-741_46')?.relieve;
+      if(t && relieve!==t){
+        relieve=t;
+        perfil.image.data=panorama((x,z)=>x<t.X0+11058.59&&z>t.Z0&&z<t.Z0+11119.51?t.height(x,z):NaN,X,Z,suelo);
+        perfil.needsUpdate=true;
+      }
+      cielo.material.uniforms.hora.value=ctx.clock?.hours??12;
       grupo.position.set(X - ctx.origen.x, 0, Z - ctx.origen.z);
       bosque(ctx.player);
+      hierba(ctx.player);
       visitantes.actualizar(ctx.dt ?? 0);
       tiempo.value += ctx.dt ?? 0;
     },
     dispose() {
+      perfil.dispose();
       visitantes.dispose();
       grupo.removeFromParent();
       grupo.traverse((m) => {

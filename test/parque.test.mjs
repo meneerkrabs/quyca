@@ -161,3 +161,12 @@ test('El trabajador recupera segmentos partidos, edificios con patio y precisió
  assert.ok(!b.tramos && !b.buildings);
  assert.deepEqual(abrirBloque(b).tramos,esperado.tramos);assert.deepEqual(abrirBloque(b).buildings,esperado.buildings);
 });
+import { panorama } from '../src/continente/horizonte.js';
+test('El horizonte conserva la pendiente aparente del DEM y la pradera se renueva al andar',()=>{
+ const datos=panorama((x,z)=>x>=X+6000?3151.5:2551.5,X,Z,2551.5);
+ assert.ok(Math.abs(datos[512*4]/1600-.1)<.002);
+ const scene=new Scene(),ctx={scene,origen:{x:X,z:Z},player:{x:X+75,z:Z-20}};
+ const v=vistaParque(parque(d),ctx);v.actualizar();
+ const pasto=scene.getObjectByName('Hierba');assert.ok(pasto.count>100);
+ const antes=pasto.instanceMatrix.version;ctx.player.x+=10;v.actualizar();assert.ok(pasto.instanceMatrix.version>antes);v.dispose();
+});

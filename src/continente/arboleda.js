@@ -1,3 +1,4 @@
+import { inside } from '../world.js';
 import { distancia as distanciaAlBorde } from './parque.js';
 import * as T from 'three';
 
@@ -20,7 +21,9 @@ export function pradera(material) {
         '#include <color_fragment>',
         `#include <color_fragment>
         float hierba=.5*ruido(campo*.065)+.26*ruido(campo*.32)+.12*ruido(campo*2.)+.12*ruido(campo*26.);
-        diffuseColor.rgb*=.55+hierba*.78;
+        float calva=smoothstep(.54,.79,ruido(campo*.19)*.55+ruido(campo*.72)*.32+ruido(campo*16.)*.13);
+        diffuseColor.rgb*=.29+hierba*1.14;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.17,.095),calva*.7);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.30,.14),smoothstep(.59,.94,hierba)*.72);`,
       );
   };
@@ -134,5 +137,42 @@ export function arboleda(a, grupo, tiempo) {
    }
   }
   ramas.instanceMatrix.needsUpdate=true;if(ramas.instanceColor)ramas.instanceColor.needsUpdate=true;ramas.computeBoundingSphere();
+ };
+}
+// Placas en coordenadas estables: las hojas no siguen a la cámara al caminar.
+export function sotobosque(a,grupo){
+ const geo=new T.BufferGeometry();
+ const p=[];
+ for(let j=0;j<5;j++){
+   const u=Math.sin(j*2.4),v=Math.cos(j*2.4);
+   p.push(u*.05,0,v*.05,u*.05+.016,0,v*.05+.012,u*.11,.08+.02*j,v*.14);
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ const hierba=new T.InstancedMesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide}),4608);
+ hierba.name='Hierba';grupo.add(hierba);
+ const o=new T.Object3D(),c=new T.Color();let px,pz;
+ return player=>{
+   const x0=Math.floor((player.x-a.d.origen[0])/4)*4,z0=Math.floor((player.z-a.d.origen[1])/4)*4;
+   if(px===x0&&pz===z0)return;
+   px=x0;pz=z0;hierba.count=0;
+   const sendas=a.d.senda.filter(([,p])=>distanciaAlBorde(px,pz,p)<32);
+   const anillos=[...a.d.juego,...a.d.plaza,...a.d.agua,...a.d.edificio].filter(([,p])=>distanciaAlBorde(px,pz,p)<35 || inside(px,pz,p));
+   for(let i=px-18;i<px+18;i++)for(let j=pz-18;j<pz+18;j++){
+     if(!inside(i,j,a.d.borde)||anillos.some(([,p])=>inside(i,j,p)))continue;
+     let semilla=(Math.imul(i,1773959)^Math.imul(j,2579611))>>>0;
+     const azar=()=>((semilla=(Math.imul(semilla,1664525)+1013904223)>>>0)/4294967296);
+     const borde=sendas.reduce((d,[,p,w])=>Math.min(d,distanciaAlBorde(i+.5,j+.5,p)-w*.5),Infinity);
+     for(let k=0;k<3;k++) {
+       const x=i+azar(),z=j+azar(),hoja=k===0||borde<.5;
+       const f=Math.min(1,(18-Math.hypot(px-x,pz-z))/5);
+       if(f<=0||borde<-1&&azar()>.07)continue;
+       o.position.set(x,a.suelo+(hoja&&borde<.5?.074:.028),z);
+       o.scale.set(hoja?.53:1,hoja?.04:f*(.26+.72*azar()),hoja?.47:1);
+       o.rotation.y=azar()*6.28;o.updateMatrix();
+       hierba.setMatrixAt(hierba.count,o.matrix);
+       hierba.setColorAt(hierba.count++,c.setHex(hoja?0x856130:0x728641).multiplyScalar(.5+azar()*.74));
+     }
+   }
+   hierba.instanceMatrix.needsUpdate=true;if(hierba.instanceColor)hierba.instanceColor.needsUpdate=true;hierba.computeBoundingSphere();
  };
 }

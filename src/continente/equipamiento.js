@@ -67,7 +67,7 @@ export function equipamiento(a, poner) {
         ? 0x99594a
         : /asphalt|paved|concrete/.test(material)
           ? 0x999894
-          : 0xaf9c81;
+          : 0x999690;
     for (let i = 1; i < p.length; i++) {
       const a = p[i - 1],
         b = p[i],
@@ -88,10 +88,10 @@ export function equipamiento(a, poner) {
           }
           indices.push(k, k + 1, k + 2, k, k + 3, k + 4);
         }
-        if (!puente) junta(w + 0.65, 0.052, 0xa89968);
+        if (!puente) junta(w + 0.42, 0.052, 0x81745e);
         junta(w, puente ? 0.16 : 0.07, c);
       }
-      if (!puente) tramo(a, b, w + 0.65, 0.052, 0xa89968);
+      if (!puente) tramo(a, b, w + 0.42, 0.052, 0x81745e);
       tramo(a, b, w, puente ? 0.16 : 0.07, c, puente ? 0.3 : 0);
       if (puente)
         for (const lado of [-1, 1]) {
@@ -191,5 +191,18 @@ export function equipamiento(a, poner) {
   g.setAttribute('color', new T.Float32BufferAttribute(colores, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  poner('Equipamiento', g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  material.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 lugar;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     lugar=position;`);
+   s.fragmentShader=`varying vec3 lugar;
+     float grano(vec2 p){return fract(sin(dot(floor(p),vec2(12.1,77.3)))*19127.);}
+     `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     float arena=grano(lugar.xz*42.);
+     if(abs(lugar.y-${suelo+.052})<.001 && grano(lugar.xz*13.)<.41)discard;
+     float nube=sin(lugar.x*.73+sin(lugar.z*2.1))*cos(lugar.z*.6);
+     diffuseColor.rgb*=.82+.30*arena+.09*nube;
+     if(abs(lugar.y-${suelo+.07})<.001 && min(fract(lugar.x*.4),fract(lugar.z*.4))<.006)diffuseColor.rgb*=.73;`);
+  };
+  poner('Equipamiento',g,material);
 }
