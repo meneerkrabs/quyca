@@ -1,13 +1,15 @@
+import {valido} from '../salitre/horario.js';
 export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
 // Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
-export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo'];
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm', 'vuelo','terminal','pasaje','minutoBus'];
 export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
     version: 2,
     cash: 85000,
+    terminal: 'salitre', pasaje: null, minutoBus: 540,
     ledger: [],
     energy: 90,
     ride: 'golfkar',
@@ -68,6 +70,7 @@ export function restore(raw) {
       ['golfkar', 'scooter', 'motor'].includes(s.ride),
   );
   check(Array.isArray(s.ledger) && s.ledger.every((id) => typeof id === 'string'));
+  check(valido(s));
   check(
     s.photos &&
       !Array.isArray(s.photos) &&

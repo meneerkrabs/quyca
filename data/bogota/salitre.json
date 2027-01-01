@@ -1,0 +1,21 @@
+{
+  "fecha": "2027-01-01",
+  "bron": "Fichas y tarifas por sentido indicadas en rutas. Referencias históricas para una simulación.",
+  "licentie": "MIT solo para la elaboración propia. Hechos puntuales de consulta pública, sin licencia abierta declarada para las páginas originales.",
+  "calendario": "Solo días hábiles de lunes a viernes, minutos desde medianoche. Duración aproximada en minutos.",
+  "rutas": {
+    "salitre": {
+      "nombre": "Bogotá · Salitre", "destino": "villa", "via": "Samacá",
+      "fuente": "https://www.flotavalledetenza.com/destinos-y-horarios/bogota-villa-de-leyva/",
+      "tarifa": "https://www.flotavalledetenza.com/wp-content/uploads/2026/11/7.-TARIFAS-2026.pdf#page=1",
+      "vigenciaDesde": "2026-01-05",
+      "salidas": [300,360,440,525,600,690,770,860,960], "minutos": 192, "cop": 49000
+    },
+    "villa": {
+      "nombre": "Villa de Leyva", "destino": "salitre",
+      "fuente": "https://www.flotavalledetenza.com/destinos-y-horarios/villa-de-leyva-bogota/",
+      "tarifa": "Referencia de juego: mínimo del intervalo de https://github.com/meneerkrabs/quyca/issues/58. No se verificó un precio de regreso ni la vía.",
+      "salidas": [270,540,750,840,960,1040], "minutos": 198, "cop": 47000
+    }
+  }
+}

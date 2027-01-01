@@ -877,9 +877,10 @@ export function create(ctx) {
       });
     }
     if (puedeEntrar()) {
-      const entrada = button('Bogotá · TransMiCable', () => entrarCable(entrada));
+      const entrada = button('Bogotá · TransMiCable', () => entrarTransporte(entrada));
+      const salitre = button('Bogotá · Salitre', () => entrarTransporte(salitre,true));
     } else if (p.mode === 'voertuig' && !p.busy) {
-      text(t('TransMiCable: stap eerst uit.', 'TransMiCable: baja primero del vehículo.'));
+      text(t('TransMiCable en Salitre: stap eerst uit.', 'TransMiCable y Salitre: baja primero del vehículo.'));
     }
     button(shareLabel(), () => share(p));
     if (!p.busy)
@@ -976,20 +977,20 @@ export function create(ctx) {
   u.map.onclick = map;
   function puedeEntrar() {
     return p.mode==='voet' && !p.busy && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
-      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !ctx.salitre && !(ctx.net.enSala?.() && ctx.net.id==='ik');
   }
-  async function entrarCable(entrada) {
+  async function entrarTransporte(entrada,salitre=false) {
     if(!puedeEntrar()) return;
     entrada.disabled=true;
     try {
-      const {abrir}=await import('../cable/visita.js');
+      const {abrir}=salitre ? await import('../salitre/visita.js') : await import('../cable/visita.js');
       if(!screen || !entrada.isConnected || !puedeEntrar()) return;
       const volver=retorno();
       close();
-      abrir(ctx,volver);
+      abrir(ctx,volver,()=>s);
     } catch (error) {
       console.warn(error);
-      entrada.textContent=t('Opnieuw laden','Reintentar')+' · TransMiCable';
+      entrada.textContent=t('Opnieuw laden','Reintentar')+(salitre?' · Salitre':' · TransMiCable');
     } finally { entrada.disabled=false; }
   }
   // Contrato local para #11: después de bajar, nunca desde un mensaje de red.
@@ -1010,10 +1011,10 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
-      if (ctx.cable) {
+      if (ctx.cable || ctx.salitre) {
         if(e.code==='Escape') {
           e.preventDefault();
-          if(!e.repeat) ctx.cable.salir();
+          if(!e.repeat) (ctx.salitre||ctx.cable).salir();
         }
         return;
       }

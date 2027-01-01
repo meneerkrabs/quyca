@@ -8,6 +8,8 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 ## Qué se puede hacer
 
+En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra el tiquete, busca el bus o deja pasar la salida y cámbiala sin costo. En grupo, toda la sala debe abordar la misma salida. Dormir exige unanimidad. Si cambia el grupo, vuelvan a reunirse con el tiquete guardado. Un segundo representa un minuto del recorrido. El calendario independiente solo encadena días hábiles. El regreso requiere otro pasaje: reúne 96.000 COP para ambos trayectos. En Villa de Leyva puedes caminar por etapas hasta la Plaza Mayor. Ni la calle ni la carretera representan aún el trazado real.
+
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
 - Desde la plaza, abrir **Ciclovía** para [pedalear por la Séptima](docs/CICLOVIA.md), parchar una llanta o vender jugo los domingos y festivos de 07:00 a 14:00.
@@ -59,6 +61,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 
 | Archivo | Fuente | Licencia |
 |---|---|---|
+| `data/bogota/salitre.json` | Horarios laborables y duración aproximada de [ida](https://www.flotavalledetenza.com/destinos-y-horarios/bogota-villa-de-leyva/) y [regreso](https://www.flotavalledetenza.com/destinos-y-horarios/villa-de-leyva-bogota/), consulta 2027-01-01. [Tarifa desde Salitre](https://www.flotavalledetenza.com/wp-content/uploads/2026/11/7.-TARIFAS-2026.pdf#page=1) de 2026. Regreso: precio de juego según [#58](https://github.com/meneerkrabs/quyca/issues/58), no confirmado. | MIT para la elaboración propia; hechos de referencia, páginas sin licencia abierta declarada. |
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
 | `data/san-andres/fauna.json` | iNaturalist contributors, iNaturalist (2026). [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x) y Navas-Camacho et al. (2022), [SIMAC, Invemar](https://doi.org/10.15472/geltab), vía GBIF.org, 2026-12-31. Resumen regional con `scripts/data/fauna.py`, sin fotos. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors (caminos, lugares, paradas de bus del PBF del 30 de diciembre de 2026) | ODbL 1.0 |

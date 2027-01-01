@@ -1,0 +1,118 @@
+import {rutas,siguiente,operar} from './tiquete.js';
+import {grupo} from './grupo.js';
+import {paisaje} from './paisaje.js';
+
+const hora=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).join(':');
+const pesos=n=>'$'+n.toLocaleString('es-CO');
+export function abrir(ctx,volver,estado) {
+  const {t,player,inventory,drive}=ctx, anterior=player.busy;
+  const panel=document.createElement('dialog');
+  panel.className='salitre';panel.ariaLabel='Salitre';
+  panel.innerHTML=`<style>
+    dialog.salitre{width:100%;height:100%;max-width:none;max-height:none;background:#173943;color:#fff4dc;border:none;padding:0;text-align:center;font:600 16px/1.45 system-ui}
+    .salitre canvas{position:absolute;inset:0;width:100%;height:100%}
+    .salitre header,.salitre footer{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,610px);box-sizing:border-box;padding:14px;border-radius:16px;background:#102e39f5}
+    .salitre header{top:calc(12px + env(safe-area-inset-top));font-size:21px}
+    .salitre footer{bottom:calc(12px + env(safe-area-inset-bottom));max-height:42%;overflow:auto}
+    .salitre small,.salitre output{display:block;color:#ffcf77;font-size:14px;letter-spacing:.3px}
+    .salitre button{font:inherit;border:none;border-radius:10px;padding:9px 13px;margin:6px 3px 0;min-height:44px;background:#24665e;color:white;cursor:pointer}
+    .salitre button:first-of-type{background:#ffcb67;color:#163943}
+    .salitre button:focus-visible{outline:2px solid white}
+    @media(max-height:520px){.salitre header,.salitre footer{padding:4px;font-size:14px}.salitre header{top:2px}.salitre footer{bottom:2px}}
+  </style><canvas></canvas><header><small></small><strong></strong><output></output></header><footer><div></div><nav></nav></footer>`;
+  const q=s=>panel.querySelector(s), botones=q('nav'), dibujo=paisaje(q('canvas'));
+  const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let anden=false,paso=-1,g,error='',clave='',ultimo=performance.now();
+  const desconectar=ctx.bus.on('net:msg',m=>g?.recibir(m));
+  function salir(){
+    if(ctx.salitre?.salir!==salir)return;
+    g?.salir();desconectar();panel.close();panel.remove();ctx.salitre=null;
+    player.busy=anterior;drive.resetInput();volver();
+  }
+  function accion(a){
+    if(!inventory.change(s=>operar(s,a),'Pasaje')) {
+      error=a==='comprar'&&inventory.cash<rutas[estado().terminal].cop ? t('Onvoldoende saldo','Saldo insuficiente') : t('Opslaan mislukt','No se pudo guardar');
+      return;
+    }
+    anden=false;
+    if(a==='subir')reunir();
+    if(a==='llegar')g=null;
+  }
+  function reunir(){
+    const {terminal,pasaje}=estado();
+    g=grupo(ctx,terminal+':'+pasaje.salida,rutas[terminal].minutos);
+    ultimo=performance.now();
+  }
+  function boton(label,fn){
+    const b=document.createElement('button');b.textContent=label;
+    b.onclick=()=>{
+      if(!panel.open||!b.isConnected)return;
+      error='';fn();if(panel.open)update();
+    };
+    botones.append(b);
+  }
+  function update(){
+    const now=performance.now();g?.tick((now-ultimo)/1000);ultimo=now;
+    const {terminal,pasaje:p,minutoBus,cash}=estado();
+    const r=rutas[terminal], destino=rutas[r.destino].nombre, salida=p?.salida??siguiente(terminal,minutoBus);
+    const vista=paso>=0?'pie':g?'viaje':anden?'anden':'sala';
+    dibujo(vista,destino,terminal==='salitre',paso,quieto?0:g?.avance||0);
+    const minutos=g?.fin?r.minutos:Math.floor(g?.avance||0);
+    const tramo=Math.min(4,Math.floor(minutos*5/r.minutos));
+    const actual=[vista,terminal,p?.estado,salida,paso,error,g?.pausa,g?.fin,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
+    const resumen=g?`${hora(salida+minutos)} · ${minutos}/${r.minutos} min`:
+      paso>=0?`${paso}/5`: `${t('Vertrek','Salida')} ${hora(salida)} · ≈ ${r.minutos} min · ${pesos(r.cop)} COP`;
+    if(q('output').textContent!==resumen)q('output').textContent=resumen;
+    if(actual===clave)return;
+    clave=actual;
+    q('small').textContent=t('Simulatie · werkdag ','Simulación · día hábil ')+(1+Math.floor((paso>=0?minutoBus:salida)/1440))+' / Loma de Niebla';
+    const foco=botones.contains(document.activeElement)?document.activeElement.textContent:'';
+    botones.replaceChildren();
+    q('strong').textContent=paso>=0?'Villa de Leyva · Plaza Mayor':r.nombre+' → '+destino;
+    let frase='';
+    if(paso>=0){
+      frase=paso===5?'Plaza Mayor':t('Te voet over de keien','A pie por el empedrado');
+      if(paso<5)boton(t('Verder','Avanzar'),()=>paso++);
+      boton(t('Terug naar terminal','Volver a la terminal'),()=>paso=-1);
+    } else if(g){
+      if(g.pausa){
+        frase=t('Groep gewijzigd. Rit gepauzeerd, ticket bewaard.','Grupo interrumpido. Viaje en pausa, tiquete guardado.');
+        boton(t('Opnieuw verzamelen','Reunir de nuevo'),reunir);
+      } else if(g.fin){
+        frase=t('Aangekomen','Llegamos')+' · '+destino;
+        boton(t('Uitstappen','Bajar'),()=>accion('llegar'));
+      } else if(!g.avance){
+        frase=t('Iedereen in de kamer moet dezelfde bus nemen.','Toda la sala debe abordar la misma salida.')+` ${g.listos}/${g.ids.length}`;
+      } else {
+        const escenas=[t('File','Trancón'),t('Tolhuis','Peaje'),'¡Almojábanas, tintico!',t('Eetpauze','Parada para comer'),t('Kou op de hoogvlakte','Frío del altiplano')];
+        frase=escenas[tramo]+' · '+t('Slapen','Dormir')+` ${g.votos}/${g.ids.length}`;
+        if(!g.vote)boton(t('Slapen','Dormir'),g.votar);
+      }
+    } else if(p?.estado==='abordo'){
+      frase=t('Ticket bewaard. Herstart de rit zonder bijbetaling.','Tiquete guardado. Reinicia el trayecto sin pagar de nuevo.');
+      boton(t('Hervatten','Retomar viaje'),reunir);
+    } else if(!p){
+      frase=`Saldo ${pesos(cash)} · ${r.via?'Vía '+r.via:'Taquilla'} · `+t('Spelprijs','Precio de juego');
+      boton(t('Ticket kopen','Comprar tiquete'),()=>accion('comprar'));
+      if(terminal==='villa')boton(t('Naar het plein lopen','Caminar a la plaza'),()=>paso=0);
+    } else if(p.estado==='perdido'){
+      frase=t('Bus gemist. Volgend vertrek','Perdiste el bus. Próxima salida')+' '+hora(siguiente(terminal,salida+1));
+      boton(t('Gratis omboeken','Cambiar sin costo'),()=>accion('cambiar'));
+    } else if(anden){
+      frase=t('Alcoholcontrole chauffeur in orde. Instappen!','Conductor: prueba de alcoholemia aprobada. ¡A bordo!');
+      boton(t('Instappen','Abordar'),()=>accion('subir'));
+    } else {
+      frase=t('Wachtzaal · ticket','Sala de espera · tiquete')+' '+p.id.slice(0,6)+' · '+destino;
+      boton(t('Bus zoeken','Buscar el bus'),()=>anden=true);
+      boton(t('Bus laten gaan','Dejar pasar el bus'),()=>accion('perder'));
+    }
+    q('div').textContent=error||frase;
+    boton(t('Terug naar het eiland','Volver a la isla'),salir);
+    ([...botones.children].find(b=>b.textContent===foco)||botones.firstChild).focus({preventScroll:true});
+  }
+  panel.oncancel=e=>{e.preventDefault();salir();};
+  document.body.append(panel);
+  ctx.salitre={salir,update,get viaje(){return g;}};
+  try{player.busy='salitre';player.speed=0;drive.resetInput();panel.showModal();update();}
+  catch(e){salir();throw e;}
+}

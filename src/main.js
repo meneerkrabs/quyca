@@ -146,9 +146,9 @@ try {
     frames = 0;
   const step = (dt) => {
     ctx.linea?.tick(Math.round(dt*1000));
-    if (ctx.cable) {
+    if (ctx.cable || ctx.salitre) {
       modules.net?.update?.(dt);
-      return ctx.cable.update(dt);
+      return (ctx.salitre || ctx.cable).update(dt);
     }
     // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
     const visita = ctx.vuelo || ctx.plaza;
@@ -212,7 +212,7 @@ try {
       }
       step(dt);
       }
-    if (!ctx.cable) {
+    if (!ctx.cable && !ctx.salitre) {
       if (ready) render(t);
       else ctx.draw();
     }
