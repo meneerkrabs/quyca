@@ -1,3 +1,4 @@
+import { cuerpo, touches } from './cuerpo.js';
 import { inside } from '../world.js';
 import { clamp, profiles } from './physics.js';
 
@@ -108,6 +109,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
   }
   // Meters uit de kust: 0 op land, brug en landingsbaan, Infinity voorbij het ondiepe water.
   function shore(x, z) {
+    if (world.listo && !world.listo(x,z)) return Infinity;
     if (land(x, z)) return 0;
     const road = route.at(x, z);
     if (road?.bridge || road?.kind === 'runway') return 0;
@@ -134,11 +136,11 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
   }
   function contact(p, x, z, ignore) {
-    const { radius, span } = profiles[p.vehicle];
+    const { radius, span } = p.bici ? {radius:.34,span:.55} : profiles[p.vehicle];
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
       const a = x + i * u * span, b = z + i * v * span;
-      const hit = wall(a, b, radius) ?? stem(a, b, radius);
+      const hit = wall(a, b, radius) ?? stem(a, b, radius) ?? world.parque?.contacto(a,b,radius);
       if (hit) return hit;
       const d = shore(a, b);
       if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };
@@ -147,6 +149,11 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       // Una lagartija se aparta; las aves vuelan por encima y los peces nadan por debajo.
       if (other === ignore || other.small || other.air || other.water) continue;
       const ox = x - other.x, oz = z - other.z;
+      if (other.end && other.dx!=null) {
+        if (ox*ox+oz*oz>81 || !touches(other,cuerpo(p,x,z))) continue;
+        if (ox*ox+oz*oz>(p.x-other.x)**2+(p.z-other.z)**2 && touches(other,cuerpo(p))) continue;
+        return { kind:other.kind, id, dx:ox, dz:oz, vx:other.vx, vz:other.vz };
+      }
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;
       const d2 = dx * dx + dz * dz;
@@ -160,6 +167,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
   // Zichtbare grond; voorbij de kustlijn loopt die af naar de zeebodem.
   function ground(x, z) {
     const d = shore(x, z), y = world.height(x, z);
+    if (world.listo && y < 0 && route.at(x,z)?.bridge) return .3;
     // Wegen liggen op het DEM, los strand volgt het getekende zand.
     if (bed && d < Infinity && (d || !route.at(x, z))) return bed(x, z);
     return d && d < Infinity ? Math.max(0, y * (1 - d / 4)) - depth(d) : y;

@@ -1,3 +1,4 @@
+import { muro, ocupa } from '../drive/cuerpo.js';
 // Distancias longitudinales sobre la recta; positivo hacia la izquierda.
 export function patience(kind) {
   return kind==='motor'||kind==='scooter' ? .45 : kind==='bus' ? 6 : 2.8;
@@ -34,6 +35,8 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
     if (!o || o===self || o===plan.obstacle || o.air || o.water || o.small) return false;
     const a=o.x-x,b=o.z-z, along=a*dx+b*dz, side=a*dz-b*dx;
     const margin=(o.r??1.2)+(o.end??1.1)+r+end+.5;
+    // Un seguidor del mismo carril frena antes del inicio reservado.
+    if(o.edge===e && !o.pass && along< -margin-2 && self.edge===e) return false;
     const vx=o.vx??(-Math.sin(o.yaw||0)*(o.speed||0)), vz=o.vz??(-Math.cos(o.yaw||0)*(o.speed||0));
     const to=along+time*(vx*dx+vz*dz), across=side+time*(vx*dz-vz*dx);
     if (Math.min(along,to)>distance+margin || Math.max(along,to)<-margin) return false;
@@ -45,9 +48,17 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
   for (const o of ctx.dynamic.values()) if (conflict(o)) return false;
   for (const o of walkers) if (conflict(o)) return false;
   const space=ctx.drive?.space;
-  if (space) for(let i=-end;i<=distance+end+.5;i+=.5) {
+  if(self.edge===e) {
+    // La misma curva y la tangente de la carrocería, no dos carriles rectos.
+    for(let i=0;i<=distance+.25;i+=.25) {
+      const u=s+i, lado=lateral(plan,u)-e.offset;
+      const k=(lateral(plan,u+.001)-lateral(plan,u-.001))/.002, norma=Math.hypot(1,k);
+      const pose={x:x+i*dx+lado*dz,z:z+i*dz-lado*dx,dx:(dx+k*dz)/norma,dz:(dz-k*dx)/norma,r,end};
+      if(muro(pose,space?.wall,.15) || !plan.movil && ocupa(pose,target)) return false;
+    }
+  } else if(space) for(let i=-end;i<=distance+end+.5;i+=.5) {
     const side=lateral(plan,s+i)-e.offset;
-    if (space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3) ||
+    if(space.wall(x+i*dx+side*dz,z+i*dz-side*dx,r+.3) ||
         space.wall(x+i*dx+e.offset*dz,z+i*dz-e.offset*dx,r+.3)) return false;
   }
   return true;
@@ -59,7 +70,7 @@ export function reconsider(ctx,e,s,r,end,plan,self,walkers=[]) {
   const actors=[ctx.player,ctx.drive?.parked,...ctx.peers.values(),...ctx.dynamic.values(),...walkers];
   let rear=true, danger=false;
   for(const o of actors) {
-    if(!o || o===self || o.air || o.water || o.small || sameObstacle(o,plan.obstacle) && stationary(o)) continue;
+    if(!o || o===self || o.air || o.water || o.small || sameObstacle(o,plan.obstacle) && (stationary(o) || plan.movil)) continue;
     const x=o.x-self.x,z=o.z-self.z,d=x*dx+z*dz,side=x*dz-z*dx;
     const width=r+(o.r??1.1)+.25, margin=width+end+(o.end??1);
     const vx=o.vx??-Math.sin(o.yaw||0)*(o.speed||0),vz=o.vz??-Math.cos(o.yaw||0)*(o.speed||0);

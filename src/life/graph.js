@@ -1,5 +1,5 @@
 // Splits ook waar twee lijnen elkaar zonder gedeeld OSM-punt kruisen.
-export function graph(roads) {
+export function graph(roads, circuito=()=>false) {
   const nodes = new Map(), grid = new Map(), segments = [], edges = [];
   function node(x,z) {
     const key = `${Math.round(x*100)},${Math.round(z*100)}`;
@@ -35,7 +35,7 @@ export function graph(roads) {
   function lane(a,b,road) {
     const length=Math.hypot(b.x-a.x,b.z-a.z);
     const e={a,b,road,length,dx:(b.x-a.x)/length,dz:(b.z-a.z)/length,
-      ring:/Circunvalar/i.test(road.name), offset:road.oneway && road.oneway!=='no'?0:road.width/4};
+      ring:circuito(road), offset:road.oneway && road.oneway!=='no'?0:road.width/4};
     a.out.push(e); edges.push(e);
   }
   for(const {cuts,road} of segments) {

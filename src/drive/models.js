@@ -10,18 +10,21 @@ const nose = { scooter: .7, motor: .75, golfkar: 1.3, auto: 2.05, taxi: 2.05, su
 
 export function models(ctx) {
   const { scene, player: p, clock } = ctx;
+  const origen = ctx.origen ?? { x: 0, z: 0 };
   const fleet = vehicles(ctx, 1), root = new T.Group();
   scene.add(root);
   // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
   const body = new T.Object3D(), back = new T.Quaternion(), side = new T.Vector3(1, 0, 0);
-  let avatar, lean = 0;
   let items, shirt;
-  people(ctx, 2).then(value => { avatar = value; });
+  let avatar, lean = 0, fase = 0;
+  // En el continente el avatar ya llega en coordenadas del origen visual.
+  // No compararlo con una cámara en metros nacionales: quedaría siempre fuera.
+  people(ctx.origen ? {scene, quality:ctx.quality, gfx:ctx.gfx} : ctx, 2).then(value => { avatar = value; });
   const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
-    root.position.set(x, y, z);
+    root.position.set(x - origen.x, y, z - origen.z);
     const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
@@ -33,9 +36,9 @@ export function models(ctx) {
         items=ctx.inventory?.items;
         shirt=shirtColor(items??[]);
       }
-      avatar?.add({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
-        shirt,
-        clip: speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
+      if (p.bici) fase += dt * speed * 1.4;
+      avatar?.add({ x: p.x - origen.x, y: p.y + (p.bici ? .34 : 0), z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER, shirt,
+        pedal: p.bici ? fase : undefined, clip: p.fall > 0 ? 'fall' : ctx.input.horn && !p.bici && !p.sentado ? 'wave' : p.sentado ? 'sit' : p.bici ? 'ride' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;
     if (car) {

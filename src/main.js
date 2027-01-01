@@ -32,6 +32,10 @@ try {
   const assets = Object.fromEntries(
     [...document.querySelectorAll('link[data-file]')].map((e) => [e.dataset.file, e.href]),
   );
+  if (q.has('lugar')) {
+    await (await import('./continente/inicio.js')).iniciar(q, status);
+  } else await isla();
+  async function isla() {
   const world = await loadWorld(undefined, assets, () => bar.value++);
   const mobile = matchMedia('(pointer: coarse)').matches;
   let saved;
@@ -336,7 +340,25 @@ try {
       return { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
     },
   };
+  }
 } catch (e) {
   status.textContent = `${document.documentElement.lang === 'es' ? 'Error al cargar' : 'Laden mislukt'}: ${e.message}`;
   console.error(e);
+  const destino = new URL(location.href);
+  if (destino.searchParams.has('lugar')) {
+    const es = document.documentElement.lang === 'es';
+    const boton = (texto, alPulsar) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = texto;
+      b.style.minHeight = '48px';
+      b.onclick = alPulsar;
+      status.append(b);
+    };
+    boton(es ? 'Reintentar' : 'Opnieuw proberen', () => location.reload());
+    boton(es ? 'Volver a San Andrés' : 'Terug naar San Andrés', () => {
+      destino.searchParams.delete('lugar');
+      location.assign(destino);
+    });
+  }
 }
