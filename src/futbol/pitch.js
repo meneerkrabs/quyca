@@ -226,7 +226,11 @@ export function venue(ctx, spot, ground) {
   const shadow = new T.Mesh(new T.CircleGeometry(0.27, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x1c1721, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.name = 'futbol:shadow';
   group.add(shadow);
-  const o = new T.Object3D();
+  // El aro es una guía visual sobre la arena. No altera el tamaño ni los contactos del balón.
+  const ring = new T.Mesh(new T.RingGeometry(.34, .46, 32).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color:0x072437, depthWrite:false }));
+  ring.name = 'futbol:ring';
+  group.add(ring);
   return {
     group,
     sgn,
@@ -241,14 +245,14 @@ export function venue(ctx, spot, ground) {
       shadow.position.set(u, gy + 0.06, v * sgn);
       const k = 1 + Math.max(0, y - 0.22) * 0.35;
       shadow.scale.setScalar(k);
-      shadow.material.opacity = 0.3 / k;
-      void o;
+      shadow.material.opacity = 0.58 / k;
+      ring.position.set(u, gy + .085, v * sgn);
     },
     hideBall() {
-      ball.visible = shadow.visible = false;
+      ball.visible = shadow.visible = ring.visible = false;
     },
     showBall() {
-      ball.visible = shadow.visible = true;
+      ball.visible = shadow.visible = ring.visible = true;
     },
     update(camera) {
       group.visible = Math.hypot(camera.position.x - spot.x, camera.position.z - spot.z) < 180;

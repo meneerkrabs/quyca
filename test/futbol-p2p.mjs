@@ -80,6 +80,7 @@ try {
   }, { sign, team });
   console.log(`líder en el equipo ${team}; la otra persona está en ${JSON.stringify(otro?.slice(3, 5))}; tras el tiro ${JSON.stringify({ ok, score: s.score, phase: s.phase, ball: s.ball })}`);
   assert.ok(ok && s.score[team] === 1, `gol en la pantalla que lleva el partido: ${JSON.stringify(s.score)}`);
+  assert.ok(s.pending, 'no se confirma el gol antes de recibir respuesta');
   // La otra pantalla recibe el gol por la red.
   await other.waitForFunction((team) => quyca.modules.futbol.state()?.score[team] === 1, team, { timeout: 20000 });
   await other.waitForTimeout(400);
@@ -89,6 +90,37 @@ try {
   assert.ok(visto.balon > 4, `la otra pantalla vio el balón acercarse al arco (u=${visto.balon.toFixed(1)})`);
   assert.ok(visto.fases.includes('goal'), `la otra pantalla vio la fase de gol: ${visto.fases.join(',')}`);
   assert.ok(/1 · 0|0 · 1/.test(await other.evaluate(() => document.querySelector('.futbol-info').textContent)), 'el marcador de la otra pantalla suma el gol');
+  await Promise.all([a,b].map(page => page.waitForFunction(() => !quyca.modules.futbol.state().pending)));
+  await leader.evaluate(() => quyca.modules.futbol.stop());
+  await other.waitForFunction(() => quyca.modules.futbol.state().leader);
+  assert.deepEqual(await other.evaluate(() => quyca.modules.futbol.state().score),marcador,'el relevo conserva el gol confirmado');
+  await other.evaluate(() => quyca.modules.futbol.stop());
+  // Ambas personas pulsan Jugar sin que ninguna haya visto la pose de la otra en la cancha.
+  await Promise.all([a,b].map(page => page.waitForFunction(() => {
+    const peers = [...quyca.ctx.peers.values()];
+    return peers.length === 1 && peers[0].mode === 'voet' && quyca.modules.futbol.near();
+  })));
+  await Promise.all([a,b].map(page => page.evaluate(() => {
+    const {ctx,modules:{futbol}} = quyca;
+    ctx.renderer.setAnimationLoop(null);
+    if (!futbol.start() || !futbol.state().leader) throw Error('Se esperaba un inicio independiente');
+  })));
+  for (const page of [a,b]) await page.evaluate(() => {
+    let last = performance.now();
+    quyca.ctx.renderer.setAnimationLoop(t => {
+      quyca.step(Math.min(.05,Math.max(0,(t-last)/1000)));
+      last=t;
+    });
+  });
+  await Promise.all([a,b].map(page => page.waitForFunction(() => {
+    const s = quyca.modules.futbol.state();
+    return s.me && !s.waiting && s.humans.length === 2;
+  })));
+  const simultaneous = await Promise.all([a,b].map(page => page.evaluate(() => quyca.modules.futbol.state())));
+  assert.notEqual(simultaneous[0].leader,simultaneous[1].leader);
+  assert.deepEqual(simultaneous[0].humans,simultaneous[1].humans);
+  assert.notEqual(simultaneous[0].me.slot,simultaneous[1].me.slot);
+  console.log('Relevo confirmado e inicios simultáneos: puestos',simultaneous.map(s => s.me.slot));
   for (const { page, errors } of runs) {
     assert.deepEqual(await page.evaluate(() => quyca.errors), []);
     assert.deepEqual(errors, []);

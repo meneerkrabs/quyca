@@ -145,6 +145,7 @@ export function create(ctx) {
     sentAt = 0,
     lastPhase = null,
     joinAt = -1,
+    waitUntil = 0,
     blocked = false,
     shown = false;
   const near = () => !p.busy && !p.passenger && p.vehicle === 'voet' && p.mode === 'voet' && hyp(p.x - spot.x, p.z - spot.z) < 16;
@@ -162,7 +163,7 @@ export function create(ctx) {
       ctx.clock.rate = 0;
     }
     build();
-    card.focus();
+    card.querySelectorAll('button')[1]?.focus();
   }
   function hide() {
     panel.hidden = true;
@@ -222,6 +223,22 @@ export function create(ctx) {
     return ids;
   }
   const leader = () => playing && session.owner === myId();
+  const waiting = () => playing && waitUntil > 0;
+  function waitForSlot() {
+    if (!waitUntil) waitUntil = match.clock + 8;
+    joinAt = -1;
+    match.myId = myId();
+    match.me = null;
+    const at = toWorld(spot,0,7);
+    Object.assign(p,at,{y:ground(at.x,at.z),speed:0});
+    cancel();
+  }
+  function publish() {
+    if (!leader()) return;
+    sentAt = match.clock;
+    const state = session.state();
+    if (ctx.peers.size) ctx.net.send('futbol:state2',state);
+  }
   const full = () => notify(t('De teams zijn vol. Je kunt toekijken.', 'Los equipos están completos. Puedes mirar.'));
   function open() {
     if (!near()) return false;
@@ -241,21 +258,11 @@ export function create(ctx) {
     session.reconcile(ids);
     if (session.owner && match.humans.length >= 6) { full(); return false; }
     if (session.owner && match.phase === 'end') return false;
-    if (!session.owner && ids.length) {
-      notify(t('Wacht op de wedstrijd of controleer de versie.', 'Espera al partido o comprueba la versión.'));
-      return false;
-    }
     playing = true;
     cancel();
     lastPhase = null;
-    joinAt = -1;
-    if (!session.owner) session.begin(myId());
-    else {
-      match.myId = myId();
-      match.me = null;
-      const at = toWorld(spot,0,7);
-      Object.assign(p,at,{y:ground(at.x,at.z)});
-    }
+    if (ids.length) waitForSlot();
+    else session.begin(myId());
     Object.assign(p, { busy: 'futbol', mode: 'futbol', vehicle: 'voet', speed: 0 });
     stage.classList.add('on');
     stage.focus({preventScroll:true});
@@ -267,6 +274,7 @@ export function create(ctx) {
   function stop(reason = '') {
     if (!playing) return;
     playing = false;
+    waitUntil = 0;
     cancel();
     session.reconcile(humans());
     match.me = null;
@@ -281,6 +289,7 @@ export function create(ctx) {
     if (reason) notify(reason);
   }
   function results() {
+    shoutEl.hidden = true;
     show(() => {
       button('×', () => stop()).setAttribute('aria-label', t('Sluiten', 'Cerrar'));
       heading(w().win(match.winner ?? -1, match.score[0], match.score[1]));
@@ -292,6 +301,7 @@ export function create(ctx) {
     hide();
     if (leader()) {
       session.restart();
+      publish();
       lastPhase = null;
       silence();
     } else ctx.net.send('futbol:again2', session.command());
@@ -307,6 +317,7 @@ export function create(ctx) {
   // Gritos desde la cancha: siempre en español, como todo lo que se oye en el mundo. Un gol o el
   // final se queda en pantalla hasta que pasa la celebración; los demás se van solos.
   function shout(words, hold = false) {
+    shoutEl.hidden = false;
     shoutEl.textContent = words;
     shoutEl.classList.remove('on', 'hold', 'fade');
     void shoutEl.offsetWidth;
@@ -323,7 +334,6 @@ export function create(ctx) {
       else if (e.kind === 'goal') shout(e.team === match.me?.team ? '¡Goooool!' : `¡Gol de ${TEAMS[e.team]}!`, true);
       else if (e.kind === 'out') shout(`Saque para ${TEAMS[e.team]}`);
       else if (e.kind === 'save') shout('¡Atajada!');
-      else if (e.kind === 'end') shout(e.team < 0 ? '¡Empate!' : `¡Ganó ${TEAMS[e.team]}!`, true);
     }
   }
 
@@ -334,8 +344,14 @@ export function create(ctx) {
     session.reconcile(ids);
     if (type === 'futbol:state2') {
       const previous = match.phase;
-      if (leader() || !session.receive(from,d,myId(),ids) || !playing) return;
+      if (!session.receive(from,d,myId(),ids) || !playing) return;
       if (!match.me && match.humans.length === 6) { stop(); full(); return; }
+      if (!match.me) {
+        if (!waiting()) waitForSlot();
+        return;
+      }
+      waitUntil = 0;
+      if (d.pending) ctx.net.send('futbol:ack2',session.command());
       if (previous === match.phase) return;
       if (d.ph === 'goal') announce([{kind:'goal', team:d.ls}]);
       else if (d.ph === 'out') announce([{kind:'out', team:d.out[0]}]);
@@ -344,8 +360,10 @@ export function create(ctx) {
       return;
     }
     if (!leader() || d.owner !== myId() || d.round !== session.round) return;
-    if (type === 'futbol:join2' && Number.isSafeInteger(d.seq) && d.seq > 0 && d.seq <= session.seq && d.seq > session.seq - 10) {
-      match.setHumans([...match.humans,from], {me:myId()});
+    if (type === 'futbol:join2' && match.phase !== 'end' && session.join(from,d)) {
+      publish();
+    } else if (type === 'futbol:ack2') {
+      if (session.ack(from,d) && !session.pending) publish();
     } else if (type === 'futbol:again2' && match.phase === 'end' && session.accept(from,d)) {
       again();
     } else if (type === 'futbol:kick2' && match.phase === 'play') {
@@ -389,6 +407,23 @@ export function create(ctx) {
       }
     }
     if (input.action && !pressing) doKick(0.3, false);
+  }
+  function pad(edge) {
+    if (ctx.netOpen) return;
+    if (edge(1) || edge(9)) {
+      if (playing) stop(w().stopText); else hide();
+      return;
+    }
+    if (panel.hidden) return;
+    const buttons = [...card.querySelectorAll('button')];
+    const current = buttons.indexOf(document.activeElement);
+    if (edge(12) || edge(13) || edge(14) || edge(15)) {
+      const direction = edge(12) || edge(14) ? -1 : 1;
+      buttons[(current + direction + buttons.length) % buttons.length].focus();
+    } else if (edge(0)) {
+      buttons[current]?.click();
+      blocked = true;
+    }
   }
   addEventListener('keydown', (e) => {
     if (!panel.hidden && e.code === 'Tab') {
@@ -495,7 +530,13 @@ export function create(ctx) {
       session.owner = myId();
       match.setHumans(match.players.map(q => q.human).filter(Boolean), {me:myId()});
     }
-    session.reconcile(humans());
+    const present = humans();
+    if (waiting() && (match.clock >= waitUntil || !present.some(id => id !== myId()) ||
+        (session.owner && !present.includes(session.owner)))) {
+      stop(t('Geen plek bevestigd. Probeer opnieuw.', 'No se confirmó tu puesto. Inténtalo de nuevo.'));
+      return;
+    }
+    session.reconcile(present);
     if (!playing) {
       // Lejos de la cancha no se dibuja nada; una última pasada vacía apaga a los espectadores.
       if (place.group.visible) draw(dt);
@@ -505,9 +546,12 @@ export function create(ctx) {
     }
     shown = true;
     const frozen = ctx.paused && !ctx.peers.size;
-    if (!session.owner) session.begin(myId());
-    if (leader()) match.setHumans(match.humans.filter(id => id === myId() || pose(id)), {me:myId()});
-    else if (!match.me && match.clock >= joinAt) {
+    if (leader()) {
+      const active = match.humans.filter(id => present.includes(id));
+      const departed = active.length !== match.humans.length;
+      match.setHumans(active, {me:myId()});
+      if (departed || session.changed()) publish();
+    } else if (session.owner && waiting() && match.clock >= joinAt) {
       ctx.net.send('futbol:join2',session.command());
       joinAt = match.clock + .3;
     }
@@ -526,22 +570,22 @@ export function create(ctx) {
       Object.assign(p, { x: at.x, z: at.z, yaw: gameYaw(spot, me.facing), speed: me.speed });
       p.y = ground(at.x, at.z);
     }
-    if (leader() && ctx.peers.size && match.clock - sentAt > 0.1) {
-      sentAt = match.clock;
-      ctx.net.send('futbol:state2', session.state());
-    }
+    if (leader() && (session.changed() || (ctx.peers.size && match.clock - sentAt > 0.1))) publish();
     updateCamera();
-    infoTeams.textContent = `${w().team(0)} ${match.score[0]} · ${match.score[1]} ${w().team(1)}`;
+    const provisional = session.pending ? t('Voorlopig: ', 'Provisional: ') : '';
+    infoTeams.textContent = waiting() ? t('Wachten op een plek', 'Esperando un puesto') :
+      `${provisional}${w().team(0)} ${match.score[0]} · ${match.score[1]} ${w().team(1)}`;
     const left = Math.ceil(match.time);
     infoTime.textContent = `${Math.floor(left / 60)}:${two(left % 60)}`;
-    if (match.phase === 'end' && lastPhase !== 'end') results();
+    if (!waiting() && match.phase === 'end' && !session.pending && lastPhase !== 'end') results();
     // El grito del gol o del final se apaga cuando pasa la celebración.
     if (lastPhase !== match.phase && (lastPhase === 'goal' || lastPhase === 'end')) silence();
-    lastPhase = match.phase;
+    lastPhase = waiting() || (match.phase === 'end' && session.pending) ? null : match.phase;
     draw(dt);
   }
   return {
     update,
+    pad,
     near,
     open,
     start,
@@ -563,6 +607,8 @@ export function create(ctx) {
           match,
           state: () => ({
             playing,
+            waiting: waiting(),
+            pending: session.pending,
             phase: match.phase,
             score: [...match.score],
             time: match.time,

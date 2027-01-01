@@ -211,6 +211,7 @@ for (const mobile of [false, true]) {
     });
     assert.deepEqual(end.score, [3, 0]);
     assert.equal(end.phase, 'end');
+    assert.ok(await page.evaluate(() => document.querySelector('.futbol-shout').hidden));
     await page.waitForTimeout(100);
     assert.ok(/Ganó Amarillo 3 · 0/.test(await page.evaluate(() => document.querySelector('.futbol-panel').textContent)), 'panel de resultados');
     await shot('final');
@@ -299,6 +300,49 @@ for (const mobile of [false, true]) {
     assert.equal(await page.evaluate(() => quyca.ctx.player.mode), 'voet');
     assert.ok(await page.evaluate(() => !document.querySelector('.futbol-stage').classList.contains('on') && !quyca.ctx.paused));
     assert.ok(await page.evaluate(() => quyca.modules.futbol.near()), 'sigue junto a la cancha');
+    const control = await page.evaluate(() => {
+      const {ctx,modules} = quyca, f = modules.futbol, sent = [];
+      ctx.net.send = (type,data) => { sent.push({type,data}); return true; };
+      const buttons = Array.from({length:16}, () => ({pressed:false,value:0}));
+      const original = Object.getOwnPropertyDescriptor(navigator,'getGamepads');
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{buttons,axes:[0,0,0,0]}]});
+      const tap = i => {
+        for (const pressed of [true,false]) {
+          buttons[i] = {pressed,value:Number(pressed)};
+          quyca.step(.01);
+        }
+      };
+      tap(2); tap(13); tap(12); tap(0);
+      const started = f.playing && !ctx.paused;
+      const s = f.spot, peer = {x:s.x,z:s.z,mode:'futbol',vehicle:'voet',yaw:0,speed:0,name:'Luz',y:s.y};
+      ctx.peers.set('luz',peer);
+      f.step(.05,3);
+      const latest = () => sent.filter(m=>m.type==='futbol:state2').at(-1).data;
+      const emit = (type,data) => ctx.bus.emit('net:msg',{type:'futbol:'+type,from:'luz',data});
+      emit('join2',latest());
+      f.match.score[0] = 2;
+      f.place({ball:[0,0]}); f.step(.001);
+      f.place({ball:[10.5,0]}); f.step(.001);
+      const third = latest(), pending = f.state().pending;
+      emit('ack2',third);
+      const confirmed = !f.state().pending;
+      tap(1);
+      const exited = !f.playing && !ctx.paused;
+      const next = {...third,owner:'luz',ids:[null,'luz',null,null,null,null],seq:third.seq+1,pending:false};
+      emit('state2',next);
+      f.start(); f.step(.02);
+      const waiting = f.state().waiting && !f.state().me && !f.state().leader;
+      tap(9);
+      const cancelled = !f.playing;
+      f.start(); f.step(.05,165);
+      const expired = !f.playing && !f.state().leader;
+      f.start(); ctx.peers.delete('luz'); f.step(.02);
+      const disconnected = !f.playing && !f.state().leader && !ctx.player.busy;
+      if (original) Object.defineProperty(navigator,'getGamepads',original); else delete navigator.getGamepads;
+      return {started,exited,waiting,cancelled,expired,disconnected,pending,confirmed,goal:third.ph==='goal' && third.s[0]===3,
+        ring:!!ctx.scene.getObjectByName('futbol:ring')};
+    });
+    for (const [key,value] of Object.entries(control)) assert.ok(value, `${key}: ${JSON.stringify(control)}`);
     assert.deepEqual([...errors, ...(await page.evaluate(() => quyca.errors))], []);
   } finally {
     await close();

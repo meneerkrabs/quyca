@@ -350,6 +350,55 @@ test('el anfitrión que llega tarde sigue el partido, releva y descarta mensajes
   assert.equal(b.match.phase,'kickoff');
 });
 
+test('dos inicios sin poses convergen en ambos órdenes, incluso con relojes iguales', () => {
+  for (const invert of [true,false]) for (const delta of [0,20]) {
+    const a = new Session(new Match()), b = new Session(new Match());
+    const ids = ['ana','zoe'];
+    a.begin('ana'); b.begin('zoe'); b.round = a.round + delta;
+    const x = a.state(), y = b.state();
+    const deliveries = [() => a.receive('zoe',y,'ana',ids), () => b.receive('ana',x,'zoe',ids)];
+    for (const deliver of invert ? deliveries.reverse() : deliveries) deliver();
+    assert.equal(a.owner,'ana');
+    assert.equal(b.owner,a.owner);
+    assert.equal(b.match.me,null);
+    assert.ok(a.join('zoe',b.command()));
+    assert.ok(b.receive('ana',a.state(),'zoe',ids));
+    assert.deepEqual(b.match.humans,ids);
+    assert.equal(b.match.me.index,1);
+    assert.equal(a.receive('zoe',y,'ana',ids),false);
+  }
+});
+
+test('corte antes o después de entregar el tercer gol y el saque: solo se confirma lo recibido', () => {
+  for (const goal of [true,false]) for (const delivered of [true,false]) {
+    const a = new Session(new Match()), b = new Session(new Match()), ids = ['a','b'];
+    a.begin('a'); a.match.setHumans(ids); a.match.place({ball:[0,0]}); a.match.score[0] = 2;
+    const old = a.state();
+    assert.ok(b.receive('a',old,'b',ids));
+    a.match.place({ball:goal ? [10.5,0] : [1,7]}); a.match.check();
+    assert.ok(a.changed());
+    const update = a.state();
+    assert.ok(a.pending);
+    assert.ok(!a.ack('b',old));
+    assert.ok(!a.ack('intruso',update));
+    if (delivered) {
+      assert.ok(b.receive('a',update,'b',ids));
+      assert.ok(a.ack('b',b.command()));
+      assert.ok(!a.pending);
+      assert.ok(!b.receive('a',{...old,seq:update.seq+1},'b',ids));
+    }
+    b.reconcile(['b']);
+    assert.equal(b.owner,'b');
+    assert.equal(b.match.phase,delivered ? goal ? 'goal' : 'out' : 'play');
+    if (!delivered) assert.ok(a.pending);
+    else {
+      run(b.match,goal ? 3.2 : 1.3,{ai:false});
+      if (goal) assert.equal(b.match.winner,0);
+      else assert.equal(b.match.freeFor,0);
+    }
+  }
+});
+
 test('solo un puesto activo puede pedir otra ronda o patear con una secuencia reciente', () => {
   const a = new Session(new Match());
   a.begin('capitan');
