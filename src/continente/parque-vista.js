@@ -1,3 +1,4 @@
+import { vida } from './parque-vida.js';
 import { equipamiento } from './equipamiento.js';
 import { arboleda, pradera } from './arboleda.js';
 import * as T from 'three';
@@ -13,6 +14,7 @@ export function vistaParque(a,ctx) {
     grupo.add(mesh);
     return mesh;
   }
+  const visitantes=vida(a,grupo,ctx);
   equipamiento(a,poner);
   const tierra=new T.MeshLambertMaterial({color:0x76944e,side:T.DoubleSide});
   pradera(tierra);
@@ -45,9 +47,11 @@ export function vistaParque(a,ctx) {
     actualizar() {
       grupo.position.set(X-ctx.origen.x,0,Z-ctx.origen.z);
       bosque(ctx.player);
+      visitantes.actualizar(ctx.dt??0);
       tiempo.value=performance.now()/1000;
     },
     dispose() {
+      visitantes.dispose();
       grupo.removeFromParent();
       grupo.traverse(m=>{m.geometry?.dispose();m.material?.dispose();if(m.isInstancedMesh)m.dispose();});
     },

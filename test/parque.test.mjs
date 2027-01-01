@@ -52,3 +52,11 @@ test('Rejas abiertas, huellas y descarga de la escena',()=>{
   v.dispose();
   assert.equal(scene.children.length,0);
 });
+import { afluencia, recorrido } from '../src/continente/parque-vida.js';
+test('Más familias el domingo y recorrido continuo de ida y vuelta',()=>{
+  assert.ok(afluencia(0,14)>afluencia(1,7));
+  assert.equal(afluencia(2,2),0);
+  const ruta=recorrido([[0,0],[3,0],[3,4]]);
+  assert.equal(ruta(5).z,2);
+  assert.equal(ruta(9).z,2);
+});

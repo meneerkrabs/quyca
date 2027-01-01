@@ -54,6 +54,9 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
+  const fecha=new Date(Date.now()-5*3600000);
+  ctx.clock.day=test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
+  ctx.clock.hours=test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours()+fecha.getUTCMinutes()/60;
   ctx.setLang(ctx.lang);
   ctx.net.host = false;
   ctx.origen = origen(p);
@@ -91,7 +94,7 @@ export async function iniciar(q, status) {
   let grupo = new T.Group();
   scene.add(grupo);
   let gestor = carga(
-    { estacionado, world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen },
+    { estacionado, clock:ctx.clock, calidad:ctx.quality, world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen },
     indice,
     traer,
   );
@@ -103,7 +106,7 @@ export async function iniciar(q, status) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
     const destino = {
       estacionado,
-      world: nuevo,
+      clock:ctx.clock, calidad:ctx.quality, world: nuevo,
       scene: new T.Group(),
       gfx: ctx.gfx,
       player: { ...nuevo.spawn, speed: 0 },
@@ -149,7 +152,7 @@ export async function iniciar(q, status) {
     last = performance.now();
   const errors = [];
   function step(dt) {
-    gestor.actualizar();
+    gestor.actualizar(ctx.paused?0:dt);
     if (!ctx.paused) drive.update(dt);
     hud();
   }

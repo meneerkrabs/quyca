@@ -173,7 +173,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       t.parque=false;
     }
   }
-  function actualizar() {
+  function actualizar(dt=0) {
+    ctx.dt=dt;
     const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
     const vista = 1250 * gfx.view,
