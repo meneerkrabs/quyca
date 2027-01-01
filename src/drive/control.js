@@ -16,18 +16,20 @@ export function controller(ctx) {
   const height = (x, z) => space.ground(x, z) + (space.at(x, z) ? .13 : .015);
   // Solo el dibujo va un paso detrás. Nunca escribir la pose visual en el jugador.
   const anterior = {}, dibujo = {};
-  let continuo = false;
+  let continuo = false, desnivel = 0, previo = 0;
   function pose() {
     if (!continuo || p.fall || p.busy || p.sentado || source === 'guest' || route ||
         p.mode !== anterior.mode || p.vehicle !== anterior.vehicle) return p;
     const f = clamp(elapsed / DT, 0, 1);
     Object.assign(dibujo, p);
     for (const k of ['x', 'y', 'z', 'yaw', 'steer']) dibujo[k] = anterior[k] + (p[k] - anterior[k]) * f;
+    dibujo.y += previo + (desnivel - previo) * f;
     return dibujo;
   }
   function place(pos) {
     if (!pos || p.busy) return;
     continuo = false;
+    previo = desnivel = 0;
     Object.assign(p, pos, { speed: 0, steer: 0, fall: 0 });
     p.y = height(p.x, p.z);
     rebound = 0;
@@ -257,6 +259,10 @@ export function controller(ctx) {
       continuo = !p.fall;
       Object.assign(anterior, p);
       tick();
+      // Amortiguar solo el último centímetro de un cambio de superficie.
+      const cambio = anterior.y - p.y;
+      previo = desnivel;
+      desnivel = Math.abs(cambio) > .05 ? clamp(cambio, -.012, .012) : previo * .65;
     }
     if (p.busy) { suspended = true; elapsed = 0; }
     // Wie gas geeft maar niet van zijn plek komt, krijgt eenmaal per keer een tip.

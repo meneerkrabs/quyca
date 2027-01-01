@@ -142,7 +142,12 @@ export function plataforma(roads, dem, conductor) {
       // El sentido no importa al girar en U. La diferencia de nivel sigue dominando.
       const giro=orientar && margen<=0 ? 1.5*(1-Math.abs(u*dx+v*dz)/Math.sqrt(l)) : 0;
       const preferencia=margen<=0 ? Math.min(1,r.width*.09) : 0;
-      const coste=d+giro-preferencia+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
+      // En un solape importa mantener la rasante, no cruzar la bisectriz
+      // de los dos ejes. Comparar cotas del firme, no la altura del asiento.
+      const salto = nivel === undefined ? 0 : Math.abs(h - nivel);
+      const peatonal = r.width < 3 && !r.tunnel && !r.bridge;
+      const coste = margen > 0 ? 32 + d : d + giro - preferencia +
+        (peatonal ? 5 : 0) + Math.min(18, 12 * Math.max(0, salto - .04));
       if (coste>=mejor) continue;
       mejor=coste;
       via=margen<=0?r:undefined;

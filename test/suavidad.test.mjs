@@ -43,3 +43,11 @@ test('La cámara salva el escalón de Bogotá y respeta la pared al retroceder',
     previa = distancia;
   }
 });
+import { plataforma } from '../src/continente/vias.js';
+
+test('Una acera superpuesta no sustituye la calzada de la carrera en Bogotá', () => {
+  const via = { kind: 'tertiary', width: 6.5, line: [[0,0],[0,30]], cotas: [2639.39,2639.39] };
+  const anden = { kind: 'footway', width: 2, line: [[2,0],[2,30]], cotas: [2638.04,2638.04] };
+  const h = plataforma([via, anden], () => 2638, { x: 2, z: 10, yaw: 0 });
+  for (let x = 0; x <= 3.25; x += .05) assert.equal(h(x, 10, false, 2639.52), 2639.39);
+});
