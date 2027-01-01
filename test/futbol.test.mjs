@@ -208,44 +208,58 @@ test('la IA juega: va al balón, conduce y tira al arco', () => {
   assert.ok(n.players[2].u > -2.5, `el 2 se corrió hacia el balón (u ${n.players[2].u.toFixed(1)})`);
 });
 
-test('personas conectadas: puestos por orden de id, puestos extra y estado de red', () => {
-  const m = new Match();
+test('seis puestos fijos: no se desplaza a nadie y la IA cubre las bajas', () => {
+  const m = playing();
   m.setHumans(['ana', 'ik', 'zoe'], { me: 'ik' });
-  assert.deepEqual(m.players.slice(0, 3).map((q) => q.human), ['ana', 'ik', 'zoe']);
-  assert.equal(m.players[0].team, 0);
-  assert.equal(m.players[1].team, 1);
-  assert.equal(m.players[4].human, null, 'los porteros son de la IA');
-  assert.equal(m.me, m.players[1]);
-  m.setHumans(['ana', 'ik', 'luz', 'pepe', 'zoe'], { me: 'ik' });
-  assert.equal(m.players.length, SLOTS.length + 1);
-  assert.equal(m.players[6].human, 'zoe');
-  assert.equal(m.players[6].team, 0);
-  m.setHumans(['ik'], { me: 'ik' });
+  assert.equal(m.me.index, 0);
+  m.setHumans(['ik', 'ana', 'zoe', 'b', 'c', 'd', 'e'], { me: 'e' });
   assert.equal(m.players.length, SLOTS.length);
-  assert.equal(m.me, m.players[0]);
-  // Estado de red: ida y vuelta, y rechazo de datos malos.
-  until(m, (x) => x.phase === 'play', KICKOFF + 1);
-  const s = m.pack();
-  assert.equal(valid(['m', 'futbol:match', s]), true);
-  const n = new Match();
-  n.setHumans(['ik']);
-  assert.equal(n.apply(s), 1);
-  assert.equal(n.phase, m.phase);
-  assert.deepEqual(n.score, m.score);
-  assert.equal(n.ball.u, m.ball.u);
-  assert.equal(n.apply(s), 0, 'la misma fase no avisa dos veces');
-  assert.equal(n.apply(null), -1);
-  assert.equal(n.apply({ ...s, b: [Infinity, 0, 0, 0, 0, 0] }), -1);
-  assert.equal(n.apply({ ...s, ph: 'otro', b: [0, 0, 0, 0, 0, 0], s: [0, 0], ai: [] }), 1);
-  // Una pantalla que no lleva el partido solo mueve a su jugador; el balón y la IA siguen la red.
-  const o = new Match();
-  o.setHumans(['ik']);
-  o.phase = 'play';
-  o.apply({ ...s, ph: 'play', b: [3, 2, BALL.radius, 1, 0, 0], s: [0, 0], t: 100, ai: [[1, 1, 0, 0], [2, 2, 0, 0], [3, 3, 0, 0], [4, 4, 0, 0], [-9.2, 0, 0, 0], [9.2, 0, 0, 0]] });
-  run(o, 1, { input: { u: 0, v: 1, run: false }, remote: true });
-  assert.ok(o.me.v > 3.5, `la persona local se movió hasta v ${o.me.v.toFixed(2)}`);
-  assert.ok(o.players[1].u > 1.9, `la IA siguió el estado recibido (u ${o.players[1].u.toFixed(2)})`);
-  assert.ok(Math.abs(o.ball.u - 3) < 0.05 && Math.abs(o.ball.v - 2) < 0.05, `el balón siguió la red (${o.ball.u.toFixed(2)}, ${o.ball.v.toFixed(2)})`);
+  assert.equal(m.me, null);
+  assert.equal(m.slotOf('d').role, 'keeper');
+  m.setHumans(['zoe', 'ik'], { me: 'zoe' });
+  assert.equal(m.me.index, 2);
+  assert.equal(m.players[1].human, null);
+});
+
+test('relevo en saque inicial, juego, fuera y tercer gol sin transiciones del invitado', () => {
+  for (const phase of ['kickoff', 'play', 'out', 'goal']) {
+    const m = playing(), n = new Match();
+    m.setHumans(['ik','ana']);
+    if (phase === 'kickoff') m.reset(1);
+    if (phase === 'out') { m.lastTouch = 0; m.place({ball:[2,7]}); m.check(); }
+    if (phase === 'goal') { m.score[0] = 2; m.place({ball:[10.5,0]}); m.check(); }
+    run(m, .35, {ai:false});
+    const s = m.pack();
+    assert.ok(valid(['m','futbol:state2',s]));
+    assert.equal(n.apply(s), phase === 'kickoff' ? 0 : 1);
+    run(n, 4, {remote:true});
+    assert.equal(n.phase, phase);
+    assert.equal(n.timer, m.timer);
+    assert.equal(n.time, m.time);
+    n.setHumans(['ana']);
+    run(n, .95, {ai:false});
+    if (phase === 'out') {
+      assert.equal(n.freeFor, 1);
+      assert.equal(n.ball.u, 2);
+      const third = new Match();
+      third.apply(n.pack());
+      assert.equal(third.freeTimer, n.freeTimer);
+    }
+    if (phase === 'play') assert.ok(n.time < m.time);
+    run(n, 2, {ai:false});
+    assert.equal(n.phase, phase === 'goal' ? 'end' : 'play');
+    if (phase === 'goal') assert.equal(n.winner, 0);
+    for (const bad of [{ph:'otro'}, {s:[-1,2]}, {t:121}, {b:[0,0,1,100,0,0]}, {ai:[]}, {ids:Array(6).fill('a')}, {timer:Infinity}, {ft:-1}])
+      assert.equal(n.apply({...s,...bad}), -1);
+  }
+});
+
+test('a 50 ms el tiro máximo no atraviesa el poste', () => {
+  const m = playing();
+  m.place({ball:[9.6,1.5]});
+  m.ball.vu = 16;
+  m.step(.05, {ai:false});
+  assert.ok(m.ball.vu < 0 && m.phase === 'play');
 });
 
 test('coordenadas de la cancha y rumbo', () => {
@@ -266,4 +280,51 @@ test('la red acepta a quien juega al fútbol solo a pie', () => {
   assert.ok(!valid(['p', pose, 0, 'auto', 'futbol', 'Luz', 1]), 'en carro no');
   assert.ok(!valid(['p', pose, 0, 'voet', 'futbol2', 'Luz', 1]));
   assert.ok(valid(['p', pose, 0, 'voet', 'voet', 'Luz', 1]));
+});
+
+import { Session } from '../src/futbol/session.js';
+import { findSpot } from '../src/futbol/spot.js';
+
+test('la cancha no cae en la pista de baile cuando no hay terreno', () => {
+  assert.equal(findSpot({world:{land:[]}, drive:{space:{ground:()=>1}}}), null);
+});
+
+test('el anfitrión que llega tarde sigue el partido, releva y descarta mensajes viejos', () => {
+  const a = new Session(new Match()), b = new Session(new Match());
+  a.begin('zoe');
+  a.match.place({ball:[2,7]});
+  a.match.check();
+  const first = a.state();
+  assert.ok(b.receive('zoe', first, 'ana', ['zoe']));
+  assert.equal(b.match.me,null);
+  assert.equal(b.receive('zoe', first, 'ana', ['zoe']),false);
+  assert.equal(b.receive('ana', {...first,seq:4}, 'ana', ['zoe']),false);
+  a.match.setHumans(['zoe','ana']);
+  assert.ok(b.receive('zoe',a.state(),'ana',['zoe','ana']));
+  assert.equal(b.match.me.index,1);
+  b.reconcile(['ana']);
+  assert.equal(b.owner,'ana');
+  assert.equal(b.match.phase,'out');
+  assert.equal(b.match.players[0].human,null);
+  assert.equal(b.receive('zoe',a.state(),'ana',['zoe','ana']),false);
+  const old = b.state();
+  b.restart();
+  assert.equal(b.receive('ana',{...old,seq:100},'otra',['ana']),false);
+  assert.equal(b.match.phase,'kickoff');
+});
+
+test('solo un puesto activo puede pedir otra ronda o patear con una secuencia reciente', () => {
+  const a = new Session(new Match());
+  a.begin('capitan');
+  a.match.setHumans(['capitan','ana']);
+  a.state();
+  const d = a.command();
+  assert.ok(!a.accept('externo', d));
+  assert.ok(!a.accept('ana', {...d,owner:'otro'}));
+  assert.ok(!a.accept('ana', {...d,seq:2}));
+  assert.ok(a.accept('ana', d));
+  assert.ok(!a.accept('ana', d));
+  a.restart();
+  a.state();
+  assert.ok(!a.accept('ana', d));
 });

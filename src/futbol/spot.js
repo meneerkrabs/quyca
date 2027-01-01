@@ -7,7 +7,7 @@ export const HALL = { x: 2149, z: -5206 };
 export const SIZE = { length: PITCH.length + 4, width: PITCH.width + 4 };
 
 // Dirección de la costa cerca de un punto: el punto de la costa más cercano y otro a unos 30 m
-// a cada lado, para que un tramo con dientes no giro el eje.
+// a cada lado, para que un tramo con dientes no gire el eje.
 export function shoreAxis(world, x, z) {
   let best = null, bd = Infinity;
   for (const ring of world.land)
@@ -22,7 +22,7 @@ export function shoreAxis(world, x, z) {
   const { ring, i } = best, n = ring.length;
   const along = (step) => {
     let j = i, d = 0, last = ring[i];
-    while (d < 30 && Math.abs(j - i) < n) {
+    for (let count = 0; d < 30 && count < n; count++) {
       j = (j + step + n) % n;
       d += Math.hypot(ring[j][0] - last[0], ring[j][1] - last[1]);
       last = ring[j];
@@ -31,6 +31,7 @@ export function shoreAxis(world, x, z) {
   };
   const a = along(-1), b = along(1);
   const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+  if (!dx && !dz) return null;
   return { ux: dx / l, uz: dz / l, coast: Math.sqrt(bd) };
 }
 
@@ -41,6 +42,9 @@ function fits(space, x, z, axis, plants) {
   const { ux, uz } = axis, vx = -uz, vz = ux;
   const hl = SIZE.length / 2, hw = SIZE.width / 2;
   const points = [[0, 0], [hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw], [hl + 2, 0], [-hl - 2, 0], [0, hw + 2], [hl / 2, hw], [-hl / 2, hw], [hl / 2, -hw], [-hl / 2, -hw]];
+  // También el interior: las esquinas solas no detectan un muro o un poste.
+  for (let a = -hl; a <= hl; a++)
+    for (let b = -hw; b <= hw; b++) points.push([a,b]);
   let low = Infinity, high = -Infinity;
   for (const [a, b] of points) {
     const X = x + ux * a + vx * b, Z = z + uz * a + vz * b;
@@ -81,11 +85,11 @@ export function findSpot(ctx, { avoid = [] } = {}) {
   for (const withPlants of [true, false])
     for (let r = 170; r <= 330; r += 6)
       for (let a = 0; a < Math.PI * 2; a += Math.PI / 36) {
-        const x = HALL.x + Math.cos(a) * r, z = HALL.z + Math.sin(a) * r;
+        const x = Math.round((HALL.x + Math.cos(a) * r) * 10) / 10, z = Math.round((HALL.z + Math.sin(a) * r) * 10) / 10;
         const axis = shoreAxis(world, x, z);
         if (!axis || axis.coast < 14) continue;
         if (!fits(space, x, z, axis, withPlants ? around(x, z) : null)) continue;
-        const spot = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, ux: axis.ux, uz: axis.uz, vx: -axis.uz, vz: axis.ux, y: space.ground(x, z), r: 18 };
+        const spot = { x, z, ux: axis.ux, uz: axis.uz, vx: -axis.uz, vz: axis.ux, y: space.ground(x, z), r: 18 };
         // El eje corto apunta hacia tierra adentro: veinte metros hacia allá sigue siendo tierra.
         if (space.shore(x + spot.vx * 20, z + spot.vz * 20) !== 0) {
           spot.vx = -spot.vx;
@@ -93,5 +97,5 @@ export function findSpot(ctx, { avoid = [] } = {}) {
         }
         return spot;
       }
-  return { ...HALL, ux: 1, uz: 0, vx: 0, vz: 1, y: space.ground(HALL.x, HALL.z), r: 18 };
+  return null;
 }

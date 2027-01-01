@@ -1,6 +1,6 @@
 import { people } from '../models/people.js';
 import { Match, KICK, TEAMS, toWorld, toLocal, gameYaw, clamp } from '../futbol/model.js';
-import { findSpot } from '../futbol/spot.js';
+import { Session } from '../futbol/session.js';
 import { venue } from '../futbol/pitch.js';
 
 const css = `
@@ -50,8 +50,8 @@ export function create(ctx) {
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
-  // El lugar lo reserva main.js antes de colocar los accesorios; si no, se busca aquí.
-  const spot = ctx.reserved?.[0] ?? findSpot(ctx),
+  // El lugar lo reserva main.js antes de colocar los accesorios.
+  const spot = ctx.pitchSpot,
     ground = ctx.drive.space.ground,
     place = venue(ctx, spot, ground);
   // Reserva para la cancha: la vida de la isla (gente y animales) no aparece ni pasea en la arena.
@@ -59,7 +59,7 @@ export function create(ctx) {
   ctx.drive.space.addTrees(place.posts.map(({ x, z }) => ({ x, z, r: 0.08 })));
   let crowd;
   people(ctx, 14).then((v) => (crowd = v));
-  const match = new Match();
+  const match = new Match(), session = new Session(match);
   const myId = () => ctx.net.id ?? 'ik';
   const w = () => ({
     play: t('Voetballen', 'Jugar'),
@@ -68,10 +68,10 @@ export function create(ctx) {
     stop: t('Stoppen', 'Parar'),
     kick: t('Schop', 'Patear'),
     title: 'Fútbol playa · Spratt Bight',
-    intro: t('Drie tegen drie op het zand van Spratt Bight. Wint het eerste team dat drie doelpunten maakt, of wie na twee minuten voorstaat. Met vrienden speelt iedereen met zijn eigen speler.', 'Tres contra tres en la arena de Spratt Bight. Gana el primer equipo que haga tres goles, o quien va ganando a los dos minutos. Con amigos, cada quien mueve a su propio jugador.'),
+    intro: t('Drie tegen drie op het zand van Spratt Bight. Wint het eerste team dat drie doelpunten maakt, of wie na twee minuten voorstaat. Maximaal zes spelers, inclusief keepers. De rest kijkt toe.', 'Tres contra tres en la arena de Spratt Bight. Gana el primer equipo que haga tres goles, o quien va ganando a los dos minutos. Juegan hasta seis personas, incluidos los arqueros. Las demás pueden mirar.'),
     keys: t('WASD bewegen · Shift rennen · Spatie: inhouden is schieten, tikken is passen · F passen · Esc stoppen', 'WASD mueve · Shift corre · Espacio: mantén para tirar, toca para pasar · F pase · Esc salir'),
     stopText: t('Je bent gestopt met voetballen.', 'Dejaste de jugar fútbol.'),
-    online: (n) => t(`${n} vriend(en) in de buurt: iedereen kan meespelen.`, `${n} amigo(s) cerca: todos pueden jugar.`),
+    online: (n) => t(`${n} vriend(en) online.`, `${n} en línea.`),
     win: (team, a, b) => (team < 0 ? t(`Gelijkspel ${a} · ${b}`, `Empate ${a} · ${b}`) : t(`${['Geel', 'Blauw'][team]} wint ${a} · ${b}`, `Ganó ${TEAMS[team]} ${a} · ${b}`)),    team: (i) => t(['Geel', 'Blauw'][i], TEAMS[i]),
   });
   const panel = document.createElement('div');
@@ -83,6 +83,7 @@ export function create(ctx) {
   panel.append(card);
   const stage = document.createElement('div');
   stage.className = 'futbol-stage';
+  stage.tabIndex = -1;
   const info = document.createElement('div');
   info.className = 'futbol-info';
   const infoTeams = document.createElement('span'), infoTime = document.createElement('b'), infoKeys = document.createElement('i');
@@ -114,6 +115,8 @@ export function create(ctx) {
   };
   stick.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (touch.id !== null) return;
+    if (e.isTrusted) stick.setPointerCapture(e.pointerId);
     touch.id = e.pointerId;
     stickMove(e);
   });
@@ -130,6 +133,8 @@ export function create(ctx) {
   });
   kickButton.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (touch.kick !== null) return;
+    if (e.isTrusted) kickButton.setPointerCapture(e.pointerId);
     touch.kick = e.pointerId;
   });
 
@@ -139,9 +144,10 @@ export function create(ctx) {
     pressAt = 0,
     sentAt = 0,
     lastPhase = null,
-    lastHumans = '',
+    joinAt = -1,
+    blocked = false,
     shown = false;
-  const near = () => !p.busy && p.mode === 'voet' && hyp(p.x - spot.x, p.z - spot.z) < 16;
+  const near = () => !p.busy && !p.passenger && p.vehicle === 'voet' && p.mode === 'voet' && hyp(p.x - spot.x, p.z - spot.z) < 16;
   const notify = (text) => bus.emit('notify', { text });
 
   let clockRate = null;
@@ -186,14 +192,37 @@ export function create(ctx) {
     h.textContent = label;
     card.append(h);
   }
-  // Personas en la cancha: las conectadas que juegan cerca y, si juego, yo.
+  function cancel() {
+    touch.id = touch.kick = null;
+    touch.x = touch.y = 0;
+    knob.style.transform = '';
+    pressing = false;
+    blocked = !!input.handbrake;
+    charge.classList.remove('on');
+  }
+  for (const type of ['pointercancel','lostpointercapture']) addEventListener(type, e => {
+    if (e.pointerId === touch.id || e.pointerId === touch.kick) cancel();
+  });
+  addEventListener('blur', cancel);
+
+  // La velocidad de la pose normal es escalar; se proyecta en los ejes de la cancha.
+  function pose(id) {
+    const o = ctx.peers.get(id);
+    if (o?.mode !== 'futbol' || o.vehicle !== 'voet' || !Number.isFinite(o.yaw) ||
+        !Number.isFinite(o.speed) || o.speed < 0 || o.speed > 6.21) return null;
+    const {u,v} = toLocal(spot,o.x,o.z);
+    if (!(Math.abs(u) <= 12.8 && Math.abs(v) <= 8.8)) return null;
+    const fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw);
+    const facing = Math.atan2(fx*spot.vx + fz*spot.vz, fx*spot.ux + fz*spot.uz);
+    return {id,u:clamp(u,-12,12),v:clamp(v,-8,8),facing,speed:o.speed,vx:o.speed*Math.cos(facing),vz:o.speed*Math.sin(facing)};
+  }
   function humans() {
-    const ids = [...ctx.peers].filter(([, o]) => o.mode === 'futbol' && hyp(o.x - spot.x, o.z - spot.z) < 60).map(([id]) => id);
+    const ids = [...ctx.peers.keys()].filter(id => pose(id));
     if (playing) ids.push(myId());
     return ids;
   }
-  // Quien lleva el partido: el anfitrión si juega; si no, la primera persona por id.
-  const carrier = (ids) => (ids.includes(ctx.net.hostId) ? ctx.net.hostId : [...ids].sort()[0]);
+  const leader = () => playing && session.owner === myId();
+  const full = () => notify(t('De teams zijn vol. Je kunt toekijken.', 'Los equipos están completos. Puedes mirar.'));
   function open() {
     if (!near()) return false;
     show(() => {
@@ -206,23 +235,41 @@ export function create(ctx) {
     return true;
   }
   function start() {
-    hide();
+    if (!panel.hidden) hide();
+    if (ctx.paused || !near() || ctx.netOpen || ctx.interiors?.near() || ctx.busride?.canBoard()) return false;
+    const ids = humans();
+    session.reconcile(ids);
+    if (session.owner && match.humans.length >= 6) { full(); return false; }
+    if (session.owner && match.phase === 'end') return false;
+    if (!session.owner && ids.length) {
+      notify(t('Wacht op de wedstrijd of controleer de versie.', 'Espera al partido o comprueba la versión.'));
+      return false;
+    }
     playing = true;
+    cancel();
     lastPhase = null;
-    lastHumans = '';
-    match.setHumans(humans(), { me: myId() });
-    match.reset();
+    joinAt = -1;
+    if (!session.owner) session.begin(myId());
+    else {
+      match.myId = myId();
+      match.me = null;
+      const at = toWorld(spot,0,7);
+      Object.assign(p,at,{y:ground(at.x,at.z)});
+    }
     Object.assign(p, { busy: 'futbol', mode: 'futbol', vehicle: 'voet', speed: 0 });
     stage.classList.add('on');
+    stage.focus({preventScroll:true});
     stopButton.onclick = () => stop(w().stopText);
     translate();
     fitCamera();
+    return true;
   }
   function stop(reason = '') {
     if (!playing) return;
     playing = false;
-    pressing = false;
-    charge.classList.remove('on');
+    cancel();
+    session.reconcile(humans());
+    match.me = null;
     stage.classList.remove('on');
     shoutEl.classList.remove('on', 'hold', 'fade');
     // Se queda a un costado de la cancha, junto al letrero, mirando la arena.
@@ -235,7 +282,7 @@ export function create(ctx) {
   }
   function results() {
     show(() => {
-      button('×', hide).setAttribute('aria-label', t('Sluiten', 'Cerrar'));
+      button('×', () => stop()).setAttribute('aria-label', t('Sluiten', 'Cerrar'));
       heading(w().win(match.winner ?? -1, match.score[0], match.score[1]));
       button(w().again, () => again());
       button(w().exit, () => stop(w().stopText));
@@ -243,10 +290,11 @@ export function create(ctx) {
   }
   function again() {
     hide();
-    if (carrier(humans()) === myId()) {
-      match.reset();
+    if (leader()) {
+      session.restart();
       lastPhase = null;
-    } else ctx.net.send('futbol:again', {});
+      silence();
+    } else ctx.net.send('futbol:again2', session.command());
   }
   function translate() {
     infoTeams.textContent = `${w().team(0)} ${match.score[0]} · ${match.score[1]} ${w().team(1)}`;
@@ -279,42 +327,52 @@ export function create(ctx) {
     }
   }
 
-  // Red: el estado del partido lo manda quien lo lleva; los demás mandan sus toques y su posición.
-  function incoming(msg) {
-    const d = msg.data ?? {};
-    if (!playing) return;
-    const ids = humans(), leader = carrier(ids) === myId();
-    if (msg.type === 'futbol:match' && !leader && msg.from === carrier(ids)) {
-      // Al cambiar la fase se grita lo mismo que en la pantalla de quien lleva el partido.
-      if (match.apply(d) !== 1) return;
-      if (d.ph === 'goal') announce([{ kind: 'goal', team: d.ls }]);
-      else if (d.ph === 'out') announce([{ kind: 'out', team: d.ff }]);
-      else if (d.ph === 'play') announce([{ kind: 'play' }]);
-      else if (d.ph === 'end') announce([{ kind: 'end', team: d.win }]);
-      if (d.ph === 'end') results();
-      else if (!panel.hidden) hide();
-    } else if (msg.type === 'futbol:kick' && leader) {
-      const q = match.slotOf(msg.from);
-      if (q) match.humanKick(q, { power: clamp(Number(d.p) || 0.3, 0, 1), shot: d.s === 1 });
-    } else if (msg.type === 'futbol:again' && leader && match.phase === 'end') {
-      match.reset();
-      lastPhase = null;
+  // Canales distintos para que un cliente antiguo no interprete la nueva estructura.
+  function incoming({type,from,data:d}) {
+    if (!type?.startsWith('futbol:') || !d || !pose(from)) return;
+    const ids = humans();
+    session.reconcile(ids);
+    if (type === 'futbol:state2') {
+      const previous = match.phase;
+      if (leader() || !session.receive(from,d,myId(),ids) || !playing) return;
+      if (!match.me && match.humans.length === 6) { stop(); full(); return; }
+      if (previous === match.phase) return;
+      if (d.ph === 'goal') announce([{kind:'goal', team:d.ls}]);
+      else if (d.ph === 'out') announce([{kind:'out', team:d.out[0]}]);
+      else if (d.ph === 'play') announce([{kind:'play'}]);
+      if (previous === 'end' && !panel.hidden) hide();
+      return;
+    }
+    if (!leader() || d.owner !== myId() || d.round !== session.round) return;
+    if (type === 'futbol:join2' && Number.isSafeInteger(d.seq) && d.seq > 0 && d.seq <= session.seq && d.seq > session.seq - 10) {
+      match.setHumans([...match.humans,from], {me:myId()});
+    } else if (type === 'futbol:again2' && match.phase === 'end' && session.accept(from,d)) {
+      again();
+    } else if (type === 'futbol:kick2' && match.phase === 'play') {
+      const q = match.slotOf(from), o = pose(from);
+      if (!q || !Number.isFinite(d.p) || d.p < 0 || d.p > 1 || ![0,1].includes(d.s) ||
+          !Array.isArray(d.pose) || d.pose.length !== 5 || !d.pose.every(Number.isFinite)) return;
+      const [u,v,facing,vu,vv] = d.pose, speed = hyp(vu,vv);
+      // La pose interpolada de red lleva unos 150 ms de retraso. El toque trae la pose
+      // de ese instante, no la dirección corregida por la ayuda de puntería.
+      if (Math.abs(u)>12 || Math.abs(v)>8 || Math.abs(facing)>6.29 || speed>6.21 ||
+          hyp(u-o.u,v-o.v)>1.65 || !match.reach({...q,u,v}) || !session.accept(from,d)) return;
+      Object.assign(q,{u,v,facing,vu,vv,speed});
+      match.humanKick(q,{power:d.p,shot:d.s===1});
     }
   }
   bus.on('net:msg', incoming);
 
-  // Patear: mantener carga un tiro (0 a 1); un toque corto o F es un pase.
   function doKick(power, shot) {
-    const ok = match.humanKick(match.me, { power, shot });
-    if (ok && carrier(humans()) !== myId()) {
-      // En esta pantalla el balón sale ya; el estado de quien lleva el partido llega enseguida.
-      match.hold = 0.45;
-      ctx.net.send('futbol:kick', { p: Math.round(power * 100) / 100, s: shot ? 1 : 0 });
-    }
-    return ok;
+    const q = match.me;
+    if (!q || !match.reach(q)) return false;
+    if (leader()) return match.humanKick(q,{power,shot});
+    return ctx.net.send('futbol:kick2', {...session.command(),p:power,s:shot ? 1 : 0,
+      pose:[q.u,q.v,q.facing % (2*Math.PI),q.vu,q.vv]});
   }
   function pollKick() {
     const down = !!input.handbrake || touch.kick !== null;
+    if (blocked) { blocked = down; return; }
     if (down && !pressing) {
       pressing = true;
       pressAt = match.clock;
@@ -333,7 +391,19 @@ export function create(ctx) {
     if (input.action && !pressing) doKick(0.3, false);
   }
   addEventListener('keydown', (e) => {
-    if (!playing || e.repeat || e.metaKey || e.altKey) return;
+    if (!panel.hidden && e.code === 'Tab') {
+      e.preventDefault();
+      const buttons = [...card.querySelectorAll('button')];
+      const i = buttons.indexOf(document.activeElement);
+      buttons[(Math.max(i, e.shiftKey ? 0 : -1) + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      return;
+    }
+    if (!panel.hidden && e.code === 'Escape') {
+      e.stopImmediatePropagation();
+      if (playing) stop(); else hide();
+      return;
+    }
+    if (!playing || !panel.hidden || ctx.netOpen || e.repeat || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') {
       e.stopImmediatePropagation();
       stop(w().stopText);
@@ -369,9 +439,9 @@ export function create(ctx) {
     }
     fitDist = hi;
   }
-  addEventListener('resize', fitCamera);
+  addEventListener('resize', () => { if (playing) fitCamera(); });
   function updateCamera() {
-    const b = match.ball, f = toWorld(spot, clamp(b.u * 0.2, -2, 2), clamp(b.v * 0.2, -1.5, 1.5));
+    const f = spot;
     camera.position.set(f.x + fitDir.x * Math.cos(fitEl) * fitDist, spot.y + Math.sin(fitEl) * fitDist, f.z + fitDir.z * Math.cos(fitEl) * fitDist);
     camera.lookAt(f.x, spot.y + 1, f.z);
   }
@@ -399,11 +469,11 @@ export function create(ctx) {
       const at = toWorld(spot, u, vv);
       return ground(at.x, at.z);
     };
-    if (playing) {
+    if (session.owner) {
       const celebrating = match.phase === 'goal';
       // Las demás personas en la cancha las dibuja la vista de red (peerStep presta camiseta y paso).
       for (const q of match.players) {
-        if (q.human && q.human !== myId()) continue;
+        if (q.human && (!playing || q.human !== myId())) continue;
         const at = toWorld(spot, q.u, q.v);
         crowd.add({ id: 'futbol:' + q.index, x: at.x, y: height(q.u, q.v), z: at.z, yaw: facingYaw(q.facing), look: q.human ? hash(q.human) : LOOK[q.index % LOOK.length], shirt: q.role === 'keeper' ? KEEPER_SHIRT[q.team] : SHIRT[q.team], clip: celebrating && match.lastScore === q.team ? 'wave' : q.clip, speed: q.speed, phase: q.index });
       }
@@ -420,6 +490,12 @@ export function create(ctx) {
 
   function update(dt) {
     place.update(camera);
+    if (playing && session.owner === match.myId && match.me && match.myId !== myId()) {
+      match.me.human = myId();
+      session.owner = myId();
+      match.setHumans(match.players.map(q => q.human).filter(Boolean), {me:myId()});
+    }
+    session.reconcile(humans());
     if (!playing) {
       // Lejos de la cancha no se dibuja nada; una última pasada vacía apaga a los espectadores.
       if (place.group.visible) draw(dt);
@@ -429,22 +505,17 @@ export function create(ctx) {
     }
     shown = true;
     const frozen = ctx.paused && !ctx.peers.size;
-    const ids = humans();
-    if (ids.join(',') !== lastHumans) {
-      lastHumans = ids.join(',');
-      match.setHumans(ids, { me: myId() });
+    if (!session.owner) session.begin(myId());
+    if (leader()) match.setHumans(match.humans.filter(id => id === myId() || pose(id)), {me:myId()});
+    else if (!match.me && match.clock >= joinAt) {
+      ctx.net.send('futbol:join2',session.command());
+      joinAt = match.clock + .3;
     }
-    const leader = carrier(ids) === myId();
-    // Las demás personas en la cancha vienen por la red, en coordenadas de la cancha.
-    const peers = [];
-    for (const [id, o] of ctx.peers) {
-      if (o.mode !== 'futbol' || id === myId()) continue;
-      const l = toLocal(spot, o.x, o.z), fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw);
-      peers.push({ id, u: l.u, v: l.v, facing: Math.atan2(fx * spot.vx + fz * spot.vz, fx * spot.ux + fz * spot.uz), speed: o.speed });
-    }
+    const peers = match.humans.map(pose).filter(Boolean);
     if (!frozen) {
-      pollKick();
-      match.step(dt, { input: localInput(), peers, remote: !leader });
+      if (match.me && !ctx.paused && !ctx.netOpen) pollKick();
+      else cancel();
+      match.step(dt, {input:ctx.paused || ctx.netOpen ? null : localInput(), peers, remote:!leader()});
       announce(match.events);
       match.events.length = 0;
     }
@@ -455,9 +526,9 @@ export function create(ctx) {
       Object.assign(p, { x: at.x, z: at.z, yaw: gameYaw(spot, me.facing), speed: me.speed });
       p.y = ground(at.x, at.z);
     }
-    if (leader && ctx.peers.size && match.clock - sentAt > 0.1) {
+    if (leader() && ctx.peers.size && match.clock - sentAt > 0.1) {
       sentAt = match.clock;
-      ctx.net.send('futbol:match', match.pack());
+      ctx.net.send('futbol:state2', session.state());
     }
     updateCamera();
     infoTeams.textContent = `${w().team(0)} ${match.score[0]} · ${match.score[1]} ${w().team(1)}`;
@@ -478,12 +549,12 @@ export function create(ctx) {
     spot,
     // Para la vista de red: la camiseta del equipo de quien juega y su paso durante el partido.
     peerStep(id) {
-      const i = [...new Set(humans())].sort().indexOf(id);
-      if (i < 0) return null;
       const q = match.slotOf(id);
-      const celebrating = playing && match.phase === 'goal';
-      return { shirt: SHIRT[q?.team ?? i % 2], clip: q ? (celebrating && match.lastScore === q.team ? 'wave' : q.clip) : undefined };
+      if (!q || !session.owner) return null;
+      return {shirt:q.role === 'keeper' ? KEEPER_SHIRT[q.team] : SHIRT[q.team],
+        clip:match.phase === 'goal' && match.lastScore === q.team ? 'wave' : q.clip};
     },
+    get panelOpen() { return !panel.hidden; },
     get playing() {
       return playing;
     },
@@ -497,7 +568,7 @@ export function create(ctx) {
             time: match.time,
             kickoff: match.kickoff,
             freeFor: match.freeFor,
-            leader: carrier(humans()) === myId(),
+            leader: leader(),
             humans: [...match.humans],
             me: match.me && { slot: match.me.index, team: match.me.team, u: match.me.u, v: match.me.v, facing: match.me.facing, speed: match.me.speed },
             ball: { u: match.ball.u, v: match.ball.v, y: match.ball.y, vu: match.ball.vu, vv: match.ball.vv, vy: match.ball.vy },

@@ -8,8 +8,7 @@ export const BALL = { radius: .22, gravity: 9.81, bounce: .42, roll: 4, drag: .0
 export const SPEED = { walk: 4.4, run: 6.2, ai: 4.7, support: 4, keeper: 4.2, accel: 18 };
 export const KICK = { reach: .95, keeperReach: 1.1, min: 8, max: 16, cooldown: .35, tap: .25, charge: .8 };
 export const TEAMS = ['Amarillo', 'Azul'];
-// Dos de campo y un portero por equipo. Los puestos 0 a 3 son para personas; el orden de las
-// personas conectadas (por id) decide quién ocupa cuál: primero amarillo, luego azul.
+// Dos de campo y un portero por equipo. La IA ocupa los puestos libres.
 export const SLOTS = [
   { team: 0, role: 'field', home: [-4, -2.5] },
   { team: 1, role: 'field', home: [4, 2.5] },
@@ -18,8 +17,6 @@ export const SLOTS = [
   { team: 0, role: 'keeper', home: [-9.2, 0] },
   { team: 1, role: 'keeper', home: [9.2, 0] },
 ];
-const EXTRA = [[-6.5, 0], [6.5, 0], [-1.5, -4], [1.5, 4]];
-
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const hyp = Math.hypot;
 // Gira un ángulo hacia otro con un paso máximo.
@@ -45,8 +42,6 @@ export class Match {
     this.players = SLOTS.map((s, index) => ({ ...s, home: [...s.home], index, human: null, u: 0, v: 0, facing: 0, speed: 0, vu: 0, vv: 0, wait: 0, hold: 0, think: 0, clip: 'idle' }));
     this.humans = [];
     this.clock = 0;
-    this.hold = 0;
-    this.netBall = null;
     this.reset();
   }
   rand() {
@@ -62,17 +57,17 @@ export class Match {
     this.kickoff = kickoff;
     this.freeFor = -1;
     this.freeTimer = 0;
+    this.awarded = -1;
+    this.spot = null;
     this.lastTouch = -1;
     this.lastScore = -1;
     this.over = false;
     this.winner = undefined;
     this.ball = { u: 0, v: 0, y: BALL.radius, vu: 0, vv: 0, vy: 0 };
-    this.netBall = null;
-    this.hold = 0;
     this.events = [{ kind: 'kickoff', team: kickoff }];
     for (const q of this.players) this.home(q, true);
     const taker = this.taker();
-    if (taker) Object.assign(taker, { u: -0.9, v: 0.3 });
+    if (taker) Object.assign(taker, { u: -0.9 * attackSign(kickoff), v: 0.3 });
   }
   home(q, reset = false) {
     const [u, v] = q.home;
@@ -83,27 +78,18 @@ export class Match {
     // Quien hace el saque: el primero de campo del equipo que saca.
     return this.players.find((q) => q.team === this.kickoff && q.role === 'field') ?? null;
   }
-  // Reparte los puestos entre las personas conectadas (ids ordenados) y crea puestos extra a partir de la quinta.
-  // `me` es el id de esta pantalla: su puesto se mueve con el mando local.
+  // Solo se asignan las vacantes. La séptima persona sigue como espectadora.
   setHumans(ids, { me = ids[0] } = {}) {
-    const list = [...new Set(ids)].sort();
-    if (me) this.myId = me;
-    this.me = this.slotOf(this.myId) ?? null;
-    if (list.join('|') === this.humans.join('|')) return false;
-    this.players.length = SLOTS.length;
-    for (const q of this.players) q.human = null;
-    list.forEach((id, i) => {
-      if (i < 4) {
-        this.players[i].human = id;
-        return;
-      }
-      const extra = { ...SLOTS[i % 2], home: [...EXTRA[(i - 4) % EXTRA.length]], role: 'field', index: SLOTS.length + i - 4, human: id, u: 0, v: 0, facing: 0, speed: 0, vu: 0, vv: 0, wait: 0, hold: 0, think: 0, clip: 'idle' };
-      this.players.push(extra);
-      this.home(extra, true);
-    });
-    this.humans = list;
-    this.me = this.slotOf(this.myId) ?? null;
-    return true;
+    const present = new Set(ids);
+    for (const q of this.players) if (!present.has(q.human)) q.human = null;
+    for (const id of present) {
+      if (this.slotOf(id)) continue;
+      const free = this.players.find(q => !q.human);
+      if (free) free.human = id;
+    }
+    this.myId = me;
+    this.humans = this.players.map(q => q.human).filter(Boolean);
+    this.me = this.slotOf(me);
   }
   slotOf(id) {
     return this.players.find((q) => q.human === id) ?? null;
@@ -118,8 +104,6 @@ export class Match {
     }
     if (me && this.me) Object.assign(this.me, { u: me[0], v: me[1], speed: 0, vu: 0, vv: 0, wait: 0, facing: me[2] ?? this.me.facing });
     if (this.phase !== 'play') Object.assign(this, { phase: 'play', timer: 0, freeFor: -1 });
-    this.netBall = null;
-    this.hold = 0;
   }
   // Un paso de simulación. `input` es el mando de la persona local en la cancha ({ u, v, run });
   // `peers` son las demás personas en la cancha ({ id, u, v, facing, speed, vx, vz }) y `remote`
@@ -128,9 +112,14 @@ export class Match {
   step(dt, { input = null, peers = [], remote = false, me = null, ai = true } = {}) {
     dt = Math.min(0.05, Math.max(0, dt));
     this.clock += dt;
+    if (remote) {
+      if (this.phase === 'play' || this.phase === 'out') this.stepPlayers(dt, input, peers, true, me, false);
+      return;
+    }
     if (this.phase === 'kickoff') {
       this.timer -= dt;
       if (this.timer <= 0) {
+        this.timer = 0;
         this.phase = 'play';
         this.events.push({ kind: 'play' });
         const taker = this.taker();
@@ -142,7 +131,7 @@ export class Match {
     }
     if (this.phase === 'goal') {
       this.timer -= dt;
-      if (!remote) this.stepBall(dt);
+      this.stepBall(dt);
       if (this.timer <= 0) this.afterGoal();
       return;
     }
@@ -150,6 +139,7 @@ export class Match {
       this.timer -= dt;
       this.stepPlayers(dt, input, peers, remote, me, ai);
       if (this.timer <= 0) {
+        this.timer = 0;
         this.phase = 'play';
         Object.assign(this.ball, { ...this.spot, y: BALL.radius, vu: 0, vv: 0, vy: 0 });
         this.freeFor = this.awarded;
@@ -157,51 +147,22 @@ export class Match {
       }
       return;
     }
-    if (this.phase === 'end') {
-      this.stepPlayers(dt, null, peers, remote, me, ai);
-      return;
+    if (this.phase === 'end') return;
+    this.time = Math.max(0, this.time - dt);
+    if (this.freeFor >= 0 && (this.freeTimer -= dt) <= 0) {
+      this.freeFor = -1;
+      this.freeTimer = 0;
     }
-    // Juego.
-    if (!remote) {
-      this.time -= dt;
-      if (this.freeFor >= 0 && (this.freeTimer -= dt) <= 0) this.freeFor = -1;
-    }
-    this.stepPlayers(dt, input, peers, remote, me, ai);
-    if (!remote) {
-      this.stepBall(dt);
-      this.touches();
-      this.check();
-      if (this.phase === 'play' && this.time <= 0) this.finish();
-    } else {
-      // La persona local patea en su propia pantalla; el balón sigue la red salvo durante la predicción del toque.
-      if (this.hold > 0) {
-        this.hold -= dt;
-        this.stepBall(dt);
-      } else this.follow(dt);
-    }
-  }
-  // En una pantalla que no lleva el partido, el balón y la IA se acercan suavemente al último estado recibido.
-  follow(dt) {
-    const k = Math.min(1, dt * 12);
-    if (this.netBall) {
-      const b = this.ball, [u, v, y, vu, vv, vy] = this.netBall;
-      const d = hyp(b.u - u, b.v - v);
-      if (d > 2.5 || Math.abs(b.y - y) > 2) Object.assign(b, { u, v, y });
-      else Object.assign(b, { u: b.u + (u - b.u) * k, v: b.v + (v - b.v) * k, y: b.y + (y - b.y) * k });
-      b.vu = vu;
-      b.vv = vv;
-      b.vy = vy;
-    }
-    this.players.forEach((q, i) => {
-      const r = this.netAI?.[i];
-      if (q.human || !r) return;
-      Object.assign(q, { u: q.u + (r[0] - q.u) * k, v: q.v + (r[1] - q.v) * k, facing: r[2], speed: r[3] });
-    });
+    this.stepPlayers(dt, input, peers, false, me, ai);
+    this.stepBall(dt);
+    this.touches();
+    this.check();
+    if (this.phase === 'play' && this.time <= 0) this.finish();
   }
   stepPlayers(dt, input, peers, remote, me, ai = true) {
     for (const q of this.players) {
-      if (q.human) continue;
-      if (remote || !ai) {
+      if (q.human || remote) continue;
+      if (!ai) {
         Object.assign(q, { speed: 0, vu: 0, vv: 0 });
         continue;
       }
@@ -313,6 +274,11 @@ export class Match {
     return this.kick(q, { angle, speed: 9 + 7 * clamp(power, 0, 1), lift: 0.1 + 0.14 * clamp(power, 0, 1) });
   }
   stepBall(dt) {
+    // Pasos menores que el radio incluso en un tiro de 16 m/s a 20 fps.
+    const steps = Math.ceil(dt * hyp(this.ball.vu, this.ball.vv) / BALL.radius) || 1;
+    for (let i = 0; i < steps; i++) this.advanceBall(dt / steps);
+  }
+  advanceBall(dt) {
     const b = this.ball, r = BALL.radius;
     b.vy -= BALL.gravity * dt;
     b.y += b.vy * dt;
@@ -446,10 +412,11 @@ export class Match {
     this.reset(this.kickoff);
     this.score = score;
     this.time = time;
-    if (over) this.finish();
+    if (over || !time) this.finish();
   }
   finish() {
     if (this.phase === 'end') return;
+    this.timer = 0;
     this.phase = 'end';
     this.time = Math.max(0, this.time);
     this.winner = this.score[0] === this.score[1] ? -1 : this.score[0] > this.score[1] ? 0 : 1;
@@ -523,44 +490,62 @@ export class Match {
     return {
       b: [this.ball.u, this.ball.v, this.ball.y, this.ball.vu, this.ball.vv, this.ball.vy].map(fmt),
       s: [...this.score],
-      t: Math.round(this.time * 10) / 10,
-      ph: this.phase,
-      ff: this.freeFor,
-      lt: this.lastTouch,
-      ls: this.lastScore,
-      win: this.winner ?? -2,
-      ai: this.players.map((q) => (q.human ? null : [fmt(q.u), fmt(q.v), fmt(q.facing), fmt(q.speed)])),
+      t: this.time, ph: this.phase, timer: this.timer, ko: this.kickoff,
+      ff: this.freeFor, ft: this.freeTimer, lt: this.lastTouch, ls: this.lastScore,
+      win: this.winner ?? -2, seed: this.seed,
+      out: this.phase === 'out' ? [this.awarded, this.spot.u, this.spot.v] : null,
+      ids: this.players.map(q => q.human),
+      ai: this.players.map(q => [q.u, q.v, q.facing % (2 * Math.PI), q.speed, q.vu, q.vv,
+        Math.max(0, q.wait), q.hold, Math.max(0, q.think)].map(fmt)),
     };
   }
-  // Aplica el estado de quien lleva el partido. Devuelve 1 si la fase cambió, 0 si es la misma y -1 si el dato no sirve.
+  // Validación completa antes de modificar el partido. El relevo parte de la última muestra.
   apply(s) {
-    if (!s || !finite(s.b, 6) || !finite(s.s, 2) || !Array.isArray(s.ai) || typeof s.ph !== 'string') return -1;
-    const changed = this.phase !== s.ph ? 1 : 0;
-    this.netBall = s.b;
-    this.netAI = s.ai;
-    this.score = [s.s[0] | 0, s.s[1] | 0];
-    this.time = Number.isFinite(s.t) ? s.t : this.time;
-    this.phase = s.ph;
-    this.freeFor = Number.isFinite(s.ff) ? s.ff : -1;
-    this.lastTouch = Number.isFinite(s.lt) ? s.lt : -1;
-    this.lastScore = Number.isFinite(s.ls) ? s.ls : -1;
-    this.winner = s.win === -2 ? undefined : s.win;
-    if (changed) {
-      // Un cambio de fase manda: el balón y los puestos saltan a su sitio.
-      const [u, v, y, vu, vv, vy] = s.b;
-      Object.assign(this.ball, { u, v, y, vu, vv, vy });
-      this.players.forEach((q, i) => {
-        const r = s.ai[i];
-        if (q.human) {
-          if (s.ph === 'kickoff') this.home(q, true);
-        } else if (r) Object.assign(q, { u: r[0], v: r[1], facing: r[2], speed: r[3] });
-      });
-    }
-    return changed;
+    if (!validState(s)) return -1;
+    const changed = this.phase !== s.ph, local = this.me;
+    Object.assign(this, { score: [...s.s], time: s.t, phase: s.ph, timer: s.timer, kickoff: s.ko,
+      freeFor: s.ff, freeTimer: s.ft, lastTouch: s.lt, lastScore: s.ls, seed: s.seed,
+      winner: s.win === -2 ? undefined : s.win, over: s.s.includes(ROUND.goals),
+      awarded: s.out?.[0] ?? -1, spot: s.out ? {u:s.out[1], v:s.out[2]} : null });
+    const [u,v,y,vu,vv,vy] = s.b;
+    Object.assign(this.ball, {u,v,y,vu,vv,vy});
+    this.events.length = 0;
+    this.players.forEach((q,i) => {
+      const [u,v,facing,speed,vu,vv,wait,hold,think] = s.ai[i];
+      if (q !== local || q.human !== s.ids[i] || s.ph === 'kickoff' || s.ph === 'end')
+        Object.assign(q, {u,v,facing,speed,vu,vv});
+      Object.assign(q, {human:s.ids[i], wait,hold,think,clip:q.speed > 5 ? 'run' : q.speed > .3 ? 'walk' : 'idle'});
+    });
+    this.humans = s.ids.filter(Boolean);
+    this.me = this.slotOf(this.myId);
+    return Number(changed);
   }
 }
 
 // Fin de ronda: primero a tres o al cumplirse los dos minutos.
 export function roundOver(score, time) {
   return score[0] >= ROUND.goals || score[1] >= ROUND.goals || time <= 0;
+}
+
+const range = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+const team = n => n === 0 || n === 1;
+const optional = n => n === -1 || team(n);
+const pauses = {kickoff:KICKOFF, goal:GOAL_PAUSE, out:OUT_PAUSE, play:0, end:0};
+export function validState(s) {
+  if (!s || typeof s.ph !== 'string' || !Object.hasOwn(pauses,s.ph) || !range(s.timer,0,pauses[s.ph]) ||
+      !range(s.t,0,ROUND.seconds) || !Number.isInteger(s.seed) || !range(s.seed,0,0xffffffff) ||
+      !team(s.ko) || !optional(s.lt) || !optional(s.ls) || !optional(s.ff) || !range(s.ft,0,FREE_WINDOW) ||
+      (s.ff === -1) !== (s.ft === 0) || !finite(s.s,2) || !s.s.every(n => Number.isInteger(n) && range(n,0,ROUND.goals))) return false;
+  const [a,b] = s.s;
+  if ((a === ROUND.goals && b === ROUND.goals) || (s.s.includes(ROUND.goals) && !['goal','end'].includes(s.ph)) ||
+      (s.ph === 'goal' && (!team(s.ls) || !s.s[s.ls] || s.ko === s.ls)) ||
+      (s.ph === 'end' ? !roundOver(s.s,s.t) || s.win !== (a === b ? -1 : a > b ? 0 : 1) : s.win !== -2)) return false;
+  if (s.ph === 'out' ? !finite(s.out,3) || !team(s.out[0]) || Math.abs(s.out[1]) > 8.5 || Math.abs(s.out[2]) > 5 : s.out !== null) return false;
+  if (!finite(s.b,6) || Math.abs(s.b[0]) > 14 || Math.abs(s.b[1]) > 10 || !range(s.b[2],BALL.radius,6) || hyp(...s.b.slice(3)) > 18) return false;
+  if (!Array.isArray(s.ids) || s.ids.length !== 6 || !s.ids.every(id => id === null || (typeof id === 'string' && id.length && id.length <= 128))) return false;
+  const ids = s.ids.filter(Boolean);
+  return new Set(ids).size === ids.length && Array.isArray(s.ai) && s.ai.length === 6 && s.ai.every(q =>
+    finite(q,9) && Math.abs(q[0]) <= 12 && Math.abs(q[1]) <= 8 && Math.abs(q[2]) <= 6.29 &&
+    range(q[3],0,6.21) && Math.abs(hyp(q[4],q[5])-q[3]) < .02 && range(q[6],0,KICK.cooldown) &&
+    range(q[7],0,.46) && range(q[8],0,.51));
 }

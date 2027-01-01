@@ -196,9 +196,9 @@ try {
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
     busNear(t);
-    if (!pitch && t - (loadFutbol.at ?? 0) > 1500) {
+    if (ctx.pitchSpot && !pitch && t - (loadFutbol.at ?? 0) > 1500) {
       loadFutbol.at = t;
-      if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 320) loadFutbol().catch(() => {});
+      if (Math.hypot(ctx.player.x - ctx.pitchSpot.x, ctx.player.z - ctx.pitchSpot.z) < 320) loadFutbol().catch(() => {});
     }
     step(dt);
     if (ready) render(t);
@@ -216,7 +216,8 @@ try {
   await preparePlants(world, bytes);
   // La cancha de fútbol playa se busca antes de colocar accesorios y calles: su zona queda reservada
   // (ctx.reserved), sin sombrillas ni palmas encima.
-  ctx.reserved = [findSpot(ctx, { avoid: prepared.get(world) })];
+  ctx.pitchSpot = findSpot(ctx, { avoid: prepared.get(world) });
+  ctx.reserved = ctx.pitchSpot ? [ctx.pitchSpot] : [];
   keepOut(world, ctx.reserved);
   const layout = streets(ctx, bytes);
   layout.catch(() => {});
@@ -285,7 +286,7 @@ try {
     await loadSea();
     await loadNet();
     await loadBus();
-    await loadFutbol();
+    if (ctx.pitchSpot) await loadFutbol();
   }
   await nextFrame();
   await new Promise((resolve) => setTimeout(resolve, 0));

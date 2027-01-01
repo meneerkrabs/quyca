@@ -19,6 +19,10 @@ for (const mobile of [false, true]) {
       ctx.bus.emit('vehicle', { vehicle: 'voet' });
       const s = modules.futbol.spot;
       ctx.bus.emit('teleport', { x: s.x + s.vx * 12, z: s.z + s.vz * 12, yaw: 0 });
+      if (s !== ctx.pitchSpot || s !== ctx.reserved[0] || ctx.trunks.some(t => Math.hypot(s.x-t.x,s.z-t.z)<15)) throw Error('reserva ocupada');
+      const pos = ctx.camera.position.clone();
+      dispatchEvent(new Event('resize'));
+      if (ctx.camera.position.distanceTo(pos) > .001) throw Error('la cámara se movió sin jugar');
       return s;
     });
     console.log(`cancha de fútbol: x ${spot.x}, z ${spot.z} (eje largo ${spot.ux.toFixed(3)}, ${spot.uz.toFixed(3)})`);
@@ -36,6 +40,14 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(250);
     assert.ok(await page.evaluate(() => !document.querySelector('.futbol-panel').hidden && quyca.ctx.paused), 'el menú abre y pausa');
     await shot('menu');
+    assert.ok(await page.evaluate(() => {
+      const {ctx,modules} = quyca, f = modules.futbol;
+      const original = ctx.player.x;
+      ctx.player.x += 50;
+      document.querySelector('.futbol-panel button:last-child').click();
+      ctx.player.x = original;
+      return !f.playing && !ctx.paused && f.open();
+    }), 'Jugar vuelve a comprobar la distancia');
     await page.evaluate(() => [...document.querySelectorAll('.futbol-panel button')].find((b) => b.textContent === 'Jugar').click());
     await page.waitForTimeout(150);
     let s = await state();
@@ -54,6 +66,11 @@ for (const mobile of [false, true]) {
     // Encuadre con números: la cancha entera en pantalla y fuera de los controles.
     const frame = await page.evaluate(() => {
       const { ctx, modules } = quyca, { THREE, camera } = ctx, sp = modules.futbol.spot, v = new THREE.Vector3();
+      modules.futbol.place({ball:[10,6]});
+      dispatchEvent(new Event('resize'));
+      modules.futbol.step(0);
+      camera.updateMatrixWorld();
+      modules.futbol.match.reset();
       const rects = ['.futbol-info', '.futbol-stick', '.futbol-kick', '.game-controls', '.game-tools']
         .map((sel) => {
           const e = document.querySelector(sel);
@@ -104,6 +121,26 @@ for (const mobile of [false, true]) {
       quyca.ctx.renderer.render(quyca.ctx.scene, quyca.ctx.camera);
     });
     await shot('juego');
+    if (mobile) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
+      const info = await page.evaluate(() => quyca.info);
+      const bytes = heap.usedSize + heap.backingStorageSize;
+      console.log('Presupuesto móvil', {...info,bytes});
+      assert.ok(info.calls > 0 && info.calls <= 120 && info.triangles > 0 && info.triangles <= 600000 && bytes <= 250e6);
+      for (const type of ['pointercancel','lostpointercapture','blur']) {
+        assert.ok(await page.evaluate(type => {
+          const f = quyca.modules.futbol;
+          f.place({ball:[-3,0],me:[-3.8,0,0],players:{2:[-9,5],1:[6,5],3:[8,5]}});
+          document.querySelector('.futbol-kick').dispatchEvent(new PointerEvent('pointerdown',{pointerId:8}));
+          f.step(.01,2);
+          dispatchEvent(new PointerEvent(type,{pointerId:8}));
+          f.step(.01);
+          return !document.querySelector('.futbol-charge').classList.contains('on') && f.match.ball.vu === 0;
+        },type),type);
+      }
+    }
     const kick = await page.evaluate(({ mobile }) => {
       const f = quyca.modules.futbol, charging = [];
       f.step(1 / 60, 60);
@@ -186,33 +223,54 @@ for (const mobile of [false, true]) {
       f.step(1 / 60, 150);
       ctx.net.send = (type, data) => (sent.push([type, data]), true);
       ctx.peers.set('luz', { x: spot.x + spot.ux * 3 + spot.vx * 3, y: 1.2, z: spot.z + spot.uz * 3 + spot.vz * 3, yaw: 0, speed: 0, mode: 'futbol', vehicle: 'voet', name: 'Luz', color: '#7fd' });
+      f.step(.05,3);
+      const emit = (type,data) => ctx.bus.emit('net:msg',{from:'luz',type:'futbol:'+type,data});
+      const latest = () => sent.filter(([type]) => type === 'futbol:state2').at(-1)[1];
+      const command = () => { const {round,seq,owner} = latest(); return {round,seq,owner}; };
+      emit('join2',command());
       const sprites = ctx.scene.children.filter((o) => o.isSprite).length;
       f.step(1 / 60, 30);
       const step = f.peerStep('luz');
       modules.net.draw();
       const after = f.state();
-      const matches = sent.filter(([type]) => type === 'futbol:match');
+      const matches = sent.filter(([type]) => type === 'futbol:state2');
       // Luz patea desde su pantalla: quien lleva el partido lo aplica si ella tiene el balón cerca.
       f.place({ ball: [3, 3], players: { 5: [9.2, 0] } });
       const still = f.state().ball;
-      ctx.bus.emit('net:msg', { from: 'luz', type: 'futbol:kick', data: { p: 0.9, s: 1 } });
+      const kick = {...command(),p:.9,s:1,pose:[3,3,0,0,0]};
+      emit('kick2',{...kick,pose:[0,0,0,0,0]});
+      emit('kick2',{...kick,round:kick.round-1});
+      emit('kick2',{...kick,p:2});
+      emit('kick',{p:.9,s:1});
+      const rejected = f.state().ball;
+      emit('kick2',kick);
       const kicked = f.state().ball;
-      // Si otra persona lleva el partido, esta pantalla sigue su estado y solo mueve a su jugadora.
-      ctx.net.hostId = 'luz';
-      ctx.bus.emit('net:msg', { from: 'luz', type: 'futbol:match', data: { b: [5, 1, 0.22, 0, 0, 0], s: [0, 2], t: 77.5, ph: 'play', ff: -1, lt: 1, ls: 1, win: -2, ai: [[null], [null], [1, 1, 0, 0], [2, 2, 0, 0], [-9.2, 0, 0, 0], [9.2, 0, 0, 0]] } });
+      // Al salir, Luz hereda el partido. El antiguo titular mira y vuelve sin reiniciarlo.
+      f.stop();
+      f.step(.01);
+      const d = {...latest(),owner:'luz',seq:latest().seq+1,ids:[null,'luz',null,null,null,null],b:[5,1,.22,0,0,0],s:[0,2],t:77.5,ls:1};
+      emit('state2',d);
+      f.step(.01);
+      const spectator = f.state();
+      ctx.net.hostId = 'ik';
+      f.start();
+      emit('state2',{...d,seq:d.seq+1,ids:['ik','luz',null,null,null,null]});
       f.step(1 / 60, 10);
       const follower = f.state();
       const me0 = follower.me.u;
       f.place({ ball: [me0 + 0.5, follower.me.v], me: [me0, follower.me.v, 0] });
       f.kick(1, true);
-      const mine = sent.filter(([type]) => type === 'futbol:kick');
+      const mine = sent.filter(([type]) => type === 'futbol:kick2');
       ctx.net.hostId = undefined;
       ctx.peers.delete('luz');
-      return { after, matches, still, kicked, follower, sprites, spritesAfter: ctx.scene.children.filter((o) => o.isSprite).length, mine, step, nadie: f.peerStep('nadie') };
+      return { spectator, rejected, after, matches, still, kicked, follower, sprites, spritesAfter: ctx.scene.children.filter((o) => o.isSprite).length, mine, step, nadie: f.peerStep('nadie') };
     }, spot);
+    assert.deepEqual(net.still, net.rejected);
+    assert.equal(net.spectator.playing,false);
+    assert.equal(net.spectator.ball.u,5);
     assert.deepEqual(net.after.humans, ['ik', 'luz'], 'Luz ocupa el segundo puesto');
     assert.equal(net.after.players[1][0], 'luz');
-    assert.ok(net.matches.length > 0 && net.matches.every(([, d]) => valid(['m', 'futbol:match', d]) && d.ph === 'play' && d.b.length === 6), `estado del partido por la red: ${net.matches.length} mensajes`);
+    assert.ok(net.matches.length > 0 && net.matches.every(([, d]) => valid(['m', 'futbol:state2', d]) && d.ph === 'play' && d.b.length === 6), `estado del partido por la red: ${net.matches.length} mensajes`);
     assert.ok(Math.hypot(net.kicked.u - net.still.u, net.kicked.v - net.still.v) > 0.01 || Math.hypot(net.kicked.vu, net.kicked.vv) > 1, 'el toque de Luz mueve el balón');
     // La vista de red dibuja a Luz (su etiqueta) y le presta la camiseta de Azul y su paso.
     assert.equal(net.spritesAfter, net.sprites + 1, 'la vista de red dibuja a quien juega fútbol');
@@ -225,7 +283,7 @@ for (const mobile of [false, true]) {
     assert.ok(net.matches.concat(net.mine).every(([type, d]) => valid(['m', type, d])), 'los mensajes del fútbol pasan la validación');
     // Salir: Esc o Parar. La jugadora se queda a un costado de la cancha.
     await page.evaluate(() => {
-      quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'futbol:match', data: { b: [0, 0, 0.22, 0, 0, 0], s: [0, 0], t: 120, ph: 'play', ff: -1, lt: -1, ls: -1, win: -2, ai: [] } });
+      quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'futbol:state2', data: { b: [0, 0, 0.22, 0, 0, 0], s: [0, 0], t: 120, ph: 'play', ff: -1, lt: -1, ls: -1, win: -2, ai: [] } });
       quyca.modules.futbol.step(1 / 60, 2);
     });
     if (mobile) await page.locator('.futbol-stop').click();

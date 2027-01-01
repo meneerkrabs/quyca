@@ -892,7 +892,7 @@ export function create(ctx) {
         return;
       }
       // Jugando fútbol, Esc deja la cancha; el módulo de fútbol se encarga.
-      if (ctx.player.busy === 'futbol') return;
+      if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) return;
       if (e.target.tagName === 'INPUT' && !['Escape', 'Tab'].includes(e.code) && e.target.type !== 'range') return;
       if (screen && e.code === 'Tab') {
         e.preventDefault();
@@ -929,6 +929,10 @@ export function create(ctx) {
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => buttons[i]?.pressed && !held[i];
+    if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) {
+      held = buttons.map(b => b.pressed);
+      return;
+    }
     if (edge(9)) toggle();
     else if (edge(8)) screen ? close() : map();
     else if (screen) {
@@ -941,7 +945,10 @@ export function create(ctx) {
         el.value = +el.value + (edge(14) ? -1 : 1);
         el.oninput();
       }
-    } else if (edge(2) && !ctx.player.busy) action();
+    } else if (edge(2) && !ctx.player.busy) {
+      ctx.input.action = false;
+      action();
+    }
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
