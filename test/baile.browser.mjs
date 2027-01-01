@@ -9,6 +9,8 @@ for (const mobile of [false, true]) {
   const { page, errors, close } = await open({ query: 'test&net=1&kwaliteit=laag', mobile });
   try {
     const tag = mobile ? 'mobiel' : 'desktop';
+    // Con renderizado por software el primer cuadro puede tardar más que la espera fija.
+    const renderizado = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const encuadre = async () => {
       const vista = await page.evaluate(() => {
         const { ctx: { camera, player, drive }, modules: { baile } } = quyca;
@@ -45,6 +47,7 @@ for (const mobile of [false, true]) {
     assert.ok(await page.evaluate(() => !quyca.modules.baile.near()));
     await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 7, yaw: 0 }); });
     await page.waitForTimeout(400);
+    await renderizado();
     assert.ok(await page.evaluate(() => quyca.modules.baile.near()), 'cerca de la tarima, a pie');
     assert.equal(await page.evaluate(() => document.querySelector('.game-context').textContent), mobile ? 'Bailar' : 'Bailar · F');
     if (mobile) await page.locator('.game-context').click();
@@ -75,6 +78,7 @@ for (const mobile of [false, true]) {
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), 'baile');
     assert.ok(await page.evaluate(() => document.querySelector('.baile-stage').classList.contains('on') && document.querySelector('.drive-pad') && getComputedStyle(document.querySelector('.drive-pad')).visibility === 'hidden'));
     await page.waitForTimeout(1200);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
     await encuadre();
     // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
@@ -121,6 +125,7 @@ for (const mobile of [false, true]) {
     await click('Carolina');
     await page.waitForFunction(() => quyca.modules.baile.state()?.partner?.npc === 'Carolina', null, { timeout: 5000 });
     await page.waitForTimeout(1500);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-pareja.png` });
     await encuadre();
     await page.keyboard.press('Escape');
@@ -153,6 +158,7 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(300);
     // La cámara de la pareja mira de lado, a la altura del público; antes caía al suelo cuando la
     // pareja quedaba en el mismo punto que quien la invitó.
+    await renderizado();
     const cam = await page.evaluate(() => { const { ctx, modules } = quyca; const c = ctx.camera, s = modules.baile.spot; return { d: +Math.hypot(c.position.x - s.x, c.position.z - s.z).toFixed(2), y: +(c.position.y - ctx.drive.space.ground(s.x, s.z)).toFixed(2), dx: +(ctx.player.x - s.x).toFixed(2) }; });
     assert.ok(cam.d >= 3.5 && cam.y > 0.5 && cam.y < 1.5 && cam.dx < -1, 'cámara de pareja al lado y a la altura del público: ' + JSON.stringify(cam));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitada.png` });
@@ -169,7 +175,7 @@ for (const mobile of [false, true]) {
     });
     await page.waitForTimeout(300);
     assert.equal((await state())?.partner?.peer, 'luz');
-    await page.evaluate(() => quyca.ctx.peers.delete('luz'));
+    await page.evaluate(() => { quyca.ctx.peers.delete('luz'); quyca.step(0); });
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'sin la pareja se acaba la ronda');
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
@@ -201,6 +207,7 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz'], 'un sí de otro ritmo no entra al corro');
     await page.waitForTimeout(1500);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
     await encuadre();
     // Presupuesto del teléfono con el corro lleno.
