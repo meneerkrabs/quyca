@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { vectores, suelo, relieve } from '../src/continente/datos.js';
 import { idEn } from '../src/continente/mundo.js';
 import { calle } from '../src/continente/vida/calle.js';
+import { cuerpo } from '../src/drive/cuerpo.js';
 import { controller } from '../src/drive/control.js';
 const sitios=[["Bogotá", 4.5981, -74.076], ["Medellín", 6.2504, -75.568], ["Cali", 3.451, -76.533], ["Barranquilla", 10.98, -74.79], ["Cartagena", 10.423, -75.548], ["Bucaramanga", 7.118, -73.122], ["Pasto", 1.214, -77.278], ["Leticia", -4.215, -69.941], ["Salento", 4.637, -75.57], ["Villa de Leyva", 5.633, -73.525], ["La Línea", 4.455, -75.525], ["Llanos", 4.15, -72.35]];
 const raiz=process.argv[2], origen={x:0,z:0};
@@ -46,7 +47,7 @@ for (const [nombre,lat,lon] of sitios) {
   let km=0,objetivo=0,viajes=0;
   const vida=calle(ctx,semilla); vida.iniciar();
   const antes=new Map(), N=Number(process.argv[3]??36000);
-  let max=0,muros=0,solapes=0,calzada=0,apariciones=0,ms=0,quieto=0,parada=0;
+  let contactos=0,max=0,muros=0,solapes=0,calzada=0,apariciones=0,ms=0,quieto=0,parada=0;
   const recordar=a=>({x:a.x,z:a.z,quieto:0});
   for(const a of vida.peatones) antes.set(a,recordar(a));
   for(let i=0;i<N;i++) {
@@ -62,7 +63,7 @@ for (const [nombre,lat,lon] of sitios) {
     const inicio=performance.now();
     vida.actualizar(.05);
     ms+=performance.now()-inicio;
-    const lista=vida.peatones;
+    const lista=vida.peatones, carro=cuerpo(player);
     for(let j=0;j<lista.length;j++) {
       const a=lista[j];
       if(!antes.has(a)) {
@@ -73,6 +74,9 @@ for (const [nombre,lat,lon] of sitios) {
       if((o.x-a.x)**2+(o.z-a.z)**2>.25) Object.assign(o,recordar(a));
       max=Math.max(max,++o.quieto);
       if(drive.space.wall(a.x,a.z,.32)||drive.space.stem(a.x,a.z,.32)) muros++;
+      const u=a.x-player.x,v=a.z-player.z;
+      const t=Math.max(-carro.end,Math.min(carro.end,u*carro.dx+v*carro.dz));
+      if(Math.abs(a.y-player.y)<2.8 && (u-t*carro.dx)**2+(v-t*carro.dz)**2<(a.r+carro.r)**2-1e-9) contactos++;
       const via=drive.space.at(a.x,a.z);
       if(via && !['footway','pedestrian','path','steps'].includes(via.kind) && a.accion!=='cruzar') calzada++;
       for(let k=0;k<j;k++) {
@@ -85,6 +89,6 @@ for (const [nombre,lat,lon] of sitios) {
       antes.delete(a);
     }
   }
-  console.log(JSON.stringify({nombre,semilla,gente:antes.size,max:max/20,muros,solapes,calzada,apariciones,ms:ms/N,km,parada:parada/20}));
-  if(max>1200 || muros || solapes || calzada || apariciones) process.exitCode=1;
+  console.log(JSON.stringify({nombre,semilla,gente:antes.size,max:max/20,contactos,muros,solapes,calzada,apariciones,ms:ms/N,km,parada:parada/20}));
+  if(max>1200 || contactos || muros || solapes || calzada || apariciones) process.exitCode=1;
 }
