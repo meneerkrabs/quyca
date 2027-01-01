@@ -24,6 +24,17 @@ function lote() {
   }
   return {
     cara,
+    // Compartir vértices dentro de una celda sin mezclar los colores de sus vecinas.
+    reticula(punto, tinte) {
+      const inicio=p.length/3;
+      color.setHex(tinte);
+      for(let j=0;j<=8;j++)for(let i=0;i<=8;i++) {
+        p.push(...punto(i/8,j/8));
+        c.push(color.r*255,color.g*255,color.b*255);
+        const k=inicio+9*j+i;
+        if(i&&j)indices.push(k-10,k-1,k,k-10,k,k-9);
+      }
+    },
     fin: () => ({
       position: new Float32Array(p),
       color: new Uint8Array(c),
@@ -32,7 +43,7 @@ function lote() {
   };
 }
 export function terreno(t, i, j, fino, areas = [], densidad) {
-  const { cara, fin } = lote(),
+  const { cara, fin, reticula } = lote(),
     x = t.X0 + i * W,
     z = t.Z0 + j * H;
   function punto(u, v) {
@@ -78,12 +89,7 @@ export function terreno(t, i, j, fino, areas = [], densidad) {
         const ocupado = (u,v) => (fino || u<=0 || u>=19 || v<=0 || v>=19) &&
           (cerca(u,v)||cerca(u+1,v)||cerca(u,v+1)||cerca(u+1,v+1));
         if (ocupado(u,v)) {
-          let fila=Array.from({length:9},(_,k)=>punto(u+k/8,v));
-          for(let l=1;l<=8;l++) {
-            const otra=Array.from({length:9},(_,k)=>punto(u+k/8,v+l/8));
-            for(let k=0;k<8;k++) cara([fila[k],otra[k],otra[k+1],fila[k+1]],color);
-            fila=otra;
-          }
+          reticula((a,b)=>punto(u+a,v+b),color);
         } else {
           const borde=[];
           function lado(p,du,dv,fu,fv,vecino) {
