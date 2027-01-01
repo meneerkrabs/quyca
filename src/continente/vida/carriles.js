@@ -126,10 +126,10 @@ export function retorno(ctx,c,e,s) {
   return puntos;
 }
 
-export function itinerario(ctx,c,inicial,s,volver=false) {
+export function* itinerario(ctx,c,inicial,s,volver=false) {
   const p=ctx.player, vistos=new Set(), ruta=[];
   let presupuesto=90;
-  function avanzar(e,inicio) {
+  function* avanzar(e,inicio) {
     if(--presupuesto<0 || vistos.has(e) || inicio>e.length-corte(e)) return false;
     vistos.add(e);
     const salidas=e.b.out.filter(o=>o.b!==e.a && !vistos.has(o));
@@ -146,7 +146,8 @@ export function itinerario(ctx,c,inicial,s,volver=false) {
     const exterior=distancia2(e.b,p)>245**2 && distancia2(e.b,p)>distancia2(e.a,p);
     if(!exterior) for(const o of salidas) {
       const recorte=Math.min(corte(e),corte(o));
-      if(unir(o,e.length-recorte) && avanzar(o,recorte)) return true;
+      yield;
+      if(unir(o,e.length-recorte) && (yield* avanzar(o,recorte))) return true;
       ruta.length=base;
     }
     if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2 &&
@@ -158,13 +159,13 @@ export function itinerario(ctx,c,inicial,s,volver=false) {
       if(giro && unir(null,punto)) {
         const inicioGiro=ruta.at(-1).d;
         for(const q of giro.slice(1)) { q.d+=inicioGiro; ruta.push(q); }
-        if(avanzar(giro.at(-1).edge,e.length-punto)) return true;
+        if(yield* avanzar(giro.at(-1).edge,e.length-punto)) return true;
       }
       ruta.length=base;
     }
     return false;
   }
-  if(!avanzar(inicial,s)) return;
+  if(!(yield* avanzar(inicial,s))) return;
   for(let i=ruta.length-2;i>=0;i--) {
     const a=ruta[i],b=ruta[i+1],l=b.d-a.d;
     a.limite=Math.min(a.limite,Math.sqrt(b.limite**2+7*l),c.cruise/(1+Math.abs(b.y-a.y)/l));

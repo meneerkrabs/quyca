@@ -46,12 +46,12 @@ export function calle(ctx,semilla=715) {
   let red=redLocal(), inicio=true, reloj=0, retiros=0, muestra=[], cursor;
   const azar=()=>((semilla=(Math.imul(semilla,22695477)+1)>>>0)/4294967296);
   const cars=[];
-  let serie=0,tiempo=0,proximo=0;
+  let serie=0,tiempo=0,proximo=0,pendiente;
   const peatones=[], caminar=anden(ctx,peatones,azar);
   function limpiar() {
     for (const c of cars) { c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); }
     for (const a of peatones) dynamic.delete(a.id);
-    indice.clear(); cars.length=peatones.length=0;
+    pendiente=null; indice.clear(); cars.length=peatones.length=0;
     red=redLocal(); muestra=[]; cursor=null; reloj=0; inicio=true;
   }
   function muestrear(n) {
@@ -122,13 +122,14 @@ export function calle(ctx,semilla=715) {
     for(let j=i+nuevo.length;j<c.ruta.length;j++) c.ruta[j].d+=extra;
     c.reservas.length=0; c.turno=null; registrar(c,true);
   }
-  function prolongar(c) {
+  function* prolongar(c) {
     const fin=c.ruta.at(-1);
     if(fin.d-c.avance>105 || (distancia2(fin,p)>155**2 && !aLaVista(ctx.camera,fin) &&
       !ctx.drive.auto?.necesita?.(fin))) return;
     const i=c.ruta.findIndex(q=>q.d>c.avance+2 && q.dx===q.edge.dx && q.dz===q.edge.dz);
     if(i<0) return;
-    const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s,true);
+    const a=c.ruta[i], ruta=yield* itinerario(ctx,c,a.edge,a.s,true);
+    if(c.fuera || c.avance>=a.d || ruta?.some(q=>!red.vias.has(q.edge))) return;
     if(!ruta || distancia2(a,ruta[0])>.0001 || ruta.at(-1).d+a.d<fin.d+10) return;
     const nuevo={ruta,id:c.id};
     // Una salida ocupada no invalida la geometría. No conservar turnos
@@ -152,15 +153,28 @@ export function calle(ctx,semilla=715) {
       }
     }
     reloj-=dt;
+    if(pendiente) { calcular(); return; }
     if(reloj>0 || !muestra.length) return;
     reloj=.12;
+    pendiente=preparar();
+    calcular();
+  }
+  // Continuar la búsqueda en el próximo paso, sin publicar rutas parciales.
+  function calcular() {
+    let cuota=inicio?Infinity:10;
+    while(cuota-->0) if(pendiente.next().done) { pendiente=null; break; }
+  }
+  function* preparar() {
     if(cars.length) {
       const c=cars[proximo++%cars.length];
-      prolongar(c);
+      yield* prolongar(c);
+      if(c.fuera) return;
       apartadero(c);
     }
+    if(!muestra.length) return;
     const {autos}=demanda(ctx);
     for(let j=0;j<(inicio?autos*9:2) && cars.length<autos;j++) {
+      if(!muestra.length) break;
       // Al abrir, muestrear también el sentido que se acerca por detrás.
       const cerca=inicio && autos>6 && j<4 && frente(muestra,p,j===3?-46:20+j*16);
       let e=cerca?.e??muestra[Math.floor(azar()*muestra.length)], s=cerca?.s??azar()*e.length;
@@ -176,7 +190,8 @@ export function calle(ctx,semilla=715) {
       const [kind,r,end,radio]=clases[type];
       const cruise=modelo==='bici'?4.2:(principal(e.road)?13:9)*(.9+azar()*.2);
       const c={id:serie+1,kind,r,end,radio,cruise,type,modelo,avance:0,speed:3,wait:0,vx:0,vz:0,fall:0};
-      c.ruta=itinerario(ctx,c,e,s);
+      c.ruta=yield* itinerario(ctx,c,e,s);
+      if(c.ruta && c.ruta.some(q=>!red.vias.has(q.edge))) continue;
       if(!c.ruta || !reservar(c)) continue;
       Object.assign(c,pose(c.ruta,0));
       if(!permitido(p,c,world.listo,inicio) || !inicio && aLaVista(ctx.camera,c) || peatones.some(a=>distancia2(c,a)<(c.end+c.r+2)**2)) continue;
