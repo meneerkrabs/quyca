@@ -1,4 +1,4 @@
-import { step, DT, profiles } from './physics.js';
+import { step, DT, clamp, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
 // Dieper dan dit loopt er water in de motor.
@@ -161,8 +161,10 @@ export function controller(ctx) {
       p.speed = -Math.sign(p.speed) * (p.mode === 'voet' ? 1.4 : 2.1);
       rebound = .48;
     } else if (hit) {
-      const speed = Math.abs(p.speed);
-      if (Math.hypot(p.x - x, p.z - z) < speed * DT * .15) p.speed = 0;
+      // Lo que ya avanza en la misma dirección no es un muro: se queda detrás a su velocidad.
+      const way = Math.sign(p.speed), flow = clamp(-way * ((hit.vx || 0) * u + (hit.vz || 0) * v), 0, Math.abs(p.speed));
+      const speed = Math.abs(p.speed) - flow;
+      if (Math.hypot(p.x - x, p.z - z) < Math.abs(p.speed) * DT * .15) p.speed = way * flow;
       else if (speed > 2) p.speed *= .985;
       if (cooldown <= 0 && speed > .01) {
         cooldown = .45;
