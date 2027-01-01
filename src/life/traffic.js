@@ -388,7 +388,7 @@ export function traffic(ctx,rand,visible,seed) {
     if(c.dejar?.apartar) speed=0;
     else c.dejar=null;
     if(c.apartar) {
-      if(c.s<=c.apartar+.01 || c.wait>5) c.apartar=null;
+      if(c.s<=c.apartar+.01 || c.wait>(player.mode==='voertuig'?12:5)) c.apartar=null;
       else c.preparar=c.apartar;
     }
     if(c.ceder!=null) {
@@ -402,7 +402,13 @@ export function traffic(ctx,rand,visible,seed) {
         const x=c.x-o.x,z=c.z-o.z,d=x*c.dx+z*c.dz;
         return d>0 && d<c.end+c.r+(o.r??1)+(o.end??1)+1 && Math.abs(x*c.dz-z*c.dx)<c.r+(o.r??1)+.45;
       };
-      const ocupado=cars.some(detras) || walkers.some(detras) || detras(player) || detras(ctx.drive?.parked) || [...ctx.peers.values()].some(detras);
+      const siguiente=cars.find(detras);
+      if(siguiente && (c.apartar || c.ceder) && player.mode==='voertuig' && siguiente.wait>1 &&
+          !siguiente.dwell && !siguiente.retorno && siguiente.s>2 && !siguiente.apartar &&
+          siguiente.dx*c.dx+siguiente.dz*c.dz>.3) {
+        siguiente.pass=null; siguiente.apartar=Math.max(.5,siguiente.s-6);
+      }
+      const ocupado=siguiente || walkers.some(detras) || detras(player) || detras(ctx.drive?.parked) || [...ctx.peers.values()].some(detras);
       if(c.s>c.preparar+.01) speed=ocupado?0:-2.6;
       else { speed=0; c.retry=0; }
     }

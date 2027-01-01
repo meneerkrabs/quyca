@@ -62,3 +62,10 @@ test('deja libre el paso a quien atraviesa el extremo de la calle',()=>{
   for(let i=0;i<140;i++) f.update(.05,[]);
   assert.ok(f.cars[0].x< -14);
 });
+
+test('el segundo deja retroceder al que cede el paso al jugador',()=>{
+  const f=calle(5,[[7,-12],[8,-16.8]],{mode:'voertuig',vehicle:'auto',x:-7.5,z:1.25,yaw:0,speed:0});
+  let atras=false;
+  for(let i=0;i<160;i++) { f.update(.05,[]); atras ||= f.cars[1].x< -19.5; }
+  assert.ok(atras);
+});
