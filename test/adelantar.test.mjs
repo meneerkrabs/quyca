@@ -218,3 +218,11 @@ test('la abscisa del bus admite el kilómetro 26 de la Circunvalar',async()=>{
   rows[1][11]=Number.MAX_SAFE_INTEGER;
   assert.ok(!valid(world));
 });
+test('el relevo al salir reconoce el obstáculo original entre los pares',()=>{
+  const a=tramo();
+  for(let i=0;i<180 && a.c.z>1.8;i++) a.paso();
+  const b=tramo(7,8,a.f.snapshot());
+  b.ctx.peers.set('conductor',{...a.ctx.player}); b.ctx.player.z=35;
+  b.paso(5);
+  assert.ok(b.c.pass && !b.c.pass.retreat && b.c.x>a.c.x);
+});
