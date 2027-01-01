@@ -34,7 +34,7 @@ export function comedor(ctx,hud,exit) {
   const seen=new Map();
   const newRoom=()=>group(ctx.inventory,()=>ctx.net.id);
   bus.on('net:msg',({from,type,data})=>{
-    if (!room || type!=='mesa2' || !peers.has(from)) return;
+    if (!room || type!=='mesa3' || !peers.has(from)) return;
     room.receive(from,data);
     seen.set(from,performance.now());
   });
@@ -53,7 +53,7 @@ export function comedor(ctx,hud,exit) {
   }
   function close() {
     if (!room) return;
-    ctx.net.send('mesa2',null);
+    ctx.net.send('mesa3',null);
     panel.hidden=true;
     room=job=plates=null;
     seen.clear(); keys.replaceChildren();
@@ -67,7 +67,7 @@ export function comedor(ctx,hud,exit) {
   function draw(crowd) {
     const {inventory}=ctx, m=inventory.mesa, now=performance.now();
     for (const [id,time] of seen) if (!peers.has(id) || now-time>3000) {room.remove(id);seen.delete(id);}
-    if (now-last>350 && peers.size) {ctx.net.send('mesa2',room.packet());last=now;}
+    if (now-last>350 && peers.size) {ctx.net.send('mesa3',room.packet());last=now;}
     const rows=room.members();
     const lines=['La Olla Azul · '+money(inventory.cash)+' · '+t('Spelprijzen','Precios de juego')];
     const actions=[];
@@ -95,11 +95,19 @@ export function comedor(ctx,hud,exit) {
         add('start',t('Gaan zitten','Sentarse'),()=>room.start()||fail());
       }
     } else {
-      const n=m.seats.length, ordered=rows.filter(p=>p && p.phase!=='reserva'), paid=ordered.filter(p=>p.phase==='pagado');
+      const n=m.seats.length, ordered=rows.filter(p=>p?.dish!=null), paid=ordered.filter(p=>p.phase==='pagado');
       const subtotal=ordered.reduce((v,p)=>v+total(p,false),0);
       lines.push(t('Tafel','Mesa')+' · '+ordered.length+'/'+n+' '+t('besteld','pedidos')+' · '+money(subtotal)+' · '+paid.length+'/'+n+' '+t('betaald','pagados'));
-      const pending=legacy(m) || (m.phase==='reserva' && !room.ready(m));
-      if (pending) {
+      const before=m.phase==='reserva' || m.phase==='firme';
+      const pending=legacy(m) || (before && !room.ready(m));
+      if (m.phase==='reserva' && n>1 && room.visible(m)) {
+        lines.push(t('Gedeelde bakbanaan','Patacones para compartir')+' · $6.000 / '+n+' = '+money(6000/n));
+        lines.push(t('Je aandeel blijft vast. Je betaalt alleen als je bestelt.','El reparto queda fijo. Solo pagas si pides.'));
+        add('accept',t('Verdeling accepteren','Aceptar reparto')+' · '+money(6000/n),()=>room.accept()||fail());
+      } else if (pending && m.phase==='firme') {
+        lines.push(t('Verdeling geaccepteerd','Reparto aceptado')+' · '+m.accepted.length+'/'+n);
+        lines.push(t('Wacht op de anderen of sla je portie kosteloos over.','Espera al grupo o deja tu porción sin costo.'));
+      } else if (pending) {
         lines.push(t('Wachten op bevestiging. Geen kosten.','Esperando confirmación. Sin cobro.')+' '+rows.filter(Boolean).length+'/'+n);
         lines.push(legacy(m)?t('Oude rekening. Annuleer kosteloos.','Cuenta anterior. Cancela sin costo.'):
           t('Kom terug met je groep of annuleer.','Vuelve con tu grupo o cancela.'));
@@ -107,7 +115,7 @@ export function comedor(ctx,hud,exit) {
         if (rows.some(p=>!p)) lines.push(t('Onvolledig overzicht. Vast aandeel.','Cuenta parcial. Tu parte no cambia.'));
         lines.push(t('Gedeelde bakbanaan','Patacones para compartir')+' · $6.000 / '+n+' = '+money(6000/n));
       }
-      if (!pending && m.phase==='reserva') menu.forEach(([dish],i)=>add('dish'+i,t('Bestel','Pedir')+' · '+dish+' · '+money(total({...m,dish:i},false)),()=>change(s=>order(s,room,i))));
+      if (!pending && before) menu.forEach(([dish],i)=>add('dish'+i,t('Bestel','Pedir')+' · '+dish+' · '+money(total({...m,dish:i},false)),()=>change(s=>order(s,room,i))));
       else if (!pending) {
         lines.push(menu[m.dish][0]+' · '+money(menu[m.dish][1]));
         const label={pedido:t('Bord aannemen','Recibir plato'),servido:t('Eten','Comer'),comido:t('Rekening vragen','Pedir la cuenta')}[m.phase];
@@ -132,6 +140,11 @@ export function comedor(ctx,hud,exit) {
       message=t('Geannuleerd zonder kosten','Reserva cancelada sin cobro');
     });
     add('exit',t('Naar buiten','Salir'),exit);
+    if (m?.phase==='firme') add('decline',t('Portie overslaan · gratis','Dejar mi porción sin costo'),()=>{
+      if (!room.decline()) return fail();
+      room=newRoom();tip=false;
+      message=t('Geen kosten. De verdeling blijft gelijk.','Sin cobro. El reparto no cambia.');
+    });
     if (message) lines.push(message);
     if (!matchMedia('(pointer:coarse)').matches) lines.push(t('E/Y kiezen · F/X bevestigen','E/Y elegir · F/X confirmar'));
     if (m?.phase==='pedido') lines.push(t('Besteld. Neem je bord aan.','Pedido registrado. Recibe tu plato.'));

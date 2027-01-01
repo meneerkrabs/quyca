@@ -40,7 +40,8 @@ async function blocked(p) {
   assert.equal((await snapshot(p)).cash,85000);
   assert.deepEqual((await snapshot(p)).receipts,[]);
 }
-for(const partial of [true,false]) {
+for(const scenario of ['lista','baja','pago']) {
+  const partial=scenario==='lista';
   const runs=[], names=new Map();
   try {
     let hash='';
@@ -62,7 +63,7 @@ for(const partial of [true,false]) {
       const {bus}=quyca.ctx, emit=bus.emit;
       window.lost=window.other=0;
       bus.emit=(event,m)=>{
-        if(event==='net:msg' && m.type==='mesa2' && m.data?.kind==='table') {
+        if(event==='net:msg' && m.type==='mesa3' && m.data?.kind==='table') {
           if(m.from===host) {window.lost++;return;}
           window.other++;
         }
@@ -93,7 +94,51 @@ for(const partial of [true,false]) {
         await p.locator('[data-mesa=dish0]').waitFor();
       }
       console.log('Lista A → C perdida, B → C entregada: sin pedido ni cobro, recarga y cancelación correctas');
+    } else if (scenario==='baja') {
+      for (const p of pages) await p.locator('[data-mesa=accept]').waitFor();
+      await a.screenshot({path:'dist/schermen/mesa-reparto.png'});
+      await click(a,'accept');
+      await b.evaluate(sender=>{
+        const {bus}=quyca.ctx, emit=bus.emit;
+        window.held=[];
+        bus.emit=(event,m)=>{
+          if(event==='net:msg' && m.type==='mesa3' && m.from===sender && m.data===null) {
+            window.held.push(m);return;
+          }
+          emit(event,m);
+        };
+        window.releaseCancel=()=>{bus.emit=emit;for(const m of window.held) emit('net:msg',m);};
+      },await c.evaluate(()=>quyca.ctx.net.id));
+      await click(c,'cancel');
+      await b.waitForFunction(()=>window.held.length>0);
+      // B todavía ve los tres puestos. Su aceptación no sustituye la de C.
+      await click(b,'accept');
+      await b.waitForFunction(()=>quyca.ctx.inventory.mesa.accepted.length===2);
+      const saved=await snapshot(b);
+      assert.equal(saved.mesa.phase,'firme');
+      assert.equal(saved.cash,85000);assert.deepEqual(saved.receipts,[]);
+      const noOrder=async()=>{
+        assert.equal(await b.locator('[data-mesa^=dish],[data-mesa=pay],[data-mesa=cancel]').count(),0);
+        assert.ok(await b.locator('[data-mesa=decline]').isVisible());
+        assert.deepEqual(await snapshot(b),saved);
+      };
+      await noOrder();
+      await b.screenshot({path:'dist/schermen/mesa-baja.png'});
+      await b.evaluate(()=>window.releaseCancel());
+      await crash(a,b,c);
+      await noOrder();
+      for(const p of [b,c]) {await p.reload();await enter(p,names.get(p));}
+      await connected([b,c],1);
+      await noOrder();
+      await click(b,'decline');
+      for(const p of [b,c]) {
+        assert.deepEqual(await snapshot(p),{mesa:null,cash:85000,receipts:[]});
+        await click(p,'create');await click(p,'start');
+        await p.locator('[data-mesa=dish0]').waitFor();
+      }
+      console.log('Baja C → B retenida: dos acuerdos no permiten pedir. Caída, recarga y salida sin cobro');
     } else {
+      for(const p of pages) await click(p,'accept');
       for(const p of pages) await p.locator('[data-mesa=dish0]').waitFor();
       const before=await snapshot(c);
       await c.reload();await enter(c,names.get(c));

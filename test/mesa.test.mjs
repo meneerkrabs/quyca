@@ -16,6 +16,11 @@ for (const n of [1,2,6]) test(`Mesa de ${n}: reparto fijo y un recibo por person
     s.mesa={phase:'reserva',id,seats,seat,owners};
     const room=client(owners[i],s);
     owners.forEach((from,k)=>room.receive(from,{...room.packet(),seat:seats[k]}));
+    if(n>1) {
+      assert.ok(!order(s,room,0));
+      assert.ok(room.accept());
+      owners.forEach((from,k)=>room.receive(from,{...room.packet(),seat:seats[k]}));
+    }
     assert.ok(order(s,room,0));
     assert.ok(!settle(s,id,false));
     for(const phase of ['pedido','servido','comido']) assert.ok(advance(s,id,phase));

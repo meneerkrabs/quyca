@@ -9,7 +9,8 @@ const unique = (list,valid) => Array.isArray(list) && list.length>=1 && list.len
 export const manifest = m => unique(m.seats,token) && unique(m.owners,peer) && m.seats.length===m.owners.length;
 export const total = (m,tip) => menu[m.dish][1]+6000/m.seats.length+(tip?1000:0);
 const receipt = m => `mesa:${m.id}:${m.seat}`;
-export const legacy = m => m && m.phase!=='espera' && !m.owners && m.seats.length>1 && m.phase!=='pagado';
+export const complete = m => m.seats.length===1 || (m.accepted?.length===m.seats.length && m.seats.every(s=>m.accepted.includes(s)));
+export const legacy = m => m && phases.includes(m.phase) && m.phase!=='pagado' && !complete(m);
 export const cancellable = m => m && (m.phase==='espera' || m.phase==='reserva' || legacy(m));
 
 export function validMeal(m,ledger) {
@@ -17,14 +18,17 @@ export function validMeal(m,ledger) {
   if (m.phase==='espera') return m.seats===undefined && m.owners===undefined &&
     peer(m.host) && token(m.hostSeat) && m.hostSeat!==m.seat;
   if (!unique(m.seats,token) || !m.seats.includes(m.seat) || (m.owners!==undefined && !manifest(m))) return false;
-  if (m.phase==='reserva') return manifest(m);
+  if (m.phase==='reserva') return manifest(m) && m.accepted===undefined;
+  if (m.accepted!==undefined && (!manifest(m) || !unique(m.accepted,token) ||
+      !m.accepted.includes(m.seat) || !m.accepted.every(s=>m.seats.includes(s)))) return false;
+  if (m.phase==='firme') return m.seats.length>1 && !!m.accepted;
   return [0,1].includes(m.dish) && phases.includes(m.phase) && typeof m.tip==='boolean' && (!m.tip || m.phase==='pagado');
 }
 
-// La reserva ya está guardada. Solo pasa a pedido tras comprobar de nuevo
-// cada confirmación en el momento de pulsar. Desde aquí la cuota es fija.
+// Una reserva visible puede haberse cancelado. Solo el acuerdo firme de
+// cada puesto permite pedir en grupo. No se cobra al aceptar el reparto.
 export function order(s,room,dish) {
-  if (s.mesa?.phase!=='reserva' || !room.ready(s.mesa)) return false;
+  if (!s.mesa || !room.ready(s.mesa) || !complete(s.mesa)) return false;
   const m={...s.mesa,dish,phase:'pedido',tip:false};
   if (!validMeal(m,s.ledger) || s.cash<total(m,false)) return false;
   s.mesa=m;
