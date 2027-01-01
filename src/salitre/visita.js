@@ -49,7 +49,8 @@ export function abrir(ctx,volver,estado) {
   }
   function reunir(){
     const {terminal,pasaje}=estado();
-    g=grupo(ctx,terminal+':'+pasaje.salida,rutas[terminal].minutos);
+    g=grupo(ctx,terminal+':'+pasaje.salida,rutas[terminal].minutos,prueba=>
+      inventory.change(s=>s.pasaje?.id===pasaje.id&&operar(s,'confirmar',prueba),'Llegada'));
     ultimo=performance.now();
   }
   function boton(label,fn){
@@ -64,13 +65,14 @@ export function abrir(ctx,volver,estado) {
     const now=performance.now();g?.tick((now-ultimo)/1000);ultimo=now;
     const {terminal,pasaje:p,minutoBus,cash}=estado();
     const r=rutas[terminal], destino=rutas[r.destino].nombre, salida=p?.salida??siguiente(terminal,minutoBus);
-    const vista=paso>=0?'pie':g?'viaje':anden?'anden':'sala';
+    const llegada=g?.fin||(!g&&p?.estado==='confirmado');
+    const vista=paso>=0?'pie':g||llegada?'viaje':anden?'anden':'sala';
     dibujo(vista,destino,terminal==='salitre',paso,quieto?0:g?.avance||0);
     if(actividad)return actividad.actualizar(dt);
-    const minutos=g?.fin?r.minutos:Math.floor(g?.avance||0);
+    const minutos=llegada?r.minutos:Math.floor(g?.avance||0);
     const tramo=Math.min(4,Math.floor(minutos*5/r.minutos));
-    const actual=[vista,terminal,p?.estado,salida,paso,error,g?.pausa,g?.fin,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
-    const resumen=g?`${hora(salida+minutos)} · ${minutos}/${r.minutos} min`:
+    const actual=[vista,terminal,p?.estado,salida,paso,error,g?.pausa,g?.fin,g?.fallo,g?.puedePartir,g?.ids.length,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
+    const resumen=g||llegada?`${hora(salida+minutos)} · ${minutos}/${r.minutos} min`:
       paso>=0?`${paso}/5`: `${t('Vertrek','Salida')} ${hora(salida)} · ≈ ${r.minutos} min · ${pesos(r.cop)} COP`;
     if(q('output').textContent!==resumen)q('output').textContent=resumen;
     if(actual===clave)return;
@@ -85,15 +87,19 @@ export function abrir(ctx,volver,estado) {
       if(paso<5)boton(t('Verder','Avanzar'),()=>paso++);
       if(paso===5&&terminal==='villa'&&!p&&!g)boton(t('Vliegerwerkplaats','Taller de cometas'),()=>actividad=taller(ctx,panel,caminar));
       boton(t('Terug naar terminal','Volver a la terminal'),()=>paso=-1);
+    } else if(llegada){
+      frase=t('Aangekomen','Llegamos')+' · '+destino;
+      boton(t('Uitstappen','Bajar'),()=>accion('llegar'));
     } else if(g){
       if(g.pausa){
         frase=t('Groep gewijzigd. Rit gepauzeerd, ticket bewaard.','Grupo interrumpido. Viaje en pausa, tiquete guardado.');
         boton(t('Opnieuw verzamelen','Reunir de nuevo'),reunir);
-      } else if(g.fin){
-        frase=t('Aangekomen','Llegamos')+' · '+destino;
-        boton(t('Uitstappen','Bajar'),()=>accion('llegar'));
+      } else if(g.fallo){
+        frase=t('Aankomst niet opgeslagen','No se pudo guardar la llegada');
+        boton(t('Opnieuw proberen','Reintentar'),g.reintentar);
       } else if(!g.avance){
-        frase=t('Iedereen in de kamer moet dezelfde bus nemen.','Toda la sala debe abordar la misma salida.')+` ${g.listos}/${g.ids.length}`;
+        frase=t('Wacht op je reisgenoten. Ingestapt: ','Espera a tus compañeros. A bordo: ')+`${g.listos}/${g.ids.length}`;
+        if(g.puedePartir)boton(t('Vertrekken','Partir'),g.partir);
       } else {
         const escenas=[t('File','Trancón'),t('Tolhuis','Peaje'),'¡Almojábanas, tintico!',t('Eetpauze','Parada para comer'),t('Kou op de hoogvlakte','Frío del altiplano')];
         frase=escenas[tramo]+' · '+t('Slapen','Dormir')+` ${g.votos}/${g.ids.length}`;
@@ -107,7 +113,9 @@ export function abrir(ctx,volver,estado) {
       boton(t('Ticket kopen','Comprar tiquete'),()=>accion('comprar'));
       if(terminal==='villa')boton(t('Naar het plein lopen','Caminar a la plaza'),()=>paso=0);
     } else if(p.estado==='perdido'){
-      frase=t('Bus gemist. Volgend vertrek','Perdiste el bus. Próxima salida')+' '+hora(siguiente(terminal,salida+1));
+      const proxima=siguiente(terminal,salida+1);
+      frase=t('Bus gemist. Volgend vertrek op werkdag ','Perdiste el bus. Próxima salida el día hábil ')+
+        (1+Math.floor(proxima/1440))+' · '+hora(proxima);
       boton(t('Gratis omboeken','Cambiar sin costo'),()=>accion('cambiar'));
     } else if(anden){
       frase=t('Alcoholcontrole chauffeur in orde. Instappen!','Conductor: prueba de alcoholemia aprobada. ¡A bordo!');
@@ -119,7 +127,11 @@ export function abrir(ctx,volver,estado) {
     }
     q('div').textContent=error||frase;
     boton(t('Terug naar het eiland','Volver a la isla'),salir);
-    ([...botones.children].find(b=>b.textContent===foco)||botones.firstChild).focus({preventScroll:true});
+    // Al votar, otro Enter no debe sacar al pasajero del bus.
+    const espera=g&&!g.fin&&!g.pausa&&!g.fallo&&(g.vote||(!g.avance&&!g.puedePartir));
+    q('div').tabIndex=-1;
+    const previo=[...botones.children].find(b=>b.textContent===foco);
+    (previo||(espera?q('div'):botones.firstChild)).focus({preventScroll:true});
   }
   panel.oncancel=e=>{e.preventDefault();salir();};
   document.body.append(panel);

@@ -1,9 +1,9 @@
 import {pay} from '../game/state.js';
-import {rutas,siguiente} from './horario.js';
+import {rutas,siguiente,pruebaValida} from './horario.js';
 export {rutas,siguiente};
 
 // Se aplica sobre la copia de inventory.change. No mutar el objeto del recibo previo.
-export function operar(s,accion) {
+export function operar(s,accion,prueba) {
   const p=s.pasaje,r=rutas[s.terminal];
   if(accion==='comprar' && !p) {
     const id=crypto.randomUUID();
@@ -14,7 +14,9 @@ export function operar(s,accion) {
     s.minutoBus=p.salida+1;
     s.pasaje={...p,estado:'sala',salida:siguiente(s.terminal,s.minutoBus)};
   } else if(accion==='subir' && p?.estado==='sala') s.pasaje={...p,estado:'abordo'};
-  else if(accion==='llegar' && p?.estado==='abordo') {
+  else if(accion==='confirmar' && p?.estado==='abordo' && pruebaValida(prueba,s.terminal+':'+p.salida)) {
+    s.pasaje={...p,estado:'confirmado',prueba:{...prueba,tiquete:p.id}};
+  } else if(accion==='llegar' && p?.estado==='confirmado') {
     s.minutoBus=p.salida+r.minutos;
     s.terminal=r.destino;
     s.pasaje=null;

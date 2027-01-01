@@ -25,6 +25,8 @@ try{
     await p.locator('.game-menu').click({timeout:30000});
     for(const n of ['Bogotá · Salitre','Comprar tiquete','Buscar el bus','Abordar'])await click(p,n);
   });
+  await esperar(pages,()=>quyca.ctx.salitre.viaje?.ids.length===3&&quyca.ctx.salitre.viaje.listos===3);
+  await click(a,'Partir');
   await esperar(pages,()=>quyca.ctx.salitre.viaje?.avance>0);
   await juntos(pages,p=>click(p,'Dormir'));
   await esperar(pages,()=>quyca.ctx.salitre.viaje.fin);

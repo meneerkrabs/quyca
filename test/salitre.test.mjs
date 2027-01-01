@@ -4,18 +4,12 @@ import {fresh,restore} from '../src/game/state.js';
 import {operar,siguiente} from '../src/salitre/tiquete.js';
 import {grupo} from '../src/salitre/grupo.js';
 
-test('el anuncio de llegada no reemplaza el voto directo de otro pasajero',()=>{
-  let anuncio;
-  const net={id:'b',hostId:'a',send:(type,data)=>anuncio=data};
-  const g=grupo({net,peers:new Map([['a',{}],['c',{}]])},'villa:960',198);
-  g.tick(.5);
-  const firmas=[crypto.randomUUID(),anuncio.id,crypto.randomUUID()];
-  const recibir=(from,datos={})=>g.recibir({type:'salitre:bus',from,data:{ruta:'villa:960',id:firmas[from==='a'?0:2],grupo:firmas,avance:1,...datos}});
-  recibir('a');recibir('c');recibir('a');g.votar();
-  recibir('a',{fin:true,voto:true});
-  assert.ok(!g.fin);
-  recibir('c',{voto:true});
-  assert.ok(g.fin);
+test('no se anuncia la llegada si falla la escritura; se puede reintentar',()=>{
+  let disponible=false;
+  const g=grupo({net:{id:'ik'},peers:new Map()},'villa:960',198,()=>disponible);
+  g.tick(1);g.votar();g.tick(.1);
+  assert.ok(!g.fin&&g.fallo);
+  disponible=true;g.reintentar();g.tick(.1);assert.ok(g.fin);
 });
 
 test('una pestaña suspendida no salta el trayecto colectivo',()=>{
@@ -38,11 +32,12 @@ test('no se salta por duplicado ni se hereda un voto al cambiar de anfitrión',(
   }
   for(let i=0;i<8;i++)paso();
   const [a,b,c]=clientes;
+  assert.ok(a.g.partir());paso();paso();
   assert.ok(a.g.avance>0);
   a.g.votar(); b.g.votar(); b.g.votar(); paso(); paso();
   assert.equal(a.g.votos,2);
   assert.ok(!c.g.fin);
-  b.net.hostId='b'; paso();
+  b.net.hostId='b'; b.peers.delete('a'); paso();
   assert.ok(b.g.pausa && !b.g.fin);
   assert.equal(b.g.votos,0);
 });
@@ -64,13 +59,17 @@ test('una compra, cambio sin recargo, llegada y regreso',()=>{
   const v=restore(JSON.parse(JSON.stringify(s)));
   assert.throws(()=>restore({...v,ledger:[]}));
   assert.throws(()=>restore({...v,pasaje:{...v.pasaje,salida:691}}));
+  assert.ok(!operar(v,'llegar'));
+  assert.ok(operar(v,'confirmar',{ruta:'salitre:690',grupo:[crypto.randomUUID()],motivo:'tiempo'}));
   assert.ok(operar(v,'llegar'));
   assert.ok(!operar(v,'llegar'));
   assert.equal(v.terminal,'villa');
   assert.ok(operar(v,'comprar'));
   assert.equal(v.pasaje.salida,960);
   assert.notEqual(v.pasaje.id,id);
-  assert.ok(operar(v,'subir') && operar(v,'llegar'));
+  assert.ok(operar(v,'subir'));
+  assert.ok(operar(v,'confirmar',{ruta:'villa:960',grupo:[crypto.randomUUID()],motivo:'unanimidad'}));
+  assert.ok(operar(v,'llegar'));
   assert.equal(v.terminal,'salitre');
   assert.equal(v.cash,4000);
   assert.ok(!operar(v,'comprar'));

@@ -8,7 +8,9 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 ## Qué se puede hacer
 
-En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra el tiquete, busca el bus o deja pasar la salida y cámbiala sin costo. En grupo, toda la sala debe abordar la misma salida. Dormir exige unanimidad. Si cambia el grupo, vuelvan a reunirse con el tiquete guardado. Un segundo representa un minuto del recorrido. El calendario independiente solo encadena días hábiles. El regreso requiere otro pasaje: reúne 96.000 COP para ambos trayectos. En Villa de Leyva puedes caminar por etapas hasta la Plaza Mayor. Ni la calle ni la carretera representan aún el trazado real.
+En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra el tiquete, busca el bus o deja pasar la salida y cámbiala sin costo. Un segundo representa un minuto del recorrido. El calendario independiente solo encadena días hábiles. El regreso requiere otro pasaje: reúne 96.000 COP para ambos trayectos. En Villa de Leyva puedes caminar por etapas hasta la Plaza Mayor. Ni la calle ni la carretera representan aún el trazado real.
+
+En red, esperen a que aparezcan los pasajeros de la misma salida antes de pulsar **Partir**. Solo cuentan quienes abordaron ese bus. Dormir exige unanimidad. Cada pasajero comprueba los votos directos o el tiempo completo y guarda la confirmación antes del aviso final. Si se corta la conexión, con llegada confirmada puedes bajar incluso al recargar; sin ella, vuelve a reunirte con el tiquete guardado y vota de nuevo.
 
 En la plaza abre el **Taller de cometas**, elige una cola y un carrete y lanza la cometa roja. Mantén pulsadas las flechas en pantalla o usa el teclado o la palanca izquierda: izquierda y derecha para girar, arriba para soltar hilo y abajo para recogerlo. La manga muestra el viento del juego, con ráfagas que se repiten desde cada lanzamiento. No es un pronóstico local. Los demás pilotos de la sala aparecen en azul; los hilos pueden cruzarse sin enredarse. Esc, B del mando o **Volver a pie** devuelven al paseo.
 

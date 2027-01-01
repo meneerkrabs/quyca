@@ -43,7 +43,17 @@ for(const mobile of [false,true]) {
     await click('Caminar a la plaza');
     for(let i=0;i<5;i++)await click('Avanzar');
     await foto('plaza');await click('Volver a la terminal');
-    await click('Comprar tiquete');await click('Buscar el bus');await click('Abordar');await click('Dormir');await click('Bajar');
+    await click('Comprar tiquete');await click('Dejar pasar el bus');await click('Cambiar sin costo');
+    await click('Dejar pasar el bus');
+    assert.match(await p.locator('.salitre footer').innerText(),/día hábil 2 · 04:30/);
+    await foto('cambio');await click('Cambiar sin costo');
+    await click('Buscar el bus');await click('Abordar');await click('Dormir');
+    await p.getByRole('button',{name:'Bajar',exact:true}).waitFor();
+    await p.reload();await p.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:90000});await entrar();
+    await p.getByRole('button',{name:'Bajar',exact:true}).waitFor();
+    assert.match(await p.locator('.salitre output').innerText(),/198\/198 min/);
+    await foto('confirmacion');
+    await click('Bajar');
     assert.equal((await estado()).terminal,'salitre');assert.equal((await estado()).cash,4000);
     await click('Volver a la isla');assert.equal(await p.locator('.salitre').count(),0);
     assert.deepEqual(errors,[]);assert.deepEqual(await p.evaluate(()=>quyca.errors),[]);
