@@ -170,13 +170,13 @@ test('Siete montajes de comercio sin letrero de categoría', () => {
 test('Respeta calzada y despeja copa, tronco y rótulo', () => {
   const frente = { x: 0, z: 0, yaw: 0, ancho: 6 };
   const t = { x: 0, z: 2 },
-    m = { geometry: { index: { array: new Uint16Array(75).fill(1) } } };
-  const bloques = [{ datos: { trees: [t] }, meshArboles: m }];
+    m = { instanceMatrix: { array: new Float32Array(16).fill(1) } };
+  const bloques = [{ datos: { trees: [t], visibles: [0] }, meshArboles: m }];
   despejar(bloques, [{ frente }]);
   assert.ok(t.oculto);
-  assert.equal(m.geometry.index.array[0], 0);
+  assert.ok(m.instanceMatrix.array.every(v => v === 0));
   despejar(bloques, []);
-  assert.equal(m.geometry.index.array[0], 1);
+  assert.ok(m.instanceMatrix.array.every(v => v === 1));
   const espacio = { at: () => null, free: () => true, ground: () => 0 };
   assert.ok(isla(frente, espacio, 0));
   espacio.at = (x, z) => z > 2;

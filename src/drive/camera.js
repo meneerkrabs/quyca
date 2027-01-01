@@ -6,7 +6,7 @@ const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
-  let shorten = 0;
+  let shorten = 0, ultimoAngulo, ultimoX, ultimoZ;
   // Proyectar la carrocería completa, incluso cuando cruza en diagonal.
   function blocked(x, z, u, v, reach) {
     let most = 0, cut = 0;
@@ -24,7 +24,15 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     return {most,cut};
   }
-  return dt => {
+  return (dt, jugador = p) => {
+    const p = jugador;
+    // Un salto de lugar empieza de nuevo; no debe recuperar poco a poco el brazo anterior.
+    if (Math.hypot(p.x - ultimoX, p.z - ultimoZ) > 2 + 2 * Math.abs(p.speed) * dt) {
+      distance = 0;
+      ultimoAngulo = undefined;
+    }
+    ultimoX = p.x;
+    ultimoZ = p.z;
     if (input.zoom) {
       // Uitzoomen vanuit de cabine brengt je weer naar buiten.
       if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
@@ -74,19 +82,43 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       desired.lerp(camera.position, Math.exp(-dt * 10));
     }
     desired.sub(anchor);
-    const length = desired.length();
-    desired.normalize();
-    // Controleer ook ná demping, anders snijdt de camera bij bochten door een hoek.
-    distance = length;
-    const stride = high ? .5 : .14;
-    for (let s = .14; s <= length + .14; s += stride) {
-      const a = x + desired.x * s, b = z + desired.z * s;
-      if (anchor.y + desired.y * s < space.ground(a, b) + .35 || (!high && space.wall(a, b, .24))) {
-        distance = Math.max(.04, s - .15);
+    // Mantener el brazo horizontal: una rasante alta no es una pared.
+    const largo = Math.max(.001, Math.hypot(desired.x, desired.z));
+    const ux = desired.x / largo, uz = desired.z / largo;
+    const paso = high ? .5 : .12;
+    // Proyectar el giro, no engordar todas las paredes de una calle estrecha.
+    const cambio = theta - (ultimoAngulo ?? theta);
+    ultimoAngulo = theta;
+    const giro = clamp(Math.atan2(Math.sin(cambio), Math.cos(cambio)) * .16 / Math.max(.001, dt), -.55, .55);
+    const anticipar = !high && Math.abs(giro) > .002;
+    const futuroX = Math.sin(theta + giro), futuroZ = Math.cos(theta + giro);
+    let limite = largo, aviso = largo, pendiente = desired.y / largo;
+    for (let s = paso; s < largo + paso; s += paso) {
+      const d = Math.min(s, largo), a = x + ux * d, b = z + uz * d;
+      if (!high && space.wall(a, b, .24)) {
+        limite = Math.max(.04, d - paso);
         break;
       }
+      if (anticipar && aviso === largo && space.wall(x + futuroX*d, z + futuroZ*d, .24))
+        aviso = Math.max(.25, d - paso);
+      // Junto al eje puede cambiar la vía elegida. No extrapolar un bordillo
+      // de pocos centímetros a toda la longitud del brazo.
+      const suelo = space.ground(a, b);
+      if (!high && suelo > anchor.y + 3 && suelo > anchor.y + pendiente * d) {
+        limite = Math.max(.04, d - paso);
+        break;
+      }
+      if (Number.isFinite(suelo)) pendiente = Math.max(pendiente, (suelo + .35 - anchor.y) / Math.max(1.6, d));
     }
-    camera.position.copy(anchor).addScaledVector(desired, distance);
+    const margen = Math.min(.24, 14 * dt);
+    distance = distance && !high ? Math.min(limite, Math.max(distance - margen, Math.min(aviso, distance + margen))) : limite;
+    let altura = anchor.y + distance * pendiente;
+    // Con el brazo recogido, la pendiente limitada no basta para salvar un talud cercano.
+    if (!high && distance < 1.6) for (let s = paso; s < distance + paso; s += paso) {
+      const d = Math.min(s, distance), suelo = space.ground(x + ux * d, z + uz * d);
+      if (Number.isFinite(suelo)) altura = Math.max(altura, suelo + .35);
+    }
+    camera.position.set(x + ux * distance, altura, z + uz * distance);
     anchor.y += (narrow ? (p.passenger ? .035 : .078) : .12) * distance;
     camera.lookAt(anchor);
     return first;
