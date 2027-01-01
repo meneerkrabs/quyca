@@ -73,6 +73,7 @@ try {
   const sum=k=>good.reduce((s,r)=>s+r[k],0);
   console.log({porcentaje:100*good.length/rows.length,llegadas:good.length,kmh:3.6*sum('meters')/sum('seconds'),minimo:Math.min(...rows.map(r=>r.cars)),fallos:rows.filter(r=>!r.ok)});
   assert.equal(rows.length,40);
+  assert.equal(rows.filter(r=>r.giro && r.giro!==r.road).length,24);
   assert.ok(good.length>=38);
   assert.deepEqual(errors,[]);
 } finally {await close();}
