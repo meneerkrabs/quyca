@@ -145,6 +145,10 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         b.nivel = d.nivel;
         b.pedido = false;
         b.datos = d.datos;
+        for(const r of b.datos?.roads??[]){
+          const clave=([x,z])=>`${r.id}:${Math.round(x*10)}:${Math.round(z*10)}`;
+          r.inicio??=clave(r.line[0]);r.fin??=clave(r.line.at(-1));
+        }
         b.ampliado = b.intentado = false;
       }
       if(!d.ampliar)b.meshArboles=null;
@@ -153,7 +157,10 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         const g = geometria(l),
           mesh = new T.Mesh(g, l.uv ? fachada : material);
         b.bytes += [...Object.values(g.attributes), g.index].reduce((n, a) => n + a.array.byteLength, 0);
-        if(!d.ampliar&&l===d.lotes[1])b.meshArboles=mesh;
+        if(!d.ampliar&&l===d.lotes[1]&&b.datos?.trees?.length){
+          // Solo el índice de calle con árboles se vuelve a editar después de subir la malla.
+          g.index.onUpload(()=>{});b.meshArboles=mesh;
+        }
         b.meshes.push(mesh);
         scene.add(mesh);
       }

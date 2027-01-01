@@ -118,7 +118,7 @@ try {
         console.log(JSON.stringify({ ciudad, ...datos, ...muestra }));
         assert.equal(datos.duplicados, 0);
         assert.ok(datos.calls <= 120);
-        assert.ok(muestra.total <= 215e6);
+        assert.ok(muestra.total <= (ciudad === 'simon-bolivar' ? 205e6 : 215e6));
         if (i === 2) {
           assert.ok(datos.perfiles > 0);
           assert.ok(datos.ampliados > 0);

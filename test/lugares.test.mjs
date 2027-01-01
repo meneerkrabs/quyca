@@ -182,3 +182,35 @@ test('Respeta calzada y despeja copa, tronco y rótulo', () => {
   espacio.at = (x, z) => z > 2;
   assert.ok(!isla(frente, espacio, 0));
 });
+import { compactar, abrirBloque } from '../src/continente/compactar.js';
+test('Compactar decímetros conserva exactamente patios y esquinas', () => {
+  const x = 713293.47,
+    z = 923482.56;
+  const b = {
+    roads: [],
+    tramos: [],
+    buildings: [
+      {
+        id: 8,
+        levels: 2,
+        n: 2,
+        ring: [
+          [x + 0.3, z + 1.7],
+          [x + 30, z],
+          [x, z],
+        ],
+        holes: [
+          [
+            [x + 2, z],
+            [x + 1, z + 0.2],
+            [x, z + 0.3],
+          ],
+        ],
+      },
+    ],
+  };
+  const original = structuredClone(b.buildings);
+  compactar(b, x, z);
+  assert.ok(b.casas instanceof Int32Array);
+  assert.deepEqual(abrirBloque(b).buildings, original);
+});
