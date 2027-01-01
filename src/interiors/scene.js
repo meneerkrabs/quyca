@@ -140,6 +140,7 @@ export function room(shop) {
       sign(products[id][0],u,h,z+.41,span-.02,.23,dark);
     });
   }
+  if (shop.sinCaja) return finish();
   const [x,z,width] = shop.caja;
   box(x,.001,z,width+.25,.005,1.09,'#b9a98d');
   box(x,.49,z,width,.98,.78,mostrador?wood:color);

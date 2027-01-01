@@ -1,4 +1,17 @@
 import test from 'node:test';
+import { plantilla, acciones } from '../src/lugares/sala.js';
+import { rotulo } from '../src/lugares/fachadas.js';
+
+test('Las salas respetan el formato y las restricciones',()=>{
+  for(const formato of ['descuento','supermercado','hipermercado','tienda','corrientazo','cadena','café','panadería','hotel','hostal','gasolinera','templo','museo','farmacia','estadio']) {
+    const l={formato,area:90,estado:'registrado',puerta:[1,2,0]};
+    assert.ok(plantilla(l).ancho>=6);
+    assert.ok(acciones(l));
+    assert.equal(acciones({...l,estado:'restringido'}),null);
+    assert.equal(acciones({...l,puerta:null}),null);
+    assert.ok(rotulo(l).length);
+  }
+});
 import assert from 'node:assert/strict';
 import { barrio, buscar } from '../src/lugares/carga.js';
 
