@@ -53,3 +53,16 @@ test('precio por ciudad sin extender subsidios de frontera', () => {
   assert.equal(precio('San Andrés',0,0).estimado,true);
   assert.equal(precio('Bogotá Distrito Capital - Municipio',0,0).acpm,11944);
 });
+import { motor } from '../src/combustible/motor.js';
+test('el pasajero no consume; vacío conserva freno y dirección', () => {
+  const s=fresh(), p={vehicle:'taxi',mode:'voertuig',speed:10,x:1,z:0};
+  const m=motor(p,()=>s), entrada={throttle:1,steer:.5};
+  for (const fuente of ['guest','loan','theft','taxi']) m.avanzar(fuente,0,0,0,'asphalt',1);
+  assert.equal(s.tanques.taxi,fichas.taxi.litros);
+  m.avanzar(null,0,0,0,'asphalt',1);
+  assert.ok(s.tanques.taxi<fichas.taxi.litros);
+  s.tanques.taxi=0;
+  assert.equal(m.mando(null,entrada).throttle,0);
+  assert.equal(m.mando(null,{brake:1}).brake,1);
+  assert.equal(m.mando(null,entrada).steer,.5);
+});
