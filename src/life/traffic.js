@@ -1,4 +1,5 @@
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
+import { conductor } from './conductores.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
 
@@ -96,10 +97,13 @@ export function stopAhead(l,c) {
 }
 
 export function traffic(ctx,rand,visible,seed) {
-  const edges=graph(ctx.world.roads), cars=[], {player,dynamic}=ctx;
+  const edges=graph(ctx.world.roads,r=>/Circunvalar/i.test(r.name)), cars=[], {player,dynamic}=ctx;
   const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
-  const add=c=>{ cars.push(c); dynamic.set('life:v'+c.id,c); };
+  const add=c=>{
+    c.driver=conductor(c.id,seed,ctx.trafficProfile);
+    c.cruise=c.type===6?3.5+c.driver.phase*.32:c.driver.v;
+    cars.push(c); dynamic.set('life:v'+c.id,c); };
   const remove=i=>{ dynamic.delete('life:v'+cars[i].id); cars.splice(i,1); };
   const boarding=access(ctx,cars,remove);
   ctx.bus.on('hit',({id,speed})=>{
@@ -140,7 +144,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(dist(p,player)<10**2 || dist(p,player)>370**2 || (!first && visible(p)) || cars.some(c=>dist(c,p)<9**2)) continue;
       const c=vehicle(++serial,bus?9:serial%9);
       if(c.type<6) dress(c,seed,ctx.helmetRate);
-      Object.assign(c,p,{edge,s,next,prev:edge,speed:3,cruise:6+rand()*5}); add(c);
+      Object.assign(c,p,{edge,s,next,prev:edge,speed:3}); add(c);
     }
     first=false;
   }
@@ -178,7 +182,9 @@ export function traffic(ctx,rand,visible,seed) {
       if(Math.min(Math.abs(side),Math.abs(side+drift))>r+c.r+.24 && side*(side+drift)>0) return;
       const stopped=!crossing && (o.fall || o.type==null && stationary(o));
       if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
-      speed=Math.min(speed,Math.max(0,(gap-r-end-c.r-c.end-(stopped?3.5:.9))*.85));
+      const room=gap-r-end-c.r-c.end;
+      const follow=o.edge && !stopped && o.dx*c.dx+o.dz*c.dz>.85;
+      speed=Math.min(speed,Math.max(0,follow?(room-.65)/c.driver.headway:(room-(stopped?3.5:.9))*.85));
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
@@ -205,7 +211,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     if(!c.pass && obstacle && nearest<10 && !c.dwell && c.speed<2) {
       if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
-      const wait=patience(c.kind);
+      const wait=patience(c.kind)*c.driver.wait;
       if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
         ctx.bus.emit('traffic:horn');
       c.delay+=dt;
@@ -271,7 +277,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     if(!edge) return false;
     Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
-      speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+      speed:Math.hypot(c.vx,c.vz)});
     if(c.type===9 && track && c.stopPos!=null) {
       const sign=track.project(c.x,c.z).dx*edge.dx+track.project(c.x,c.z).dz*edge.dz>=0?1:-1;
       c.stop=track.served[sign].find(o=>Math.abs(o.pos-c.stopPos)<.02);
