@@ -113,7 +113,8 @@ export function itinerario(ctx,c,inicial,s) {
       if(unir(o,e.length-recorte) && avanzar(o,recorte)) return true;
       ruta.length=base;
     }
-    if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2) return true;
+    if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2 &&
+      !ctx.drive.auto?.necesita?.(ruta.at(-1))) return true;
     ruta.length=base;
     return false;
   }

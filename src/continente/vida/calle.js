@@ -77,7 +77,7 @@ export function calle(ctx,semilla=715) {
       }
     }
   }
-  function reservar(c) {
+  function reservar(c,actualizado) {
     c.reservas=[];
     let zona=-1;
     const salidas=new Map();
@@ -89,7 +89,7 @@ export function calle(ctx,semilla=715) {
         if(!puntos) continue;
         for(const a of puntos) {
           const o=a.dueno;
-          if(a.d<o.avance-5 || !touches(a,b)) continue;
+          if(o===actualizado || a.d<o.avance-5 || !touches(a,b)) continue;
           const entrada=zona*4-2;
           if(zona<2 || o.wait>1 || a.d-o.avance>entrada+12 || o.reservas.some(t=>!t.o.fuera && t.salida>t.o.avance)) return false;
           if(!salidas.has(o)) {
@@ -103,6 +103,25 @@ export function calle(ctx,semilla=715) {
     }
     return true;
   }
+  // La cámara puede alcanzar una salida prevista fuera de escena. Enlazar
+  // por una recta sin perder la distancia que esperan los demás conductores.
+  function prolongar(c) {
+    const fin=c.ruta.at(-1);
+    if(fin.d-c.avance>65 || (distancia2(fin,p)>110**2 && !aLaVista(ctx.camera,fin) &&
+      !ctx.drive.auto?.necesita?.(fin))) return;
+    const i=c.ruta.findIndex(q=>q.d>c.avance+2 && q.dx===q.edge.dx && q.dz===q.edge.dz);
+    if(i<0) return;
+    const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s);
+    if(!ruta || distancia2(a,ruta[0])>.0001 || ruta.at(-1).d+a.d<fin.d+10) return;
+    const nuevo={ruta};
+    if(!reservar(nuevo,c)) return;
+    registrar(c,false);
+    for(const q of ruta) q.d+=a.d;
+    for(const t of nuevo.reservas) t.entrada+=a.d;
+    c.reservas=c.reservas.filter(t=>t.entrada<a.d && !t.o.fuera).concat(nuevo.reservas);
+    c.ruta=c.ruta.slice(Math.max(0,i-20),i).concat(ruta);
+    registrar(c,true);
+  }
   const clases={1:['motor',.4,.65,.75],6:['golfkar',.75,.68,2],7:['auto',.88,1.13,3],8:['taxi',.88,1.13,3],9:['bus',1.06,2.42,6]};
   function poblar(dt) {
     tiempo+=dt;
@@ -115,6 +134,7 @@ export function calle(ctx,semilla=715) {
     reloj-=dt;
     if(reloj>0 || !muestra.length) return;
     reloj=.12;
+    for(const c of cars) prolongar(c);
     const {autos}=demanda(ctx);
     for(let j=0;j<(inicio?autos*9:2) && cars.length<autos;j++) {
       // Al abrir, muestrear también el sentido que se acerca por detrás.

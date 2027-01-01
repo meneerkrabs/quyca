@@ -58,6 +58,19 @@ test('la flota respeta el borde cargado, no da media vuelta y libera sus contact
   vida.limpiar();
   assert.equal(ctx.dynamic.size,0);
 });
+test('la salida se prolonga cuando el jugador alcanza al vehículo antes del final',()=>{
+  const ctx=contexto();
+  ctx.world.listo=()=>true;
+  const r=via(7,Array.from({length:81},(_,i)=>[i*20-300,0]),1);
+  ctx.world.blocks.set(1,bloque(r)); ctx.world.buildings=[];
+  const vida=calle(ctx); vida.iniciar();
+  const a=vida.cars[0], fin=a.ruta.at(-1).x;
+  for(let i=0;i<1600 && a.x<fin+5;i++) {
+    ctx.player.x=a.x-20;
+    vida.actualizar(.05);
+  }
+  assert.ok(vida.cars.includes(a) && a.x>fin);
+});
 test('la madrugada rural no tiene demanda de hora pico y la mezcla es regional',()=>{
   const ctx=contexto();
   const dia=demanda(ctx);

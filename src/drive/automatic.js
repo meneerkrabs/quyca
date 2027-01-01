@@ -260,6 +260,15 @@ export function automatic(ctx,source) {
     const error=speed-p.speed;
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
   }
+  // No situar una parada de la flota sobre la salida del automático.
+  function necesita(q) {
+    if(!carril) return false;
+    for(let d=metros;d<Math.min(metros+400,carril.at(-1).d);d+=3) {
+      const a=pose(carril,d);
+      if(Math.abs(a.y-q.y)<2.8 && distance(a,q)<q.r+q.end+2.5) return true;
+    }
+    return false;
+  }
   function park() { stop(); hold=true; }
-  return {start,stop,park,cancel,controls,seguir,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
+  return {start,stop,park,cancel,controls,seguir,necesita,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
 }
