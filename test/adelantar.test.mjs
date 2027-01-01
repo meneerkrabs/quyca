@@ -168,3 +168,32 @@ test('no da marcha atrás contra un peatón y se retira cuando se aparta',()=>{
   assert.equal(c.x,x);
   paso(160); assert.ok(!c.pass && c.z===2);
 });
+test('dos conductores de frente despejan la vía sin tocarse ni desaparecer',()=>{
+  const {f,c,paso}=tramo(7,8,[[1,7,-800,200,300,0,157,0],[2,7,8000,-200,0,0,-157,0]]);
+  const otro=f.cars[1];
+  for(let i=0;i<200 && c.x<-.5;i++) paso();
+  assert.ok(c.pass);
+  Object.assign(otro,{x:12,s:88,speed:6});
+  for(let i=0;i<420;i++) {
+    paso();
+    if(Math.abs(c.z-otro.z)<1) assert.ok(Math.abs(c.x-otro.x)>3.8);
+  }
+  assert.ok(f.cars.includes(c) && f.cars.includes(otro));
+  assert.ok(otro.x<-10 && c.x>10 && c.z===2,`${otro.x}, ${c.x}, ${c.z}`);
+});
+test('el relevo durante el retroceso conserva el sentido y la versión del plan',async()=>{
+  const {valid}=await import('../src/net/protocol.js');
+  const a=tramo();
+  for(let i=0;i<200 && a.c.x<-.5;i++) a.paso();
+  const o={x:6,z:-2,r:.9,end:1,vx:0,vz:0};
+  a.ctx.peers.set('frente',o); a.paso(20);
+  assert.ok(a.c.speed<0);
+  const rows=a.f.snapshot();
+  const world=['w',[9,1,1],[0,0,0,0,0,false,0,false],rows];
+  assert.ok(valid(world));
+  const b=tramo(7,8,rows);
+  b.ctx.peers.set('frente',o); b.paso();
+  assert.ok(b.c.speed<0 && b.c.x<a.c.x);
+  b.paso(140); assert.ok(!b.c.pass && b.c.z===2);
+  rows[0][8]=2; assert.ok(!valid(world));
+});
