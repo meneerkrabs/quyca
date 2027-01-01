@@ -145,7 +145,7 @@ export async function vectores(b, o, publicar = () => {}) {
     const a = x + r.delta() / 10;
     let c = r.delta() / 10;
     // Las muestras originales multiplicaron también Z0 por KZ al codificar árboles.
-    if (c < -0.1) {
+    if (c < -0.1 || (Z0 < 0 && c > alto + 0.1)) {
       // El escritor retuvo solo 28 bits zigzag. La caja de 0,1° determina el período.
       const periodo = 2 ** 27 / 10;
       c += (111195.1 - 1) * Z0;
