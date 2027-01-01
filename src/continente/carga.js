@@ -117,6 +117,10 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       const [t, d] = cola.shift(),
         b = blocks.get(d.key);
       if (!b || b.t !== t) continue;
+      if (b.datos && d.nivel < 2 && distancia(ctx.player, b.x, b.z, W, H) < 380) {
+        b.pedido = false;
+        continue;
+      }
       if (d.ampliar) {
         if (!b.datos || b.nivel !== 2 || !permitido(d.cajas, ...protegidos())) continue;
         b.datos.buildings.push(...d.edificios);

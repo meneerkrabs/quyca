@@ -87,7 +87,8 @@ test('bordes idénticos con detalle mixto en Salento', async () => {
     const g = terreno(t, i, 6, detalle);
     const puntos = new Set();
     for (let k = 0; k < g.position.length; k += 3)
-      if (Math.abs(g.position[k] - (i ? W : 0)) < 0.001) puntos.add([g.position[k + 1], g.position[k + 2]].join());
+      if (Math.abs(g.position[k] - (i ? W : 0)) < 0.001)
+        puntos.add([g.position[k + 1], g.position[k + 2]].join());
     return puntos;
   };
   const a = await borde('-756_46', 17, true);
@@ -170,5 +171,28 @@ test('mensaje tardío tras dar media vuelta no revive la tesela cancelada', asyn
   gestor.actualizar();
   viejo.worker.onmessage({ data: { error: 'respuesta antigua' } });
   assert.equal(world.tiles.get('-755_46').error, undefined);
+  gestor.dispose();
+});
+test('Una respuesta lejana atrasada no puede retirar el suelo ya ocupado', async () => {
+  const player = { x: 707700, z: 982503, speed: 0, yaw: 0 },
+    world = mundo(player);
+  const gestor = carga(
+    { player, world, origen: {}, gfx: { view: 1 } },
+    indice,
+    async () => new ArrayBuffer(0),
+    () => ({ postMessage() {}, terminate() {} }),
+  );
+  gestor.actualizar();
+  await Promise.resolve();
+  const tile = world.tiles.get('-756_46');
+  tile.listo = true;
+  gestor.actualizar();
+  const bloque = [...world.blocks.values()].find((b) => b.t === tile && b.pedido);
+  Object.assign(player, { x: bloque.x + 10, z: bloque.z + 10 });
+  bloque.datos = { roads: [], trees: [], buildings: [] };
+  bloque.nivel = 2;
+  tile.worker.onmessage({ data: { key: bloque.key, nivel: 0, lotes: [] } });
+  gestor.actualizar();
+  assert.ok(world.listo(player.x, player.z));
   gestor.dispose();
 });
