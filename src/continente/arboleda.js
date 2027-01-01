@@ -1,3 +1,4 @@
+import { distancia as distanciaAlBorde } from './parque.js';
 import * as T from 'three';
 
 export function pradera(material) {
@@ -25,25 +26,29 @@ export function pradera(material) {
   };
 }
 
-// Siluetas aproximadas de nogal, pino romerón y yarumo. Las especies por individuo son estimadas.
+// Una copa por árbol, con tres planos en estrella y ramas de sección decreciente.
+// El atlas y el color son comunes a todas las distancias, solo cambia el detalle de la madera.
 export function arboleda(a, grupo, tiempo) {
-  const n = a.d.arbol.length,
-    matriz = new T.Object3D(),
-    color = new T.Color();
-  const hojas = new T.MeshLambertMaterial({ flatShading: true });
-  hojas.onBeforeCompile = (s) => {
-    s.uniforms.segundos = tiempo;
-    s.vertexShader =
-      'uniform float segundos;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      float brote=fract(sin(dot(position,vec3(36.4,21.6,76.3))+instanceMatrix[3].z)*1200.);
-      transformed*=.85+.34*brote;
-      transformed.x+=.022*sin(segundos*1.6+instanceMatrix[3].x*.4+position.y)*(.7+position.y);`,
-      );
-  };
-  const sombra = new T.MeshBasicMaterial({ transparent: true, opacity: 0.39, depthWrite: false });
+ const n=a.d.arbol.length, matriz=new T.Object3D(),color=new T.Color();
+ const mapa=typeof document==='undefined'?new T.Texture():new T.TextureLoader().load('./data/parques/copas.webp');
+ mapa.colorSpace=T.SRGBColorSpace;
+ const hojas=new T.MeshBasicMaterial({map:mapa,alphaTest:.31,side:T.DoubleSide});
+ hojas.addEventListener('dispose',()=>mapa.dispose());
+ hojas.onBeforeCompile=s=>{
+   s.uniforms.segundos=tiempo;
+   s.vertexShader='uniform float segundos; attribute vec2 sector;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+    vMapUv=(uv*.992+.004+sector)*.5;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+    transformed.x+=.011*sin(segundos*1.25+instanceMatrix[3].x*.75+position.y*3.)*uv.y;`);
+ };
+ const corteza=new T.MeshLambertMaterial();
+ corteza.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 madera;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      madera=position;`);
+   s.fragmentShader='varying vec3 madera;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float a=atan(madera.z,madera.x)*19.+sin(madera.y*33.)+2.*sin(madera.y*11.+madera.x*6.);
+      diffuseColor.rgb*=.85+.12*sin(a)+.13*cos(2.7*a+madera.y*27.)+.11*sin(a*5.+sin(madera.y*47.));`);
+ };
+  const sombra = new T.MeshBasicMaterial({ transparent: true, opacity: 0.56, depthWrite: false });
   sombra.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec2 solar;\n' +
@@ -57,7 +62,8 @@ export function arboleda(a, grupo, tiempo) {
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      diffuseColor.a*=1.-smoothstep(.24,1.,length(solar));`,
+      float moteado=sin(solar.x*31.)*cos(solar.y*18.)+sin(dot(solar,vec2(47.,53.)));
+      diffuseColor.a*=(.85+.12*moteado)*(1.-smoothstep(.29,1.,length(solar)+.05*moteado));`,
       );
   };
   function lote(nombre, g, m, max) {
@@ -67,63 +73,66 @@ export function arboleda(a, grupo, tiempo) {
     grupo.add(l);
     return l;
   }
-  const troncos = lote('Troncos', new T.CylinderGeometry(0.15, 0.24, 1, 6), new T.MeshLambertMaterial(), n);
-  const lejos = lote('Bosque', new T.IcosahedronGeometry(1), hojas, n);
-  const cerca = lote('Copas', new T.IcosahedronGeometry(1, 1), hojas, 6 * n);
-  const sombras = lote('Sombras', new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2), sombra, n);
-  function poner(l, x, y, z, u, v, w, tinte, angulo) {
-    matriz.position.set(x, a.suelo + y, z);
-    matriz.scale.set(u, v, w);
-    matriz.rotation.y = angulo;
-    matriz.updateMatrix();
-    l.setMatrixAt(l.count, matriz.matrix);
-    l.setColorAt(l.count++, color.setHex(tinte));
+
+ const troncos=lote('Troncos',new T.CylinderGeometry(.32,1,1,7,1,true),corteza,n);
+ const ramas=lote('Ramas',new T.CylinderGeometry(.26,1,1,5,1,true),corteza,6000);
+ const g=new T.BufferGeometry(), puntos=[], uv=[], indices=[];
+ for(let i=0;i<3;i++) {
+   const ang=i*Math.PI/3,u=Math.cos(ang)*.5,v=Math.sin(ang)*.5,k=i*4;
+   puntos.push(-u,0,-v,u,0,v,u*.94,.99,v*.94,-u*1.02,1,-v*1.02);
+   uv.push(0,0,1,0,1,1,0,1);indices.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(puntos,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);
+ const sector=new T.InstancedBufferAttribute(new Float32Array(n*2),2);g.setAttribute('sector',sector);
+ const bosque=lote('Bosque',g,hojas,n);
+ const sombras=lote('Sombras',new T.CircleGeometry(1,9).rotateX(-Math.PI/2),sombra,n);
+ function poner(l,x,y,z,u,v,w,tinte,angulo,inclina=0){
+    matriz.position.set(x,a.suelo+y,z);matriz.scale.set(u,v,w);matriz.rotation.set(0,angulo,inclina,'YXZ');matriz.updateMatrix();
+    l.setMatrixAt(l.count,matriz.matrix);l.setColorAt(l.count++,color.setHex(tinte));
+ }
+ const individuos=[];
+ const eje=new T.Vector3(0,1,0),direccion=new T.Vector3();
+ function rama(x,y,z,u,h,v,radio,tinte){
+   if(ramas.count>=ramas.instanceMatrix.count)return;
+   direccion.set(u-x,h-y,v-z);
+   matriz.position.set((x+u)/2,a.suelo+(h+y)/2,(z+v)/2);
+   matriz.scale.set(radio,direccion.length(),radio);
+   matriz.quaternion.setFromUnitVectors(eje,direccion.normalize());matriz.updateMatrix();
+   ramas.setMatrixAt(ramas.count,matriz.matrix);ramas.setColorAt(ramas.count++,color.setHex(tinte));
+ }
+ for(const [id,[[x,z]]] of a.d.arbol){
+   const k=Math.abs((id*16807)%2147483647), f=Math.abs(Math.sin(k));
+   const tipo=k%2 && distanciaAlBorde(x,z,a.d.agua[0][1])<14 ? 3 : k%3, h=7+f*12+(tipo===1?4:0), r=h*[.38,.21,.43,.46][tipo];
+   const ancho=.13+.12*f,angulo=k%628/100,inclinacion=.085*Math.sin(k*.7);
+   const madera=[0x725a48,0x4e433a,0x716859,0x635549][k%4];
+   const ux=-Math.cos(angulo)*inclinacion*h,uz=Math.sin(angulo)*inclinacion*h;
+   poner(troncos,x+ux*.31,h*.31,z+uz*.31,ancho,h*.62,ancho,madera,angulo,inclinacion);
+   sector.setXY(bosque.count,tipo%2,1-Math.floor(tipo/2));
+   poner(bosque,x+ux*.32,h*.19,z+uz*.32,r*2.5,h*.87,r*2.5,[0xd1d5d0,0xfaf1d4,0xffffff,0xc2c7af][k%4],angulo,inclinacion);
+   poner(sombras,x-h*.16,.047,z-h*.13,r*1.7,1,r*1.35,0x16291a,.7);
+   individuos.push({x,z,k,h,r,ux,uz,madera,tipo});
+ }
+ let px=Infinity,pz=Infinity;
+ return p=>{
+  const x0=p.x-a.d.origen[0],z0=p.z-a.d.origen[1];
+  if(Math.hypot(px-x0,pz-z0)<5)return;
+  px=x0;pz=z0;ramas.count=0;
+  for(const {x,z,k,h,r,ux,uz,madera,tipo} of individuos){
+   const distancia=Math.hypot(px-x,pz-z);
+   if(distancia>125) continue;
+   const factor=Math.min(1,(125-distancia)/45);
+   if(distancia<35)for(let i=0;i<5;i++){
+     const ang=k+i*1.25;
+     rama(x,.46,z,x+.55*Math.sin(ang),.015,z+.55*Math.cos(ang),.135*Math.min(1,(35-distancia)/12),madera);
+   }
+   for(let i=0;i<7;i++){
+     const f=.22+i*.047,ang=k+i*2.4,u=Math.cos(ang)*r,v=Math.sin(ang)*r;
+     const alto=h*(f+(tipo===1?.05:.15)+.035*Math.sin(k+i)), b=x+ux*f,c=z+uz*f;
+     rama(b,h*f,c,b+u*.47,alto,c+v*.47,.105*factor,madera);
+     if(distancia<64)for(const lado of [-1,1])rama(b+u*.42,alto-h*.014,c+v*.42,b+u*.73+v*.18*lado,alto+h*.11,c+v*.73-u*.18*lado,.045*Math.min(1,(64-distancia)/22),madera);
+   }
   }
-  const individuos = a.d.arbol.map(([id, [[x, z]]]) => {
-    const k = Math.abs((id * 16807) % 2147483647),
-      f = Math.abs(Math.sin(k)),
-      tipo = k % 3;
-    const h = 7 + f * 12 + (tipo === 1 ? 4 : 0),
-      r = h * [0.35, 0.2, 0.3][tipo];
-    const tinte = [0x436438, 0x274b36, 0x56724a, 0x456133, 0x345432, 0x5b713e][k % 6];
-    poner(troncos, x, h * 0.32, z, 1, h * 0.64, 1, 0x655343, k);
-    poner(sombras, x - h * 0.2, 0.047, z - h * 0.16, r * 1.7, 1, r * 1.32, 0x16291a, 0.7);
-    return { x, z, k, h, r, tinte, tipo };
-  });
-  let px = Infinity,
-    pz = Infinity;
-  return (p) => {
-    const x0 = p.x - a.d.origen[0],
-      z0 = p.z - a.d.origen[1];
-    if (Math.hypot(px - x0, pz - z0) < 14) return;
-    px = x0;
-    pz = z0;
-    cerca.count = lejos.count = 0;
-    for (const { x, z, k, h, r, tinte, tipo } of individuos) {
-      if ((px - x) ** 2 + (pz - z) ** 2 > 85 ** 2)
-        poner(lejos, x, h * 0.74, z, r, h * 0.39, r * 0.92, tinte, k);
-      else
-        for (let i = 0; i < 6; i++) {
-          const ang = k + i * 2.4,
-            u = tipo === 1 ? 0.15 : 0.56,
-            b = tipo === 1 ? 1 - i * 0.11 : 0.7;
-          poner(
-            cerca,
-            x + Math.sin(ang) * r * u,
-            h * (0.55 + i * 0.065),
-            z + Math.cos(ang) * r * u,
-            r * b,
-            h * (tipo === 1 ? 0.18 : 0.155),
-            r * b,
-            tinte,
-            ang,
-          );
-        }
-    }
-    for (const m of [cerca, lejos]) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.computeBoundingSphere();
-    }
-  };
+  ramas.instanceMatrix.needsUpdate=true;if(ramas.instanceColor)ramas.instanceColor.needsUpdate=true;ramas.computeBoundingSphere();
+ };
 }
