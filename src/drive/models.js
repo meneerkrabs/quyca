@@ -9,6 +9,7 @@ const nose = { scooter: .7, motor: .75, golfkar: 1.3, auto: 2.05, taxi: 2.05, su
 
 export function models(ctx) {
   const { scene, player: p, clock } = ctx;
+  const origen = ctx.origen ?? { x: 0, z: 0 };
   const fleet = vehicles(ctx, 1), root = new T.Group();
   scene.add(root);
   // Quien se cae queda tumbado boca arriba junto a la moto, fuera de ella.
@@ -19,7 +20,7 @@ export function models(ctx) {
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
-    root.position.set(x, y, z);
+    root.position.set(x - origen.x, y, z - origen.z);
     const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
@@ -27,7 +28,7 @@ export function models(ctx) {
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
       const speed = Math.abs(p.speed);
-      avatar?.add({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
+      avatar?.add({ x: p.x - origen.x, y: p.y, z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
         clip: speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;

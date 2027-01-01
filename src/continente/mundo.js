@@ -1,0 +1,81 @@
+import { ancho, alto, extremos } from './datos.js';
+import { makeSpace } from '../drive/space.js';
+export const N = 18,
+  W = ancho / N,
+  H = alto / N;
+export const origen = ({ x, z }) => ({ x: 512 * Math.round(x / 512), z: 512 * Math.round(z / 512) });
+export const idEn = (x, z) => `${Math.floor(x / ancho) - 819}_${134 - Math.floor(z / alto)}`;
+export const clave = (x, z) => Math.floor(x / W) * 10000 + Math.floor(z / H);
+export function unicas(roads) {
+  const vistas = new Set();
+  return roads.filter((r) => {
+    const k = `${r.id}:${r.line.join(';')}`;
+    if (vistas.has(k)) return false;
+    vistas.add(k);
+    return true;
+  });
+}
+// Distancia de parada a 4 m/s². La última comprobación protege incluso un paso oblicuo.
+export function limitar(p, d, listo) {
+  const l = Math.hypot(d.dx, d.dz);
+  if (!l) return false;
+  const u = d.dx / l,
+    v = d.dz / l;
+  const mirar = 4 + p.speed ** 2 / 8;
+  for (let m = 0; m <= mirar + 1; m++) {
+    if (listo(p.x + u * m, p.z + v * m)) continue;
+    const max = Math.sqrt(8 * Math.max(0, m - 4)),
+      f = Math.min(1, max / (Math.abs(p.speed) || 1));
+    p.speed *= f;
+    d.dx *= f;
+    d.dz *= f;
+    return true;
+  }
+  return false;
+}
+export function mundo(spawn) {
+  const tiles = new Map(),
+    blocks = new Map();
+  const buscar = (x, z) => tiles.get(idEn(x, z))?.relieve;
+  const listo = (x, z) => !!blocks.get(clave(x, z))?.datos;
+  let local,
+    anterior = '',
+    aviso = 0;
+  const world = {
+    spawn,
+    tiles,
+    blocks,
+    listo,
+    roads: [],
+    buildings: [],
+    areas: [],
+    height: (x, z) => buscar(x, z)?.height(x, z) ?? NaN,
+    onLand: (x, z) => listo(x, z) && buscar(x, z)?.tierra(x, z),
+    distancia: (x, z) => buscar(x, z)?.distancia(x, z),
+    limitar(p, d) {
+      if (limitar(p, d, listo)) aviso = performance.now() + 1800;
+    },
+    get esperando() {
+      return performance.now() < aviso;
+    },
+    actualizar(p) {
+      const zona = [];
+      for (const b of blocks.values())
+        if (b.datos && Math.abs(b.x + W / 2 - p.x) < W / 2 + 200 && Math.abs(b.z + H / 2 - p.z) < H / 2 + 200)
+          zona.push(b);
+      const firma = zona.map((b) => b.key).join(',');
+      if (local && firma === anterior) return;
+      anterior = firma;
+      world.roads = unicas(zona.flatMap((b) => b.datos.roads));
+      world.enlaces = extremos(world.roads);
+      world.buildings = zona.flatMap((b) => b.datos.buildings);
+      local = makeSpace(
+        world,
+        [],
+        zona.flatMap((b) => b.datos.trees),
+      );
+    },
+    space: new Proxy({}, { get: (_, k) => local[k] }),
+  };
+  return world;
+}

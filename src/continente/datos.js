@@ -12,16 +12,17 @@ export const ancho = 11058.59,
 export function relieve(datos) {
   const { base, muestras, costa, ...t } = datos;
   const { altura } = interpolador(t, base, muestras);
-  function tierra(x, z) {
-    if (!costa) return true;
+  function distancia(x, z) {
+    if (!costa) return Infinity;
     const i = Math.min(1381, Math.max(0, Math.floor((x - t.X0) / 8)));
     const j = Math.min(1389, Math.max(0, Math.floor((z - t.Z0) / 8)));
-    return costa[5 + j * 1382 + i] >= 128;
+    return (costa[5 + j * 1382 + i] - 128) * 8;
   }
   return {
     ...t,
-    tierra,
-    height: (x, z) => (costa ? (tierra(x, z) ? Math.max(0.3, altura(x, z)) : -2) : altura(x, z)),
+    distancia,
+    tierra: (x, z) => distancia(x, z) >= 0,
+    height: (x, z) => (costa ? (distancia(x, z) >= 0 ? Math.max(0.3, altura(x, z)) : -2) : altura(x, z)),
   };
 }
 export async function suelo(b, o) {

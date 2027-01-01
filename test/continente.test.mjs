@@ -45,3 +45,36 @@ test('subdirectorio por grado, sin rutas ascendentes', () => {
   assert.ok(con('-75_4/' + t.archivo));
   assert.throws(() => con('../' + t.archivo));
 });
+import { limitar, origen, unicas } from '../src/continente/mundo.js';
+test('frena al avanzar, retroceder o cruzar en diagonal sin la cuarta tesela', () => {
+  for (const signo of [-1, 1]) {
+    const p = { x: -20, z: -20, speed: signo * 15 };
+    for (let i = 0; i < 400; i++) {
+      const d = { dx: 0.1, dz: 0.1 };
+      limitar(p, d, (x, z) => x < 0 || z < 0);
+      p.x += d.dx;
+      p.z += d.dz;
+    }
+    assert.ok(p.x < 0 && p.x > -6 && p.speed === 0);
+  }
+});
+test('ancla móvil no altera las coordenadas nacionales ni la separación cámara-vehículo', () => {
+  const p = { x: 1600255.98, z: 1200000.02 };
+  for (let i = 0; i < 60000; i++) {
+    const o = origen(p);
+    assert.ok(Math.abs(Math.fround(p.x + 7.1 - o.x) - Math.fround(p.x - o.x) - 7.1) < 0.0001);
+    p.x += 0.01;
+  }
+});
+test('una vía sobre la frontera no se duplica', () => {
+  const a = {
+    id: 1n,
+    inicio: 'a',
+    fin: 'b',
+    line: [
+      [0, 1],
+      [0, 2],
+    ],
+  };
+  assert.equal(unicas([a, { ...a }, { ...a, id: 2n }]).length, 2);
+});

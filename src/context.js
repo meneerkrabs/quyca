@@ -11,7 +11,7 @@ function makeBus() {
 
 // De gedeelde toestand. docs/ARQUITECTURA.md zegt wie welk deel mag schrijven.
 export function makeContext(world, { quality = 'hoog', level, lang = 'nl', test = false } = {}) {
-  const spot = world.roads.find((r) => r.kind === 'trunk' && r.line.length > 3).line;
+  const spot = world.spawn ? [null, [world.spawn.x, world.spawn.z]] : world.roads.find((r) => r.kind === 'trunk' && r.line.length > 3).line;
   return {
     THREE, world, quality, test, bus: makeBus(),
     scene: new THREE.Scene(),
