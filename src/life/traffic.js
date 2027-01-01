@@ -1,3 +1,4 @@
+import { clear, lateral, maneuver, patience, stationary } from './pass.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
 
@@ -19,7 +20,7 @@ function touches(a,b) {
   return false;
 }
 function vehicle(id,type) {
-  return {id,type,kind:kinds[type],r:widths[type],end:ends[type],vx:0,vz:0,wait:0};
+  return {id,type,kind:kinds[type],r:widths[type],end:ends[type],vx:0,vz:0,wait:0,behind:null,pass:null,delay:0,retry:0};
 }
 // Spelaannames, geen waarnemingen. Eigen reeks zodat de routes gelijk blijven.
 function dress(c,seed,helmetRate=.5) {
@@ -162,17 +163,23 @@ export function traffic(ctx,rand,visible,seed) {
         if((c.dwell-=dt)<=0) { c.dwell=0; c.waited=0; c.cleared=c.stop; }
       }
     }
+    let obstacle, nearest=Infinity;
+    if(c.pass) speed=Math.min(speed,4.8);
     function brake(o,r,end=0,crossing=false) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
       if(gap<=0 || gap>25) return;
       const side=x*c.dz-z*c.dx;
       const drift=crossing?(o.vx*c.dz-o.vz*c.dx)*Math.min(1.2,gap/(c.speed+1)):0;
       if(Math.min(Math.abs(side),Math.abs(side+drift))>r+c.r+.24 && side*(side+drift)>0) return;
-      speed=Math.min(speed,Math.max(0,(gap-r-end-c.r-c.end-.9)*.85));
+      if(c.pass?.obstacle===o && stationary(o)) return;
+      const stopped=!crossing && (o.fall || o.type==null && stationary(o));
+      if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
+      speed=Math.min(speed,Math.max(0,(gap-r-end-c.r-c.end-(stopped?3.5:.9))*.85));
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
     if(!riding(player)) brake(player,1.3);
+    if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water) brake(o,o.r,0,true);
     for(const o of cars) {
@@ -187,6 +194,18 @@ export function traffic(ctx,rand,visible,seed) {
         }
       }
     }
+    if(!c.pass && obstacle && nearest<10 && !c.dwell && c.speed<2) {
+      if(c.behind!==obstacle) { c.behind=obstacle; c.delay=0; }
+      const wait=patience(c.kind);
+      if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
+        ctx.bus.emit('traffic:horn');
+      c.delay+=dt;
+      if(c.delay>=wait && (c.retry=(c.retry||0)-dt)<=0) {
+        c.retry=.35;
+        const plan=maneuver(e,c.s,c.r,c.end,obstacle);
+        if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) c.pass=plan;
+      }
+    } else c.behind=null;
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+2.6*dt));
     let edge=e, s=c.s+c.speed*dt, prev=c.prev, next=c.next;
     while(s>=edge.length && next) {
@@ -194,30 +213,46 @@ export function traffic(ctx,rand,visible,seed) {
     }
     if(!next) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
     const p=point(edge,s,prev,next);
+    if(c.pass) {
+      const side=lateral(c.pass,s);
+      p.x+=side*edge.dz; p.z-=side*edge.dx;
+    }
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
     const playerGap=1.1+c.r;
     const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
     if(blocked || cars.some(o=>o!==c && touches(candidate,o))) c.speed=0;
-    else Object.assign(c,p,{edge,s,next,prev});
+    else {
+      Object.assign(c,p,{edge,s,next,prev});
+      if(c.pass && s>=c.pass.end) c.pass=null;
+    }
     c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;
   }
   // Al tomar el relevo se reconstruye el carril, no los identificadores ni los ocupantes.
   function resume(c) {
-    const p=c.target??c;
+    const p=c;
     let best=Infinity, edge, s;
     for(const e of edges) {
       if(c.type===9 && !e.ring) continue;
       const x=p.x-e.a.x, z=p.z-e.a.z;
       const along=Math.max(0,Math.min(e.length,x*e.dx+z*e.dz));
       const score=(x-along*e.dx+e.offset*e.dz)**2+(z-along*e.dz-e.offset*e.dx)**2+
-        4*(1-e.dx*c.dx-e.dz*c.dz);
+        32*(1-e.dx*c.dx-e.dz*c.dz);
       if(score<best) { best=score; edge=e; s=along; }
     }
     if(!edge) return false;
     Object.assign(c,{x:p.x,z:p.z,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
       speed:Math.hypot(c.vx,c.vz),cruise:6+rand()*5});
+    // La posición transmitida conserva la fase lateral incluso con siete columnas.
+    const side=edge.offset+(p.x-edge.a.x)*edge.dz-(p.z-edge.a.z)*edge.dx;
+    if(side>.01 && side<=edge.offset*2+.1 && edge.offset>=1.25) {
+      const o=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>o && o!==c && stationary(o) && dist(o,c)<10**2);
+      if(o) {
+        c.pass=maneuver(edge,s,c.r,c.end,o,side);
+        if((o.x-p.x)*edge.dx+(o.z-p.z)*edge.dz<=0) c.pass.width=side;
+      } else c.pass={start:s,initial:side,width:side,at:s,back:s,end:s+7};
+    }
     return true;
   }
   function update(dt,walkers) {

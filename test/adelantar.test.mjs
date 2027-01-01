@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeContext } from '../src/context.js';
+import { traffic } from '../src/life/traffic.js';
+
+function tramo(tipo=7, ancho=8, filas, cruce=false) {
+  const roads=[{kind:'trunk',name:filas?.[1]?.[1]===9?'Circunvalar':'',width:ancho,line:[[-200,0],[-100,0],[100,0],[200,0]]}];
+  if(cruce) roads.push({kind:'residential',width:6,line:[[7,-50],[7,50]]});
+  const ctx=makeContext({roads,height:()=>0});
+  Object.assign(ctx.player,{x:0,z:ancho/4,vehicle:'auto',yaw:-Math.PI/2});
+  ctx.net.host=false;
+  const f=traffic(ctx,()=>0,()=>true,1);
+  f.apply(filas??[[1,tipo,-800,ancho*25,300,0,157,0]]);
+  ctx.net.host=true;
+  const paso=(n=1,gente=[])=>{for(let i=0;i<n;i++) f.update(.05,gente);};
+  return {ctx,f,paso,c:f.cars[0]};
+}
+for(const [tipo,limite] of [[1,5],[7,12]]) test(`adelanta tipo ${tipo} y vuelve sin saltar`,()=>{
+  const {c,paso,ctx}=tramo(tipo);
+  let pitos=0;
+  ctx.bus.on('traffic:horn',()=>pitos++);
+  for(let i=0;i<limite*20;i++) {
+    const {x,z}=c;
+    paso();
+    assert.ok(Math.hypot(c.x-x,c.z-z)<.55);
+    if(Math.abs(c.x)<2) assert.ok(2-c.z>c.r+1);
+  }
+  assert.ok(c.x>2, String(c.x));
+  assert.equal(pitos,tipo===7?1:0);
+  paso(80);
+  assert.equal(c.z,2);
+});
+test('relevo a mitad de la maniobra',()=>{
+  const a=tramo();
+  for(let i=0;i<200 && a.c.z>-.5;i++) a.paso();
+  assert.ok(a.c.z<=-.5);
+  const b=tramo(7,8,a.f.snapshot());
+  b.paso();
+  assert.ok(Math.hypot(a.c.x-b.c.x,a.c.z-b.c.z)<.5);
+  b.paso(130);
+  assert.ok(b.c.x>8 && b.c.z===2);
+});
+test('no adelanta una fila ni al bus detenido',()=>{
+  for(const tipo of [7,9]) {
+    const {ctx,f,c,paso}=tramo(7,8,[[1,7,-800,200,300,0,157,0],[2,tipo,0,200,0,0,157,0]]);
+    ctx.player.z=20;
+    paso();
+    Object.assign(f.cars[1],{type:tipo,dwell:tipo===9?30:0,cruise:0,speed:0});
+    paso(260);
+    assert.ok(c.x<0 && c.z===2);
+  }
+});
+test('esquiva un vehículo propio estacionado',()=>{
+  const {ctx,c,paso}=tramo();
+  ctx.drive={parked:{...ctx.player},space:{wall:()=>false}};
+  Object.assign(ctx.player,{mode:'voet',vehicle:'voet',z:20});
+  paso(240);
+  assert.ok(c.x>8 && c.z===2);
+});
+for(const caso of ['estrecha','peatón','frente','muro','cruce','bus']) test('espera: '+caso,()=>{
+  const {ctx,c,paso}=tramo(7,caso==='estrecha'?4:8,undefined,caso==='cruce');
+  if(caso==='frente') ctx.peers.set('otro',{x:30,z:-2,yaw:Math.PI/2,speed:9,mode:'voertuig'});
+  if(caso==='bus') ctx.dynamic.set('bus',{x:8,z:2,kind:'bus',dwell:8,r:1.06,end:2.42});
+  if(caso==='muro') ctx.drive={space:{wall:(x,z)=>Math.abs(x-6)<1 && z<0}};
+  paso(260,caso==='peatón'?[{x:6,z:-2,r:.35,vx:0,vz:0}]:[]);
+  assert.ok(c.x<0 && c.z===ctx.player.z);
+});
