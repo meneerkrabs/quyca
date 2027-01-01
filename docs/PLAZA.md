@@ -16,12 +16,20 @@ El campo opcional `vuelo` de la partida v2 guarda el asiento o la llegada sin ca
 
 Si pasan 30 segundos sin que esté lista la plaza, puedes reintentar la carga o volver. El resultado del intento vencido se descarta. Si no se puede guardar la cancelación, sigues en el asiento: libera espacio y pulsa **Reintentar** para confirmar el regreso. Al abordar, reanudar el vuelo o entrar directamente a la plaza, el vehículo se estaciona y se cancela la conducción automática. Para volver a conducir, suelta los controles y vuelve a pulsarlos.
 
+## Monserrate
+
+En la plaza elige **Ir al pie de Monserrate** (F o X). Es un traslado directo a una maqueta lateral en dos dimensiones. Elige teleférico, funicular o sendero, tanto para subir como para bajar. En los vehículos puedes hacer una pausa o cambiar de sentido. En el sendero mantén W o ↑ para avanzar y S o ↓ para retroceder, o pulsa **Caminar** y **Descansar**. Hay dos bancos entre los tramos de escaleras. Con mando, elige con el stick izquierdo horizontal y confirma con X. Esc, E o Y te devuelven a la misma posición de la plaza; desde allí puedes volver a la isla.
+
+En la cumbre, junto al santuario, prueba el chocolate con almojábana y guarda una postal gratuita. Queda una sola entrada en el álbum de la partida. En el mirador occidental transcurren doce segundos del atardecer a la noche, sin adelantar el reloj de la isla. Si el dispositivo pide reducir el movimiento, los vehículos llegan sin animación, el sendero indica el progreso en porcentaje y las luces se encienden solo al pulsar el botón.
+
+Los perfiles, la silueta de Bogotá, el santuario, el puesto y los vehículos son dibujos originales del juego en Canvas 2D. Las distancias y pendientes están comprimidas. No se usaron trazados de OpenStreetMap, datos de altura del cerro ni imágenes externas. No es una guía geográfica. Tras compilar, `node test/monserrate.browser.mjs` prueba ambas direcciones y guarda imágenes en `dist/schermen`.
+
 ## Lo medido y lo inventado
 
 - El relieve procede exclusivamente de la sección de alturas de la muestra QTS1 `-741_45` del PR #95. Centro de referencia: 4,5981° N, 74,0721° O. Se pasa de grados a metros nacionales antes de llamar a `altura`, sin descontar el origen de la tesela. En el eje central, de 20 m al oeste a 15 m al este, las cotas del modelo pasan de 2622,07 a 2625,29 m. No es una medición de la pendiente del pavimento. GLO-30 es un modelo de superficie de unos 30 m que puede incluir techos y vegetación.
 - `data/bogota/plaza.json` contiene una cuadrícula remuestreada cada 5 m y redondeada al centímetro, no datos nuevos con esa precisión. Las losas y la cámara usan los mismos triángulos. La cámara está a 1,62 m sobre el piso. Las coordenadas de la escena son locales: x al este, z al sur y cota relativa a 2624 m.
 - Solo se recorren 48 × 48 m. La escala de los edificios está comprimida. Las torres, la columnata, el monumento y las casas con balcones son interpretaciones propias. La hilera de casas sirve para probar el aspecto de La Candelaria, no reproduce el costado norte real. No se usan plantas de Catastro, alturas por piso, vías de OSM ni capas municipales de #53. Las personas y su ubicación son ficticias.
-- No hay salida a las calles, ruta hasta Monserrate, tráfico, audio de calle, basura ni humo. Es una primera parte de #8 y del ambiente de #43, no la integración de teselas contiguas ni una recreación exacta.
+- No hay salida a las calles, camino continuo hasta Monserrate, tráfico, audio de calle, basura ni humo. Es una primera parte de #8 y del ambiente de #43, no la integración de teselas contiguas ni una recreación exacta.
 
 ## Reproducir el recorte
 

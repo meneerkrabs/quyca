@@ -9,7 +9,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 ## Qué se puede hacer
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
-- En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). No llega a Monserrate.
+- En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
