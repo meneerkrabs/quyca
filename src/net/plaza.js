@@ -4,15 +4,15 @@ import { destino, mensaje, nombre, recibir, zona } from './publico.js';
 
 // Una plaza regional permanece abierta incluso durante los cambios de sector.
 // Ningún visitante entra en ctx.peers, el conjunto de compañeros de confianza.
-export function plaza(ctx,label,ocultos,estado) {
-  const limite=matchMedia('(pointer: coarse)').matches?10:20;
+export function plaza(ctx,label,ocultos,estado,{unir=joinRoom,ahora=()=>performance.now(),
+  limite=matchMedia('(pointer: coarse)').matches?10:20}={}) {
   const salas=new Map(), conexiones=new Set(), vistos=ctx.visitantes;
   const region=ctx.world.region??'isla', identidad=createUserIdentity();
-  const ahora=()=>performance.now();
-  let fin=false, celda, llenas=0, cambio=0, proxima=0, rotar=0, espera=30000;
+
+  let activa=0, fin=false, celda, llenas=0, cambio=0, proxima=0, rotar=0, espera=30000;
   ctx.net.publico=region;
   // Contar también las negociaciones con descripción remota, no las ofertas vacías.
-  class Conexion extends RTCPeerConnection {
+  class Conexion extends (globalThis.RTCPeerConnection??Object) {
     async setRemoteDescription(d) {
       if(fin || (!conexiones.has(this) && conexiones.size>=limite)) {
         this.close(); throw new Error('Sin cupo');
@@ -40,7 +40,7 @@ export function plaza(ctx,label,ocultos,estado) {
   function abrir(key) {
     if(salas.has(key)) return salas.get(key);
     // La negociación de identidad supera 256 bytes. Solo pose admite datos de juego.
-    const room=joinRoom({appId:'quyca/publico/v1/'+region+(ctx.test?ctx.drive?'/prueba':'/lab':''),identity:()=>identidad,
+    const room=unir({appId:'quyca/publico/v1/'+region+(ctx.test?ctx.drive?'/prueba':'/lab':''),identity:()=>identidad,
       maxUsers:key==='todos'?10:limite,maxReceiveBytes:4096,rtcPolyfill:Conexion,
       relayConfig:{urls:['wss://nos.lol','wss://relay.snort.social','wss://freelay.sovbit.host'],redundancy:3,warnOnRelayFailure:false}},key);
     const canal=room.makeAction('pose');
@@ -73,15 +73,22 @@ export function plaza(ctx,label,ocultos,estado) {
     const base=abrir('todos'), anterior=celda;
     celda=zona(ctx.player,celda);
     if(anterior!==celda) {llenas=0;cambio=t}
+    // Una sala llena puede dejar de admitir sin anunciar las salidas.
+    // Volver a solicitar plaza incluso si el sector aún tiene compañía.
+    if(base.llena && !base.links.size && t>=base.llena) {
+      salir(base); proxima=t+1000+Math.random()*4000; return;
+    }
     const n=base.llena>t?9:base.links.size;
-    if(n>=8) base.activa=t+20000;
-    const demanda=base.activa>t?9:n;
+    if(n>=8) activa=t+20000;
+    const demanda=activa>t?9:n;
     if(demanda<8) llenas=0;
     const actual=abrir(destino(celda,demanda,llenas));
     if(actual!==base && actual.llena>t && llenas<2 && t-cambio>5000) {llenas++;cambio=t;return}
     if(llenas && t-cambio>60000) {llenas--;cambio=t;return}
     for(const s of salas.values()) if(s!==base && s!==actual &&
-      (actual.links.size || t-actual.inicio>12000 || salas.size>3)) salir(s);
+      (t-actual.inicio>12000 || salas.size>3 ||
+        (actual.links.size && [...s.links].every(([id,l])=>!l.q.length ||
+          actual.links.get(id)?.q.length || base.links.get(id)?.q.length)))) salir(s);
     if(conexiones.size>=limite && t>rotar) {
       rotar=t+12000;
       const opciones=[];
