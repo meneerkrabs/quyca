@@ -6,6 +6,21 @@ import { dispose } from './scene.js';
 import { sounds } from './sounds.js';
 import { caption, breakfast } from './dialogue.js';
 
+// Desplazar el centro óptico sin inclinar las literas ni mover al oyente.
+export function frameDorm(camera,aspect,mode) {
+  if(camera.aspect===aspect && camera.userData.dormView===mode) return;
+  camera.userData.dormView=mode;
+  camera.aspect=aspect;
+  const portrait=aspect<1;
+  camera.fov=portrait?104:73;
+  if(mode==='beds') {
+    // Las cuatro literas ocupan 6,1 m a unos 2,7 m de la cámara.
+    camera.fov=Math.max(camera.fov,2*Math.atan(1.16/aspect)*180/Math.PI);
+    camera.setViewOffset(aspect,1,0,portrait?.18:.23,aspect,1);
+  } else if(mode==='breakfast' && !portrait) camera.setViewOffset(aspect,1,0,-.16,aspect,1);
+  else camera.clearViewOffset();
+}
+
 export function bedroom(ctx,hud,propose) {
   const {t,bus,clock,peers}=ctx;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,6 +63,7 @@ export function bedroom(ctx,hud,propose) {
     if(visit) {
       visit.light.intensity=1.65; visit.sky.intensity=1.95;
       outside(null);
+      frameDorm(visit.camera,ctx.camera.aspect,'normal');
       Object.assign(visit,r.pose);
     }
     phase=''; last=''; panel.hidden=true; visit=null; r=null; held=0;
@@ -70,7 +86,8 @@ export function bedroom(ctx,hud,propose) {
   function unlock() {
     if(audio || !ctx.inventory.audible || !globalThis.AudioContext) return;
     try {
-      const ac=new AudioContext(); audio=sounds(ac);
+      const ac=new AudioContext();
+      audio=sounds(ac,ctx.test?signal=>bus.emit('interiors:audio',signal):undefined);
       ac.resume().catch(()=>{});
     } catch { audio=null; }
   }
@@ -202,6 +219,7 @@ export function bedroom(ctx,hud,propose) {
       draw(dorm.nombre+' · '+(ready?'C1':Math.max(0,Math.ceil(duration-room.elapsed()))+' s'),
         [ready?intro:r.subtitle || t('Stilte…','Silencio…'),effect,r.response,status].filter(Boolean).join('\n'),buttons);
     }
+    frameDorm(visit.camera,ctx.camera.aspect,r.outside || (phase==='playing'?'beds':'normal'));
     if(input && !ctx.paused && !ctx.netOpen) controls();
   }
   return {open,close,update,get active(){return !!phase;}};

@@ -97,7 +97,7 @@ export function lodging(h, privateRoom) {
       if(h!==dorm) lockers();
       else for(const [x,letter,c] of bunks) {
         for(const y of [.32,1.61]) {
-          sign(letter+(y<1?'1':'2'),x-.25,y,-3.19,.47,.21,c);
+          sign(letter+(y<1?'1':'2'),x-.19,y,-3.18,.61,.34,c);
           box(x,y+.35,-4.13,1.18,.06,.62,c);
         }
       }
@@ -121,7 +121,7 @@ export function lodging(h, privateRoom) {
         for(let k=0;k<3;k++) box(1.88+k*.53,1.69,-3.75,.44,.91,.04,[dark,accent,'#24a69e'][k]);
       }
     }
-    sign((hostel?'Cama ':'Habitación ')+h.unit,0,2.47,-5.77,1.83,.41,dark);
+    if(h!==dorm) sign((hostel?'Cama ':'Habitación ')+h.unit,0,2.47,-5.77,1.83,.41,dark);
   }
   return finish();
 }

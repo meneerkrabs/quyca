@@ -16,14 +16,17 @@ test('AudioContext estricto: fuentes, oyente, tapones, silencio y limpieza',()=>
     },
     createBufferSource:()=>({...node,start(){starts.push(this.buffer.getChannelData(0));},stop(){stopped++;}}),
     createPanner:()=>({...node,setPosition(...p){positions.push(p);}}),close(){closed=true;}};
-  const api=sounds(ac), camera={position:{x:1,y:1.6,z:-1},rotation:{x:0,y:0}};
+  const signals=[];
+  const api=sounds(ac,signal=>signals.push(signal)), camera={position:{x:1,y:1.6,z:-1},rotation:{x:0,y:0}};
   api.adjust({}); const gain=volume.gain.value, hz=filter.frequency.value;
   api.adjust({plugs:true});
   assert.ok(volume.gain.value<gain && filter.frequency.value<hz);
   const events=new Map();
   for(let n=0;n<40;n++) for(const e of score(n,'')) events.set(e.kind,e);
   for(const e of events.values()) {
+    ac.currentTime=e.at+1;
     api.play(e,camera,true);
+    assert.deepEqual(signals.at(-1),{id:e.id,kind:e.kind,time:ac.currentTime,output:volume});
     assert.deepEqual(positions.at(-1),e.source);
     assert.deepEqual(listener.at(-1),[1,1.6,-1]);
     assert.ok(starts.at(-1).some(v=>v>.01));

@@ -39,14 +39,27 @@ for(const mobile of [false,true]) {
       await tick(0);
     };
     const shot=async label=>{
-      const {fit,stats}=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+      const {fit,stats,signs}=await page.evaluate(label=>new Promise(resolve=>requestAnimationFrame(()=>{
         const {ctx}=quyca;
         ctx.draw();
         const boxes=[...document.querySelector('.interiors-dorm').children].map(el=>el.getBoundingClientRect());
         const fit=boxes.every((b,i)=>b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight && (!i || boxes[i-1].bottom<=b.top));
-        resolve({fit,stats:quyca.info});
-      })));
+        const {camera,scene}=ctx.interiors.visit, signs=[];
+        if(label!=='terraza') scene.traverse(m=>{
+          if(!m.material?.map || (m.rotation.y===Math.PI)!==(label==='desayuno')) return;
+          const pos=m.geometry.attributes.position;
+          const corners=Array.from({length:pos.count},(_,i)=>new ctx.THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld).project(camera));
+          if(corners.some(p=>p.z>1 || p.z< -1)) return;
+          const xs=corners.map(v=>(1+v.x)*innerWidth/2), ys=corners.map(v=>(1-v.y)*innerHeight/2);
+          const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+          signs.push({left,right,top,bottom,visible:left>=0 && right<=innerWidth && top>=0 && bottom<=innerHeight &&
+            boxes.every(b=>b.left>=right || b.right<=left || b.bottom<=top || b.top>=bottom)});
+        });
+        resolve({fit,stats:quyca.info,signs});
+      })),label);
       assert.ok(fit);
+      assert.equal(signs.length,label==='noche'?8:label==='desayuno'?1:0);
+      assert.ok(signs.every(s=>s.visible),JSON.stringify(signs));
       await page.screenshot({path:`dist/schermen/dormitorio-${mobile?'movil':'pc'}-${label}.png`});
       await cdp.send('HeapProfiler.collectGarbage');
       const {usedSize,backingStorageSize}=await cdp.send('Runtime.getHeapUsage');

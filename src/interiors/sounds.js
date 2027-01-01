@@ -52,7 +52,7 @@ function render(ac,kind,humor) {
   return buffer;
 }
 
-export function sounds(ac) {
+export function sounds(ac,started) {
   const filter=ac.createBiquadFilter(), volume=ac.createGain(), active=new Set();
   filter.type='lowpass'; filter.connect(volume); volume.connect(ac.destination);
   function adjust(r,enabled=true) {
@@ -69,7 +69,7 @@ export function sounds(ac) {
     l.setPosition(p.x,p.y,p.z);
     l.setOrientation(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch),0,1,0);
   }
-  function play({source,kind},camera,humor) {
+  function play({id,source,kind},camera,humor) {
     listen(camera);
     const node=ac.createBufferSource(), pan=ac.createPanner();
     pan.panningModel='HRTF'; pan.refDistance=2.8; pan.setPosition(...source);
@@ -77,7 +77,10 @@ export function sounds(ac) {
     node.connect(pan); pan.connect(filter);
     node.panner=pan;
     node.onended=()=>{active.delete(node);node.disconnect();pan.disconnect();};
-    active.add(node); node.start();
+    active.add(node);
+    const time=ac.currentTime;
+    node.start(time);
+    started?.({id,kind,time,output:volume});
   }
   return {adjust,listen,play,stop,close(){stop();filter.disconnect();volume.disconnect();ac.close();}};
 }
