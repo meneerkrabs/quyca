@@ -23,3 +23,23 @@ for (const hz of [60, 90, 120, 144]) test(`Paso fijo y dibujo a ${hz} Hz`, () =>
   ctx.bus.emit('teleport', { x: 20, z: 30 });
   assert.equal(drive.pose.z, ctx.player.z);
 });
+import * as THREE from 'three';
+import { follow } from '../src/drive/camera.js';
+
+test('La cámara salva el escalón de Bogotá y respeta la pared al retroceder', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const player = { x: 0, y: 1.34, z: 3, yaw: 0, vehicle: 'motor', speed: 14 };
+  const ground = (x, z) => z > 0 ? 1.34 : 0;
+  const mirar = follow({ THREE, camera, player, input: {} }, { ground, wall: (x,z,r) => z+r >= 11 });
+  let previa;
+  for (let i = 0; i < 240; i++) {
+    player.z -= player.speed * DT;
+    if (i === 85) player.speed = -12;
+    player.y = ground(0, player.z);
+    mirar(DT);
+    const distancia = camera.position.z - player.z;
+    assert.ok(camera.position.z < 11);
+    assert.ok(distancia > 1 && (!previa || Math.abs(distancia - previa) <= .25), `${i}: ${previa} a ${distancia}`);
+    previa = distancia;
+  }
+});

@@ -75,19 +75,32 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       desired.lerp(camera.position, Math.exp(-dt * 10));
     }
     desired.sub(anchor);
-    const length = desired.length();
-    desired.normalize();
-    // Controleer ook ná demping, anders snijdt de camera bij bochten door een hoek.
-    distance = length;
-    const stride = high ? .5 : .14;
-    for (let s = .14; s <= length + .14; s += stride) {
-      const a = x + desired.x * s, b = z + desired.z * s;
-      if (anchor.y + desired.y * s < space.ground(a, b) + .35 || (!high && space.wall(a, b, .24))) {
-        distance = Math.max(.04, s - .15);
+    // Mantener el brazo horizontal: una rasante alta no es una pared.
+    const largo = Math.max(.001, Math.hypot(desired.x, desired.z));
+    const ux = desired.x / largo, uz = desired.z / largo;
+    const paso = high ? .5 : .12;
+    let limite = largo, aviso = largo, pendiente = desired.y / largo;
+    for (let s = paso; s < largo + paso; s += paso) {
+      const d = Math.min(s, largo), a = x + ux * d, b = z + uz * d;
+      if (!high && space.wall(a, b, .24)) {
+        limite = Math.max(.04, d - paso);
         break;
       }
+      // Anticipar las esquinas con un segundo radio antes del corte de seguridad.
+      if (!high && aviso === largo && space.wall(a, b, .95)) aviso = Math.max(.25, d - paso);
+      // Junto al eje puede cambiar la vía elegida. No extrapolar un bordillo
+      // de pocos centímetros a toda la longitud del brazo.
+      const suelo = space.ground(a, b);
+      if (!high && suelo > anchor.y + 3 && suelo > anchor.y + pendiente * d) {
+        limite = Math.max(.04, d - paso);
+        break;
+      }
+      if (Number.isFinite(suelo)) pendiente = Math.max(pendiente, (suelo + .35 - anchor.y) / Math.max(1.6, d));
     }
-    camera.position.copy(anchor).addScaledVector(desired, distance);
+    const margen = Math.min(.24, 14 * dt);
+    distance = distance && !high ? Math.min(limite, Math.max(distance - margen, Math.min(aviso, distance + margen))) : limite;
+    const altura = anchor.y + distance * pendiente;
+    camera.position.set(x + ux * distance, altura, z + uz * distance);
     anchor.y += (narrow ? (p.passenger ? .035 : .078) : .12) * distance;
     camera.lookAt(anchor);
     return first;
