@@ -45,6 +45,7 @@ export function panel(ctx, lugares, viajar, estado, guardar, llegada) {
   const menu=crear(barra,'button',t('Menu','Menú'));
   const riesgo=()=>p.busy||p.bote?t('Bij vertrek stopt de activiteit.','Al salir termina la actividad.'):'';
   menu.onclick=()=>elegir(ctx,{guardar,soloPosicion:true,riesgo});
+  if (ctx.lugares) ctx.lugares.menu = () => menu.click();
   mando(pulso=>{if (pulso(9) && !document.querySelector('dialog.inicio[open]') && caja.hidden) menu.click();});
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
     km = crear(barra, 'span'),

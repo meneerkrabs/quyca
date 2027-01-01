@@ -110,5 +110,46 @@ try{
   await accion(p).click();assert.deepEqual(await leer(p),antes);
   assert.deepEqual(await p.evaluate(()=>[quyca.ctx.clock.day,quyca.ctx.clock.hours]),[4,22]);
  });
+ await caso('foco, tabulación, caminar, comprar y salir con teclado',async p=>{
+  await ir(p,continente);await entrar(p,'tienda');
+  assert.ok(await accion(p).evaluate(b=>b===document.activeElement && getComputedStyle(b).outlineStyle!=='none'));
+  for(const tecla of ['w','ArrowLeft']){
+   const pose=()=>p.evaluate(()=>quyca.ctx.lugares.pose);
+   const antes=await pose();await p.keyboard.down(tecla);
+   await p.waitForFunction(a=>JSON.stringify(quyca.ctx.lugares.pose)!==JSON.stringify(a),antes,{timeout:2500});
+   await p.keyboard.up(tecla);
+  }
+  await p.keyboard.press('Enter');assert.equal((await leer(p)).cash,83500);
+  await p.keyboard.press('Tab');await p.keyboard.press('Space');
+  assert.equal(await p.evaluate(()=>quyca.ctx.lugares.dentro),false);
+ });
+ await caso('comer con mando y volver con B',async p=>{
+  await ir(p,continente);await entrar(p,'café');
+  await p.evaluate(()=>{navigator.getGamepads=()=>[{axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===window.pulsado}))}];});
+  const pulsar=async i=>p.evaluate(async i=>{
+    const paso=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    await paso();window.pulsado=i;await paso();window.pulsado=null;await paso();
+  },i);
+  await pulsar(13);await pulsar(12);await pulsar(0);assert.ok((await leer(p)).cash<85000);
+  await pulsar(1);assert.equal(await p.evaluate(()=>quyca.ctx.lugares.dentro),false);
+ });
+ await caso('doble clic, menú táctil y salida hacia la isla',async p=>{
+  await ir(p,continente);await entrar(p,'tienda');await accion(p).dblclick();
+  assert.equal((await leer(p)).cash,83500);
+  await p.getByRole('button',{name:/^Men[uú]$/}).tap({timeout:2500});
+  const dialogo=p.locator('dialog.inicio');
+  await dialogo.getByRole('button',{name:/verhaal|historia/i}).tap();
+  await dialogo.getByRole('button',{name:/^(Vertrekken|Salir)$/}).tap();
+  await p.waitForFunction(()=>window.quyca?.modules?.game);
+  assert.equal(await p.evaluate(()=>quyca.modules.game.state.cash),83500);
+ });
+ await caso('sin saldo no se adelanta el reloj ni se cobra al tocar',async p=>{
+  await p.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k));v.cash=10;localStorage.setItem(k,JSON.stringify(v));},llave);
+  await ir(p,continente);await entrar(p,'hotel');const antes=await leer(p);
+  await accion(p).tap();assert.deepEqual(await leer(p),antes);
+  assert.equal(await p.evaluate(()=>quyca.ctx.clock.hours),22);
+  await p.getByRole('button',{name:/^(Naar buiten|Salir)$/}).tap();
+  assert.equal(await p.evaluate(()=>quyca.ctx.lugares.dentro),false);
+ });
  assert.deepEqual(fallos,[]);
 }finally{await browser.close();s.close();}

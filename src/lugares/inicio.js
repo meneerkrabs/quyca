@@ -1,3 +1,4 @@
+import { mando as leerMando } from '../inicio/panel.js';
 import { personal } from './ambiente.js';
 import { mover, barreras } from './paseo.js';
 import { efectuar } from './compra.js';
@@ -21,6 +22,9 @@ export function visitas(
   panel.style.cssText =
     'top:auto;bottom:max(22%,185px);left:50%;transform:translateX(-50%);width:max-content;text-align:center;z-index:11';
   panel.hidden = true;
+  const estilo = document.createElement('style');
+  estilo.textContent = '.co-bar button:focus{outline:3px solid #ffdc62;outline-offset:1px}';
+  document.head.append(estilo);
   ctx.hud.append(panel);
   const mando = ctx.hud.querySelector('.drive-pad');
   const clavePartida = ctx.test ? 'quyca.test.game' : 'quyca.game';
@@ -43,7 +47,27 @@ export function visitas(
     b.textContent = texto;
     b.onclick = fn;
     panel.append(b);
+    return b;
   }
+  function enfocar(paso) {
+    const botones = [...panel.querySelectorAll('button:not([tabindex="-1"])')];
+    const i = botones.indexOf(document.activeElement);
+    botones[i < 0 ? 0 : (i + paso + botones.length) % botones.length]?.focus();
+  }
+  leerMando((pulso) => {
+    if (document.querySelector('dialog.inicio[open]')) return;
+    if (!edificio) {
+      if (cerca && pulso(0)) entrar(cerca);
+      return;
+    }
+    if (pulso(1)) salir();
+    else if (pulso(12) || pulso(14)) enfocar(-1);
+    else if (pulso(13) || pulso(15)) enfocar(1);
+    else if (pulso(0)) {
+      enfocar(0);
+      document.activeElement.click();
+    }
+  });
   function salir() {
     if (!edificio) return;
     if (mando) mando.style.visibility = '';
@@ -138,6 +162,8 @@ export function visitas(
     ]) {
       const b = document.createElement('button');
       b.textContent = etiqueta;
+      b.tabIndex = -1;
+      b.onmousedown = (e) => e.preventDefault();
       b.style.touchAction = 'none';
       b.onpointerdown = (e) => {
         b.setPointerCapture(e.pointerId);
@@ -146,13 +172,16 @@ export function visitas(
       b.onlostpointercapture = () => teclas.delete(codigo);
       panel.append(b);
     }
-    boton(t(a[0], a[1]) + (a[2] ? ` $${a[2]}` : ''), () => {
+    let cobro = -Infinity;
+    const accion = boton(t(a[0], a[1]) + (a[2] ? ` $${a[2]}` : ''), (e) => {
+      if (!edificio || e.detail > 1 || performance.now() - cobro < 450) return;
       if (!a[2]) {
         pose.yaw += Math.PI / 3;
         mirar();
         return;
       }
       const ok = efectuar(estado, ctx.clock, clavePartida, localStorage, a[1], ctx.partida);
+      if (ok) cobro = performance.now();
       texto.textContent =
         rotulo(l) +
         ' · ' +
@@ -161,6 +190,8 @@ export function visitas(
           : t('Betaling of opslag mislukt', 'No se pudo pagar o guardar'));
     });
     boton(t('Naar buiten', 'Salir'), salir);
+    boton(t('Menu', 'Menú'), () => ctx.lugares.menu());
+    accion.focus();
     return true;
   }
   addEventListener(
@@ -168,9 +199,18 @@ export function visitas(
     (e) => {
       if (edificio) {
         e.stopImmediatePropagation();
-        e.preventDefault();
-        if (e.code === 'Escape') salir();
-        else teclas.add(e.code);
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.repeat) e.preventDefault();
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          enfocar(e.shiftKey ? -1 : 1);
+        } else if (e.key === 'Escape') salir();
+        else if (/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)) {
+          e.preventDefault();
+          teclas.add(e.code);
+        }
       } else if (cerca && !e.repeat && e.code === 'KeyF' && !ctx.paused) entrar(cerca);
     },
     true,
