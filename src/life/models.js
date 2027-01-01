@@ -1,3 +1,4 @@
+import { model } from './access.js';
 import { people } from '../models/people.js';
 import { vehicles } from '../models/vehicles.js';
 import { animals } from '../models/animals.js';
@@ -38,7 +39,7 @@ export function models(ctx) {
   }
   const offset=new T.Matrix4(), frame=new T.Matrix4();
   function drawCar(c,t) {
-    const kind=c.kind==='auto'?['auto','suv','auto','pickup'][c.id%4]:c.kind;
+    const kind=model(c);
     const bike=c.r<.6, seats=fleet.seats(kind);
     const hours=clock?.hours??12;
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,

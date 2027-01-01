@@ -143,10 +143,13 @@ export function forest({world, scene, player, quality, gfx}, wind) {
       float phase = dot(instanceMatrix[3].xz,vec2(.27,.14));
       transformed.xz += breeze.xy * position.y * position.y * .00055 * sin(breeze.z*1.8+phase);`);
   };
+  const depth = new T.MeshDepthMaterial();
+  depth.onBeforeCompile = material.onBeforeCompile;
   const batches = new Map();
   for (const kind of new Set(plants.map(p=>p.kind))) for (const near of [true,false]) {
     const mesh = new T.InstancedMesh(model(kind,near), material, near ? 500 : 3000);
-    mesh.castShadow = high && near;
+    mesh.castShadow = mesh.receiveShadow = high && near;
+    if (mesh.castShadow) mesh.customDepthMaterial = depth;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(mesh);

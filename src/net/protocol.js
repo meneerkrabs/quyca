@@ -24,7 +24,7 @@ export function allow(meter, now, size = 0) {
 const range = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const tuple = (a,n) => Array.isArray(a) && a.length === n;
 export const goodName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,19}$/u.test(s);
-const vehicles = ['golfkar','scooter','motor','auto','taxi','voet','bus'];
+const vehicles = ['golfkar','scooter','motor','auto','taxi','voet','bus','suv','pickup','golfkar-lang'];
 function bounded(v, depth = 0) {
   if (depth > 6) return false;
   if (v === null || typeof v === 'boolean') return true;
@@ -42,11 +42,37 @@ function traffic(rows) {
   if (!Array.isArray(rows) || rows.length > 40) return false;
   const seen = new Set();
   for (const row of rows) {
-    if (!tuple(row,7) || !row.every(Number.isSafeInteger)) return false;
+    if ((!tuple(row,7) && !tuple(row,8)) || !row.every(Number.isSafeInteger)) return false;
     const [id,type,x,z,vx,vz,yaw] = row;
+    if (row.length === 8 && (!range(row[7],0,831) || (row[7]&6) === 6 || (type >= 6 && row[7]))) return false;
     if (id < 0 || seen.has(id) || !range(type,0,9) || Math.abs(x)>2e6 || Math.abs(z)>2e6 ||
         Math.hypot(vx,vz)>3000 || Math.abs(yaw)>315) return false;
     seen.add(id);
+  }
+  return true;
+}
+
+const before = (day,hours,m) => day < m.day || (day === m.day && hours < m.hours);
+export const nightId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id);
+function validClock(x) {
+  if (tuple(x,3)) return true;
+  if (!tuple(x,4)) return false;
+  const [hours,day,,m] = x;
+  return !!m && nightId(m.id) && Number.isInteger(m.day) && range(m.day,0,1e7) &&
+    m.hours === 7 && Object.keys(m).length === 3 && !before(day,hours,m);
+}
+
+// Un testigo devuelve la decisión si el sucesor aún anuncia la noche anterior.
+export function syncClock({clock,net,bus},[hours,day,rate,m]) {
+  const last = net.morning;
+  if (last && before(day,hours,last)) {
+    net.send('night',{op:'witness',...last});
+    return false;
+  }
+  Object.assign(clock,{hours,day,rate});
+  if (m && (!last || m.day > last.day)) {
+    net.morning = m;
+    bus?.emit('interiors:morning');
   }
   return true;
 }
@@ -61,7 +87,7 @@ export function valid(a) {
       goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
     case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
       bounded(y) && JSON.stringify(a).length <= 2048;
-    case 'w': return a.length === 4 && tuple(x,3) && range(x[0],0,24) && Number.isInteger(x[1]) &&
+    case 'w': return a.length === 4 && validClock(x) && range(x[0],0,24) && Number.isInteger(x[1]) &&
       range(x[1],0,1e7) && range(x[2],0,86400) && tuple(y,8) && range(y[0],0,1) && range(y[1],0,1) &&
       range(y[2],0,250) && range(y[3],-360,360) && range(y[4],0,1) && typeof y[5] === 'boolean' &&
       range(y[6],0,1) && typeof y[7] === 'boolean' &&

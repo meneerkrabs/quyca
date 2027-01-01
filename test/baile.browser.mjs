@@ -9,6 +9,23 @@ for (const mobile of [false, true]) {
   const { page, errors, close } = await open({ query: 'test&net=1&kwaliteit=laag', mobile });
   try {
     const tag = mobile ? 'mobiel' : 'desktop';
+    // Con renderizado por software el primer cuadro puede tardar más que la espera fija.
+    const renderizado = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const encuadre = async () => {
+      const vista = await page.evaluate(() => {
+        const { ctx: { camera, player, drive }, modules: { baile } } = quyca;
+        const { x, z } = baile.spot;
+        const altura = drive.space.ground(x, z) + 0.14;
+        const proyectar = y => (1 - camera.position.clone().set(player.x, altura + y, player.z).project(camera).y) * innerHeight / 2;
+        return {
+          cabeza: proyectar(1.9), pies: proyectar(0), barra: document.querySelector('.baile-info').getBoundingClientRect().bottom,
+          notas: document.querySelector('.baile-lanes').getBoundingClientRect().top,
+          arena: drive.space.ground(x, z + 2.1) - altura,
+          aviso: !!document.querySelector('.game-toast').offsetHeight,
+        };
+      });
+      assert.ok(vista.cabeza > vista.barra && vista.pies < vista.notas + 28 && vista.arena <= 0 && !vista.aviso, JSON.stringify(vista));
+    };
     const state = () => page.evaluate(() => quyca.modules.baile.state());
     const click = (text, index) =>
       page.evaluate(
@@ -30,6 +47,7 @@ for (const mobile of [false, true]) {
     assert.ok(await page.evaluate(() => !quyca.modules.baile.near()));
     await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 7, yaw: 0 }); });
     await page.waitForTimeout(400);
+    await renderizado();
     assert.ok(await page.evaluate(() => quyca.modules.baile.near()), 'cerca de la tarima, a pie');
     assert.equal(await page.evaluate(() => document.querySelector('.game-context').textContent), mobile ? 'Bailar' : 'Bailar · F');
     if (mobile) await page.locator('.game-context').click();
@@ -60,7 +78,9 @@ for (const mobile of [false, true]) {
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), 'baile');
     assert.ok(await page.evaluate(() => document.querySelector('.baile-stage').classList.contains('on') && document.querySelector('.drive-pad') && getComputedStyle(document.querySelector('.drive-pad')).visibility === 'hidden'));
     await page.waitForTimeout(1200);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
+    await encuadre();
     // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
     for (let i = 0; i < 3; i++) {
       // El reloj de la ronda lo adelanta la prueba hasta veinte milisegundos antes de la nota.
@@ -105,7 +125,9 @@ for (const mobile of [false, true]) {
     await click('Carolina');
     await page.waitForFunction(() => quyca.modules.baile.state()?.partner?.npc === 'Carolina', null, { timeout: 5000 });
     await page.waitForTimeout(1500);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-pareja.png` });
+    await encuadre();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
@@ -139,6 +161,7 @@ for (const mobile of [false, true]) {
     await page.evaluate(() => quyca.modules.net.draw());
     // La cámara de la pareja mira de lado, a la altura del público; antes caía al suelo cuando la
     // pareja quedaba en el mismo punto que quien la invitó.
+    await renderizado();
     const cam = await page.evaluate(() => { const { ctx, modules } = quyca; const c = ctx.camera, s = modules.baile.spot; return { d: +Math.hypot(c.position.x - s.x, c.position.z - s.z).toFixed(2), y: +(c.position.y - ctx.drive.space.ground(s.x, s.z)).toFixed(2), dx: +(ctx.player.x - s.x).toFixed(2) }; });
     assert.ok(cam.d >= 3.5 && cam.y > 0.5 && cam.y < 1.5 && cam.dx < -1, 'cámara de pareja al lado y a la altura del público: ' + JSON.stringify(cam));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitada.png` });
@@ -155,7 +178,7 @@ for (const mobile of [false, true]) {
     });
     await page.waitForTimeout(300);
     assert.equal((await state())?.partner?.peer, 'luz');
-    await page.evaluate(() => quyca.ctx.peers.delete('luz'));
+    await page.evaluate(() => { quyca.ctx.peers.delete('luz'); quyca.step(0); });
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'sin la pareja se acaba la ronda');
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
@@ -165,21 +188,31 @@ for (const mobile of [false, true]) {
       ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
     });
     // En grupo: quien dice que sí se suma al corro.
-    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; modules.baile.open(); });
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; ctx.net.send = (type, data) => { if (type === 'dance:ask') window.inv = data; }; modules.baile.open(); });
     await page.waitForTimeout(100);
     await click('Vallenato');
     await page.waitForTimeout(100);
     await click('En grupo');
+    assert.equal(await state(), null, 'el grupo espera');
+    const responder = datos => page.evaluate(datos => {
+      const data = { ...window.inv, to: 'ik', ...datos };
+      quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data });
+    }, datos);
+    for (const mal of [{ id: undefined }, { id: 'otra' }, { kind: 'salsa' }, { to: 'otro' }]) {
+      await responder(mal);
+      assert.equal(await state(), null, 'no vale una respuesta ajena');
+    }
+    await responder({});
     await page.waitForFunction(() => !!quyca.modules.baile.state());
-    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data: { kind: 'vallenato', to: 'ik', group: true } }));
-    await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz']);
     // Un sí de otro ritmo, o de alguien que no aceptó esta invitación, no se suma al corro.
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'otro', type: 'dance:yes', data: { kind: 'salsa', to: 'ik', group: true } }));
     await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz'], 'un sí de otro ritmo no entra al corro');
     await page.waitForTimeout(1500);
+    await renderizado();
     await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
+    await encuadre();
     // Presupuesto del teléfono con el corro lleno.
     if (mobile) {
       const m = await page.evaluate(() => {

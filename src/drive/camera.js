@@ -1,16 +1,20 @@
 import { clamp } from './physics.js';
 
+// Hoeveel de camera moet stijgen om over dit voertuig heen te kijken; over mensen en tweewielers kijkt hij al heen.
+const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
+
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
   function blocked(x, z, u, v, reach) {
+    let most = 0;
     for (const o of dynamic?.values() ?? []) {
-      if (o.r < .3) continue;
+      if (!(rise[o.kind] > most)) continue;
       const a = (o.x - x) * u + (o.z - z) * v, b = (o.x - x) * v - (o.z - z) * u;
-      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) return true;
+      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) most = rise[o.kind];
     }
-    return false;
+    return most;
   }
   return dt => {
     if (input.zoom) {
@@ -31,7 +35,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       orbit -= input.lookX;
       pitch = clamp(pitch + input.lookY, -.39, .88);
       hold = 1.4;
-    } else if ((hold -= dt) < 0 && Math.abs(p.speed) > .5) {
+    } else if ((hold -= dt) < 0 && !p.passenger && Math.abs(p.speed) > .5) {
       orbit *= Math.exp(-dt * 3);
       pitch *= Math.exp(-dt * 3);
     }
@@ -39,8 +43,8 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const theta = yaw + orbit, walk = vehicle === 'voet';
     const u = Math.sin(theta), v = Math.cos(theta);
     if (first) {
-      const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26 }[vehicle];
-      const seat = vehicle === 'golfkar' ? -.31 : ['auto', 'taxi'].includes(vehicle) ? -.39 : 0;
+      const eye = { voet: 1.62, golfkar: 1.36, scooter: 1.51, motor: 1.51, auto: 1.26, taxi: 1.26, suv: 1.36, pickup: 1.36, 'golfkar-lang': 1.36 }[vehicle];
+      const seat = p.passenger && ['scooter','motor'].includes(vehicle) ? 0 : p.passenger ? .39 : vehicle.startsWith('golfkar') ? -.31 : ['auto', 'taxi', 'pickup', 'suv'].includes(vehicle) ? -.39 : 0;
       camera.position.set(x + seat * Math.cos(yaw), y + eye, z - seat * Math.sin(yaw));
       const grade = space.ground(x - u, z - v) - space.ground(x, z);
       camera.lookAt(camera.position.x - u, y + eye + grade - Math.tan(.13 + pitch), camera.position.z - v);
@@ -51,7 +55,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1) * Math.exp(zoom);
     // Ver weg kijkt de camera over de daken heen, dus dan tellen muren niet mee.
     const high = clamp((zoom - .35) / 1.1, 0, 1);
-    lift += ((!high && blocked(x, z, u, v, reach) ? .42 : 0) - lift) * (1 - Math.exp(-dt * 4));
+    lift += ((high ? 0 : blocked(x, z, u, v, reach)) - lift) * (1 - Math.exp(-dt * 4));
     const angle = Math.min(1.3, .285 + pitch + lift + .62 * high);
     anchor.set(x, y + (walk ? 1.24 : 1), z);
     desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
@@ -72,7 +76,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       }
     }
     camera.position.copy(anchor).addScaledVector(desired, distance);
-    anchor.y += (narrow ? .078 : .12) * distance;
+    anchor.y += (narrow ? (p.passenger ? .035 : .078) : .12) * distance;
     camera.lookAt(anchor);
     return first;
   };
