@@ -4,7 +4,18 @@ import { people } from '../../models/people.js';
 
 const pinturas=[0xb53927,0xc3cbcf,0x245783,0x447060,0xf0e4d5];
 // Único adaptador de poses. Las instancias se escriben en metros locales.
+export function orientar() {
+  const previo=new WeakMap();
+  return (a,dt)=>{
+    const meta=Math.atan2(a.dx,a.dz), antes=previo.get(a)??meta;
+    const cambio=Math.atan2(Math.sin(meta-antes),Math.cos(meta-antes));
+    const yaw=antes+cambio*(1-Math.exp(-dt*(a.edge?24:10)));
+    previo.set(a,yaw);
+    return yaw;
+  };
+}
 export async function vista(ctx) {
+  const rumbo=orientar();
   const camera={position:new T.Vector3()}, player={}, {scene}=ctx;
   const local={scene,camera,player,gfx:ctx.gfx,quality:ctx.quality};
   const flota=vehicles(local,32), gente=await people(local,72);
@@ -54,7 +65,7 @@ export async function vista(ctx) {
     player.x=ctx.player.x-X; player.z=ctx.player.z-Z;
     cajas.count=ruedas.count=0;
     for(const c of vida.cars) {
-      const x=c.x-X,z=c.z-Z,y=c.y+.12,yaw=Math.atan2(c.dx,c.dz);
+      const x=c.x-X,z=c.z-Z,y=c.y+.12,yaw=rumbo(c,dt);
       const pitch=-Math.atan2((c.edge.y1-c.edge.y0)||0,c.edge.length);
       const kind=c.modelo==='willys'?'pickup':c.kind;
       if(c.modelo!=='bici') flota.add({id:c.id,kind,x,y,z,yaw,pitch,roll:c.inclinacion,steer:c.volante,
@@ -65,7 +76,7 @@ export async function vista(ctx) {
         pedal:c.modelo==='bici'?(c.pedal=(c.pedal??0)+dt*c.speed*2):undefined});
     }
     for(const a of vida.peatones) {
-      const x=a.x-X,z=a.z-Z,y=a.y+.1,yaw=Math.atan2(a.dx,a.dz),speed=Math.hypot(a.vx,a.vz);
+      const x=a.x-X,z=a.z-Z,y=a.y+.1,yaw=rumbo(a,dt),speed=Math.hypot(a.vx,a.vz);
       gente.add({id:a.id,look:a.look,x,y,z,yaw,speed,phase:a.phase,beach:y<900 && a.look%3===0,
         shirt:y>2000?[0x294158,0x723f39,0x3a4d51,0x914334][a.look%4]:undefined,
         clip:speed>2.4?'run':speed>.02?'walk':a.wave?'wave':'idle'});

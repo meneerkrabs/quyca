@@ -176,3 +176,12 @@ test('la admisión mira más allá del primer arco de una vía sin salida legal'
   const vida=calle(ctx); vida.iniciar();
   assert.equal(vida.cars.length,0);
 });
+test('la dirección visual amortigua una media vuelta sin alterar la simulación',async()=>{
+  const {orientar}=await import('../src/continente/vida/vista.js');
+  const a={dx:0,dz:1};
+  const rumbo=orientar();
+  assert.equal(rumbo(a,.01),0);
+  a.dz=-1;
+  assert.ok(Math.abs(rumbo(a,.01))<.4);
+  assert.equal(a.dz,-1);
+});
