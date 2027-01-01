@@ -1,0 +1,277 @@
+{
+  "archivo_origen": "co.osm.pbf",
+  "archivo_origen_bytes": 336672140,
+  "archivo_origen_sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+  "atribucion": "© OpenStreetMap contributors",
+  "autor": "OpenStreetMap contributors",
+  "conflictos_senales": {},
+  "contenido_sha256": "972fbf613c6aa540e4e10a64b9b35daf7d9d0b87c272e6d7aa4ce19f0827c7a6",
+  "duracion_segundos": 20.0,
+  "etiquetas": {
+    "aerialway=station": 74,
+    "amenity=bus_station": 1034,
+    "estado_cerrado_explicito": 189,
+    "estado_obra_explicito": 100,
+    "estado_propuesto_explicito": 1,
+    "estado_servicio_explicito": 3,
+    "highway=bus_stop": 7453,
+    "public_transport=platform": 6101,
+    "public_transport=station": 933,
+    "public_transport=stop_position": 2925,
+    "railway=halt": 1,
+    "railway=station": 173,
+    "railway=tram_stop": 12,
+    "station=funicular": 2,
+    "station=light_rail": 18,
+    "station=subway": 45,
+    "station=train": 0
+  },
+  "fecha_archivo": "2026-12-31T18:12:56Z",
+  "fecha_extraccion": "2027-01-01T16:53:29Z",
+  "fecha_replicacion": "2026-12-30T21:21:26Z",
+  "fechas_declaradas": {
+    "elementos_con_opening_date": 10,
+    "elementos_con_start_date": 7,
+    "nota": "las fechas se cuentan aparte y nunca cambian el estado ni prueban apertura"
+  },
+  "filtro": "paraderos, estaciones y plataformas de bus, metro, tranvia, tren y cable",
+  "fuente": "OpenStreetMap, extracto de Colombia distribuido por Geofabrik (co.osm.pbf)",
+  "licencia": "ODbL 1.0",
+  "licencia_url": "https://www.openstreetmap.org/copyright",
+  "por_estado": {
+    "cerrado": 189,
+    "en_conflicto": 0,
+    "en_obra": 100,
+    "en_servicio": 3,
+    "propuesto": 1,
+    "sin_confirmar": 12138
+  },
+  "por_sistema": {
+    "bus_estacion": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 32,
+        "en_servicio": 3,
+        "propuesto": 0,
+        "sin_confirmar": 999
+      },
+      "por_tipo": {
+        "estacion": 1034,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 0
+      },
+      "total": 1034
+    },
+    "bus_paradero": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 1,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 10448
+      },
+      "por_tipo": {
+        "estacion": 0,
+        "otro": 0,
+        "parada": 4697,
+        "plataforma": 5752
+      },
+      "total": 10449
+    },
+    "cable": {
+      "por_estado": {
+        "cerrado": 2,
+        "en_conflicto": 0,
+        "en_obra": 0,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 73
+      },
+      "por_tipo": {
+        "estacion": 75,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 0
+      },
+      "total": 75
+    },
+    "desconocido": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 1,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 328
+      },
+      "por_tipo": {
+        "estacion": 49,
+        "otro": 0,
+        "parada": 44,
+        "plataforma": 236
+      },
+      "total": 329
+    },
+    "funicular": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 0,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 2
+      },
+      "por_tipo": {
+        "estacion": 2,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 0
+      },
+      "total": 2
+    },
+    "metro": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 48,
+        "en_servicio": 0,
+        "propuesto": 1,
+        "sin_confirmar": 131
+      },
+      "por_tipo": {
+        "estacion": 43,
+        "otro": 0,
+        "parada": 56,
+        "plataforma": 81
+      },
+      "total": 180
+    },
+    "mixto": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 0,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 10
+      },
+      "por_tipo": {
+        "estacion": 10,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 0
+      },
+      "total": 10
+    },
+    "monorail": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 0,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 3
+      },
+      "por_tipo": {
+        "estacion": 0,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 3
+      },
+      "total": 3
+    },
+    "tranvia": {
+      "por_estado": {
+        "cerrado": 0,
+        "en_conflicto": 0,
+        "en_obra": 18,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 33
+      },
+      "por_tipo": {
+        "estacion": 28,
+        "otro": 0,
+        "parada": 4,
+        "plataforma": 19
+      },
+      "total": 51
+    },
+    "tren": {
+      "por_estado": {
+        "cerrado": 187,
+        "en_conflicto": 0,
+        "en_obra": 0,
+        "en_servicio": 0,
+        "propuesto": 0,
+        "sin_confirmar": 111
+      },
+      "por_tipo": {
+        "estacion": 292,
+        "otro": 0,
+        "parada": 0,
+        "plataforma": 6
+      },
+      "total": 298
+    }
+  },
+  "por_tipo": {
+    "estacion": 1533,
+    "otro": 0,
+    "parada": 4801,
+    "plataforma": 6097
+  },
+  "pyosmium_version": "4.4.0",
+  "replicacion_secuencia": 5020,
+  "replicacion_url": "https://download.geofabrik.de/south-america/colombia/updates",
+  "stop_areas": {
+    "duplicados_agrupados": 4,
+    "elementos_en_stop_area": 3669,
+    "elementos_en_varios_stop_areas": 3,
+    "elementos_sueltos": 8762,
+    "elementos_totales": 12431,
+    "grupos_con_miembros": 1506,
+    "grupos_mixtos": 4,
+    "grupos_por_sistema": {
+      "bus_estacion": 8,
+      "bus_paradero": 1449,
+      "cable": 10,
+      "desconocido": 28,
+      "funicular": 0,
+      "metro": 28,
+      "mixto": 2,
+      "monorail": 0,
+      "tranvia": 11,
+      "tren": 0
+    },
+    "grupos_por_tamano": {
+      "1": 29,
+      "2_3": 1271,
+      "4_7": 188,
+      "8_mas": 18
+    },
+    "grupos_sin_miembros_reconocidos": 11,
+    "lugares": 10268,
+    "miembros_declarados": 3743,
+    "miembros_no_reconocidos": 70,
+    "miembros_por_rol": {
+      "otro": 817,
+      "platform": 1385,
+      "station": 1,
+      "stop": 1470
+    },
+    "miembros_reconocidos": 3673,
+    "plataformas_en_stop_area": 1485,
+    "plataformas_sueltas": 4612,
+    "plataformas_totales": 6097,
+    "relaciones_stop_area": 1517
+  },
+  "totales": {
+    "elementos": 12431,
+    "ignorados": 0
+  },
+  "url": "https://www.openstreetmap.org/copyright"
+}
