@@ -28,7 +28,7 @@ export function anden(ctx,lista,azar) {
       const cerca=inicio && meta>6 && j<130 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
-      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.36+azar()**1.4*1.1);
+      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.1+azar()**1.2*1.36);
       const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
       if (distancia2(q,p)<2.5**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
           !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?1.72:1.6)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
@@ -38,7 +38,7 @@ export function anden(ctx,lista,azar) {
       const id='vida:p'+(++serie), y=world.height(x,z);
       const signo=azar()<.5?-1:1;
       const a={id,kind:'mens',r:.32,x,y,z,dx:dx*signo,dz:dz*signo,vx:0,vz:0,e,w,s,signo,phase:azar()*6,
-        ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
+        ritmo:.94+azar()*.86,look:Math.floor(azar()*100000)+12,pausa:0,ancla:q,quieto:0,desvio:null,accion:'andar',wave:false,destino:null,home:null,travesia:null,decidir:cerca?azar()*6:0};
       lista.push(a); dynamic.set(id,a);
     }
   }
@@ -85,7 +85,15 @@ export function anden(ctx,lista,azar) {
   let vehiculo;
   function ocupado(a,x,z,cars) {
     const q={x,z,r:a.r};
-    if(Math.abs(a.y-p.y)<2.8 && (vehiculo?ocupa(vehiculo,q):distancia2(q,p)<.85**2)) return true;
+    if(Math.abs(a.y-p.y)<2.8 && distancia2(q,p)<36) {
+      if(!vehiculo) { if(distancia2(q,p)<.85**2) return true; }
+      else {
+        const {dx,dz,end,r}=vehiculo;
+        const u=x-p.x,v=z-p.z,t=Math.max(-end,Math.min(end,u*dx+v*dz));
+        const d=(u-t*dx)**2+(v-t*dz)**2;
+        if(d<(r+a.r+.04)**2 && (d<(r+a.r)**2 || distancia2(q,p)<=distancia2(a,p))) return true;
+      }
+    }
     for(const o of lista) if(o!==a && distancia2(q,o)<.71**2) return true;
     for(const c of cars) if(ocupa(c,q)) return true;
     return false;
@@ -122,6 +130,25 @@ export function anden(ctx,lista,azar) {
     a.w=(a.z-a.e.a.z)*a.e.dx-(a.x-a.e.a.x)*a.e.dz;
     return true;
   }
+  // Una esquina cerrada por el jugador puede dejar menos de medio metro
+  // de recorrido. Buscar un tramo libre completo, sin saltar al destino.
+  function salir(a,cars) {
+    const {e}=a;
+    for(let i=0;i<24;i++) {
+      const angulo=Math.PI/12*(i%2?-(i+1)/2:i/2);
+      const u=Math.cos(angulo),v=Math.sin(angulo)*Math.sign(a.w);
+      const dx=u*e.dx-v*e.dz,dz=u*e.dz+v*e.dx;
+      let t=0;
+      for(;t<1.25;t+=.125) {
+        const x=a.x+(t+.125)*dx,z=a.z+(t+.125)*dz;
+        if(!libre(x,z) || ocupado(a,x,z,cars)) break;
+      }
+      if(t<1.25) continue;
+      a.desvio={dx,dz,t}; a.signo=u>0?1:-1; a.pausa=0; a.wave=false;
+      a.accion='andar'; a.decidir=4; return;
+    }
+    a.quieto=8;
+  }
   return function paso(dt,muestra,meta,inicio,cars) {
     vehiculo=p.mode==='voertuig'?cuerpo(p):null;
     tiempo-=dt;
@@ -129,6 +156,20 @@ export function anden(ctx,lista,azar) {
     for (const a of lista) {
       const {e}=a;
       a.vx=a.vz=0;
+      if(distancia2(a,a.ancla)>.8**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
+      else a.quieto+=dt;
+      if(a.quieto>10 && !a.destino && !a.desvio && a.accion!=='cruzar' && a.pausa<=0) salir(a,cars);
+      if(a.desvio) {
+        const b=a.desvio,t=Math.min(b.t,dt*a.ritmo),x=a.x+t*b.dx,z=a.z+t*b.dz;
+        if(libre(x,z) && !ocupado(a,x,z,cars)) {
+          mover(a,x,z,dt); a.y=world.height(x,z); b.t-=t;
+          a.s=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz;
+          a.w=(z-e.a.z)*e.dx-(x-e.a.x)*e.dz;
+          if(!b.t) a.desvio=null;
+          continue;
+        }
+        a.desvio=null;
+      }
       if(!a.destino && a.accion!=='cruzar' && apartarse(a,dt,cars)) {
         a.y=world.height(a.x,a.z); continue;
       }

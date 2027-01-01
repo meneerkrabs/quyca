@@ -138,4 +138,15 @@ test('se reparte por ambos lados, en profundidad y en ambos sentidos',()=>{
     paso(.05,[e],1,false,[]);
     assert.ok(Math.abs(a.z)>=.6);
   }
+});test('si el carro cierra el extremo del andén se busca una salida lateral',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:20,dx:1,dz:0,road:{width:6}};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  a.x=a.s=.46;
+  Object.assign(ctx.player,{x:1.9,z:a.z,yaw:0,mode:'voertuig',vehicle:'auto'});
+  const z=a.z;
+  for(let i=0;i<600;i++) paso(.05,[e],1,false,[]);
+  assert.ok(Math.abs(a.z-z)>.6 || a.x>2);
 });
