@@ -9,7 +9,13 @@ import { readFileSync } from 'node:fs';
 import { idEn } from '../src/continente/mundo.js';
 const [mapa,edificios,vias,lugares,informe]=process.argv.slice(2);
 const medidas=JSON.parse(readFileSync(informe,'utf8'));
-const alturas=new Map(medidas.filter(m=>m.actual).map(m=>[m.id,m.actual.desnivel]));
+// El generador añade al final las bahías de la proyección local de San Andrés.
+// Sus identificadores OSM también aparecen en la red nacional, con otra rasante.
+const activas=medidas.filter(m=>m.actual);
+const nacionales=activas.slice(0,datos.estaciones.length);
+assert.deepEqual(activas.slice(nacionales.length).map(m=>m.id),datos.isla.map(f=>f[0]));
+const alturas=new Map(nacionales.map(m=>[m.id,m.actual.desnivel]));
+assert.equal(alturas.size,datos.estaciones.length);
 const todas=datos.estaciones;
 assert.ok(todas.every(f=>Number.isFinite(alturas.get(f[0]))));
 const elegidas=new Map();
@@ -21,7 +27,7 @@ function agregar(f) {
 for (const f of todas.toSorted((a,b)=>alturas.get(b[0])-alturas.get(a[0])).slice(0,50)) agregar(f);
 assert.equal(elegidas.size,50);
 for (const id of ['w50762080','w576822366','w655513658','n14346497683','w568354861','w214798102',
-  'w1082340451','w571860068','w571860069','w1106854022','n10869038021']) agregar(todas.find(f=>f[0]===id));
+  'w1082340451','w571860068','w571860069','w1106854022','n10869038021','w1284900764','w508512802']) agregar(todas.find(f=>f[0]===id));
 const zonas=Map.groupBy(todas,f=>f[3]);
 for (const lista of zonas.values()) agregar(lista[0]);
 for (const ciudad of ['Medellín','Cali','Manizales','Pereira','Pasto','Bucaramanga','Armenia','Tunja','Ibagué','Bogotá'])
