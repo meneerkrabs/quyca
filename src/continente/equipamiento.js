@@ -43,7 +43,7 @@ export function equipamiento(a,poner) {
   }
   for(const [,p,w,material,,,tipo] of [...d.senda,...d.puente]) {
     const puente=d.puente.some(e=>e[1]===p);
-    const c=puente?madera:tipo==='cycleway'?0x99594a:/asphalt|paved|concrete/.test(material)?0x999894:0xc3ab87;
+    const c=puente?madera:tipo==='cycleway'?0x99594a:/asphalt|paved|concrete/.test(material)?0x999894:0xaf9c81;
     for(let i=1;i<p.length;i++) {
       const a=p[i-1], b=p[i], l=largo(a,b);
       if(!l)continue;
@@ -87,9 +87,17 @@ export function equipamiento(a,poner) {
       caja(68,-220,7,.49,20,.55,blanco);
     }
   }
-  for(const [,p] of d.juego) {
+  // Estructura desmontable estimada, sin marcas ni espectáculo permanente.
+  caja(442,-355,33,16,1.4,1.4,metal);
+  for(const x of [427,457]) for(const z of [-362,-348]) caja(x,z,.54,.54,13,13,metal);
+  caja(442,-355,34,17,13,.6,blanco);
+  for(const [,[[x,z]]] of d.entrada) {
+    for(const lado of [-1,1]) caja(x+lado*3,z,.38,.38,3.4,3.4,metal);
+    caja(x,z,6.6,.5,3.65,.5,0x37654d);
+  }
+  for(const [id,p] of d.juego) {
     if(p.length<3)continue;
-    piso(p,.08,0xb58462);
+    piso(p,.08,[0xc5986c,0x588d9c,0x846c62][id%3]);
     const [x,z]=medio(p[0],p[Math.floor(p.length/2)]);
     for(const i of [-1,1]) for(const j of [-1,1]) caja(x+i,z+j,.13,.13,2.8,2.8,0x288aaa);
     caja(x,z,2.4,2.4,2.9,.22,0xe6a735);
@@ -97,7 +105,10 @@ export function equipamiento(a,poner) {
     for(let i=0;i<7;i++) caja(x+1+i*.3,z,.35,.85,1.25-i*.17,.16,0xe6a735);
   }
   for(const [x,z] of a.bancas) {
-    for(const u of [-.68,.68]) caja(x+u,z,.11,.48,.45,.45,metal);
+    for(const u of [-.68,.68]) {
+      caja(x+u,z,.11,.48,.45,.45,metal);
+      caja(x+u,z+.29,.07,.07,.95,.62,metal);
+    }
     for(let i=0;i<4;i++) caja(x,z-.21+i*.14,1.86,.123,.49,.07,madera);
     for(const h of [.71,.91]) caja(x,z+.25,1.86,.08,h,.16,madera);
   }

@@ -24,7 +24,7 @@ def generar(osm, via):
     if not limite.is_valid or borde[0] != borde[-1]:
         raise ValueError('Se necesita una vía cerrada válida')
     datos = dict(id=via, nombre=parque['tags'].get('name'), origen=[X,Z], borde=borde,
-                 fuente='© OpenStreetMap contributors, ODbL 1.0', fecha=osm['osm3s']['timestamp_osm_base'],
+                 bron='© OpenStreetMap contributors', licentie='ODbL 1.0', fecha=osm['osm3s']['timestamp_osm_base'],
                  nivel='generado', procedencia='id positivo: medido en OSM; negativo: estimado')
     for k in 'agua isla senda puente cancha juego arbol edificio reja entrada plaza banca luz basura'.split():
         datos[k] = []
@@ -88,8 +88,14 @@ def generar(osm, via):
     arboles = [a for a in datos['arbol'] if libre.contains(Point(a[1][0]))]
     azar = random.Random(via)
     x,z,u,v = limite.bounds
-    for i in range(min(5000, int(limite.area/350))):
-        punto = round(azar.uniform(x,u),1), round(azar.uniform(z,v),1)
+    # Bosquetes, no una retícula ni una distribución uniforme por todo el prado.
+    centros = [(azar.uniform(x,u),azar.uniform(z,v)) for _ in range(max(1,int(limite.area/6500)))]
+    for i in range(min(14000, int(limite.area/84))):
+        if i%5:
+            cx,cz = azar.choice(centros)
+            punto = round(azar.gauss(cx,21),1),round(azar.gauss(cz,21),1)
+        else:
+            punto = round(azar.uniform(x,u),1), round(azar.uniform(z,v),1)
         if libre.contains(Point(punto)) and all((a-punto[0])**2+(b-punto[1])**2>25 for _,[(a,b)] in arboles):
             arboles.append([-i-1,[punto]])
     datos['arbol'] = arboles

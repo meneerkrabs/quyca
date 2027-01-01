@@ -22,7 +22,16 @@ export function arboleda(a,grupo,tiempo) {
   hojas.onBeforeCompile=s=>{
     s.uniforms.segundos=tiempo;
     s.vertexShader='uniform float segundos;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float brote=fract(sin(dot(position,vec3(36.4,21.6,76.3))+instanceMatrix[3].z)*1200.);
+      transformed*=.85+.34*brote;
       transformed.x+=.022*sin(segundos*1.6+instanceMatrix[3].x*.4+position.y)*(.7+position.y);`);
+  };
+  const sombra=new T.MeshBasicMaterial({transparent:true,opacity:.39,depthWrite:false});
+  sombra.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 solar;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      solar=position.xz;`);
+    s.fragmentShader='varying vec2 solar;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      diffuseColor.a*=1.-smoothstep(.24,1.,length(solar));`);
   };
   function lote(nombre,g,m,max) {
     const l=new T.InstancedMesh(g,m,max);
@@ -35,7 +44,7 @@ export function arboleda(a,grupo,tiempo) {
   const lejos=lote('Bosque',new T.IcosahedronGeometry(1),hojas,n);
   const cerca=lote('Copas',new T.IcosahedronGeometry(1,1),hojas,6*n);
   const sombras=lote('Sombras',new T.CircleGeometry(1,10).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false}),n);
+    sombra,n);
   function poner(l,x,y,z,u,v,w,tinte,angulo) {
     matriz.position.set(x,a.suelo+y,z);
     matriz.scale.set(u,v,w);
@@ -46,10 +55,10 @@ export function arboleda(a,grupo,tiempo) {
   }
   const individuos=a.d.arbol.map(([id,[[x,z]]])=>{
     const k=Math.abs(id*16807%2147483647), f=Math.abs(Math.sin(k)),tipo=k%3;
-    const h=6+f*10+(tipo===1?4:0),r=h*[.31,.17,.26][tipo];
-    const tinte=[0x436438,0x274b36,0x66804c,0x456133,0x345432,0x758747][k%6];
+    const h=7+f*12+(tipo===1?4:0),r=h*[.35,.20,.30][tipo];
+    const tinte=[0x436438,0x274b36,0x56724a,0x456133,0x345432,0x5b713e][k%6];
     poner(troncos,x,h*.32,z,1,h*.64,1,0x655343,k);
-    poner(sombras,x-h*.2,.047,z-h*.16,r*1.45,1,r,0x16291a,.7);
+    poner(sombras,x-h*.2,.047,z-h*.16,r*1.7,1,r*1.32,0x16291a,.7);
     return {x,z,k,h,r,tinte,tipo};
   });
   let px=Infinity,pz=Infinity;
@@ -59,7 +68,7 @@ export function arboleda(a,grupo,tiempo) {
     px=x0;pz=z0;
     cerca.count=lejos.count=0;
     for(const {x,z,k,h,r,tinte,tipo} of individuos) {
-      if((px-x)**2+(pz-z)**2>115**2) poner(lejos,x,h*.74,z,r,h*.34,r,tinte,k);
+      if((px-x)**2+(pz-z)**2>85**2) poner(lejos,x,h*.74,z,r,h*.39,r*.92,tinte,k);
       else for(let i=0;i<6;i++) {
         const ang=k+i*2.4, u=tipo===1?.15:.56, b=tipo===1?1-i*.11:.7;
         poner(cerca,x+Math.sin(ang)*r*u,h*(.55+i*.065),z+Math.cos(ang)*r*u,

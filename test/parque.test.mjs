@@ -6,7 +6,7 @@ test('Parque Central: geometrías medidas y procedencia', () => {
   assert.ok(existsSync(archivo));
   const d = JSON.parse(readFileSync(archivo));
   assert.equal(d.id, 23592328);
-  assert.match(d.fuente, /ODbL/);
+  assert.match(d.licentie, /ODbL/);
   for (const tipo of ['agua','isla','senda','puente','cancha','juego','arbol','edificio','reja','entrada','plaza']) {
     assert.ok(d[tipo].length, tipo);
     for (const [id, puntos] of d[tipo]) {
@@ -67,4 +67,33 @@ test('Venta en efectivo de la visita y actividades a pie',()=>{
   const p={mode:'voet',x:X+82,z:Z-24};
   assert.equal(accion(parque(d),p,1,7).banca[0],82);
   assert.ok(!accion(parque(d),{...p,mode:'voertuig'},1,7));
+});
+import { makeSpace } from '../src/drive/space.js';
+test('A pie y en bicicleta, ni atravesar ni saltar obstáculos en pasos largos',()=>{
+  const espacio=makeSpace({roads:[],areas:[],buildings:[],parque:parque(d),height:()=>2551,onLand:()=>true},[]);
+  for(const bici of [false,true]) for(const [x,z,dx,dz,tipo] of [
+    [362.8,-377,8,0,'tree'],[85.2,-22.7,-35,0,'agua'],[460,-480,12,0,'reja'],
+  ]) {
+    const p={x:X+x,z:Z+z,yaw:Math.PI/2,vehicle:'voet',bici};
+    assert.ok(espacio.free(p));
+    assert.equal(espacio.move(p,dx,dz)?.kind,tipo);
+    assert.ok(espacio.free(p));
+    assert.ok(Math.abs(p.x-X-x)<Math.abs(dx));
+  }
+});
+test('Control independiente en grados del primer vértice OSM y de la malla, tolerancia 3 m',()=>{
+  const scene=new Scene(),v=vistaParque(parque(d),{scene,origen:{x:X,z:Z},player:{x:X,z:Z}});
+  for(const [tipo,id,lon,lat] of [
+    ['agua',23592329,-74.0937048,4.6616522],['edificio',24237094,-74.0942437,4.6608534],
+    ['cancha',24546983,-74.0896975,4.6620062],['senda',61758927,-74.093161,4.6618722],
+  ]) {
+    const x=(lon+81.9)*110585.9-X,z=(13.5-lat)*111195.1-Z;
+    const [u,w]=d[tipo].find(e=>e[0]===id)[1][0];
+    assert.ok(Math.hypot(x-u,z-w)<.08);
+    const b=scene.getObjectByName(tipo==='agua'?'Lago':'Equipamiento').geometry.attributes.position;
+    let min=Infinity;
+    for(let i=0;i<b.count;i++) min=Math.min(min,Math.hypot(x-b.getX(i),z-b.getZ(i)));
+    assert.ok(min<3,tipo);
+  }
+  v.dispose();
 });

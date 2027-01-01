@@ -82,17 +82,19 @@ export function vida(a,grupo,ctx) {
         if(Math.hypot(x-player.x,z-player.z)>185 || a.contacto(x+X,z+Z,.18))continue;
         gente.add({id:i,x,z,y:y+(ciclista?.32:0),yaw,look:30+i,clip:ciclista?'ride':velocidad>2?'run':'walk',speed:velocidad});
         if(ciclista) bici(x,z,yaw);
-        else if(familia) gente.add({id:500+i,x:x+.6*Math.cos(yaw),z:z-.6*Math.sin(yaw),y,yaw,look:16,clip:'walk',speed:velocidad});
+        else if(familia) gente.add({id:500+i,x:x+.6*Math.cos(yaw),z:z-.6*Math.sin(yaw),y,yaw,look:41,clip:'walk',speed:velocidad});
         else if(i%9===0) perro(x+.6*Math.cos(yaw),z-.6*Math.sin(yaw),yaw);
       }
       for(const [x,z] of a.ventas) if(n) {
         gente.add({x,z:z+.75,y,yaw:Math.PI,look:57,clip:'idle'});
         pieza(piezas,x,y+.53,z,1.42,1,.72,0xca5731);
+        pieza(piezas,x,y+1.07,z,1.56,.09,.8,0xe3ded4);
+        for(let i=0;i<4;i++) pieza(piezas,x-.54+.18*i,y+1.15,z,.15,.085,.19,0xe4ae51);
         pieza(piezas,x,y+1.56,z,.055,1.3,.055,0x434444);
         for(let i=-2;i<=2;i++) pieza(piezas,x+i*.36,y+2.2,z,.36,.12,1.42,i%2?0xffcf44:0xf0eee1);
       }
       for(let i=0;i<16;i++) {
-        const x=66+Math.sin(t*.12+i)*5,z=-35+Math.cos(t*.12+i*3.1)*6,h=a.nivel+.065;
+        const x=66+Math.sin(t*.12+i*2.23)*6,z=-35+Math.cos(t*.12+i*1.17)*7,h=a.nivel+.065;
         pieza(piezas,x,h,z,.19,.14,.34,0x373d37,i);
         pieza(piezas,x+.12*Math.sin(i),h+.13,z+.12*Math.cos(i),.11,.13,.13,0x282a29,i);
       }
