@@ -1,3 +1,4 @@
+import { turno as solicitar, vigente } from './turnos.js';
 import { anden } from './anden.js';
 import { itinerario, pose, ejes } from './carriles.js';
 import { ocupa, touches } from '../../drive/cuerpo.js';
@@ -48,7 +49,7 @@ export function calle(ctx,semilla=715) {
   let serie=0,tiempo=0;
   const peatones=[], caminar=anden(ctx,peatones,azar);
   function limpiar() {
-    for (const c of cars) dynamic.delete('life:v'+c.id);
+    for (const c of cars) { c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); }
     for (const a of peatones) dynamic.delete(a.id);
     indice.clear(); cars.length=peatones.length=0;
     red=redLocal(); muestra=[]; cursor=null; reloj=0; inicio=true;
@@ -93,7 +94,8 @@ export function calle(ctx,semilla=715) {
           const entrada=zona*4-2;
           if(zona<2 || o.wait>1 || a.d-o.avance>entrada+12 || o.reservas.some(t=>!t.o.fuera && t.salida>t.o.avance)) return false;
           if(!salidas.has(o)) {
-            const turno={o,entrada,salida:0};
+            const turno=solicitar(c,o,entrada,tiempo);
+            if(!turno) return false;
             salidas.set(o,turno); c.reservas.push(turno);
           }
           const turno=salidas.get(o);
@@ -113,9 +115,9 @@ export function calle(ctx,semilla=715) {
     if(i<0) return;
     const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s);
     if(!ruta || distancia2(a,ruta[0])>.0001 || ruta.at(-1).d+a.d<fin.d+10) return;
-    const nuevo={ruta};
+    const nuevo={ruta,id:c.id};
     if(!reservar(nuevo,c)) return;
-    registrar(c,false);
+    registrar(c,false); c.revision=(c.revision??0)+1;
     for(const q of ruta) q.d+=a.d;
     for(const t of nuevo.reservas) t.entrada+=a.d;
     c.reservas=c.reservas.filter(t=>t.entrada<a.d && !t.o.fuera).concat(nuevo.reservas);
@@ -152,7 +154,7 @@ export function calle(ctx,semilla=715) {
       const modelo=mezcla(e.road,q,azar(),ctx.clock.hours), type=tipos[modelo];
       const [kind,r,end,radio]=clases[type];
       const cruise=modelo==='bici'?4.2:(principal(e.road)?13:9)*(.9+azar()*.2);
-      const c={kind,r,end,radio,cruise,type,modelo,avance:0,speed:3,wait:0,vx:0,vz:0,fall:0};
+      const c={id:serie+1,kind,r,end,radio,cruise,type,modelo,avance:0,speed:3,wait:0,vx:0,vz:0,fall:0};
       c.ruta=itinerario(ctx,c,e,s);
       if(!c.ruta || !reservar(c)) continue;
       Object.assign(c,pose(c.ruta,0));
@@ -168,9 +170,10 @@ export function calle(ctx,semilla=715) {
   function mover(c,dt) {
     let espacio=c.ruta.at(-1).d-c.avance;
     c.causa='fin';
+    if(c.reservas.length) c.reservas=c.reservas.filter(t=>vigente(t,tiempo,red.vias));
     for(const turno of c.reservas) {
-      const {o,entrada,salida}=turno;
-      if(o.fuera || o.avance>salida) continue;
+      const {o,entrada}=turno;
+
       if(entrada-c.avance>40) break;
       if(entrada-c.avance<espacio) { espacio=entrada-c.avance; c.causa=o.id; }
     }
