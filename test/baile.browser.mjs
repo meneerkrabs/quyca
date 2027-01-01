@@ -132,8 +132,11 @@ for (const mobile of [false, true]) {
     await page.waitForFunction(() => !!quyca.modules.baile.state());
     assert.equal((await state()).how, 'pareja');
     await page.waitForTimeout(1200);
-    await page.evaluate(() => { const { ctx } = quyca; Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: quyca.modules.baile.spot.x, z: quyca.modules.baile.spot.z, y: ctx.player.y }); });
+    await page.evaluate(() => { const { ctx, modules } = quyca; const s = modules.baile.spot; Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: s.x, z: s.z, y: ctx.drive.space.ground(s.x, s.z) }); });
     await page.waitForTimeout(300);
+    // La vista de red solo se dibuja con una sesión abierta; aquí la llama la prueba, para que la
+    // captura enseñe también a la pareja.
+    await page.evaluate(() => quyca.modules.net.draw());
     // La cámara de la pareja mira de lado, a la altura del público; antes caía al suelo cuando la
     // pareja quedaba en el mismo punto que quien la invitó.
     const cam = await page.evaluate(() => { const { ctx, modules } = quyca; const c = ctx.camera, s = modules.baile.spot; return { d: +Math.hypot(c.position.x - s.x, c.position.z - s.z).toFixed(2), y: +(c.position.y - ctx.drive.space.ground(s.x, s.z)).toFixed(2), dx: +(ctx.player.x - s.x).toFixed(2) }; });
@@ -196,13 +199,13 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
     // Un espectador que no baila ve a quien baila: la vista de red lo dibuja con el paso del ritmo.
-    // La jugadora se pone a doce metros, de frente a la tarima, para que la cámara la encuadre.
+    // La jugadora se pone a cinco metros, algo a la izquierda, y quien baila al borde delantero.
     const spot = await page.evaluate(() => ({ ...quyca.modules.baile.spot }));
-    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 12, yaw: 0 }); });
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x - 1.5, z: modules.baile.spot.z + 5, yaw: 0 }); });
     await page.waitForTimeout(500);
     await page.evaluate(() => {
       const { ctx, modules } = quyca;
-      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 1, z: modules.baile.spot.z, y: ctx.player.y, speed: 0 });
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 0.3, z: modules.baile.spot.z + 2.5, y: ctx.drive.space.ground(modules.baile.spot.x, modules.baile.spot.z), speed: 0 });
       ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'salsa' } });
     });
     // La vista de red solo se dibuja con una sesión abierta; aquí la llama la prueba.
@@ -213,7 +216,22 @@ for (const mobile of [false, true]) {
       const s = quyca.ctx.scene.children.find((o) => o.userData?.tint && o.userData.look !== undefined);
       return s && { x: s.position.x, z: s.position.z };
     });
-    assert.ok(donde && Math.abs(donde.x - (spot.x + 1)) < 0.01 && Math.abs(donde.z - spot.z) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    assert.ok(donde && Math.abs(donde.x - (spot.x + 0.3)) < 0.01 && Math.abs(donde.z - (spot.z + 2.5)) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    // Su figura también: el lote de gente de la vista de red tiene una figura más con ella que sin ella.
+    const cuenta = await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      const n = () => { let k = 0; ctx.scene.traverse((o) => { if (o.isInstancedMesh && o.name === 'people') k += o.count; }); return k; };
+      const luz = ctx.peers.get('luz');
+      modules.net.draw();
+      const con = n();
+      ctx.peers.delete('luz');
+      modules.net.draw();
+      const sin = n();
+      ctx.peers.set('luz', luz);
+      modules.net.draw();
+      return { con, sin };
+    });
+    assert.ok(cuenta.con > cuenta.sin, 'la vista de red dibuja a quien baila: ' + JSON.stringify(cuenta));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-espectador.png` });
     // Al parar vuelve a caminar y se olvida su paso.
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
