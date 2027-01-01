@@ -210,6 +210,7 @@ export function traffic(ctx,rand,visible,seed) {
         if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) c.pass=plan;
       }
     } else c.behind=null;
+    const previousMerge=c.pass?.merge;
     if(c.pass) {
       const {rear,danger}=reconsider(ctx,e,c.s,c.r,c.end,c.pass,c,walkers);
       if(c.pass.retreat) speed=rear?-1.65:0;
@@ -239,7 +240,10 @@ export function traffic(ctx,rand,visible,seed) {
       dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
     const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
       !sameObstacle(c.pass.obstacle,o) && closer(o)));
-    if(blocked || unsafe || cars.some(o=>o!==c && touches(candidate,o))) c.speed=0;
+    if(blocked || unsafe || cars.some(o=>o!==c && touches(candidate,o))) {
+      c.speed=0;
+      if(c.pass) c.pass.merge=previousMerge;
+    }
     else {
       Object.assign(c,p,{edge,s,next,prev});
       if(c.pass?.retreat && s<=c.pass.start) { c.pass=null; c.speed=0; }

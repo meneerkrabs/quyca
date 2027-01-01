@@ -68,7 +68,7 @@ export function reconsider(ctx,e,s,r,end,plan,self,walkers=[]) {
     if(d<=0 && d>-margin-1.4 && Math.min(Math.abs(a),Math.abs(side))<width+.4) rear=false;
     if(d<=0 || d+Math.min(0,v)*3>plan.end-s+margin || o.pass && self.id<o.id) continue;
     const b=a+drift*1.5;
-    if(Math.abs(a)<width || a*b<=0 || Math.abs(b)<width ||
+    if(Math.abs(side)<width || Math.abs(a)<width || a*b<=0 || Math.abs(b)<width ||
       v<0 && Math.abs(side+lateral(plan,s)-plan.width)<width) danger=true;
   }
   if(danger && s<plan.back) plan.retreat=true;
