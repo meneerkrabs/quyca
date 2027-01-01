@@ -399,6 +399,77 @@ test('corte antes o después de entregar el tercer gol y el saque: solo se confi
   }
 });
 
+function tres(goal, recipients, confirmed = false) {
+  const [a,b,c] = Array.from({length:3}, () => new Session(new Match()));
+  const ids = ['a','b','c'];
+  a.begin('a'); a.match.setHumans(ids); a.match.place({ball:[0,0]}); a.match.score[0] = 2;
+  const old = a.state();
+  for (const [s,id] of [[b,'b'],[c,'c']]) {
+    assert.ok(s.receive('a',old,id,ids));
+    assert.ok(a.ack(id,s.command()));
+  }
+  a.match.place({ball:goal ? [10.5,0] : [1,7]}); a.match.check();
+  const update = a.state();
+  for (const [s,id] of [[b,'b'],[c,'c']]) if (recipients.includes(id)) {
+    assert.ok(s.receive('a',update,id,ids));
+    if (confirmed) assert.ok(a.ack(id,s.command()));
+  }
+  if (confirmed && !a.pending) assert.ok(c.receive('a',a.state(),'c',ids));
+  return {a,b,c,update};
+}
+
+test('tres clientes: al perder a A en una partición no nacen dos líderes; relevo antes y después del acuse', () => {
+  for (const goal of [true,false]) for (const confirmed of [true,false]) {
+    const {b,c,update} = tres(goal,'bc',confirmed), both = ['b','c'];
+    b.reconcile(['b']); c.reconcile(['c']);
+    assert.notEqual(b.owner,'b'); assert.notEqual(c.owner,'c');
+    assert.ok(b.relay && c.relay);
+    assert.ok(!b.vote(['b']) && !c.vote(['c']));
+    assert.ok(!b.ack('c',update));
+    assert.ok(!b.collect('x',c.vote(both),both));
+    assert.ok(!b.collect('c',{...c.vote(both),round:update.round-1},both));
+    b.collect('c',c.vote(both),both);
+    assert.ok(b.relay, 'aún falta confirmar al sucesor');
+    c.collect('b',b.vote(both),both);
+    const accepted = c.vote(both);
+    assert.ok(!b.collect('c',accepted,['b']));
+    assert.ok(b.collect('c',accepted,both));
+    assert.equal(b.owner,'b'); assert.ok(!b.relay);
+    assert.ok(c.receive('b',b.state(),'c',both));
+    assert.ok(!c.relay); assert.equal(c.owner,'b');
+    c.reconcile(['c']);
+    assert.ok(c.awaitCommit && c.owner === 'b', 'sin acuse final no hay otro relevo');
+    assert.ok(!b.ack('c',update));
+    assert.ok(b.ack('c',c.command()));
+    assert.ok(c.receive('b',b.state(),'c',both));
+    assert.ok(!c.awaitCommit);
+    assert.equal(c.match.phase,goal ? 'goal' : 'out');
+    assert.deepEqual(c.match.score,b.match.score);
+    assert.ok(!c.receive('a',update,'c',['a',...both]));
+  }
+});
+
+test('tres clientes: gol o saque solo en C impide el relevo hasta una nueva ronda explícita', () => {
+  for (const goal of [true,false]) for (const confirmed of [true,false]) {
+    const {b,c} = tres(goal,'c',confirmed), both = ['b','c'];
+    b.reconcile(both); c.reconcile(both);
+    assert.notEqual(b.owner,'b');
+    const snapshot = c.match.pack();
+    for (let i=0;i<4;i++) {
+      b.collect('c',c.vote(both),both); c.collect('b',b.vote(both),both);
+      assert.ok(b.relay && c.relay);
+      assert.deepEqual(c.match.pack(),snapshot);
+    }
+    b.requestRestart(); b.collect('c',c.vote(both),both);
+    assert.ok(b.relay);
+    c.requestRestart(); b.collect('c',c.vote(both),both);
+    c.collect('b',b.vote(both),both);
+    assert.ok(b.collect('c',c.vote(both),both));
+    assert.ok(c.receive('b',b.state(),'c',both));
+    assert.deepEqual(c.match.score,[0,0]); assert.equal(c.match.phase,'kickoff');
+  }
+});
+
 test('solo un puesto activo puede pedir otra ronda o patear con una secuencia reciente', () => {
   const a = new Session(new Match());
   a.begin('capitan');

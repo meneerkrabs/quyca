@@ -152,13 +152,13 @@ export function create(ctx) {
   const notify = (text) => bus.emit('notify', { text });
 
   let clockRate = null;
-  function show(build) {
+  function show(build, pauseWorld = true) {
     if (panel.hidden) lastFocus = document.activeElement;
     panel.hidden = false;
     card.replaceChildren();
-    ctx.paused = true;
+    ctx.paused = pauseWorld;
     // Solo jugando a solas se para el reloj del mundo mientras se elige; después sigue.
-    if (ctx.net.host && !ctx.peers.size && clockRate === null) {
+    if (pauseWorld && ctx.net.host && !ctx.peers.size && clockRate === null) {
       clockRate = ctx.clock.rate;
       ctx.clock.rate = 0;
     }
@@ -222,7 +222,47 @@ export function create(ctx) {
     if (playing) ids.push(myId());
     return ids;
   }
-  const leader = () => playing && session.owner === myId();
+  let relayPanel = false, retry = 0, confirming = false;
+  const suspended = () => !!session.relay || confirming || !!session.awaitCommit;
+  const leader = () => playing && !session.relay && session.owner === myId();
+  function hold(dt) {
+    cancel();
+    p.speed = 0;
+    shoutEl.hidden = true;
+    if (!relayPanel) {
+      relayPanel = true;
+      retry = 0;
+      show(() => {
+        button('×', () => stop()).setAttribute('aria-label', t('Sluiten','Cerrar'));
+        heading(t('Wedstrijd gepauzeerd','Partido en pausa'));
+        text(t('We wachten tot iedereen dezelfde stand en hervatting bevestigt. Opnieuw beginnen kan alleen samen.',
+          'Esperamos que todos confirmen el marcador y la reanudación. Para empezar de cero deben aceptar todos.'));
+        const restart = button(w().again, () => {
+          if (session.requestRestart()) {
+            restart.textContent = t('In afwachting','Esperando al resto');
+            restart.disabled = true;
+          }
+        });
+        restart.hidden = !session.relay;
+        button(w().exit, () => stop(w().stopText));
+      }, false);
+    }
+    const option = card.querySelectorAll('button')[1];
+    if (option && (!session.relay || session.relay.proposal)) {
+      if (document.activeElement === option) card.querySelector('button:last-child')?.focus();
+      option.hidden = true;
+    }
+    retry -= dt;
+    if (retry <= 0) {
+      retry = .25;
+      if (confirming) publish();
+      else {
+        const vote = session.vote(humans());
+        if (vote) ctx.net.send('futbol:relay2',vote);
+      }
+    }
+    draw(dt);
+  }
   const waiting = () => playing && waitUntil > 0;
   function waitForSlot() {
     if (!waitUntil) waitUntil = match.clock + 8;
@@ -274,6 +314,7 @@ export function create(ctx) {
   function stop(reason = '') {
     if (!playing) return;
     playing = false;
+    confirming = relayPanel = false;
     waitUntil = 0;
     cancel();
     session.reconcile(humans());
@@ -342,6 +383,14 @@ export function create(ctx) {
     if (!type?.startsWith('futbol:') || !d || !pose(from)) return;
     const ids = humans();
     session.reconcile(ids);
+    if (type === 'futbol:relay2') {
+      if (playing && session.collect(from,d,ids)) {
+        confirming = true;
+        publish();
+      }
+      return;
+    }
+    if (confirming && type !== 'futbol:ack2') return;
     if (type === 'futbol:state2') {
       const previous = match.phase;
       if (!session.receive(from,d,myId(),ids) || !playing) return;
@@ -363,7 +412,10 @@ export function create(ctx) {
     if (type === 'futbol:join2' && match.phase !== 'end' && session.join(from,d)) {
       publish();
     } else if (type === 'futbol:ack2') {
-      if (session.ack(from,d) && !session.pending) publish();
+      if (session.ack(from,d) && !session.pending) {
+        confirming = false;
+        publish();
+      }
     } else if (type === 'futbol:again2' && match.phase === 'end' && session.accept(from,d)) {
       again();
     } else if (type === 'futbol:kick2' && match.phase === 'play') {
@@ -383,7 +435,7 @@ export function create(ctx) {
 
   function doKick(power, shot) {
     const q = match.me;
-    if (!q || !match.reach(q)) return false;
+    if (suspended() || !q || !match.reach(q)) return false;
     if (leader()) return match.humanKick(q,{power,shot});
     return ctx.net.send('futbol:kick2', {...session.command(),p:power,s:shot ? 1 : 0,
       pose:[q.u,q.v,q.facing % (2*Math.PI),q.vu,q.vv]});
@@ -415,7 +467,7 @@ export function create(ctx) {
       return;
     }
     if (panel.hidden) return;
-    const buttons = [...card.querySelectorAll('button')];
+    const buttons = [...card.querySelectorAll('button:not([hidden]):enabled')];
     const current = buttons.indexOf(document.activeElement);
     if (edge(12) || edge(13) || edge(14) || edge(15)) {
       const direction = edge(12) || edge(14) ? -1 : 1;
@@ -428,7 +480,7 @@ export function create(ctx) {
   addEventListener('keydown', (e) => {
     if (!panel.hidden && e.code === 'Tab') {
       e.preventDefault();
-      const buttons = [...card.querySelectorAll('button')];
+      const buttons = [...card.querySelectorAll('button:not([hidden]):enabled')];
       const i = buttons.indexOf(document.activeElement);
       buttons[(Math.max(i, e.shiftKey ? 0 : -1) + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
       return;
@@ -545,6 +597,12 @@ export function create(ctx) {
       return;
     }
     shown = true;
+    if (suspended()) return hold(dt);
+    if (relayPanel) {
+      relayPanel = false;
+      lastPhase = null;
+      hide();
+    }
     const frozen = ctx.paused && !ctx.peers.size;
     if (leader()) {
       const active = match.humans.filter(id => present.includes(id));
@@ -608,6 +666,7 @@ export function create(ctx) {
           state: () => ({
             playing,
             waiting: waiting(),
+            suspended: suspended(),
             pending: session.pending,
             phase: match.phase,
             score: [...match.score],

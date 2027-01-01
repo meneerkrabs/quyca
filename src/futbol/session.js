@@ -1,6 +1,7 @@
 // El anfitrión del mundo no decide quién lleva la cancha. Solo dos arranques
 // independientes pueden competir; tras la admisión manda el orden de puesto.
 const counter = n => Number.isSafeInteger(n) && n > 0 && n < 1e15;
+const transition = s => JSON.stringify([s.ph,s.s,s.ko,s.ls,s.out,s.win]);
 
 export class Session {
   constructor(match) {
@@ -18,6 +19,8 @@ export class Session {
     this.opening = true;
   }
   restart() {
+    this.relay = null;
+    this.awaitCommit = false;
     this.opening = false;
     this.round = Math.max(Date.now(), this.round + 1);
     this.seq = this.revision = 0;
@@ -27,8 +30,24 @@ export class Session {
     this.match.reset();
   }
   reconcile(present) {
+    if (this.awaitCommit && present.includes(this.match.myId)) return;
+    this.awaitCommit = false;
+    if (this.relay && present.includes(this.match.myId)) return;
+    this.relay = null;
     if (!this.owner || present.includes(this.owner)) return;
+    // No reducir el censo al subconjunto visible: dos particiones verían dos sucesores.
+    const members = this.match.humans.filter(id => id !== this.owner);
+    if (members.length > 1 && members.includes(this.match.myId) && present.includes(this.match.myId)) {
+      const sample = this.match.pack();
+      this.relay = {members, ids:sample.ids, phase:transition(sample), restart:false,
+        proposal:0, votes:new Map()};
+      return;
+    }
     const left = this.match.humans.filter(id => present.includes(id));
+    this.takeover(left);
+  }
+  takeover(left) {
+    this.relay = null;
     this.owner = left[0] ?? null;
     this.match.setHumans(left, { me: this.match.myId });
     this.commands.clear();
@@ -36,6 +55,45 @@ export class Session {
     this.pending = this.opening = false;
     // El sucesor publica su última fase recibida antes de avanzar el reloj.
     this.published = null;
+  }
+  requestRestart() {
+    const r = this.relay;
+    if (!r || r.proposal || r.restart) return false;
+    r.restart = true;
+    r.votes.clear();
+    return true;
+  }
+  vote(present) {
+    const r = this.relay;
+    if (!r || present.includes(this.owner) || !r.members.every(id => present.includes(id))) return null;
+    return {...this.command(),ids:r.ids,phase:r.phase,restart:r.restart,proposal:r.proposal};
+  }
+  // La primera plaza propone una secuencia posterior a todas las muestras. Cada
+  // superviviente debe devolver esa propuesta, no basta un acuse anterior al corte.
+  collect(from,d,present) {
+    const r = this.relay, me = this.match.myId;
+    if (!this.vote(present) || from === me || !r.members.includes(from) || !d ||
+        d.owner !== this.owner || d.round !== this.round || d.restart !== r.restart ||
+        !counter(d.seq) || !counter(d.revision) || d.revision > d.seq ||
+        !Array.isArray(d.ids) || d.ids.length !== 6 || !r.ids.every((id,i)=>id === d.ids[i]) ||
+        (!r.restart && (d.revision !== this.revision || d.phase !== r.phase))) return false;
+    if (me !== r.members[0]) {
+      if (from === r.members[0] && counter(d.proposal) && d.proposal > Math.max(d.seq,this.seq) && !r.proposal)
+        r.proposal = d.proposal;
+      return false;
+    }
+    if (d.proposal !== r.proposal || (r.proposal && d.seq >= r.proposal)) return false;
+    r.votes.set(from,d.seq);
+    if (r.votes.size !== r.members.length - 1) return false;
+    if (!r.proposal) {
+      r.proposal = 1 + Math.max(this.seq,...r.votes.values());
+      r.votes.clear();
+      return false;
+    }
+    this.takeover(r.members);
+    if (r.restart) this.restart();
+    else this.seq = r.proposal - 1;
+    return true;
   }
   changed() {
     return !this.revision || this.published !== this.match.phase;
@@ -56,7 +114,7 @@ export class Session {
   // Un envío no equivale a una entrega. Solo cuentan respuestas de los puestos
   // de esa fase, nunca de espectadores ni de una ronda anterior.
   ack(from,d) {
-    if (d.owner !== this.owner || d.round !== this.round || d.revision !== this.revision ||
+    if (this.relay || d.owner !== this.owner || d.round !== this.round || d.revision !== this.revision ||
         !counter(d.seq) || d.seq < this.revision || d.seq > this.seq || !this.missing.delete(from)) return false;
     this.pending = this.missing.size > 0;
     return true;
@@ -67,7 +125,13 @@ export class Session {
         !Array.isArray(d.ids) || !d.ids.includes(from) || d.ids.some(id => id !== null && !present.includes(id)) ||
         (d.opening && d.ids.filter(Boolean).length !== 1)) return false;
     const conflict = this.owner && this.owner !== from;
-    if (conflict) {
+    const r = this.relay;
+    if (r) {
+      if (!r.proposal || from !== r.members[0] || d.opening || d.ids.length !== 6 ||
+          !r.ids.every((id,i) => (id === this.owner ? null : id) === d.ids[i]) ||
+          (r.restart ? d.round <= this.round : d.round !== this.round || d.revision !== r.proposal ||
+            transition(d) !== r.phase)) return false;
+    } else if (conflict) {
       // Si ambas pulsaron Jugar antes de conocer las poses, gana la ronda más
       // antigua. El id desempata sin depender del orden de llegada de los paquetes.
       if (!this.opening || (d.opening && (d.round > this.round || (d.round === this.round && from > this.owner)))) return false;
@@ -76,6 +140,8 @@ export class Session {
         d.revision < this.revision || (d.revision === this.revision && d.ph !== this.match.phase) ||
         d.s?.[0] < this.match.score[0] || d.s?.[1] < this.match.score[1]))) return false;
     if (this.match.apply(d) < 0) return false;
+    this.awaitCommit = !!(r || this.awaitCommit) && d.pending;
+    this.relay = null;
     this.match.myId = me;
     this.match.me = this.match.slotOf(me);
     this.owner = from;
