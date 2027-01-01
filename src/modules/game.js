@@ -766,6 +766,12 @@ export function create(ctx) {
     }).disabled = !ctx.net.host;
     button(t('Geluid', 'Sonido') + ': ' + (audio.enabled ? t('aan', 'sí') : t('uit', 'no')), () => {
       audio.toggle();
+      if(!audio.enabled) ctx.bus.emit('street:mute');
+      settings();
+    });
+    button(t('Huismuziek','Música de las casas')+`: ${(ctx.houseVolume??.5)*100} %`,()=>{
+      ctx.houseVolume=ctx.houseVolume===0?1:ctx.houseVolume===1?.5:0;
+      if(!ctx.houseVolume) ctx.bus.emit('street:mute');
       settings();
     });
     if (s.helmet)

@@ -8,6 +8,12 @@ Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor d
 - `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
 - `levels: 0` en un edificio significa desconocido.
 
+### Ambiente de calle en San Andrés
+
+En North End, prueba la calle 5 en `(2059.1, -4583.75)` y la entrada del supermercado en `(2025.3, -4576.14)` a las 7:30. Los daños, la basura, los equipos de sonido, las aberturas y el comportamiento del tráfico son estimaciones del juego, no observaciones sobre esas calles, sus habitantes ni sus ingresos. No se asignan por barrio. Las bolsas salen a las 18:00; entre las 6:00 y las 9:00 las recogen las camionetas de aseo al pasar. A las 9:00 se da por terminada la ronda incluso fuera del área simulada.
+
+`life` comparte los puntos de la calzada con la suspensión y el tráfico. La posición lateral se transmite en la pose habitual. El humo y la recogida son efectos locales, sin historial en la partida. Los vecinos de la puerta son ambientales y no bloquean el acceso. En Ajustes, Música de las casas alterna entre 50 %, silencio y 100 %. Tras el primer toque, dos canales del motor sintetizan pulsos originales con panorama, distancia y filtro según la orientación de la fachada y la hora. Se usa el ciclo de festivos de las tiendas; el primer día de la semana de juego es lunes.
+
 ### Casas de San Andrés
 
 `src/buildings/style.js` separa la geometría conocida de las decisiones visuales. La semilla es el identificador del contorno. `regiones['san-andres']` distingue North End del resto de la isla; las proporciones de madera, concreto y comercio son decisiones del juego, no un inventario de materiales. Los pisos conocidos prevalecen. Los lugares con nombre se asignan antes de elegir cortinas y avisos ficticios. La calidad gráfica no decide la posición de los obstáculos.

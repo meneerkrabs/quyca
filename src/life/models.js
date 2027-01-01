@@ -60,6 +60,10 @@ export function models(ctx) {
       }
     }
     frame.copy(root.matrix);
+    if(kind==='pickup') {
+      box(c.collecting?0x2d8464:0xad804c,0,1.41,-1.23,1.58,c.collecting?1.32:.74,1.45);
+      if(c.collecting) box(0xffbd36,0,1.95,-1.23,1.62,.12,1.48);
+    }
     for(let seat=0;seat<=(bike?c.passengers??0:0);seat++) {
       const {x,y,z,clip}=seats[seat];
       root.matrix.multiplyMatrices(frame,offset.makeTranslation(x,y-HIP[clip],z));
@@ -68,7 +72,7 @@ export function models(ctx) {
   }
   const fauna=animals(ctx,256);
   let time=0;
-  return (dt,cars,actors)=>{
+  return (dt,cars,actors,street)=>{
     time+=dt;
     for(const b of batches) b.count=0;
     for(const group of [cars,actors]) for(const a of group) {
@@ -85,6 +89,7 @@ export function models(ctx) {
       if(car) drawCar(a,t);
       else human(a,t);
     }
+    street?.draw(root,box,gem);
     crowd?.flush(dt);
     fleet.flush(dt);
     fauna.flush(dt);
