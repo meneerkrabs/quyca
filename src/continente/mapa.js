@@ -1,3 +1,4 @@
+import { rotulo } from '../lugares/fachadas.js';
 import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
@@ -111,7 +112,7 @@ export function panel(ctx, lugares, viajar, estado) {
         if (turno !== actual) return;
         resultados.textContent = filas.length ? '' : t('Geen resultaten', 'Sin resultados');
         for (const l of filas) {
-          const b = crear(resultados, 'button', [l.nombre, l.formato, l.red, l.municipio, l.estado].filter(Boolean).join(' · '));
+          const b = crear(resultados, 'button', [rotulo(l), l.nombre && l.formato, l.nombre && l.red, l.municipio, l.estado].filter(Boolean).join(' · '));
           b.disabled = l.restringido;
           b.onclick = () => { destino = l; alternar(); };
         }

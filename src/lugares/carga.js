@@ -29,7 +29,7 @@ const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export function buscar(filas, texto) {
   const palabras = normal(texto.trim()).split(/\s+/);
   const resultados = [];
-  for (const [nombre, formato, municipio, x, z, tipo, restringido, estado, red] of filas) {
+  for (const [nombre, formato, municipio, x, z, tipo, restringido, estado, red, id] of filas) {
     const campos = normal(
       [
         nombre,
@@ -43,7 +43,7 @@ export function buscar(filas, texto) {
       ].join(' '),
     );
     if (palabras.every((p) => campos.includes(p)))
-      resultados.push({ nombre, formato, municipio, x, z, restringido, estado, red });
+      resultados.push({ nombre, formato, municipio, x, z, restringido, estado, red, id });
     if (resultados.length === 30) break;
   }
   return resultados;
@@ -54,14 +54,15 @@ export function fuente(url, firma) {
     const res = await fetch(new URL(archivo, raiz), { signal });
     const b = await limitado(res, max);
     if (hash && (await suma(b)) !== hash) throw Error('SHA-256 de lugares');
-    if (archivo === 'buscar.bin') {
+    if (archivo.endsWith('.bin')) {
       const flujo = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));
-      const contenido = await limitado(new Response(flujo), 18000000);
+      const contenido = await limitado(new Response(flujo), 6000000);
       return JSON.parse(new TextDecoder().decode(contenido));
     }
     return JSON.parse(new TextDecoder().decode(b));
   }
-  let indice, catalogo;
+  let indice, turno=0;
+  const cache=new Map();
   async function abrir() {
     indice ??= leer('indice.json', 1800000, firma, AbortSignal.timeout(18000)).catch((error) => {
       indice = null;
@@ -88,14 +89,20 @@ export function fuente(url, firma) {
   return {
     ...zona,
     async consultar(texto) {
-      const t = (await abrir()).buscar;
-      catalogo ??= leer('buscar.bin', Math.min(t.bytes, 2000000), t.sha256, AbortSignal.timeout(30000)).catch(
-        (error) => {
-          catalogo = null;
-          throw error;
-        },
-      );
-      return buscar(await catalogo, texto);
+      const ahora=++turno;
+      const lista=[];
+      for(const t of (await abrir()).buscar){
+        if(ahora!==turno)return [];
+        let solicitud=cache.get(t.archivo);
+        if(!solicitud){
+          solicitud=leer(t.archivo, Math.min(t.bytes, 2000000),t.sha256,AbortSignal.timeout(30000)).catch(e=>{cache.delete(t.archivo);throw e;});
+          cache.set(t.archivo,solicitud);
+          if(cache.size>2)cache.delete(cache.keys().next().value);
+        }
+        lista.push(...buscar(await solicitud,texto));
+        if(lista.length>=30)break;
+      }
+      return lista.slice(0,30);
     },
   };
 }

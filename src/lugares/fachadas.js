@@ -62,6 +62,27 @@ export function frente(l, ring) {
   return mejor;
 }
 
+// Una sola selección para el lote de dibujo, el botón y la transición de entrada.
+export function visibles(filas, casas, p) {
+  const lista=[];
+  for(const l of filas) {
+    if(l.centro||l.soloBusqueda||['cerrado','revisar'].includes(l.estado))continue;
+    const [x,z]=l.puerta??[l.x,l.z];
+    const ring=casas.get(l.edificio);
+    const cara=l.puerta&&ring&&frente(l,ring);
+    if(l.puerta&&!cara)continue;
+    if(!cara && !l.tipo?.includes('=') && !['library','theatre','cinema','arts_centre','marketplace','aerodrome','terminal'].includes(l.tipo))continue;
+    lista.push({...l,frente:cara,ring,d:Math.hypot(x-p.x,z-p.z)});
+  }
+  lista.sort((a,b)=>a.d-b.d||Number(!!b.nombre)-Number(!!a.nombre)||a.id.localeCompare(b.id));
+  const vistos=new Set();
+  return lista.filter(l=>{
+    const clave=l.edificio||l.id;
+    if(vistos.has(clave))return false;
+    vistos.add(clave);return true;
+  }).slice(0,32);
+}
+
 // Un atlas y una sola malla para todas las puertas del barrio.
 export function fachadas(ctx, lista) {
   const { world, player: p, origen: o } = ctx;

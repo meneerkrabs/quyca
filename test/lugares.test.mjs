@@ -2,6 +2,17 @@ import test from 'node:test';
 import { plantilla, acciones } from '../src/lugares/sala.js';
 import { rotulo, frente } from '../src/lugares/fachadas.js';
 
+import { visibles } from '../src/lugares/fachadas.js';
+
+test('Un solo nombre en la puerta y la sala, sin acceso si desaparece el volumen',()=>{
+  const l={id:'w1',nombre:'Makro',formato:'tienda',estado:'registrado',edificio:'a:1',puerta:[5,-1.2,Math.PI],area:100};
+  assert.equal(plantilla(l).lema,rotulo(l));
+  assert.deepEqual(visibles([l],new Map(),{x:5,z:-1}),[]);
+  const r=[[0,0],[10,0],[10,10],[0,10]];
+  const cerca=visibles([{...l,id:'w2',nombre:''},l],new Map([['a:1',r]]),{x:5,z:-1});
+  assert.deepEqual(cerca.map(rotulo),['Makro']);
+});
+
 test('Un acceso en una esquina no deja el letrero en el aire', () => {
   const l = { puerta: [10.8, 10.8, Math.PI / 4], area: 100 };
   const f = frente(l, [

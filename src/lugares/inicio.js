@@ -1,14 +1,14 @@
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
-import { rotulo, fachadas, frente } from './fachadas.js';
+import { rotulo, fachadas, visibles } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export function visitas(
   ctx,
   url,
   estado,
-  firma = '6fd3c0a6d61d817c0960dbdef72e163734e7b183c1fcf272750f48f749273196',
+  firma = '33f9d3f4c99f108f2c03d792215e77ce2df6e1c860d3ed079ceddf9682658cf6',
 ) {
   const capa = fuente(url, firma),
     { player: p, world, camera, scene, t } = ctx;
@@ -20,6 +20,7 @@ export function visitas(
   ctx.hud.append(panel);
   const mando = ctx.hud.querySelector('.drive-pad');
   const sesion = { agua: 0, comidas: 0, litros: 0, horas: 0 };
+  let dibujados=[];
   let cerca,
     edificio,
     malla,
@@ -56,6 +57,8 @@ export function visitas(
     camera.rotation.set(-0.14, angulo, 0, 'YXZ');
   }
   function entrar(l) {
+    l=dibujados.find(v=>v.id===l?.id);
+    if(!l?.frente || !world.buildings.some(b=>b.ring===l.ring))return false;
     const a = acciones(l);
     if (
       !a ||
@@ -153,17 +156,17 @@ export function visitas(
       ahora,
     );
     const dentro = [];
-    const casas = new Map(world.buildings.map((b) => [idEn(...b.ring[0]) + ':' + b.id, b.ring]));
+    const casas = new Map();
+    for(const b of world.blocks.values())if(b.nivel===2&&b.datos&&b.meshes.some(m=>m.visible))
+      for(const casa of b.datos.buildings)casas.set(b.t.id+':'+casa.id,casa.ring);
     for (const item of capa.datos.values())
       for (const l of item.lista ?? []) {
         const [x, z] = l.puerta ?? [l.x, l.z];
         if (l.centro || Math.abs(x - p.x) > 150 || Math.abs(z - p.z) > 150 || !world.listo(x, z)) continue;
-        const ring = l.edificio && casas.get(l.edificio);
-        const cara = l.puerta && ring && frente(l, ring);
-        dentro.push({ l: cara ? { ...l, frente: cara } : l, d: Math.hypot(x - p.x, z - p.z) });
+        dentro.push(l);
       }
-    dentro.sort((a, b) => a.d - b.d);
-    const lista = dentro.slice(0, 32).map((v) => v.l);
+    const lista=visibles(dentro,casas,p);
+    dibujados=lista;
     const nueva = [ctx.origen.x, ctx.origen.z, ...lista.map((l) => l.id + (l.frente ? '+' : ''))].join(':');
     if (nueva !== clave) {
       if (malla) dispose(malla);
@@ -174,7 +177,7 @@ export function visitas(
         scene.add(malla);
       }
     }
-    const l = p.mode === 'voet' && dentro.find((v) => v.d < 3.1 && acciones(v.l))?.l;
+    const l = p.mode === 'voet' && lista.find((v) => v.d < 3.1 && v.frente && acciones(v));
     if (cerca?.id !== l?.id) {
       cerca = l;
       panel.hidden = !l;
@@ -190,6 +193,6 @@ export function visitas(
     get dentro() {
       return !!edificio;
     },
-    ...(ctx.test ? { entrar, salir, capa, sesion } : {}),
+    ...(ctx.test ? { entrar, salir, capa, sesion, visibles:()=>dibujados } : {}),
   };
 }

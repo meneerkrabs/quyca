@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { room, workshop } from '../interiors/scene.js';
-import { color } from './fachadas.js';
+import { color, rotulo } from './fachadas.js';
 
 const tiendas = ['descuento', 'supermercado', 'hipermercado', 'tienda', 'farmacia'];
 const comidas = ['corrientazo', 'cadena', 'café', 'panadería'];
 export function acciones(l) {
-  if (!l.puerta || l.estado !== 'registrado') return null;
+  if (!l.puerta || l.soloBusqueda || l.estado !== 'registrado') return null;
   const f = l.formato;
   if (tiendas.includes(f)) return ['Water kopen', 'Comprar agua', 1500];
   if (comidas.includes(f)) return ['Eten', 'Comer', 6000];
@@ -34,7 +34,7 @@ export function plantilla(l) {
     ancho,
     fondo,
     color: color(l),
-    lema: f.toUpperCase(),
+    lema: rotulo(l),
     estantes,
     mostrador,
     carton: f === 'descuento',
