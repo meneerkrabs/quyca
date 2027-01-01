@@ -205,16 +205,18 @@ try {
     if (test && !ready) return;
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
-    busNear(t);
-    if (ctx.pitchSpot && !pitch && t - (loadFutbol.at ?? 0) > 1500) {
-      loadFutbol.at = t;
-      if (Math.hypot(ctx.player.x - ctx.pitchSpot.x, ctx.player.z - ctx.pitchSpot.z) < 320) loadFutbol().catch(() => {});
+    if (!test || !q.has('manual')) {
+      busNear(t);
+      if (ctx.pitchSpot && !pitch && t - (loadFutbol.at ?? 0) > 1500) {
+        loadFutbol.at = t;
+        if (Math.hypot(ctx.player.x - ctx.pitchSpot.x, ctx.player.z - ctx.pitchSpot.z) < 320) loadFutbol().catch(() => {});
+      }
+      if (!ballroom && t - (loadDance.at ?? 0) > 1500) {
+        loadDance.at = t;
+        if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
+      }
+      step(dt);
     }
-    if (!ballroom && t - (loadDance.at ?? 0) > 1500) {
-      loadDance.at = t;
-      if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
-    }
-    step(dt);
     if (ready) render(t);
     else ctx.draw();
     if (!interactive) {

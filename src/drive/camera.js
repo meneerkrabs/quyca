@@ -6,15 +6,23 @@ const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
-  // Staat er verkeer tussen camera en speler, dan kijkt de camera er overheen.
+  let shorten = 0;
+  // Proyectar la carrocería completa, incluso cuando cruza en diagonal.
   function blocked(x, z, u, v, reach) {
-    let most = 0;
+    let most = 0, cut = 0;
     for (const o of dynamic?.values() ?? []) {
-      if (!(rise[o.kind] > most)) continue;
+      if (!rise[o.kind]) continue;
       const a = (o.x - x) * u + (o.z - z) * v, b = (o.x - x) * v - (o.z - z) * u;
-      if (a > 1 && a < reach + 3 && Math.abs(b) < o.r + .7) most = rise[o.kind];
+      const along = Math.abs((o.dx ?? u)*u + (o.dz ?? v)*v);
+      const front = a - o.r - (o.end || 0)*along;
+      const side = Math.abs(b) - o.r - (o.end || 0)*Math.sqrt(Math.max(0,1-along**2));
+      if (a <= 1 || front > reach || side >= 1.4) continue;
+      const weight = clamp(1.4-side,0,1)*clamp((reach-front)/1.6,0,1);
+      const bus = o.kind === 'bus';
+      most = Math.max(most, weight*(o.end ? (bus ? .73 : .24) : rise[o.kind]));
+      if (o.end) cut = Math.max(cut, weight*(reach-Math.max(bus ? 5 : 4.75,front-.3)));
     }
-    return most;
+    return {most,cut};
   }
   return dt => {
     if (input.zoom) {
@@ -55,10 +63,13 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const reach = (walk ? 4.2 : ['motor', 'scooter'].includes(vehicle) ? 5.8 : 7.1) * (narrow ? 1.2 : 1) * Math.exp(zoom);
     // Ver weg kijkt de camera over de daken heen, dus dan tellen muren niet mee.
     const high = clamp((zoom - .35) / 1.1, 0, 1);
-    lift += ((high ? 0 : blocked(x, z, u, v, reach)) - lift) * (1 - Math.exp(-dt * 4));
+    const {most,cut} = blocked(x,z,u,v,reach);
+    const blend = distance ? 1-Math.exp(-dt*(most<lift ? 3 : 5)) : 1;
+    lift += (most*(1-high)-lift)*blend;
+    shorten += (Math.max(0,cut)*(1-high)-shorten)*blend;
     const angle = Math.min(1.3, .285 + pitch + lift + .62 * high);
     anchor.set(x, y + (walk ? 1.24 : 1), z);
-    desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(reach).add(anchor);
+    desired.set(u * Math.cos(angle), Math.sin(angle), v * Math.cos(angle)).multiplyScalar(Math.max(1,reach-shorten)).add(anchor);
     if (distance && camera.position.distanceToSquared(desired) < Math.max(225, reach * reach)) {
       desired.lerp(camera.position, Math.exp(-dt * 10));
     }
