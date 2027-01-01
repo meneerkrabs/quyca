@@ -51,7 +51,7 @@ export function create(ctx) {
   publico.className='net-publico'; publico.style.cssText+=';background:#85f2cc;color:#072c37;font-weight:bold';
   const solo=add(modos,'button','Alleen spelen','A solas'); solo.className='net-solo';
   const privado=add(modos,'button','Privé met link','Privado con enlace');
-  add(modos,'p','Alleen privé: samen slapen, dansen en voertuigen lenen. Dat vraagt vertrouwen.', 'Solo en privado: dormir en grupo, bailar juntos y prestar vehículos. Requiere confianza.');
+  add(modos,'p','Alleen privé: groepsnacht, slaapzaal met anderen, samen dansen en voertuigen lenen. Dat vraagt vertrouwen.', 'Solo en privado: noche en grupo, dormitorio compartido, baile en pareja y préstamo de vehículos. Requiere confianza.');
   const form = add(panel,'div'); form.hidden=moderno;
   add(form,'p','Spelers kunnen elkaars IP-adres zien. Deel de link alleen met bekenden.', 'Los jugadores pueden ver sus direcciones IP. Comparte el enlace solo con conocidos.');
   function input(parent,nl,es,type='text') {
@@ -166,7 +166,7 @@ export function create(ctx) {
       prev = key; list.replaceChildren();
       for (const [id,p] of peers) {
         const row = add(list,'div');
-        const label = add(row,'span'); label.style.color = p.color;
+        const label = add(row,'span'); label.style.color = session.publico?'#e4fff8':p.color;
         label.textContent = p.name + (ctx.net.hostId === id ? ' ★ ' : ' ');
         const block = add(row,'button'); block.textContent = t('Blokkeren','Bloquear');
         block.onclick = () => session.block(id);

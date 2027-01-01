@@ -61,13 +61,15 @@ export function create(ctx) {
   function label() {
     const shop = near();
     if (!shop) return '';
+    if(shop===dorm && ctx.net.publico) return t('Slaapzaal alleen privé of solo: samen slapen vraagt vertrouwen.',
+      'Dormitorio solo en privado o a solas: compartir la noche requiere confianza.');
     return openAt(shop,clock) ? t('Naar binnen','Entrar')+' · '+shop.nombre :
       t('Gesloten','Cerrado')+' · '+hours(shop,clock).join(':00 - ')+':00';
   }
   function enter() {
     const shop = near();
     if (!shop) return;
-    if (!openAt(shop,clock)) return notify(label());
+    if ((shop===dorm && ctx.net.publico) || !openAt(shop,clock)) return notify(label());
     if (shop===dorm) bus.emit('interiors:dorm');
     show(shop,false);
   }
@@ -199,7 +201,8 @@ export function create(ctx) {
         if (active.privateRoom && z< -2 && Math.abs(x)<1.23)
           return {dorm:true,label:breakfast ? t('Ontbijt','Desayuno') : t('Slaapzaal','Dormitorio compartido')};
       }
-      if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:ctx.peers.size ?
+      if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:ctx.net.publico ?
+        t('Uitrusten zonder de klok te verzetten','Descansar sin cambiar la hora') : ctx.peers.size ?
         t('Uitrusten en voorstellen de nacht over te slaan','Descansar y proponer pasar la noche') :
         t('Slapen tot 07:00','Dormir hasta las 07:00')};
       if (desk()) return {desk:true,label:hasKey(shop) ? t('Naar bed','Ir a la cama')+' · '+shop.unit :
@@ -273,6 +276,10 @@ export function create(ctx) {
     if (expired(ctx.inventory?.stay,clock)) {
       if (ctx.inventory.expireStay()) notify(t('Uitgecheckt','Salida registrada'));
       if (active?.privateRoom) exit();
+    }
+    if(ctx.net.publico && active?.shop===dorm) {
+      if(active.privateRoom) exit();
+      exit();
     }
     night.update();
     for (const [id,p] of visitors)

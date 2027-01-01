@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { dorm } from '../src/interiors/stay.js';
 import { open } from './browser.mjs';
 const runs=[];
 try {
@@ -13,7 +14,7 @@ try {
       const {ctx}=quyca;
       ctx.bus.emit('vehicle',{vehicle:'voet'});
       const {x,y,z,yaw}=ctx.player;
-      const avance=i===2?19:14, lado=i===1?1.4:i===2?.7:0;
+      const avance=i===2?19:14, lado=i===1?.85:i===2?.2:0;
       // Una misión ya iniciada al mediodía no debe saltar a la hora de la plaza.
       ctx.clock.hours=12;ctx.enMision=()=>true;
       ctx.bus.emit('teleport',{x:x-avance*Math.sin(yaw)+lado*Math.cos(yaw),y,
@@ -45,13 +46,28 @@ try {
     }
     assert.deepEqual(await page.evaluate(()=>[quyca.ctx.peers.size,quyca.ctx.net.host,...quyca.errors]),[0,true]);
   }
-  const [a,b]=runs.map(r=>r.page);
+  const [a,b,c]=runs.map(r=>r.page);
+  assert.match(await c.evaluate(([x,z,yaw])=>{
+    const {ctx}=quyca;
+    const anterior={...ctx.player};
+    Object.assign(ctx.player,{x:x+Math.sin(yaw),z:z+Math.cos(yaw),yaw});
+    const texto=ctx.interiors.label();ctx.interiors.enter();
+    Object.assign(ctx.player,anterior);
+    return ctx.interiors.visit?'':texto;
+  },dorm.puerta),/privado/);
   for(const page of [a,b]) {
     await page.locator('.game-net').click();
     await page.getByText('Privado con enlace',{exact:true}).click();
     await page.getByText('Conectar',{exact:true}).click();
     await page.waitForFunction(()=>quyca.ctx.net.id!=='ik' && !quyca.ctx.net.publico);
     assert.match(new URL(page.url()).hash,/^#wereld=/);
+    if(page===b) {
+      const hash=new URL(page.url()).hash;
+      await a.goto(a.url().split('#')[0]+hash);
+      await a.reload();await a.waitForFunction(()=>window.quyca?.ctx.net.id && quyca.ctx.net.id!=='ik');
+      assert.equal(await a.evaluate(()=>quyca.ctx.net.publico),undefined);
+      await a.locator('.game-net').click();await a.locator('.net-solo').click();
+    }
     await page.locator('.net-solo').click();
     assert.equal(new URL(page.url()).hash,'');
     if(page===a) await b.waitForFunction(()=>quyca.ctx.visitantes.size===1);
