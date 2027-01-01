@@ -12,10 +12,11 @@ export function aparcar({drive,player}) {
 
 export function acceso(ctx, cargar = () => import('./visita.js').then(m => m.preparar(ctx))) {
   let carga, turno = 0;
-  function disponible(vuelo = null) {
+  function disponible(vuelo = null, parque = null) {
     const p = ctx.player, origen = ctx.drive.source;
-    return !ctx.plaza && !enRed(ctx) && !ctx.driver && !ctx.lent && !ctx.report &&
-      (vuelo ? ctx.vuelo === vuelo && p.busy === 'vuelo' : !p.busy && !ctx.vuelo) &&
+    const local = parque ? ctx.plaza === parque && p.busy === 'parque' : !ctx.plaza;
+    return local && !ctx.cable && !enRed(ctx) && !ctx.driver && !ctx.lent && !ctx.report &&
+      (vuelo ? ctx.vuelo === vuelo && p.busy === 'vuelo' : (parque || !p.busy) && !ctx.vuelo) &&
       !p.passenger && !(p.fall > 0) && ['voet','voertuig'].includes(p.mode) &&
       (!origen || origen === 'rental');
   }

@@ -11,6 +11,7 @@ import { ui, element } from '../game/ui.js';
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
   const plaza = acceso(ctx);
+  const parque = acceso(ctx,()=>import('../parque/visita.js').then(m=>m.preparar(ctx,plaza,puedeEntrar)));
   ctx.linea = servicio(ctx);
   bus.on('net:msg',ctx.linea.recibir);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
@@ -347,6 +348,7 @@ export function create(ctx) {
   }
   let returnFocus;
   function close() {
+    parque.cancelar();
     plaza.cancelar();
     screen = null;
     u.overlay.hidden = true;
@@ -357,6 +359,7 @@ export function create(ctx) {
     refresh = 0;
   }
   function show(title) {
+    parque.cancelar();
     plaza.cancelar();
     if (!screen) {
       returnFocus = document.activeElement;
@@ -865,14 +868,16 @@ export function create(ctx) {
     });
     rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
-    if (plaza.disponible()) {
-      const entrada = button('Bogotá · Plaza de Bolívar', async () => {
+    for (const [visita,nombre] of [[plaza,'Bogotá · Plaza de Bolívar'],[parque,'Parque Jaime Duque']]) {
+      if (!visita.disponible()) continue;
+      const entrada = button(nombre, async () => {
+        if (entrada.disabled || !entrada.isConnected) return;
         entrada.disabled = true;
         try {
-          await plaza.entrar(close, retorno());
+          await visita.entrar(close, retorno());
         } catch (error) {
           console.warn(error);
-          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · Bogotá';
+          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · ' + nombre;
         } finally { entrada.disabled = false; }
       });
     }
@@ -974,9 +979,10 @@ export function create(ctx) {
     refresh = 0;
   });
   u.map.onclick = map;
-  function puedeEntrar() {
-    return p.mode==='voet' && !p.busy && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
-      !ctx.report && !ctx.netOpen && !ctx.plaza && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+  function puedeEntrar(origen=null) {
+    const libre=origen ? ctx.plaza===origen && p.busy==='parque' : !ctx.plaza && !p.busy;
+    return p.mode==='voet' && libre && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
+      !ctx.report && !ctx.netOpen && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
   }
   async function entrarCable(entrada) {
     if(!puedeEntrar()) return;

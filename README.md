@@ -8,6 +8,8 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 ## Qué se puede hacer
 
+- En solitario, elegir **Parque Jaime Duque**. Camina sobre el Gran Mapa de Colombia con WASD, las flechas o los controles táctiles. **Destinos** (F) permite viajar sin tener que apuntar a un marcador. **Recorrer** lleva al Taj Mahal, al castillo o al monorriel de exhibición. [Alcance y fuentes](docs/PARQUE.md).
+
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
 - Desde la plaza, abrir **Ciclovía** para [pedalear por la Séptima](docs/CICLOVIA.md), parchar una llanta o vender jugo los domingos y festivos de 07:00 a 14:00.
@@ -62,6 +64,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
 | `data/san-andres/fauna.json` | iNaturalist contributors, iNaturalist (2026). [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x) y Navas-Camacho et al. (2022), [SIMAC, Invemar](https://doi.org/10.15472/geltab), vía GBIF.org, 2026-12-31. Resumen regional con `scripts/data/fauna.py`, sin fotos. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors (caminos, lugares, paradas de bus del PBF del 30 de diciembre de 2026) | ODbL 1.0 |
+| `data/bogota/parque.json` | [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), seis vías del Parque Jaime Duque, 30 de diciembre de 2026. [Extracción](docs/PARQUE.md) | ODbL 1.0 |
 | `data/bogota/hoteles.json` | Instituto Distrital de Turismo, [Establecimiento de Alojamiento Turístico](https://datosabiertos.bogota.gov.co/dataset/establecimiento-de-alojamiento-turistico-bogota), 11 de diciembre de 2025. Coordenadas redondeadas. Se excluyeron duplicados y algunos posibles nombres particulares. La capa requiere una revisión completa antes de mostrarse en el juego. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
