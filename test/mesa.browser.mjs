@@ -37,7 +37,24 @@ for(const mobile of [false,true]) {
     };
     await enter(true);
     const cash=await money();
-    await click('create');await click('start');await click('dish0');await click('pedido');
+    await click('create');await click('start');
+    const saved=await page.evaluate(()=>quyca.ctx.inventory.mesa);
+    assert.equal(saved.phase,'reserva');
+    await page.reload();await enter();
+    assert.deepEqual(await page.evaluate(()=>quyca.ctx.inventory.mesa),saved);
+    if (mobile) {await click('dish0');await click('pedido');}
+    else {
+      await btn('dish1').focus();
+      await page.keyboard.press('Shift+Tab');
+      const focused=()=>page.evaluate(()=>document.activeElement.dataset.mesa);
+      assert.equal(await focused(),'dish0');
+      await page.keyboard.press('Enter');
+      assert.equal(await focused(),'pedido');
+      assert.match(await page.locator('.mesa [role=status][aria-live=polite]').innerText(),/Pedido registrado/);
+      await shot('foco');
+      await page.keyboard.press('Enter');
+      assert.equal(await focused(),'servido');
+    }
     await shot('plato');
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('HeapProfiler.collectGarbage');

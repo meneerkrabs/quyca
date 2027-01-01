@@ -1,14 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, restore } from '../src/game/state.js';
-import { order, advance, settle, total } from '../src/interiors/mesa.js';
+import { order, advance, settle, total, validMeal } from '../src/interiors/mesa.js';
+import { shift, group } from '../src/interiors/service.js';
+
+function client(id,s=fresh()) {
+  return group({get mesa(){return s.mesa;},change:fn=>fn(s)},()=>id);
+}
 
 for (const n of [1,2,6]) test(`Mesa de ${n}: reparto fijo y un recibo por persona`,()=>{
-  const id=crypto.randomUUID(), seats=Array.from({length:n},()=>crypto.randomUUID());
+  const id=crypto.randomUUID(), seats=Array.from({length:n},()=>crypto.randomUUID()), owners=seats.map((_,i)=>'p'+i);
   let sum=0;
   for(const [i,seat] of seats.entries()) {
     const s=fresh();
-    assert.ok(order(s,id,seats,seat,0));
+    s.mesa={phase:'reserva',id,seats,seat,owners};
+    const room=client(owners[i],s);
+    owners.forEach((from,k)=>room.receive(from,{...room.packet(),seat:seats[k]}));
+    assert.ok(order(s,room,0));
     assert.ok(!settle(s,id,false));
     for(const phase of ['pedido','servido','comido']) assert.ok(advance(s,id,phase));
     const saved=restore(structuredClone(s));
@@ -19,12 +27,11 @@ for (const n of [1,2,6]) test(`Mesa de ${n}: reparto fijo y un recibo por person
     assert.equal(paid.cash,85000-9000-6000/n-(i===1?1000:0));
     assert.equal(paid.energy,100);
     assert.equal(paid.ledger.length,1);
-    assert.ok(!order(paid,id,seats,seat,1));
+    assert.ok(!order(paid,room,1));
   }
   assert.equal(sum,n*9000+6000);
 });
 
-import { shift, group } from '../src/interiors/service.js';
 test('Turno: corregir la comanda, cobrar, limpiar y recibir un solo pago',()=>{
   const s=fresh(), job=shift(1), change=fn=>fn(s);
   assert.ok(!job.step('clean',change));
@@ -39,7 +46,7 @@ test('Turno: corregir la comanda, cobrar, limpiar y recibir un solo pago',()=>{
 });
 
 for(const n of [2,6,7]) test(`Seis puestos como máximo, se conserva la cuota sin anfitrión (${n})`,()=>{
-  const clients=Array.from({length:n},()=>group());
+  const clients=Array.from({length:n},(_,i)=>client(i?'p'+(i-1):'host'));
   const [host,...others]=clients;
   host.create();
   for(const [i,c] of others.entries()) {
@@ -63,12 +70,14 @@ test('Sin saldo, fichas repetidas, pedido inválido y recibo ausente',()=>{
   const id=crypto.randomUUID(), seat=crypto.randomUUID(), s=fresh();
   delete s.mesa;
   assert.equal(restore(s).mesa,null);
-  assert.ok(!order(s,id,[seat,seat],seat,0));
-  assert.ok(!order(s,id,[seat],seat,8));
+  assert.ok(!validMeal({phase:'reserva',id,seats:[seat,seat],seat,owners:['a','b']},[]));
+  s.mesa={phase:'reserva',id,seats:[seat],seat,owners:['a']};
+  const room=client('a',s);
+  assert.ok(!order(s,room,8));
   s.cash=14999;
-  assert.ok(!order(s,id,[seat],seat,0));
+  assert.ok(!order(s,room,0));
   s.cash=15000;
-  assert.ok(order(s,id,[seat],seat,0));
+  assert.ok(order(s,room,0));
   assert.throws(()=>restore({...s,mesa:{...s.mesa,phase:'pagado'}}));
   for(const phase of ['pedido','servido','comido']) assert.ok(advance(s,id,phase));
   assert.ok(!settle(s,id,true));
@@ -78,7 +87,7 @@ test('Sin saldo, fichas repetidas, pedido inválido y recibo ausente',()=>{
 });
 
 test('Un tercero no puede suplantar al organizador ni cambiar de ficha',()=>{
-  const a=group(),b=group();
+  const a=client('a'),b=client('b');
   a.create();b.receive('a',a.packet());b.join('a');a.receive('b',b.packet());a.start();
   b.receive('c',a.packet());
   assert.ok(!b.table);
@@ -87,5 +96,6 @@ test('Un tercero no puede suplantar al organizador ni cambiar de ficha',()=>{
   b.receive('a',{...a.packet(),seat:fake,seats:[fake,b.seat]});
   assert.ok(!b.table);
   b.receive('a',a.packet());
-  assert.deepEqual(b.table,a.table);
+  assert.deepEqual(b.table.seats,a.table.seats);
+  assert.deepEqual(b.table.owners,a.table.owners);
 });
