@@ -23,12 +23,13 @@ function lanes(path) {
 }
 export function automatic(ctx,source) {
   const {player:p,input,t,bus}=ctx;
-  let plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
+  let hold=false,plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
   const allowed=()=>p.mode==='voertuig' && !p.busy && !p.passenger && !p.fall &&
     p.vehicle!=='taxi' && profiles[p.vehicle]?.wheelbase>0 && source()!=='guest' &&
     source()!=='taxi' && (source()!=='loan'||ctx.loanValid?.());
   const notify=text=>bus.emit('notify',{kind:'info',text});
   function stop(message) {
+    hold=false;
     edges=pass=waiting=null;
     if(message) notify(message);
   }
@@ -39,6 +40,7 @@ export function automatic(ctx,source) {
     if(path.length<2 || distance(path[0],p)>16 || distance(path.at(-1),goal)>100) {
       stop(t('Geen route','Sin ruta')); return false;
     }
+    hold=false;
     edges=lanes(path);
     index=blocked=delay=retry=0;
     pass=waiting=null;
@@ -47,10 +49,10 @@ export function automatic(ctx,source) {
     return true;
   }
   function cancel() {
-    if(edges && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
+    if((edges || hold) && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
   }
   function controls() {
-    if(!edges) return input;
+    if(!edges) return hold?{handbrake:true}:input;
     const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
     let e=edges[index];
     const along=o=>(p.x-o.a.x)*o.dx+(p.z-o.a.z)*o.dz;
@@ -61,6 +63,7 @@ export function automatic(ctx,source) {
     else blocked+=DT;
     if((left<1.4 || blocked>17) && Math.abs(p.speed)<.01) {
       stop(blocked>17?t('Route geblokkeerd','Ruta bloqueada'):t('Aangekomen','Llegaste'));
+      hold=true;
       return {handbrake:true};
     }
     let speed=blocked>17?0:Math.min(10,Math.sqrt(Math.max(0,7*(left-1))));
