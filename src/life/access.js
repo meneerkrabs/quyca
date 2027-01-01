@@ -5,7 +5,7 @@ export function model(c) {
 }
 
 export function available(c, p) {
-  return p?.mode === 'voet' && !p.busy && !c.reserved && c.type >= 0 && c.type < 9 && !c.fall &&
+  return p?.mode === 'voet' && !p.busy && !c.reserved && !c.pass && c.type >= 0 && c.type < 9 && !c.fall &&
     Math.abs(c.speed ?? Math.hypot(c.vx,c.vz)) <= 1 && Math.hypot(c.x-p.x,c.z-p.z) <= 4.5;
 }
 
