@@ -1,0 +1,120 @@
+{
+ "formato": "QTS1",
+ "version": 2,
+ "rejilla": 0.1,
+ "reticula": "Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes",
+ "marco": {
+  "lon0": -81.9,
+  "lat0": 13.5,
+  "KX": 110585.9,
+  "KZ": 111195.1
+ },
+ "generado": "2026-12-31",
+ "fuentes": {
+  "osm": {
+   "pbf": "colombia-261230.osm.pbf",
+   "bytes": 336672140,
+   "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f"
+  },
+  "dem": {
+   "N04_00_W074_00": "22a459964b0a233acf6263c409d97d7a468ae339b241905db655d37e54e34cca",
+   "N04_00_W075_00": "01434300ecd2be4a226fb863b9a88df15e01e42c07ba02bf8aed2125049d1da8",
+   "N04_00_W076_00": "f820c6b03d629d3d4bfd8728412b24b754a621799fad0e1a8afd6e01b0c4f547",
+   "N10_00_W076_00": "a937438ce2d2899d080427f264f8c0472519e490a1c07e1a1a9b5e1459e61e65"
+  }
+ },
+ "bron": "© OpenStreetMap contributors, extracto de Geofabrik; Relieve de San Andrés (data/san-andres/hoogte.bin) y de las teselas (data/teselas), sin aval oficial: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.",
+ "licentie": "Vectores y costa: ODbL 1.0; relieve: https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf",
+ "teselas": [
+  {
+   "id": "-741_45",
+   "ix": -741,
+   "iz": 45,
+   "archivo": "t-741_45.tesela",
+   "muestra": "ciudad",
+   "bytes": 1298965,
+   "sha256": "e2c76132c12b728d12a38978a30cc705ee45e0f5fe572d74b93a0c1c7577f8a6",
+   "alturas_m": [
+    2519.247314453125,
+    3671.412353515625
+   ],
+   "edificios": 41329,
+   "vias_km": 1004.71,
+   "lugares": 1800,
+   "zonas": 3689,
+   "arboles": 13847
+  },
+  {
+   "id": "-756_46",
+   "ix": -756,
+   "iz": 46,
+   "archivo": "t-756_46.tesela",
+   "muestra": "pueblo",
+   "bytes": 253404,
+   "sha256": "7e07a17dcd7f876cb18031d7cee7d7e79a61ce9181bf9b0395c20fe89958d442",
+   "alturas_m": [
+    1657.2484130859375,
+    3071.572021484375
+   ],
+   "edificios": 1892,
+   "vias_km": 197.82,
+   "lugares": 390,
+   "zonas": 54,
+   "arboles": 2
+  },
+  {
+   "id": "-754_46",
+   "ix": -754,
+   "iz": 46,
+   "archivo": "t-754_46.tesela",
+   "muestra": "montanas",
+   "bytes": 189939,
+   "sha256": "73ac4cae7f345dca7f9829c6d8be3615effbb7897be8d68e6987e5c8a3acd931",
+   "alturas_m": [
+    2508.82421875,
+    5219.34423828125
+   ],
+   "edificios": 4,
+   "vias_km": 70.77,
+   "lugares": 59,
+   "zonas": 52,
+   "arboles": 0
+  },
+  {
+   "id": "-756_104",
+   "ix": -756,
+   "iz": 104,
+   "archivo": "t-756_104.tesela",
+   "muestra": "costa",
+   "bytes": 374635,
+   "sha256": "31c3adfb42d8c682b5a79b3cfd87b6a7549c6bbe336f0208c846182e6739958c",
+   "alturas_m": [
+    -4.510397434234619,
+    157.05673217773438
+   ],
+   "edificios": 8103,
+   "vias_km": 578.27,
+   "lugares": 1534,
+   "zonas": 803,
+   "arboles": 1212
+  },
+  {
+   "id": "-755_46",
+   "ix": -755,
+   "iz": 46,
+   "archivo": "t-755_46.tesela",
+   "muestra": "vecina",
+   "bytes": 199218,
+   "sha256": "f1eed05c2c9c03ee6b50083073ddc11113b45c452d5119c48dca7a3c153ba935",
+   "alturas_m": [
+    2248.275634765625,
+    4371.67041015625
+   ],
+   "edificios": 62,
+   "vias_km": 100.64,
+   "lugares": 72,
+   "zonas": 29,
+   "arboles": 1
+  }
+ ]
+}
