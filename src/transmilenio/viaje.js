@@ -71,15 +71,35 @@ function paso(s, a, minuto) {
   }
 }
 
+export class DiarioDanado extends Error {
+  constructor(restablecer) {
+    super('Diario de viaje dañado')
+    this.restablecer = restablecer
+  }
+}
+
 // Un diario por pestaña. Reconstruir en vez de confiar en saldos serializados.
 export function viaje(almacen, calendario = ejemplo) {
   const base = inicio(calendario)
   const clave = `quyca:tm:2:${calendario.dia}:${calendario.festivo}:${base.minuto}`
+  // Un fallo de lectura no es prueba de corrupción y nunca permite borrar.
   let anterior = almacen.get(clave)
-  let { revision, pasos } = anterior == null ? { revision: 0, pasos: [] } : JSON.parse(anterior)
-  if (!Array.isArray(pasos) || !Number.isSafeInteger(revision) || revision < pasos.length || pasos.includes('repetir')) throw Error('Viaje inválido')
+  let revision = 0, pasos = []
   let s = { ...base }
-  for (const a of pasos) paso(s, a, base.minuto)
+  if (anterior != null) {
+    try {
+      const diario = JSON.parse(anterior)
+      revision = diario.revision
+      pasos = diario.pasos
+      if (!Array.isArray(pasos) || !Number.isSafeInteger(revision) || revision < pasos.length || pasos.includes('repetir')) throw Error('Viaje inválido')
+      for (const a of pasos) paso(s, a, base.minuto)
+    } catch {
+      throw new DiarioDanado(() => {
+        if (almacen.get(clave) !== anterior) throw Error('El viaje cambió')
+        almacen.set(clave, JSON.stringify({ revision: 0, pasos: [] }))
+      })
+    }
+  }
 
   function actuar(a, version) {
     if (version !== revision || !acciones(s).includes(a) || almacen.get(clave) !== anterior) return false

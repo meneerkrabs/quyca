@@ -1,4 +1,4 @@
-import { viaje, acciones, estaciones, transbordo, ejemplo } from './viaje.js'
+import { viaje, acciones, estaciones, transbordo, ejemplo, DiarioDanado } from './viaje.js'
 import { escena } from './escena.js'
 export { transbordo, horario } from './viaje.js'
 
@@ -23,12 +23,23 @@ function hora(m) {
 }
 
 function narrar() {
-  const voz = window.speechSynthesis?.getVoices().find(v => v.localService && /^es(-|$)/i.test(v.lang))
-  if (!voz || speechSynthesis.speaking || speechSynthesis.pending) return
+  const motor = window.speechSynthesis
+  if (!motor || motor.speaking || motor.pending || motor.paused || !window.SpeechSynthesisUtterance) return
+  const voz = motor.getVoices().find(v => v.localService && /^es(-|$)/i.test(v.lang))
+  if (!voz) return
   const frase = new SpeechSynthesisUtterance(cuento)
   frase.voice = voz
   frase.lang = voz.lang
-  speechSynthesis.speak(frase)
+  let activa = true, iniciada = false
+  frase.onstart = () => { iniciada = true }
+  frase.onend = frase.onerror = () => { activa = false }
+  motor.speak(frase)
+  return () => {
+    // cancel() afecta toda la cola. Nunca descartar voces ajenas en espera.
+    const soloEstaFrase = motor.speaking ? !motor.pending : !iniciada && motor.pending
+    if (activa && soloEstaFrase) motor.cancel()
+    activa = false
+  }
 }
 
 export function create(ctx, alCerrar) {
@@ -37,7 +48,7 @@ export function create(ctx, alCerrar) {
   function open(calendario = ejemplo) {
     if (panel) return panel
     const origen = document.activeElement
-    let enlace = null
+    let enlace = null, detener
     const d = document.createElement('dialog')
     d.className = 'tm3'
     d.onkeydown = d.onkeyup = e => e.stopPropagation()
@@ -51,21 +62,56 @@ export function create(ctx, alCerrar) {
     cerrar.textContent = t('Sluiten','Cerrar')
     cerrar.onclick = () => d.close()
     d.onclose = () => {
+      try { detener?.() } catch { /* La voz es opcional. */ }
       d.remove()
       panel = null
       if (origen?.isConnected) origen.focus()
       alCerrar?.(enlace)
     }
     let v
-    const error = t('Opslag mislukt. Herlaad om te hervatten.','No se pudo guardar o leer el viaje. Recarga para continuar.')
-    try {
-      v = viaje({ get:k => sessionStorage.getItem(k), set:(k,x) => sessionStorage.setItem(k,x) }, calendario)
-    } catch { aviso.textContent = error }
+    const error = t('Opslag niet beschikbaar of rit gewijzigd. Sluit en probeer opnieuw.','No se pudo acceder al viaje o cambió. Cierra y vuelve a intentarlo.')
+    const almacen = { get:k => sessionStorage.getItem(k), set:(k,x) => sessionStorage.setItem(k,x) }
     panel = { estado:() => v?.estado(), transbordo:() => v ? transbordo(v.estado()) : null, close:() => d.close() }
     document.body.append(d)
     d.showModal()
-    if (v) pintar()
+    cargar()
     return panel
+
+    function cargar() {
+      try { v = viaje(almacen, calendario) }
+      catch (fallo) {
+        if (fallo instanceof DiarioDanado) recuperar(fallo)
+        else aviso.textContent = error
+        return
+      }
+      aviso.textContent = ''
+      pintar()
+    }
+
+    function recuperar(fallo, confirmar = false) {
+      const fila = document.createElement('section')
+      opciones.replaceChildren(fila)
+      d.insertBefore(aviso, opciones)
+      aviso.textContent = confirmar ? t('Alleen de voortgang van deze rit wissen?', '¿Borrar solo el progreso de este viaje?') :
+        t('Deze rit is beschadigd.', 'El registro de este viaje está dañado.')
+      function boton(texto, accion) {
+        const b = document.createElement('button')
+        b.textContent = texto
+        b.onclick = () => { if (d.open && b.isConnected) accion() }
+        fila.append(b)
+      }
+      if (!confirmar) boton(t('Deze rit herstellen','Restablecer este viaje'), () => recuperar(fallo,true))
+      else {
+        boton(t('Annuleren','Cancelar'), () => recuperar(fallo))
+        boton(t('Herstel bevestigen','Confirmar restablecimiento'), () => {
+          try { fallo.restablecer() }
+          catch { aviso.textContent = error; return }
+          opciones.replaceChildren()
+          cargar()
+        })
+      }
+      fila.firstChild.focus()
+    }
 
     function pintar(foco) {
       const s = v.estado()
@@ -103,7 +149,9 @@ export function create(ctx, alCerrar) {
             } catch { aviso.textContent = error; return }
             aviso.textContent = ''
             pintar(id)
-            if (id === 'recitar') narrar()
+            if (id === 'recitar') {
+              try { detener = narrar() ?? detener } catch { /* Quedan los subtítulos. */ }
+            }
           }
           fila.append(b)
         }

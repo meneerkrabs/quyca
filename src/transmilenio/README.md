@@ -22,6 +22,10 @@ Al cerrar el diálogo, `alCerrar` recibe el enlace solo si se eligió **Ir a Tra
 
 Una sola escritura síncrona por acción en `sessionStorage` por pestaña y escenario. El diario conserva decisiones y revisión, no saldos editables. La versión 2 separa este trayecto del prototipo de tres estaciones. Se valida al reanudar. Si falla la escritura no hay cambio en memoria. Una revisión antigua no se aplica. No es un protocolo entre pestañas. Nuevo viaje reinicia fichas y existencias; cerrar la pestaña puede eliminar la sesión.
 
+Si el registro está dañado, **Restablecer este viaje** pide confirmación y deja el foco en **Cancelar**. Solo se reemplaza ese registro si sigue idéntico al leído. No se toca la partida principal ni otro viaje. Si falla la lectura, no se ofrece el restablecimiento.
+
+El relato usa subtítulos aunque no haya una voz local disponible. Al cerrar se interrumpe la narración propia, no la voz de otra actividad. Si hay voces ajenas en espera, no se vacía la cola compartida.
+
 ## Pruebas desde la raíz
 
 ```sh

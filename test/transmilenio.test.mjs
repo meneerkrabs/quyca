@@ -92,3 +92,33 @@ test('rechazar no cobra, datos dañados no se sustituyen', () => {
   m.set([...m.keys()][0], '[]!')
   assert.throws(() => viaje(m))
 })
+
+test('solo se puede restablecer el diario dañado que se leyó', () => {
+  const clave = 'quyca:tm:2:2:false:600'
+  for (const roto of ['{','null','{"revision":1,"pasos":["bajar"]}']) {
+    const m = new Map([[clave,roto],['quyca.game','partida'],['quyca:tm:2:2:false:601','otro']])
+    let fallo
+    assert.throws(() => viaje(m), e => { fallo = e; return typeof e.restablecer === 'function' })
+    assert.equal(m.get(clave),roto)
+    m.set(clave,'nuevo')
+    assert.throws(() => fallo.restablecer())
+    assert.equal(m.get(clave),'nuevo')
+    m.set(clave,roto)
+    m.set = () => { throw Error('sin espacio') }
+    assert.throws(() => fallo.restablecer(),/sin espacio/)
+    assert.equal(m.get(clave),roto)
+    delete m.set
+    fallo.restablecer()
+    assert.equal(hacer(viaje(m),'esperar').fase,'abierto')
+    assert.throws(() => fallo.restablecer())
+    assert.equal(m.get('quyca.game'),'partida')
+    assert.equal(m.get('quyca:tm:2:2:false:601'),'otro')
+  }
+})
+
+test('un fallo de lectura no autoriza sustituir la partida', () => {
+  let escrituras = 0
+  const almacen = { get() { throw Error('lectura') }, set() { escrituras++ } }
+  assert.throws(() => viaje(almacen), e => e.message === 'lectura' && !e.restablecer)
+  assert.equal(escrituras,0)
+})
