@@ -12,10 +12,10 @@ export function anden(ctx,lista,azar) {
   const {world,player:p,dynamic}=ctx;
   let serie=0, tiempo=0;
   const libre=(x,z,cruce=false)=>{
-    if(!world.listo(x,z) || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
+    if(!world.listo(x,z) || world.onLand?.(x,z)===false || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
     // Un andén lateral puede terminar sobre la calzada transversal.
     const via=ctx.drive.space.at?.(x,z);
-    return cruce || !via || ['footway','pedestrian','path','steps'].includes(via.kind);
+    return cruce && !via?.bridge && !via?.tunnel || !via || ['footway','pedestrian','path','steps'].includes(via.kind);
   };
   function poblacion(muestra,meta,inicio,cars) {
     for (let i=lista.length-1;i>=0;i--) {
@@ -28,7 +28,7 @@ export function anden(ctx,lista,azar) {
       const cerca=inicio && meta>6 && j<130 && frente(muestra,p,2+(Math.floor(j/2)*7.83)%56+azar()*2);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
-      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.1+azar()**1.2*1.36);
+      const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.045+azar()**1.55*1.415);
       const x=e.a.x+s*dx-w*dz,z=e.a.z+s*dz+w*dx, q={x,z};
       if (distancia2(q,p)<2.5**2 || distancia2(q,p)>(inicio && j<90?70:170)**2 || !permitido(p,q,world.listo,inicio) ||
           !libre(x,z) || lista.some(a=>distancia2(a,q)<(cerca?1.72:1.6)**2) || cars.some(c=>distancia2(c,q)<12)) continue;
@@ -106,7 +106,7 @@ export function anden(ctx,lista,azar) {
   function cruzar(a,cars,dt) {
     const {home:h}=a;
     const t=a.travesia??={avance:0,espera:0};
-    const meta=t.volver?0:2*h.w;
+    const meta=t.volver?0:(h.largo??2*h.w);
     const avance=t.avance+Math.sign(meta-t.avance)*Math.min(1.7*dt,Math.abs(meta-t.avance));
     const x=h.x+avance*h.dz,z=h.z-avance*h.dx;
     if(ocupado(a,x,z,cars) || !libre(x,z,avance!==meta)) {
@@ -115,7 +115,7 @@ export function anden(ctx,lista,azar) {
     }
     mover(a,x,z,dt); t.avance=avance; t.espera=0;
     if(avance===meta) {
-      a.w=t.volver?h.w:-h.w; a.travesia=null; a.accion='andar'; a.decidir=4;
+      a.w=(z-a.e.a.z)*a.e.dx-(x-a.e.a.x)*a.e.dz; a.travesia=null; a.accion='andar'; a.decidir=4;
     }
   }
   function apartarse(a,dt,cars) {
@@ -143,9 +143,24 @@ export function anden(ctx,lista,azar) {
         const x=a.x+(t+.125)*dx,z=a.z+(t+.125)*dz;
         if(!libre(x,z) || ocupado(a,x,z,cars)) break;
       }
-      if(t<1.25) continue;
+      if(t<1.25 || !libre(a.x,a.z)) continue;
       a.desvio={dx,dz,t}; a.signo=u>0?1:-1; a.pausa=0; a.wave=false;
       a.accion='andar'; a.decidir=4; return;
+    }
+    // En una esquina sin salida, comprobar también cruces oblicuos.
+    // Exigir espacio al otro lado antes de abandonar el bordillo.
+    for(let i=0;i<32;i++) {
+      const angulo=Math.PI/16*(i%2?-(i+1)/2:i/2);
+      const u=Math.sin(angulo),v=-Math.sign(a.w)*Math.cos(angulo);
+      const dx=u*e.dx-v*e.dz,dz=u*e.dz+v*e.dx;
+      for(let j=1;j<=112;j++) {
+        const x=a.x+j*.125*dx,z=a.z+j*.125*dz;
+        if(!libre(x,z,true) || ocupado(a,x,z,cars)) break;
+        if(j<8 || !libre(x,z)) continue;
+        a.home={x:a.x,z:a.z,dx:-dz,dz:dx,largo:j*.125};
+        a.travesia=null; a.accion='cruzar'; a.pausa=.5; a.wave=false;
+        a.quieto=0; return;
+      }
     }
     a.quieto=8;
   }
@@ -158,7 +173,7 @@ export function anden(ctx,lista,azar) {
       a.vx=a.vz=0;
       if(distancia2(a,a.ancla)>.8**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
       else a.quieto+=dt;
-      if(a.quieto>10 && !a.destino && !a.desvio && a.accion!=='cruzar' && a.pausa<=0) salir(a,cars);
+      if(a.quieto>10 && !a.destino && !a.desvio && a.pausa<=0) salir(a,cars);
       if(a.desvio) {
         const b=a.desvio,t=Math.min(b.t,dt*a.ritmo),x=a.x+t*b.dx,z=a.z+t*b.dz;
         if(libre(x,z) && !ocupado(a,x,z,cars)) {
