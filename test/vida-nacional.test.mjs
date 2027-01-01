@@ -71,6 +71,15 @@ test('la salida se prolonga cuando el jugador alcanza al vehículo antes del fin
   }
   assert.ok(vida.cars.includes(a) && a.x>fin);
 });
+test('se contabiliza una baja lejana tras más de 18 segundos incluso al terminar la ruta',()=>{
+  const ctx=contexto(),vida=calle(ctx);
+  vida.iniciar();
+  const a=vida.cars[0],fin=a.ruta.at(-1);
+  Object.assign(a,{x:fin.x,z:fin.z,avance:fin.d,wait:19});
+  vida.actualizar(.05);
+  assert.ok(!vida.cars.includes(a));
+  assert.equal(vida.datos().retiros,1);
+});
 test('la madrugada rural no tiene demanda de hora pico y la mezcla es regional',()=>{
   const ctx=contexto();
   const dia=demanda(ctx);

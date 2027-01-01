@@ -128,6 +128,7 @@ export function calle(ctx,semilla=715) {
     for(let i=cars.length-1;i>=0;i--) {
       const c=cars[i],d=distancia2(c,p);
       if(d>80**2 && (d>290**2 || c.avance>=c.ruta.at(-1).d-.001 || !red.vias.has(c.edge)) && !aLaVista(ctx.camera,c)) {
+        if(c.wait>18 && d<=290**2) retiros++;
         registrar(c,false); c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); cars.splice(i,1);
       }
     }
