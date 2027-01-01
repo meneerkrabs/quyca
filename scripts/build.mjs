@@ -21,7 +21,7 @@ const {
   metafile: { outputs },
 } = await build({
   ...options,
-  entryPoints: { main: 'src/main.js', bouw: 'src/buildings/worker.js', calles: 'src/calles.worker.js' },
+  entryPoints: { continente: 'src/continente/worker.js', main: 'src/main.js', bouw: 'src/buildings/worker.js', calles: 'src/calles.worker.js' },
   plugins: [precalcular, {
     name: 'calles',
     setup(build) {
@@ -67,7 +67,8 @@ function dependencies(path) {
 }
 dependencies('dist/' + main);
 const links = [...preload].map((k) => `<link rel="modulepreload" href="./${k.slice(5)}">`);
-links.push(`<meta name="calles" content="./${files.find((f) => f.startsWith('calles-'))}">`,
+links.push(`<meta name="continente" content="./${files.find((f) => f.startsWith('continente-'))}">`,
+  `<meta name="calles" content="./${files.find((f) => f.startsWith('calles-'))}">`,
   `<meta name="bosque" content="./${forest}">`);
 for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eiland.webp']) {
   const source = ['style.css', 'eiland.webp'].includes(file);

@@ -9,7 +9,7 @@ const CRASH = 7, CLINIC = 45000;
 
 export function controller(ctx) {
   const { world, dynamic, trunks, player: p, bus, input, weather, t, sea } = ctx;
-  const space = makeSpace(world, dynamic, trunks, sea?.bed);
+  const space = world.space ?? makeSpace(world, dynamic, trunks, sea?.bed);
   let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0, soaked = 0;
   let fallCost = false, serial = 0;
   const session = ctx.test ? 'test' : (globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
@@ -24,7 +24,7 @@ export function controller(ctx) {
     if(p.mode==='voet' && !p.busy && !p.fall) { fallCost=false; p.fall=.75; p.speed=0; }
   });
   const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
-  place(space.nearest(p, true));
+  place(world.spawn ?? space.nearest(p, true));
   // El vehículo propio sigue estacionado mientras se usa uno temporal.
   let source = null, route;
   const auto=automatic(ctx,()=>source);
@@ -154,12 +154,14 @@ export function controller(ctx) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const { dx, dz } = step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
+    const movimiento = step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));
     if (wet) p.speed *= Math.exp(-DT * wet * (p.mode === 'voet' ? .8 : 2.6));
     if (p.yaw !== yaw && !space.free(p)) p.yaw = yaw;
+    world.limitar?.(p, movimiento);
+    const { dx, dz } = movimiento;
     const hit = space.move(p, dx, dz);
     if (hit?.kind === 'sea') {
       if (p.mode === 'voet') {

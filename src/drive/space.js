@@ -109,6 +109,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
   }
   // Meters uit de kust: 0 op land, brug en landingsbaan, Infinity voorbij het ondiepe water.
   function shore(x, z) {
+    if (world.listo && !world.listo(x,z)) return Infinity;
     if (land(x, z)) return 0;
     const road = route.at(x, z);
     if (road?.bridge || road?.kind === 'runway') return 0;
@@ -135,11 +136,11 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
   }
   function contact(p, x, z, ignore) {
-    const { radius, span } = profiles[p.vehicle];
+    const { radius, span } = p.bici ? {radius:.34,span:.55} : profiles[p.vehicle];
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
       const a = x + i * u * span, b = z + i * v * span;
-      const hit = wall(a, b, radius) ?? stem(a, b, radius);
+      const hit = wall(a, b, radius) ?? stem(a, b, radius) ?? world.parque?.contacto(a,b,radius);
       if (hit) return hit;
       const d = shore(a, b);
       if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };
@@ -166,6 +167,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
   // Zichtbare grond; voorbij de kustlijn loopt die af naar de zeebodem.
   function ground(x, z) {
     const d = shore(x, z), y = world.height(x, z);
+    if (world.listo && y < 0 && route.at(x,z)?.bridge) return .3;
     // Wegen liggen op het DEM, los strand volgt het getekende zand.
     if (bed && d < Infinity && (d || !route.at(x, z))) return bed(x, z);
     return d && d < Infinity ? Math.max(0, y * (1 - d / 4)) - depth(d) : y;

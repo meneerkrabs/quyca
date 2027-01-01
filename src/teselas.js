@@ -13,7 +13,8 @@ export function leerIndice(json) {
   const mapa = new Map();
   for (const t of json.teselas) {
     const id = `${t?.ix}_${t?.iz}`;
-    if (!t || !nacional(t.ix, t.iz) || mapa.has(id) || t.id !== id || t.archivo !== `t${id}.tesela` ||
+    if (!t || !nacional(t.ix, t.iz) || mapa.has(id) || t.id !== id || typeof t.archivo !== 'string' ||
+        !new RegExp(`^(?:[a-zA-Z0-9_-]+/)?t${id}\\.tesela$`).test(t.archivo) ||
         !Number.isInteger(t.bytes) || t.bytes <= CABECERA || t.bytes >= LIMITE ||
         typeof t.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(t.sha256) ||
         !Array.isArray(t.alturas_m) || t.alturas_m.length !== 2 || !t.alturas_m.every(Number.isFinite) ||
@@ -26,7 +27,7 @@ export function leerIndice(json) {
 }
 
 // Perfil publicado: 0,1°. Las otras rejillas solo sirven para medir el coste de construcción.
-function cabecera(buffer) {
+export function cabecera(buffer) {
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < CABECERA || buffer.byteLength >= LIMITE)
     throw Error('Longitud QTS1 no válida');
   const v = new DataView(buffer);
@@ -100,6 +101,10 @@ export async function abrirAlturas(buffer) {
     const vista = new DataView(crudo.buffer);
     for (let i = 0; i < n; i++) m[i] = vista.getUint16(4 + 2 * i, true);
   }
+  return interpolador(t,base,m);
+}
+
+export function interpolador(t,base,m) {
   // Ajusta solo el error de coma flotante al volver a un vértice del DEM.
   function celda(u) {
     const entero = Math.round(u);
