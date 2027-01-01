@@ -113,5 +113,6 @@ export function automatic(ctx,source) {
     const error=speed-p.speed;
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
   }
-  return {start,stop,cancel,controls,allowed,get active(){return !!edges;}};
+  function park() { stop(); hold=true; }
+  return {start,stop,park,cancel,controls,allowed,get active(){return !!edges;}};
 }

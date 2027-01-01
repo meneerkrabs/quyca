@@ -643,6 +643,14 @@ export function create(ctx) {
     input.oninput();
     input.focus();
   }
+  const auto=ctx.drive.auto;
+  const halt=element(u.root,'button','',()=>auto.park());
+  halt.className='game-stop';
+  halt.hidden=true;
+  function pilot(point) {
+    if(auto.active) return auto.park();
+    if(auto.start(point??target()) && point) go(point);
+  }
   function map() {
     show(t('Kaart · San Andrés', 'Mapa · San Andrés'));
     const c = element(panel, 'canvas');
@@ -657,6 +665,10 @@ export function create(ctx) {
     const center = { x: 400, z: 0 };
     const paint = () => draw(c, selected === p ? target() : selected, true, layer, scale, center);
     paint();
+    if(auto.allowed()) button(auto.active?t('Stop','Parar'):t('Automatisch rijden','Conducción automática')+' · P',()=>{
+      close();
+      pilot(selected===p?null:selected);
+    }).className='game-automatic';
     const pick = button(shareLabel(), () => share(selected));
     c.style.cursor = 'crosshair';
     const offset = (e) => {
@@ -914,6 +926,7 @@ export function create(ctx) {
       }
       if (e.repeat) return;
       if (e.code === 'Escape') toggle();
+      else if (e.code === 'KeyP' && !screen) pilot();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;
@@ -938,11 +951,17 @@ export function create(ctx) {
         el.value = +el.value + (edge(14) ? -1 : 1);
         el.oninput();
       }
-    } else if (edge(2) && !ctx.player.busy) action();
+    } else if (edge(15)) pilot();
+    else if (edge(2) && !ctx.player.busy) action();
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
+    halt.hidden=!auto.active || !!screen;
+    if(!halt.hidden) {
+      const label=t('Stop · P','Parar · P');
+      if(halt.textContent!==label) halt.textContent=label;
+    }
     rides.update();
     pad();
     if ((toast -= dt) <= 0 && u.notice.textContent) u.notice.textContent = '';
