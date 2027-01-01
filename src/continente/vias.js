@@ -146,7 +146,9 @@ export function plataforma(roads, dem, conductor) {
       if (coste>=mejor) continue;
       mejor=coste;
       via=margen<=0?r:undefined;
-      const paso=Math.max(0,Math.min(1,(margen-3)/9));
+      // La diagonal de la retícula de 1/8 de celda mide unos 5,45 m.
+      const plano=terreno && r.tunnel ? 5.6 : 3;
+      const paso=Math.max(0,Math.min(1,(margen-plano)/(12-plano)));
       const linea=terreno ? h-0.34 : h;
       y=paso===0 ? linea : linea+(base-linea)*paso*paso*(3-2*paso);
     }
