@@ -197,3 +197,30 @@ test('al bajar del carro, el caminante respeta la carrocería estacionada',()=>{
     assert.ok(a.x<=ctx.drive.parked.x-1.32);
   }
 });
+import { automatic } from '../src/drive/automatic.js';
+test('Medellín: el peatón junto al capó deja pasar al conductor detenido',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:20,dx:1,dz:0,road:{width:6}};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  Object.assign(ctx.player,{x:a.x-1.23,z:a.z+2.32,mode:'voertuig',vehicle:'auto',yaw:0,speed:0});
+  Object.assign(a,{pausa:8,accion:'charlar'});
+  for(let i=0;i<45;i++) {
+    const {x,z}=a;
+    paso(.05,[e],1,false,[]);
+    assert.ok(Math.hypot(a.x-x,a.z-z)<.12);
+  }
+  assert.ok(a.x-ctx.player.x>1.55);
+});
+test('Barranquilla: la conversación al lado del carro no impide iniciar el giro',()=>{
+  const ctx=contexto();
+  Object.assign(ctx.player,{x:0,z:0,mode:'voertuig',vehicle:'auto',yaw:Math.PI/2,speed:0,steer:.58});
+  Object.assign(ctx,{input:{},weather:{wet:0},t:(_,es)=>es});
+  ctx.drive.space.dry=()=>true;
+  const auto=automatic(ctx,()=>null);
+  ctx.dynamic.set('vida:p1658',{kind:'mens',accion:'charlar',x:-1.24,z:-3.16,r:.32});
+  assert.ok(auto.start({x:90,z:0}));
+  ctx.player.steer=.58*Math.sign(auto.controls().steer);
+  assert.ok(auto.controls().throttle>0);
+});

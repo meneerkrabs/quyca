@@ -140,7 +140,17 @@ export function automatic(ctx,source) {
       }
       if(turn) {
         const dir=turn.reverse?-1:1,steer=dir*turn.sign;
-        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<r+end+1.6+(o.r??1)+spanOf(o)+Math.min(3,Math.hypot(o.vx||0,o.vz||0));
+        const near=o=>{
+          if(!o || o.air || o.small || o.water) return false;
+          // En la maniobra lenta importa el barrido del extremo que avanza,
+          // no un círculo que incluya a quien charla en el andén de atrás.
+          if(o.kind==='mens' && o.accion) {
+            const x=o.x-p.x,z=o.z-p.z;
+            const frente=(x*dx+z*dz)*dir, lado=Math.abs(x*dz-z*dx);
+            return frente>=-end && frente<end+r+o.r+.65 && lado<r+o.r+.17;
+          }
+          return distance(o,p)<r+end+1.6+(o.r??1)+spanOf(o)+Math.min(3,Math.hypot(o.vx||0,o.vz||0));
+        };
         if(steer*p.steer<.57 || p.speed*dir<-.01 || near(ctx.drive?.parked) ||
           [...ctx.dynamic.values(),...ctx.peers.values()].some(near)) return {handbrake:true,steer};
         const pedal=clamp(1.6-p.speed*dir,0,1);
@@ -165,6 +175,10 @@ export function automatic(ctx,source) {
         if(saliente>.4 && espacio>width+r) resguardo=Math.max(resguardo,Math.min(width+r+saliente+.35-espacio,e.offset-r-.16));
       }
       if(side*(side+drift)>0 && Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.22) return;
+      if(o.kind==='mens' && o.accion && o.accion!=='cruzar' && Math.abs(side)>r+width+.06) {
+        if(gap<5) speed=Math.min(speed,1.45);
+        return;
+      }
       const stopped=stationary(o), margin=width+r+end+spanOf(o)+(stopped?6:1);
       const flow=Math.max(0,vx*dx+vz*dz);
       speed=Math.min(speed,Math.max(0,Math.min(flow+(gap-margin)*.85,Math.sqrt(flow*flow+Math.max(0,7*(gap-margin))))));

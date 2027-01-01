@@ -140,6 +140,27 @@ export function anden(ctx,lista,azar) {
       a.w=(z-a.e.a.z)*a.e.dx-(x-a.e.a.x)*a.e.dz; a.travesia=null; a.accion='andar'; a.decidir=4;
     }
   }
+  // Dejar libre también la salida en reversa. Si hay una pared al lado,
+  // buscar un paso oblicuo sin bajar del andén ni saltar al otro lado.
+  function ceder(a,dt,cars) {
+    if(!vehiculo || Math.abs(p.speed)>.8 || Math.abs(a.y-p.y)>2.8 || distancia2(a,p)>36) return false;
+    const {dx,dz,r,end}=vehiculo, x=a.x-p.x,z=a.z-p.z;
+    const lado=x*dz-z*dx, fondo=x*dx+z*dz;
+    if(Math.abs(fondo)>end+r+1.65 || Math.abs(lado)>r+a.r+.42) return false;
+    a.espera=(a.espera||0)+dt;
+    if(a.espera<.65) return false;
+    const t=dt*1.65*Math.sign(lado||1), s=dt*1.65*Math.sign(fondo||1);
+    for(const [u,v] of [[t,0],[t*.7,s*.7],[0,s],[t*.7,-s*.7]]) {
+      const X=a.x+u*dz+v*dx,Z=a.z-u*dx+v*dz;
+      if(!libre(X,Z) || ocupado(a,X,Z,cars)) continue;
+      mover(a,X,Z,dt);
+      a.s=(X-a.e.a.x)*a.e.dx+(Z-a.e.a.z)*a.e.dz;
+      a.w=(Z-a.e.a.z)*a.e.dx-(X-a.e.a.x)*a.e.dz;
+      a.accion='andar'; a.pausa=0; a.wave=false; a.decidir=3;
+      return true;
+    }
+    return false;
+  }
   function apartarse(a,dt,cars) {
     if(!vehiculo || Math.abs(p.speed)<.8 || distancia2(a,p)>900 || Math.abs(p.y-a.y)>2.8) return false;
     const {dx,dz,r,end}=vehiculo,x=a.x-p.x,z=a.z-p.z;
@@ -195,6 +216,7 @@ export function anden(ctx,lista,azar) {
     for (const a of lista) {
       const {e}=a;
       a.vx=a.vz=0;
+      if(!vehiculo || Math.abs(p.speed)>.8 || distancia2(a,p)>36) a.espera=0;
       // Oscilar dentro de un círculo de medio metro no es avanzar.
       if(distancia2(a,a.ancla)>1.05**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
       else a.quieto+=dt;
@@ -210,7 +232,7 @@ export function anden(ctx,lista,azar) {
         }
         a.desvio=null;
       }
-      if(!a.destino && a.accion!=='cruzar' && apartarse(a,dt,cars)) {
+      if(!a.destino && a.accion!=='cruzar' && (ceder(a,dt,cars) || apartarse(a,dt,cars))) {
         a.y=piso(a); continue;
       }
       if ((a.pausa-=dt)>0) continue;
