@@ -471,8 +471,8 @@ def codificar_binario(t, capas, alturas, predictor=PREDICTOR):
         r, w, h = capas['raster']
         secciones[7] = struct.pack('<HHB', w, h, capas['paso_raster']) + r.tobytes()
     flags = int(predictor) | (2 if capas.get('raster') is not None else 0)
-    cabecera = struct.pack('<4sHHiiHHiiHHB7x', b'QTS1', 1, round(t['g'] * 1000), t['ix'], t['iz'], t['nx'], t['nz'],
-                           round(t['X0'] * 10), round(t['Z0'] * 10), round(t['dx'] * 100), round(t['dz'] * 100), flags)
+    cabecera = struct.pack('<4sHHiiHHiiHHB7x', b'QTS1', 2, round(t['g'] * 1000), t['ix'], t['iz'], t['nx'], t['nz'],
+                           round(t['X0'] * 100), round(t['Z0'] * 100), 0, 0, flags)
     tabla, comprimido = b'', []
     for crudo in secciones:
         z = zlib.compress(crudo, NIVEL) if crudo is not None else b''
@@ -586,8 +586,11 @@ def medir(args):
     dems = {}
     ind = indices(r)
     filas = []
-    for nombre, lon, lat, hoja in MUESTRAS:
-        for g in REJILLAS:
+    # La vecina solo se publica para verificar el borde; no cambia las doce mediciones.
+    vecina = ('vecina', -75.45, 4.65, 'N04_00_W076_00')
+    publicadas = []
+    for nombre, lon, lat, hoja in MUESTRAS + ([vecina] if datos else []):
+        for g in ((0.1,) if nombre == 'vecina' else REJILLAS):
             ix, iz = celda(lon, lat, g)
             t = tesela(ix, iz, g)
             ini = time.perf_counter(); alturas = leer_alturas(dems, t, args.dem); t_alt = time.perf_counter() - ini
@@ -614,7 +617,8 @@ def medir(args):
                 if predictor == PREDICTOR and datos and g == 0.1:
                     (datos / archivo(ix, iz)).write_bytes(bin_)
                     fila['sha256'] = sha256(bin_)
-            filas.append(fila)
+                    publicadas.append(fila)
+            if nombre != 'vecina': filas.append(fila)
             print(f"{nombre:9s} {g:5}  json {fila['json_crudo'] / 1e6:8.2f} MB crudo {fila['json_bytes'] / 1e6:7.3f} MB gzip {t_json + t_gz:6.2f} s | "
                   f"bin {fila['binario']['crudo'] / 1e6:8.2f} MB crudo {fila['binario']['bytes'] / 1e6:7.3f} MB {t_bin:6.2f} s | "
                   f"plano {fila['binario_plano']['bytes'] / 1e6:7.3f} MB | prep {t_prep:5.2f} s alt {t_alt:4.2f} s costa {t_costa:4.2f} s", flush=True)
@@ -623,11 +627,11 @@ def medir(args):
                    total_segundos=round(time.perf_counter() - t0, 1), filas=filas)
     (salida / 'medicion.json').write_text(json.dumps(informe, indent=1, ensure_ascii=False))
     if datos:
-        escribir_indice(datos, [f for f in filas if f['rejilla'] == 0.1], args)
+        escribir_indice(datos, publicadas, args)
 
 
 def escribir_indice(datos, filas, args):
-    indice = dict(formato='QTS1', version=1, rejilla=0.1, reticula='Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes',
+    indice = dict(formato='QTS1', version=2, rejilla=0.1, reticula='Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes',
                   marco=dict(lon0=LON0, lat0=LAT0, KX=KX, KZ=KZ), generado=time.strftime('%Y-%m-%d'),
                   fuentes=dict(osm=dict(pbf=Path(args.pbf).name, bytes=Path(args.pbf).stat().st_size, sha256=sha_archivo(args.pbf)), dem=HOJAS),
                   bron=f'{BRON_OSM}; {BRON_DEM}', licentie=f'Vectores y costa: {LICENCIA_OSM}; relieve: {LICENCIA_DEM}',

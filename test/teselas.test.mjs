@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,11 +57,11 @@ test('las alturas decodificadas coinciden con las del constructor y con la cima 
     assert.equal(Math.round(a.X0 * 10), Math.round(KX * (a.ix * indice.rejilla - lon0) * 10));
     assert.equal(Math.round(a.Z0 * 10), Math.round(KZ * (lat0 - a.iz * indice.rejilla - indice.rejilla) * 10));
   }
-  // Bogotá, Plaza de Bolívar: unos 2560 m en GLO-30. El Nevado del Tolima: por encima de 4500 m. Cartagena: casi al nivel del mar.
-  const punto = (a, lon, lat) => a.altura(KX * (lon - lon0) - a.X0, KZ * (lat0 - lat) - a.Z0);
-  assert.ok(2500 < punto(abiertas.ciudad, -74.0721, 4.5981) < 2700, punto(abiertas.ciudad, -74.0721, 4.5981));
+  // Bogotá, Plaza de Bolívar: unos 2624 m en GLO-30. El Nevado del Tolima: por encima de 4500 m. Cartagena: casi al nivel del mar.
+  const punto = (a, lon, lat) => a.altura(KX * (lon - lon0), KZ * (lat0 - lat));
+  assert.ok(Math.abs(punto(abiertas.ciudad, -74.0721, 4.5981) - 2623.828) < 1e-6);
   assert.ok((abiertas.montanas.base + maximo(abiertas.montanas)) / 10 > 4500);
-  assert.ok(0 < punto(abiertas.costa, -75.534, 10.423) < 30, punto(abiertas.costa, -75.534, 10.423));
+  assert.ok(Math.abs(punto(abiertas.costa, -75.534, 10.423) - 10.52) < 1e-6);
 });
 
 test('una tesela corrupta o de otro formato se rechaza', async () => {
@@ -68,8 +69,6 @@ test('una tesela corrupta o de otro formato se rechaza', async () => {
   await assert.rejects(abrirAlturas(mala), /QTS1/);
   assert.throws(() => leerIndice({ formato: 'OTRO', version: 1, teselas: [] }), /Formato/);
 });
-
-import { deflateSync } from 'node:zlib';
 
 const original = Buffer.from(cargar(indice.teselas[0]));
 const exacto = b => Uint8Array.from(b).buffer;
@@ -103,8 +102,31 @@ test('detiene la salida excesiva y detecta la incompleta', async () => {
   await assert.rejects(seccion(sustituir(Buffer.alloc(minimo), minimo + 1), 0), /incompleta/);
 });
 test('varints truncados, no mínimos, desbordados o con muestras fuera de uint16', async () => {
-  for (const fin of [[128], [128, 0], [255, 255, 8], [128, 128, 128, 0], [1], [254, 255, 7, 2]]) {
-    const b = Buffer.concat([Buffer.alloc(minimo - (fin.length === 4 && fin[0] === 254 ? 2 : 1)), Buffer.from(fin)]);
+  for (const fin of [[128], [128, 0], [255, 255, 8], [128, 128, 128, 0], [1]]) {
+    const b = Buffer.concat([Buffer.alloc(minimo - 1), Buffer.from(fin)]);
     await assert.rejects(abrirAlturas(sustituir(b)), /varint|muestra/);
+  }
+  // La penúltima muestra vale 65535 y el último incremento es +1.
+  const desborde = Buffer.concat([Buffer.alloc(minimo - 2), Buffer.from([254, 255, 7, 2])]);
+  await assert.rejects(abrirAlturas(sustituir(desborde)), /muestra/);
+});
+
+test('retícula nacional y anclas en coordenadas mundiales', async () => {
+  const a = await abrirAlturas(cargar(indice.teselas[0]));
+  assert.ok(Math.abs(a.dx * a.nx - indice.marco.KX / 10) < 1e-9);
+  assert.ok(Math.abs(a.dz * a.nz - indice.marco.KZ / 10) < 1e-9);
+});
+
+test('Salento comparte todo el borde este con su vecina real', async () => {
+  const oeste = await abrirAlturas(cargar(indice.teselaEn(-75.571, 4.638)));
+  const vecina = indice.teselaEn(-75.5, 4.638);
+  assert.ok(vecina);
+  const este = await abrirAlturas(cargar(vecina));
+  assert.ok(Math.abs(oeste.X0 + oeste.nx * oeste.dx - este.X0) < 1e-9);
+  for (let j = 0; j <= oeste.nz; j += 0.5) {
+    const z = oeste.Z0 + j * oeste.dz;
+    assert.equal(z, este.Z0 + j * este.dz);
+    assert.equal(oeste.altura(este.X0, z), este.altura(este.X0, z));
+    if (Number.isInteger(j)) assert.equal(oeste.base + oeste.muestras[j * 361 + 360], este.base + este.muestras[j * 361]);
   }
 });

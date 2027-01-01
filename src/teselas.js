@@ -2,7 +2,7 @@
 export const SECCIONES = Object.freeze(['alturas', 'nombres', 'vias', 'edificios', 'lugares', 'zonas', 'arboles', 'costa']);
 const CABECERA = 104; // 40 bytes de cabecera y ocho entradas de (crudo, comprimido)
 
-const VERSION = 1, LIMITE = 5e6, CELDAS = 360;
+const VERSION = 2, LIMITE = 5e6, CELDAS = 360;
 const MARCO = { lon0: -81.9, lat0: 13.5, KX: 110585.9, KZ: 111195.1 };
 const nacional = (x, z) => Number.isInteger(x) && x >= -820 && x < -660 && Number.isInteger(z) && z >= -50 && z < 140;
 
@@ -31,11 +31,11 @@ function cabecera(buffer) {
     throw Error('Longitud QTS1 no válida');
   const v = new DataView(buffer);
   const ix = v.getInt32(8, true), iz = v.getInt32(12, true), flags = v.getUint8(32);
-  const X0 = Math.round((ix + 819) * MARCO.KX) / 10, Z0 = Math.round((134 - iz) * MARCO.KZ) / 10;
+  const X0 = (ix + 819) * 1105859 / 100, Z0 = (134 - iz) * 1111951 / 100;
   if (v.getUint32(0) !== 0x51545331 || v.getUint16(4, true) !== VERSION || v.getUint16(6, true) !== 100 ||
       !nacional(ix, iz) || v.getUint16(16, true) !== CELDAS || v.getUint16(18, true) !== CELDAS ||
-      v.getInt32(20, true) / 10 !== X0 || v.getInt32(24, true) / 10 !== Z0 ||
-      v.getUint16(28, true) !== 3072 || v.getUint16(30, true) !== 3089 || flags > 3 ||
+      v.getInt32(20, true) / 100 !== X0 || v.getInt32(24, true) / 100 !== Z0 ||
+      v.getUint32(28, true) !== 0 || flags > 3 ||
       new Uint8Array(buffer, 33, 7).some(Boolean)) throw Error('Cabecera QTS1 no válida');
   const n = (CELDAS + 1) ** 2;
   const costa = flags & 2 ? 5 + Math.round(MARCO.KX / 80) * Math.round(MARCO.KZ / 80) : 0;
@@ -52,7 +52,7 @@ function cabecera(buffer) {
     return entrada;
   });
   if (inicio !== buffer.byteLength) throw Error('Longitud QTS1 inconsistente');
-  return { tabla, version: VERSION, rejilla: 0.1, ix, iz, nx: CELDAS, nz: CELDAS, X0, Z0, dx: 30.72, dz: 30.89, flags };
+  return { tabla, version: VERSION, rejilla: 0.1, ix, iz, nx: CELDAS, nz: CELDAS, X0, Z0, dx: MARCO.KX / 3600, dz: MARCO.KZ / 3600, flags };
 }
 
 async function extraer(buffer, { inicio, bytes, crudo }) {
@@ -100,13 +100,27 @@ export async function abrirAlturas(buffer) {
     const vista = new DataView(crudo.buffer);
     for (let i = 0; i < n; i++) m[i] = vista.getUint16(4 + 2 * i, true);
   }
+  // Ajusta solo el error de coma flotante al volver a un vértice del DEM.
+  function celda(u) {
+    const entero = Math.round(u);
+    return Math.max(0, Math.min(CELDAS, Math.abs(u - entero) < 1e-10 ? entero : u));
+  }
   return {
     ...t, base, muestras: m,
     // Altura en metros con la misma triangulación que el terreno (world.makeHeight). En los cuatro bordes
     // devuelve exactamente la muestra compartida, así dos teselas vecinas se encuentran en la misma altura.
     altura(x, z) {
-      const u = Math.max(0, Math.min(t.nx, (x - t.X0) / t.dx)), w = Math.max(0, Math.min(t.nz, (z - t.Z0) / t.dz));
+      const u = celda((x - t.X0) / t.dx), w = celda((z - t.Z0) / t.dz);
       const i = Math.min(Math.floor(u), t.nx - 1), j = Math.min(Math.floor(w), t.nz - 1), a = u - i, b = w - j, k = j * (t.nx + 1) + i, fila = t.nx + 1;
+      // Interpola en dm absolutos en el borde, sin depender de la base de cada tesela.
+      if (u === 0 || u === t.nx) {
+        const p = j * fila + u;
+        return (base + m[p] + b * (m[p + fila] - m[p])) / 10;
+      }
+      if (w === 0 || w === t.nz) {
+        const p = w * fila + i;
+        return (base + m[p] + a * (m[p + 1] - m[p])) / 10;
+      }
       const h = a + b < 1 ? m[k] * (1 - a - b) + m[k + 1] * a + m[k + fila] * b : m[k + fila + 1] * (a + b - 1) + m[k + 1] * (1 - b) + m[k + fila] * (1 - a);
       return (base + h) / 10;
     },

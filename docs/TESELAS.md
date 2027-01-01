@@ -106,30 +106,35 @@ El JSON con el `hoogte.bin` en int16 plano, como se midió primero, llega a 2.37
 
 ## 5. Formato QTS1
 
+El lector acepta la versión 2 a 0,1°. Las tablas de medición anteriores describen el experimento original (versión 1). El constructor también publica una quinta tesela, al este de Salento, solo para comprobar la unión; no entra en la extrapolación. Las otras rejillas son experimentales.
+
 Little-endian. Cabecera de 40 bytes y una tabla de ocho secciones de (uint32 bytes crudos, uint32 bytes comprimidos); después, las secciones en orden, cada una con deflate propio (zlib, nivel 6) para poder descomprimirlas por separado.
 
 | Offset | Tipo | Campo |
 |---|---|---|
 | 0 | char[4] | `QTS1` |
-| 4 | uint16 | versión (1) |
+| 4 | uint16 | versión (2) |
 | 6 | uint16 | rejilla en milésimas de grado (100) |
 | 8 | int32 | x de la rejilla: `floor(lon / rejilla)` |
 | 12 | int32 | y de la rejilla: `floor(lat / rejilla)` |
 | 16 | uint16 | nx (360 celdas de ancho, 361 muestras) |
 | 18 | uint16 | nz (360) |
-| 20 | int32 | X0: esquina NO en dm desde (-81,9; 13,5) |
+| 20 | int32 | X0: esquina NO en cm desde (-81,9; 13,5) |
 | 24 | int32 | Z0: igual, z hacia el sur |
-| 28 | uint16 | dx en cm (30,72 m) |
-| 30 | uint16 | dz en cm (30,89 m) |
+| 28 | uint32 | reserva, cero; el paso ya no se redondea |
 | 32 | uint8 | banderas: bit 0 alturas con predictor, bit 1 lleva raster de costa |
 | 33 | 7 | reserva |
 | 40 | 8 × (uint32, uint32) | tabla de secciones |
 
 Marco nacional: equirectangular, metros desde la esquina NO (-81,9; 13,5), x al este, z al sur, 110.585,9 m por grado de longitud (esfera autálica de WGS84 con paralelo estándar de 6°) y 111.195,1 m por grado de latitud. El error frente al elipsoide queda por debajo del 2,2 % en Providencia y del 0,4 % en Leticia. San Andrés pasará a este marco cuando deje de ser un archivo único.
 
+La esquina en centímetros se calcula con enteros: `X0 = (ix + 819) × 1105859`, `Z0 = (134 − iz) × 1111951`. Para las alturas, `dx = KX / 3600` y `dz = KZ / 3600` en metros. Se consulta `altura(x, z)` en metros nacionales, sin restar el origen local. Sobre el borde se interpola entre dos muestras absolutas, aunque las bases de las teselas sean distintas.
+
+El archivo completo debe medir menos de 5 MB. Antes de descomprimir se valida toda la tabla, incluidas las secciones no solicitadas. Límites crudos: 2 MB para nombres, lugares y árboles, 8 MB para vías, edificios y zonas, tamaño exacto para la costa a 8 m y entre uno y tres bytes por muestra con predictor (dos sin él), más cuatro de base. No se admite un varint no mínimo ni una acumulación fuera de uint16. Se cancela la lectura en cuanto se supera la longitud declarada.
+
 Secciones y codificación:
 
-1. `alturas`: int32 con la base en dm y (nx+1)·(nz+1) diferencias uint16 en dm; con el predictor, diferencias respecto a la muestra anterior en zigzag varint. Fila 0 al norte. El constructor comprueba que el relieve de la tesela no supera 6.553,5 m (la cumbre más alta de Colombia deja margen). La muestra (i, j) está en el píxel GLO-30 de columna `round(lon0 · 3600) + i` y latitud `lat0 + g − j · g/nz`, así que dos teselas vecinas comparten exactamente la misma fila o columna y la interpolación bilineal da la misma altura en el borde (la comprobación de `proef.py` se repite en el trabajo final de la construcción).
+1. `alturas`: int32 con la base en dm y (nx+1)·(nz+1) diferencias uint16 en dm; con el predictor, diferencias respecto a la muestra anterior en zigzag varint. Fila 0 al norte. El constructor comprueba que el relieve de la tesela no supera 6.553,5 m (la cumbre más alta de Colombia deja margen). La muestra (i, j) está en el píxel GLO-30 de columna `round(lon0 · 3600) + i` y latitud `lat0 + g − j · g/nz`, así que dos teselas vecinas comparten exactamente la misma fila o columna y la interpolación lineal en el borde da la misma altura en el borde (la comprobación de `proef.py` se repite en el trabajo final de la construcción).
 2. `nombres`: uint16 con el número de cadenas y, por cadena, uint16 de longitud y UTF-8. Las demás secciones se refieren a ella por índice (0xFFFF, sin nombre).
 3. `vías`: uint32 con el número; por vía, `uint64 id, uint8 clase, uint8 ancho en medios metros, int8 sentido, uint8 banderas (puente, túnel), uint8 superficie, uint16 nombre, uint16 puntos`; después los puntos como varint zigzag: el primero absoluto en dm, los demás como diferencia. Una vía que cruza el borde se recorta y conserva su id en las dos teselas.
 4. `edificios`: uint32 y, por edificio, `uint8 niveles (0, desconocido), uint8 anillos`; un uint16 de puntos por anillo (exterior y patios) y los puntos como en las vías. Los multipolígonos de OSM se separan en polígonos.
@@ -144,9 +149,9 @@ La máscara de tierra sale de la costa de OSM cerrada con el borde de la tesela.
 
 `indice.json` (muestra en `data/teselas/`): formato y versión, rejilla, marco (origen y metros por grado), fecha, fuentes con sus sumas de comprobación (nombre, bytes y sha256 del PBF; sha256 de cada hoja DEM), atribución y licencias, y una entrada por tesela: `id, ix, iz, archivo, bytes, sha256, alturas_m (mínima y máxima), edificios, vias_km, lugares, zonas, arboles`. Unos 215 bytes por tesela en JSON; para las 9.301 se puede pasar a registros fijos de 16 bytes (x, y, desplazamiento, bytes) sin cambiar el diseño.
 
-Cada publicación del mapa vive en una ruta con versión, `mapa/v2026-12-30/`, que no se sobrescribe nunca. El juego guarda la versión en la caché del service worker por el sha256 de cada tesela, así una partida que sigue con la versión antigua la conserva mientras dura y la nueva entra solo al recargar el índice. La versión queda fijada por la fecha del extracto de OSM y por las sumas de las hojas DEM: una nueva fecha, una nueva ruta.
+Cada publicación del mapa vive en una ruta con versión, `mapa/v2026-12-30/`, que no se sobrescribe nunca. El futuro cargador de #48 guardará la versión en la caché del service worker por el sha256 de cada tesela, así una partida que sigue con la versión antigua la conserva mientras dura y la nueva entra solo al recargar el índice. La versión queda fijada por la fecha del extracto de OSM y por las sumas de las hojas DEM: una nueva fecha, una nueva ruta.
 
-`src/teselas.js` lee el índice (`leerIndice`, `teselaEn(lon, lat)`), descomprime una sección con `DecompressionStream` y decodifica las alturas (`abrirAlturas`), con la misma triangulación que `world.makeHeight`. `test/teselas.test.mjs` comprueba cada archivo de muestra contra su bytes y sha256 del índice, decodifica las alturas, y verifica la cima de cada muestra y la altura de la Plaza de Bolívar.
+Hoy no se precargan ni se incluyen en la lista del service worker. `src/teselas.js` lee el índice (`leerIndice`, `teselaEn(lon, lat)`), descomprime una sección con `DecompressionStream` y decodifica las alturas (`abrirAlturas`), con la misma triangulación que `world.makeHeight`. `test/teselas.test.mjs` comprueba cada archivo de muestra contra su bytes y sha256 del índice, decodifica las alturas, y verifica la cima de cada muestra y la altura de la Plaza de Bolívar.
 
 ## 7. Carga por alrededores (#48) y terreno por bloques (#46)
 

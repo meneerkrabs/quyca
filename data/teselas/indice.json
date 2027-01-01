@@ -1,6 +1,6 @@
 {
  "formato": "QTS1",
- "version": 1,
+ "version": 2,
  "rejilla": 0.1,
  "reticula": "Copernicus GLO-30, 3600 muestras por grado, compartidas en los bordes",
  "marco": {
@@ -33,7 +33,7 @@
    "archivo": "t-741_45.tesela",
    "muestra": "ciudad",
    "bytes": 1300673,
-   "sha256": "40acf46750d556b70f386182c5e9c0c2b5a6400bc53b06ccbfcda5cf7abe63ab",
+   "sha256": "dcfba8adee7ec1476011c1e051d612f3e3096732dd3d8ab878b7676cba7a854d",
    "alturas_m": [
     2519.247314453125,
     3671.412353515625
@@ -51,7 +51,7 @@
    "archivo": "t-756_46.tesela",
    "muestra": "pueblo",
    "bytes": 253458,
-   "sha256": "ae3c716ae3a218776e906fcf1a6183d69596ade0c07d9776f417ad0854da9d4f",
+   "sha256": "01bfcb0dffd85793340ec6f8b6db97891968effae244e819a7b73e818c6de922",
    "alturas_m": [
     1657.2484130859375,
     3071.572021484375
@@ -69,7 +69,7 @@
    "archivo": "t-754_46.tesela",
    "muestra": "montanas",
    "bytes": 189930,
-   "sha256": "c44d0773f0d0aae3d196a4b682594e21b76f531be0b67a57a205bdaf4497975a",
+   "sha256": "680c00de4d542565a913de7534380d1eca9186aa5a4cc8fee006933d208a1938",
    "alturas_m": [
     2508.82421875,
     5219.34423828125
@@ -87,7 +87,7 @@
    "archivo": "t-756_104.tesela",
    "muestra": "costa",
    "bytes": 375123,
-   "sha256": "1f68d9563efe0f708816eba90ab41c5ff601755cd92d1e25447ecf377b9e06e6",
+   "sha256": "f6cf0a4b4aba56b2f4229d91a6c89302012ac27076a8d6f0d7a04b670b84ac79",
    "alturas_m": [
     -4.510397434234619,
     157.05673217773438
@@ -97,6 +97,24 @@
    "lugares": 1534,
    "zonas": 803,
    "arboles": 1212
+  },
+  {
+   "id": "-755_46",
+   "ix": -755,
+   "iz": 46,
+   "archivo": "t-755_46.tesela",
+   "muestra": "vecina",
+   "bytes": 199227,
+   "sha256": "997e9d4aeeadda3f6df98df57a20b936b499e068d3b8e5e8dc5657f32946cce2",
+   "alturas_m": [
+    2248.275634765625,
+    4371.67041015625
+   ],
+   "edificios": 62,
+   "vias_km": 100.64,
+   "lugares": 72,
+   "zonas": 29,
+   "arboles": 1
   }
  ]
 }
