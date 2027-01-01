@@ -88,6 +88,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         if (d.listo) {
           t.listo = true;
           t.perfil = d.perfil;
+          t.relieve.ciudad = d.ciudad;
           t.edificios = d.edificios;
         }
         if (d.lotes) {

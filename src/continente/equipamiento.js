@@ -210,9 +210,47 @@ export function equipamiento(a, poner) {
         h,
         c,
       );
-    aro(radio, 0.091, 0xe4ba63);
-    aro(radio * 0.91, 0.097, id % 2 ? 0x4a9a93 : 0xb45740);
-    aro(radio * 0.57, 0.102, 0x578aab);
+    if (id === 713413460 || id === 431476679) {
+      aro(radio, 0.091, 0xbda789);
+      for (let j = 0; j < 6; j++) {
+        const ang = (j * Math.PI) / 3,
+          u = x + Math.cos(ang) * radio * 0.69,
+          v = z + Math.sin(ang) * radio * 0.68;
+        const verde = j % 2 === 1;
+        const puntoIsla = (k, r, h) => [
+          u + r * Math.cos((k * Math.PI) / 12) * 3.1,
+          h,
+          v + r * Math.sin((k * Math.PI) / 12) * 2.05,
+        ];
+        for (let k = 0; k < 24; k++) {
+          color.setHex(verde ? 0x849844 : 0x418f94);
+          cara(
+            puntoIsla(k, 1, 0.108),
+            puntoIsla(k + 1, 1, 0.108),
+            puntoIsla(k + 1, 0.55, verde ? 0.37 : 0.116),
+            puntoIsla(k, 0.55, verde ? 0.37 : 0.116),
+          );
+          cara(
+            puntoIsla(k, 0.55, verde ? 0.37 : 0.116),
+            puntoIsla(k + 1, 0.55, verde ? 0.37 : 0.116),
+            [u, verde ? 0.49 : 0.118, v],
+            [u, verde ? 0.49 : 0.118, v],
+          );
+        }
+        if (!verde && j === 2)
+          for (let l = 0; l < 5; l++) {
+            const alto = 1.05 + 0.19 * l;
+            for (const lado of [-1, 1])
+              caja(u - 1.6 + l * 0.8, v + lado * 0.48, 0.09, 0.09, alto, alto, 0x247a90);
+            caja(u - 1.6 + l * 0.8, v, 0.11, 1.05, alto, 0.09, 0xf5b343);
+          }
+      }
+      aro(radio * 0.35, 0.105, 0xbe5844);
+    } else {
+      aro(radio, 0.091, 0xe4ba63);
+      aro(radio * 0.91, 0.097, id % 2 ? 0x4a9a93 : 0xb45740);
+      aro(radio * 0.57, 0.102, 0x578aab);
+    }
     if (radio > 6) {
       for (const lado of [-1, 1]) {
         const u = x + lado * radio * 0.66;

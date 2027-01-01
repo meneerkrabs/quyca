@@ -17,3 +17,25 @@ export function panorama(altura, X, Z, y) {
   }
   return datos;
 }
+// Proyectar las huellas una vez en el trabajador. El nivel desconocido se estima en dos pisos.
+export function silueta(casas, altura, X, Z, y) {
+  const perfil = new Uint8Array(1024);
+  for (const { ring, levels } of casas) {
+    const [x, z] = ring[0],
+      dx = x - X,
+      dz = z - Z;
+    if (dx <= 0) continue;
+    const r = Math.hypot(dx, dz);
+    if (r < 850 || r > 5800) continue;
+    let min = 1023,
+      max = 0;
+    for (const [u, v] of ring) {
+      const i = Math.round(512 + (1024 * Math.atan2(v - Z, u - X)) / Math.PI);
+      min = Math.min(min, i);
+      max = Math.max(max, i);
+    }
+    const h = Math.min(255, Math.round((1600 * (altura(x, z) - y + 3 * (levels || 2))) / r));
+    for (let i = Math.max(0, min); i <= Math.min(max, 1023); i++) perfil[i] = Math.max(perfil[i], h);
+  }
+  return perfil;
+}

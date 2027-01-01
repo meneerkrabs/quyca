@@ -1,4 +1,4 @@
-import { paseos } from './pedales.js';
+import { amarres, paseos } from './pedales.js';
 import * as T from 'three';
 import { people } from '../models/people.js';
 
@@ -29,6 +29,85 @@ export function recorrido(p) {
   return posicion;
 }
 
+export const concierto = (dia, hora, anunciado) => anunciado && dia === 6 && hora >= 19 && hora < 22;
+// Reservar primero puestos y familias. Cada visitante prueba un carril libre a ambos lados.
+export function reparto(a) {
+  const rutas = a.d.senda.filter((e) => e[1].length > 20 && e[6] !== 'service').map((e) => recorrido(e[1]));
+  const paseo = recorrido(a.d.senda.find((e) => e[0] === 61758927)[1]);
+  const [X, Z] = a.d.origen;
+  return (dia, hora, t, centro) => {
+    const n = afluencia(dia, hora),
+      lista = [];
+    if (!n) return lista;
+    const cerca = (x, z) => !centro || (x - centro.x) ** 2 + (z - centro.z) ** 2 < 185 ** 2;
+    function ubicar(id, tipo, x, z, yaw, velocidad, radio) {
+      if (!cerca(x, z)) return;
+      const u = Math.cos(yaw),
+        v = -Math.sin(yaw);
+      for (const lateral of [0, 0.48, -0.48, 0.96, -0.96, 1.44, -1.44, 1.92, -1.92, 2.4, -2.4, 2.88, -2.88]) {
+        const px = x + lateral * u,
+          pz = z + lateral * v;
+        if (lista.some((q) => (q.x - px) ** 2 + (q.z - pz) ** 2 < (q.radio + radio + 0.08) ** 2)) continue;
+        if (a.contacto(px + X, pz + Z, radio)) continue;
+        const p = { id, tipo, x: px, z: pz, yaw, velocidad, radio };
+        lista.push(p);
+        return p;
+      }
+    }
+    const domingo = dia === 0 && hora >= 8;
+    for (const [x, z] of domingo ? [...a.ventas, [428, -171], [455, -148]] : a.ventas) {
+      if (!cerca(x, z)) continue;
+      lista.push({ x, z, tipo: 'carro', radio: 1.19 });
+      ubicar(800 + lista.length, 'vendedor', x, z + 1.72, Math.PI, 0, 0.35);
+    }
+    if (domingo)
+      for (let i = 0; i < 42; i++) {
+        const juego = i < 12,
+          ang = i * 2.4 + t * (juego ? 0.085 : 0.18),
+          patina = !juego && i % 4 === 0;
+        const x = juego ? -288 + 10 * Math.cos(ang) : 442 + 12 * Math.cos(ang),
+          z = juego ? 279 + 9 * Math.sin(ang) : -174 + Math.floor((i - 12) / 6) * 8 + 3 * Math.sin(ang);
+        ubicar(
+          900 + i,
+          patina ? 'patinador' : i % 2 ? 'niño' : 'peatón',
+          x,
+          z,
+          Math.atan2(-Math.sin(ang), Math.cos(ang) * (juego ? 0.9 : 0.25)),
+          patina ? 2.6 : 1.1,
+          patina ? 0.78 : 0.39,
+        );
+      }
+    for (let i = 0; i < n; i++) {
+      const ciclista = i % 7 === 2,
+        familia = i % 5 === 1,
+        ruta = i % 3 === 0 ? paseo : rutas[i % rutas.length];
+      const velocidad = ciclista ? 4.7 : familia || i % 4 === 1 ? 1.25 : 2.85;
+      const { x, z, yaw } = ruta(((i * 0.61803399) % 1) * ruta.largo + t * velocidad);
+      const paso = ciclista ? 0.61 : -0.52;
+      const p = ubicar(
+        i,
+        ciclista ? 'ciclista' : 'peatón',
+        x + paso * Math.cos(yaw),
+        z - paso * Math.sin(yaw),
+        yaw,
+        velocidad,
+        ciclista ? 1.01 : 0.39,
+      );
+      if (p && !ciclista && (familia || i % 9 === 0))
+        ubicar(
+          500 + i,
+          familia ? 'niño' : 'perro',
+          p.x + 0.94 * Math.cos(yaw),
+          p.z - 0.94 * Math.sin(yaw),
+          yaw,
+          velocidad,
+          0.39,
+        );
+    }
+    return lista;
+  };
+}
+
 export function vida(a, grupo, ctx) {
   const escena = new T.Group(),
     player = {},
@@ -53,8 +132,7 @@ export function vida(a, grupo, ctx) {
       if (retirado) liberar();
       else gente = g;
     });
-  const rutas = a.d.senda.filter((e) => e[1].length > 20 && e[6] !== 'service').map((e) => recorrido(e[1]));
-  const paseo = recorrido(a.d.senda.find((e) => e[0] === 61758927)[1]);
+  const visita = reparto(a);
   const forma = new T.Object3D(),
     color = new T.Color();
   function lote(g, n) {
@@ -63,7 +141,30 @@ export function vida(a, grupo, ctx) {
     grupo.add(m);
     return m;
   }
-  const piezas = lote(new T.BoxGeometry(), 650),
+  const anunciado =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).get('evento') === 'sabana';
+  const multitud = lote(new T.IcosahedronGeometry(1, 0), 1200);
+  multitud.visible = false;
+  multitud.count = 0;
+  if (anunciado)
+    for (let i = 0; i < 600; i++) {
+      const x = 426 + (i % 30) * 1.09 + 0.19 * Math.sin(i),
+        z = -205 + Math.floor(i / 30) * 1.22 + 0.22 * Math.cos(i),
+        h = 1.48 + 0.12 * Math.sin(i * 6.1);
+      pieza(
+        multitud,
+        x,
+        y + h * 0.48,
+        z,
+        0.35,
+        h * 0.55,
+        0.21,
+        [0x333b47, 0x782f40, 0xddbb39, 0x226b89, 0xede3ca][i % 5],
+        0,
+      );
+      pieza(multitud, x, y + h, z, 0.16, 0.21, 0.18, 0x694638, 0);
+    }
+  const piezas = lote(new T.BoxGeometry(), 960),
     ruedas = lote(new T.TorusGeometry(0.335, 0.026, 5, 18).rotateY(Math.PI / 2), 96);
   function pieza(m, x, h, z, ancho, alto, largo, c, yaw = 0, angulo = 0) {
     forma.position.set(x, h, z);
@@ -94,7 +195,7 @@ export function vida(a, grupo, ctx) {
     pieza(piezas, x, y + 0.62, z, 0.06, 0.07, 0.82, 0xcf4631, yaw);
     pieza(piezas, x + 0.34 * u, y + 0.91, z + 0.34 * v, 0.52, 0.05, 0.05, 0x262527, yaw);
   }
-  const cascos = lote(new T.SphereGeometry(1, 12, 7), 32);
+  const cascos = lote(new T.SphereGeometry(1, 12, 7), 200);
   function bote(x, h, z, yaw, plazas, tono, id, fase) {
     const u = Math.sin(yaw),
       v = Math.cos(yaw),
@@ -104,14 +205,20 @@ export function vida(a, grupo, ctx) {
     }
     for (const lado of [-1, 1]) {
       parte(0.66 * lado, 0, 0.075, 0.28, 0.255, l * 0.54, tono, cascos);
-      parte(0.66 * lado, 0, 0.254, 0.39, 0.13, l * 0.86, 0xf8e9cd);
-      parte(0.66 * lado, 0, 0.33, 0.2, 0.045, l * 0.72, tono);
+      parte(0.66 * lado, 0, 0.254, 0.27, 0.094, l * 0.49, 0xf8e9cd, cascos);
+      parte(0.66 * lado, 0, 0.33, 0.18, 0.047, l * 0.44, tono, cascos);
     }
-    parte(0, 0, 0.2, 1.22, 0.18, l * 0.75, 0xffedc7);
+    parte(0, 0, 0.2, 0.94, 0.135, l * 0.51, 0xffedc7, cascos);
     for (let i = 0; i < plazas / 2; i++) {
       const f = plazas === 2 ? -0.21 : 0.34 - i * 1.12;
-      parte(0, f, 0.405, 1.18, 0.18, 0.46, tono);
-      parte(0, f - 0.24, 0.625, 1.18, 0.49, 0.12, tono);
+      for (const lado of [-1, 1]) {
+        parte(lado * 0.285, f, 0.412, 0.29, 0.118, 0.314, tono, cascos);
+        parte(lado * 0.285, f - 0.24, 0.654, 0.287, 0.328, 0.103, tono, cascos);
+        parte(lado * 0.285, f - 0.168, 0.683, 0.22, 0.215, 0.052, 0xebdbb9, cascos);
+      }
+      parte(0, f + 0.47, 0.597, 0.045, 0.53, 0.048, 0x354044);
+      parte(0, f + 0.47, 0.853, 0.41, 0.054, 0.059, 0x232e33);
+      parte(-0.27, f + 0.52, 0.32, 0.36, 0.038, 0.048, 0x424846);
       if (id !== null && (id !== 0 || i === 0)) {
         const x0 = x + f * u - 0.27 * v,
           z0 = z + f * v + 0.27 * u;
@@ -170,8 +277,28 @@ export function vida(a, grupo, ctx) {
           0,
           b.fase,
         );
-      if (b?.plazas !== 2) bote(65, a.nivel + 0.037 * Math.sin(t * 2), -24, -1.7, 2, 0xffb220, null, 0);
-      if (b?.plazas !== 4) bote(71, a.nivel + 0.032 * Math.sin(t * 1.7), -26.7, -0.96, 4, 0x24a8b9, null, 0);
+      if (b?.plazas !== 2)
+        bote(
+          amarres[2][0],
+          a.nivel + 0.037 * Math.sin(t * 2),
+          amarres[2][1],
+          1.4 + Math.PI,
+          2,
+          0xffb220,
+          null,
+          0,
+        );
+      if (b?.plazas !== 4)
+        bote(
+          amarres[4][0],
+          a.nivel + 0.032 * Math.sin(t * 1.7),
+          amarres[4][1],
+          1.4 + Math.PI,
+          4,
+          0x24a8b9,
+          null,
+          0,
+        );
       for (const [i, o] of paseos(ctx.clock.day, ctx.clock.hours, t).entries()) {
         if (Math.hypot(o.x - player.x, o.z - player.z) > 450) continue;
         bote(
@@ -185,50 +312,52 @@ export function vida(a, grupo, ctx) {
           t * 3.4,
         );
       }
-      const n = afluencia(ctx.clock.day, ctx.clock.hours);
-      for (let i = 0; i < n; i++) {
-        const ciclista = i % 7 === 2,
-          familia = i % 5 === 1,
-          ruta = i % 3 === 0 ? paseo : rutas[i % rutas.length];
-        const velocidad = ciclista ? 4.7 : familia || i % 4 === 1 ? 1.25 : 2.85;
-        const { x, z, yaw } = ruta(((i * 0.61803399) % 1) * ruta.largo + t * velocidad);
-        if (Math.hypot(x - player.x, z - player.z) > 185 || a.contacto(x + X, z + Z, 0.18)) continue;
-        gente.add({
-          id: i,
-          x,
-          z,
-          y: y + (ciclista ? 0.32 : 0),
-          yaw,
-          look: 30 + i,
-          clip: ciclista ? 'ride' : velocidad > 2 ? 'run' : 'walk',
-          speed: velocidad,
-          pedal: ciclista ? t * 6.4 : undefined,
-        });
-        if (ciclista) bici(x, z, yaw);
-        else if (familia)
-          gente.add({
-            id: 500 + i,
-            x: x + 0.6 * Math.cos(yaw),
-            z: z - 0.6 * Math.sin(yaw),
-            y,
-            yaw,
-            look: 41,
-            clip: 'walk',
-            speed: velocidad,
-          });
-        else if (i % 9 === 0) perro(x + 0.6 * Math.cos(yaw), z - 0.6 * Math.sin(yaw), yaw);
-      }
-      for (const [x, z] of a.ventas)
-        if (n) {
-          gente.add({ x, z: z + 0.75, y, yaw: Math.PI, look: 57, clip: 'idle' });
-          pieza(piezas, x, y + 0.53, z, 1.42, 1, 0.72, 0xca5731);
-          pieza(piezas, x, y + 1.07, z, 1.56, 0.09, 0.8, 0xe3ded4);
-          for (let i = 0; i < 4; i++)
-            pieza(piezas, x - 0.54 + 0.18 * i, y + 1.15, z, 0.15, 0.085, 0.19, 0xe4ae51);
-          pieza(piezas, x, y + 1.56, z, 0.055, 1.3, 0.055, 0x434444);
-          for (let i = -2; i <= 2; i++)
-            pieza(piezas, x + i * 0.36, y + 2.2, z, 0.36, 0.12, 1.42, i % 2 ? 0xffcf44 : 0xf0eee1);
+      const evento = concierto(ctx.clock.day, ctx.clock.hours, anunciado);
+      multitud.visible = evento && Math.hypot(player.x - 442, player.z + 165) < 300;
+      for (const { id: i, tipo, x, z, yaw, velocidad } of visita(ctx.clock.day, ctx.clock.hours, t, player)) {
+        if (tipo === 'perro') {
+          perro(x, z, yaw);
+          continue;
         }
+        if (tipo !== 'carro') {
+          const ciclista = tipo === 'ciclista';
+          gente.add({
+            id: i,
+            x,
+            z,
+            y: y + (ciclista ? 0.32 : tipo === 'patinador' ? 0.12 : 0),
+            yaw,
+            look: tipo === 'niño' ? 41 + (i % 3) : 30 + i,
+            clip: ciclista ? 'ride' : velocidad === 0 ? 'idle' : velocidad > 2.7 ? 'run' : 'walk',
+            speed: velocidad,
+            pedal: ciclista ? t * 6.4 : undefined,
+          });
+          if (ciclista) bici(x, z, yaw);
+          if (tipo === 'patinador') {
+            pieza(piezas, x, y + 0.11, z, 0.24, 0.06, 0.83, 0x33848d, yaw);
+            for (const f of [-0.29, 0.29])
+              pieza(
+                piezas,
+                x + f * Math.sin(yaw),
+                y + 0.046,
+                z + f * Math.cos(yaw),
+                0.29,
+                0.09,
+                0.09,
+                0x292528,
+                yaw,
+              );
+          }
+          continue;
+        }
+        pieza(piezas, x, y + 0.53, z, 1.42, 1, 0.72, 0xca5731);
+        pieza(piezas, x, y + 1.07, z, 1.56, 0.09, 0.8, 0xe3ded4);
+        for (let i = 0; i < 4; i++)
+          pieza(piezas, x - 0.54 + 0.18 * i, y + 1.15, z, 0.15, 0.085, 0.19, 0xe4ae51);
+        pieza(piezas, x, y + 1.56, z, 0.055, 1.3, 0.055, 0x434444);
+        for (let i = -2; i <= 2; i++)
+          pieza(piezas, x + i * 0.36, y + 2.2, z, 0.36, 0.12, 1.42, i % 2 ? 0xffcf44 : 0xf0eee1);
+      }
       for (let i = 0; i < 16; i++) {
         const x = 66 + Math.sin(t * 0.12 + i * 2.23) * 6,
           z = -35 + Math.cos(t * 0.12 + i * 1.17) * 7,

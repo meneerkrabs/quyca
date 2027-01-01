@@ -1,3 +1,4 @@
+import { concierto } from './parque-vida.js';
 import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
@@ -258,14 +259,15 @@ export function panel(ctx, lugares, viajar, estado) {
     if (!e.repeat && (e.code === 'Escape' || (e.code === 'KeyM' && e.target !== buscar))) alternar();
   });
   let mapaAnterior = 0;
+  const anunciado = new URLSearchParams(location.search).get('evento') === 'sabana';
   const tiempo = performance.now();
   return () => {
     if (!caja.hidden && performance.now() - mapaAnterior > 600) {
       pintar();
       mapaAnterior = performance.now();
     }
-    const auto=ctx.drive.parked;
-    subir.hidden=!!p.busy || p.mode==='voet' && (!auto || Math.hypot(auto.x-p.x,auto.z-p.z)>4);
+    const auto = ctx.drive.parked;
+    subir.hidden = !!p.busy || (p.mode === 'voet' && (!auto || Math.hypot(auto.x - p.x, auto.z - p.z) > 4));
     subir.textContent = p.mode === 'voet' ? t('Instappen · E', 'Subir · E') : t('Lopen · E', 'Bajar · E');
     km.textContent =
       `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +
@@ -276,8 +278,12 @@ export function panel(ctx, lugares, viajar, estado) {
       ? t('Gestopt: kaart niet beschikbaar.', 'Parada: mapa no disponible.') + ' ' + error.error
       : world.esperando
         ? t('Remmen: kaart ontbreekt of laadt nog.', 'Frenando: mapa no disponible o en descarga.')
-        : performance.now() - tiempo < 9000
-          ? nota
-          : t('Voorlopige versie · Alleen spelen', 'Versión preliminar · Un jugador');
+        : world.parque && concierto(ctx.clock.day, ctx.clock.hours, anunciado)
+          ? t('Fictief concert · Sabana', 'Concierto ficticio · Sabana')
+          : performance.now() - tiempo < 4400
+            ? nota
+            : innerWidth < 600
+              ? ''
+              : t('Voorlopige versie · Alleen spelen', 'Versión preliminar · Un jugador');
   };
 }

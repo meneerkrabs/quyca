@@ -50,7 +50,7 @@ export function arboleda(a, grupo, tiempo) {
         .replace(
           '#include <uv_vertex>',
           `#include <uv_vertex>
-    vMapUv=(uv*.992+.004+sector)*.5;`,
+    vMapUv=(uv*.992+.004+sector)/vec2(3.,2.);`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -72,7 +72,10 @@ export function arboleda(a, grupo, tiempo) {
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      float a=atan(madera.z,madera.x)*19.+sin(madera.y*33.)+2.*sin(madera.y*11.+madera.x*6.);
+      vec2 p=vec2((madera.x+madera.z)*23.,madera.y*95.);
+      float costra=fract(sin(dot(floor(p),vec2(12.37,56.74)))*25191.);
+      float a=atan(madera.z,madera.x)*11.+sin(madera.y*33.)+2.*sin(madera.y*11.+madera.x*6.)+costra;
+      diffuseColor.rgb*=.82+.31*costra;
       diffuseColor.rgb*=.85+.12*sin(a)+.13*cos(2.7*a+madera.y*27.)+.11*sin(a*5.+sin(madera.y*47.));`,
       );
   };
@@ -102,7 +105,17 @@ export function arboleda(a, grupo, tiempo) {
     return l;
   }
 
-  const troncos = lote('Troncos', new T.CylinderGeometry(0.32, 1, 1, 7, 1, true), corteza, n);
+  const fuste = new T.CylinderGeometry(0.24, 0.92, 1, 8, 4, true);
+  const pos = fuste.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const h = pos.getY(i) + 0.5,
+      x = pos.getX(i),
+      z = pos.getZ(i);
+    const radio = 1 + 0.38 * Math.exp(-h * 12) + 0.082 * Math.sin(Math.atan2(z, x) * 5 + h * 3);
+    pos.setXYZ(i, x * radio + 0.49 * Math.sin(h * 6.28), h - 0.5, z * radio + 0.24 * Math.sin(h * 9.42));
+  }
+  fuste.computeVertexNormals();
+  const troncos = lote('Troncos', fuste, corteza, n);
   const ramas = lote('Ramas', new T.CylinderGeometry(0.26, 1, 1, 5, 1, true), corteza, 6000);
   const g = new T.BufferGeometry(),
     puntos = [],
@@ -169,15 +182,16 @@ export function arboleda(a, grupo, tiempo) {
       angulo,
       inclinacion,
     );
-    sector.setXY(bosque.count, tipo % 2, 1 - Math.floor(tipo / 2));
+    const variante = (tipo === 0 || tipo === 2) && Math.sin(k * 3.71) > 0 ? 4 + tipo / 2 : tipo;
+    sector.setXY(bosque.count, variante % 3, 1 - Math.floor(variante / 3));
     poner(
       bosque,
       x + ux * 0.32,
       h * 0.19,
       z + uz * 0.32,
-      r * 2.5,
-      h * 0.87,
-      r * 2.5,
+      r * (2.44 + 0.34 * Math.sin(k)),
+      h * (0.86 + 0.07 * Math.cos(k)),
+      r * (2.49 + 0.31 * Math.cos(k)),
       [0xd1d5d0, 0xfaf1d4, 0xffffff, 0xc2c7af][k % 4],
       angulo,
       inclinacion,
@@ -203,12 +217,12 @@ export function arboleda(a, grupo, tiempo) {
           const ang = k + i * 1.25;
           rama(
             x,
-            0.46,
+            0.23,
             z,
             x + 0.55 * Math.sin(ang),
-            0.015,
+            -0.09,
             z + 0.55 * Math.cos(ang),
-            0.135 * Math.min(1, (35 - distancia) / 12),
+            0.17 * Math.min(1, (35 - distancia) / 12),
             madera,
           );
         }

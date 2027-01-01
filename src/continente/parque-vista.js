@@ -51,7 +51,7 @@ export function vistaParque(a, ctx) {
           if(altura<cerros.r)gl_FragColor.rgb=vec3(.26,.34,.426)+surco;
           if(altura<cerros.g)gl_FragColor.rgb=vec3(.201,.28,.319)+surco;
           float torre=azar(vec2(floor(rumboEste*370.),1.));
-          if(altura<cerros.b+pow(torre,6.)*.011)gl_FragColor.rgb=mix(vec3(.24,.256,.24),vec3(.48,.415,.366),torre);
+          if(altura<texture2D(perfil,vec2(rumboEste,.5)).a*(255./1600.))gl_FragColor.rgb=mix(vec3(.24,.256,.24),vec3(.48,.415,.366),torre);
         }
         #include <colorspace_fragment>
       }`,
@@ -105,14 +105,15 @@ export function vistaParque(a, ctx) {
     bytes: [...buffers].reduce((n, b) => n + b.byteLength, 0),
     actualizar() {
       const t = ctx.world?.tiles.get('-741_46')?.relieve;
-      if (t && relieve !== t) {
-        relieve = t;
+      if (t && relieve !== (t.ciudad ?? t)) {
+        relieve = t.ciudad ?? t;
         perfil.image.data = panorama(
           (x, z) => (x < t.X0 + 11058.59 && z > t.Z0 && z < t.Z0 + 11119.51 ? t.height(x, z) : NaN),
           X,
           Z,
           suelo,
         );
+        for (let i = 0; i < 1024; i++) perfil.image.data[i * 4 + 3] = t.ciudad?.[i] ?? 0;
         perfil.needsUpdate = true;
       }
       cielo.material.uniforms.hora.value = ctx.clock?.hours ?? 12;

@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 def copa(tipo):
     azar = Random(581 + tipo)
+    tipo %= 4
     u = azar.uniform
     imagen = Image.new('RGBA', (512,512), (68,86,45,0))
     pincel = ImageDraw.Draw(imagen)
@@ -57,7 +58,7 @@ def copa(tipo):
 
 
 if __name__ == '__main__':
-    atlas=Image.new('RGBA',(1024,1024))
-    for i in range(4):
-        atlas.paste(copa(i),(512*(i%2),512*(i//2)))
+    atlas=Image.new('RGBA',(1248,832))
+    for i in range(6):
+        atlas.paste(copa(i if i<5 else 6).resize((416,416), Image.Resampling.LANCZOS),(416*(i%3),416*(i//3)))
     atlas.save('data/parques/copas.webp', quality=87, method=6)

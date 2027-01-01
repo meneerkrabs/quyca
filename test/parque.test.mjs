@@ -235,3 +235,53 @@ test('Orilla y dosel del agua se derivan de anillos y árboles locales', () => {
   assert.ok(data[indice(79, -20.1)] > 0);
   tex.dispose();
 });
+import { reparto, concierto } from '../src/continente/parque-vida.js';
+test('Domingo completo: ningún cruce de peatones, carros, patinadores y ciclistas', () => {
+  const a = parque(d),
+    visita = reparto(a);
+  let solapes = 0,
+    contados = 0;
+  const tipos = new Set();
+  for (let minuto = 0; minuto < 1440; minuto++) {
+    const personas = visita(0, minuto / 60, minuto * 60);
+    for (let i = 0; i < personas.length; i++) {
+      const p = personas[i];
+      tipos.add(p.tipo);
+      contados++;
+      for (let j = 0; j < i; j++) {
+        const q = personas[j];
+        if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (p.radio + q.radio) ** 2) solapes++;
+      }
+    }
+  }
+  for (const tipo of ['carro', 'ciclista', 'niño', 'peatón', 'patinador']) assert.ok(tipos.has(tipo));
+  assert.ok(contados > 100000);
+  assert.equal(solapes, 0);
+  assert.ok(concierto(6, 20, true) && !concierto(0, 14, true) && !concierto(6, 20, false));
+});
+import { amarres } from '../src/continente/pedales.js';
+import { silueta } from '../src/continente/horizonte.js';
+test('Amarres separados del muelle, de otros cascos y del tráfico', () => {
+  for (const plazas of [2, 4]) {
+    const [x, z] = amarres[plazas];
+    assert.ok(navegable({ d }, x, z, plazas));
+    for (let i = 0; i < 1200; i++)
+      for (const b of paseos(0, 13, i)) assert.ok(Math.hypot(x - b.x, z - b.z) > 4.3);
+  }
+  assert.ok(Math.hypot(amarres[2][0] - amarres[4][0], amarres[2][1] - amarres[4][1]) > 4.3);
+});
+test('La silueta solo recibe las huellas orientales y respeta sus pisos', () => {
+  const casas = [
+    {
+      ring: [
+        [1600, -8],
+        [1610, 8],
+        [1600, 8],
+      ],
+      levels: 12,
+    },
+  ];
+  const perfil = silueta(casas, () => 0, 0, 0, 0);
+  assert.equal(perfil[512], 36);
+  assert.equal(perfil[12], 0);
+});

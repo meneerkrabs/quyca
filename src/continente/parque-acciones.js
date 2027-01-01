@@ -85,7 +85,7 @@ export function actividades(ctx, estado) {
       if (p.bote) {
         const u = Math.sin(p.yaw),
           v = Math.cos(p.yaw);
-        ctx.camera.position.set(p.x + u * 5, p.y + 2.58, p.z + v * 5);
+        ctx.camera.position.set(p.x + u * 4.2, p.y + 3.36, p.z + v * 4.2);
         ctx.camera.lookAt(p.x - u * 2, p.y + 0.9, p.z - v * 2);
       }
     }

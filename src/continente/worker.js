@@ -5,7 +5,8 @@ import { dividir, terreno, calles, casas } from './malla.js';
 import { N, W, H } from './mundo.js';
 import { aplicar, plataforma } from './vias.js';
 import { retiro } from './retiro.js';
-import { parque } from './parque.js';
+import { silueta } from './horizonte.js';
+import { centro, parque } from './parque.js';
 let t, bloques, adicionales, jardin;
 self.onmessage = async ({ data }) => {
   try {
@@ -37,9 +38,13 @@ self.onmessage = async ({ data }) => {
           t.height = (x, z) => altura(x, z, true);
         }
       }
+      const ciudad =
+        centro.x >= t.X0 && centro.x < t.X0 + 11058.59 && centro.z >= t.Z0 && centro.z < t.Z0 + 11119.51
+          ? silueta(v.buildings, t.height, centro.x, centro.z, 2551.5)
+          : undefined;
       bloques = dividir(t, v);
       bloques.forEach(compactar);
-      postMessage({ listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
+      postMessage({ ciudad, listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
       return;
     }
     const { i, j, key, nivel } = data,

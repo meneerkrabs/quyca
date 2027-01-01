@@ -89,7 +89,7 @@ export function parque(d) {
   return {
     d,
     ventas: [
-      [82, -13],
+      [80, -10.6],
       [46, 85],
     ],
     bancas,

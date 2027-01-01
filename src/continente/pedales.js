@@ -5,6 +5,7 @@ export const muelle = [
   [76, -19],
   [69, -24],
 ];
+export const amarres = { 2: [65, -20], 4: [65, -27] };
 export const tarifas = { 2: 20000, 4: 25000 };
 export const abierto = (hora) => hora >= 7 && hora < 17;
 export function cercaMuelle(a, p) {
@@ -35,13 +36,13 @@ export function alquilar(a, p, estado, plazas, hora) {
   )
     return false;
   const [X, Z] = a.d.origen;
-  if (a.contacto(p.x, p.z, 0.32) || !navegable(a, 65, -24, plazas)) return false;
+  if (a.contacto(p.x, p.z, 0.32) || !navegable(a, ...amarres[plazas], plazas)) return false;
   estado.cash -= tarifas[plazas];
   // Siempre se sale por el mismo punto seco, incluso tras agotar el tiempo lejos del muelle.
   const regreso = { x: p.x, z: p.z, y: p.y, yaw: p.yaw };
   Object.assign(p, {
-    x: X + 65,
-    z: Z - 24,
+    x: X + amarres[plazas][0],
+    z: Z + amarres[plazas][1],
     y: a.nivel,
     yaw: 1.4,
     speed: 0,
@@ -70,7 +71,10 @@ export function navegar(a, p, input, dt) {
   for (let i = 0; i < pasos; i++) {
     const x = p.x - (Math.sin(p.yaw) * p.speed * dt) / pasos,
       z = p.z - (Math.cos(p.yaw) * p.speed * dt) / pasos;
-    if (!navegable(a, x - X, z - Z, b.plazas)) {
+    if (
+      Math.hypot(x - X - amarres[6 - b.plazas][0], z - Z - amarres[6 - b.plazas][1]) < 4.3 ||
+      !navegable(a, x - X, z - Z, b.plazas)
+    ) {
       p.speed = 0;
       break;
     }
