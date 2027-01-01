@@ -153,7 +153,7 @@ export function visitas(
         mirar();
         return;
       }
-      const ok = efectuar(estado, ctx.clock, clavePartida, localStorage, a[1]);
+      const ok = efectuar(estado, ctx.clock, clavePartida, localStorage, a[1], ctx.partida);
       texto.textContent =
         rotulo(l) +
         ' · ' +

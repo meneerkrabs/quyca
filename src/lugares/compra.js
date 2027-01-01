@@ -3,7 +3,8 @@ import { checkout, consume, total } from '../interiors/rules.js';
 import { night } from '../interiors/night.js';
 export const precios = { 'Comprar agua': total(['agua']), Comer: total(['pan', 'jugo']), Dormir: 24000 };
 // Releer la partida para no pisar cambios de otra pestaña ni perder un inventario anterior.
-export function efectuar(estado, reloj, clave, almacenamiento, accion) {
+export function efectuar(estado, reloj, clave, almacenamiento, accion, disco) {
+  if (disco && !disco.vigente()) return false;
   if (!Object.hasOwn(precios, accion)) return false;
   try {
     const bruto = almacenamiento.getItem(clave);
@@ -19,8 +20,9 @@ export function efectuar(estado, reloj, clave, almacenamiento, accion) {
       if (accion === 'Comer') cesta.forEach((_, i) => consume(siguiente, `mercado:${token}:${i}`));
     }
     const valor = JSON.stringify(restore(siguiente));
-    almacenamiento.setItem(clave, valor);
-    if (almacenamiento.getItem(clave) !== valor) return false;
+    if (disco) {
+      if (!disco.guardar(valor)) return false;
+    } else almacenamiento.setItem(clave, valor);
     Object.assign(estado, siguiente);
     Object.assign(reloj, { hours: estado.hours, day: estado.day });
     return true;

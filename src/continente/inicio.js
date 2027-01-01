@@ -1,3 +1,4 @@
+import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
 import { punto } from '../inicio/buscar.js';
 import { recordar } from '../inicio/panel.js';
@@ -32,11 +33,12 @@ export async function iniciar(q, status) {
   if (vias) traer.perfil = perfiles(vias.url, indice, vias.firma);
   const lugares = destinos(indice),
     id = q.get('lugar');
+  const disco = partida(key, (nl, castellano) => es ? castellano : nl);
   let estado = fresh(),
     anterior;
   try {
     anterior = JSON.parse(localStorage.getItem(key + '.continente'));
-    estado = restore(JSON.parse(localStorage.getItem(key)));
+    estado = restore(JSON.parse(disco.inicial));
   } catch {}
   const continuar =
     id === 'continuar' &&
@@ -61,6 +63,7 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
+  ctx.partida = disco;
   let minuto = -1;
   function horaLocal() {
     const ahora = Math.floor(Date.now() / 60000);
@@ -178,6 +181,7 @@ export async function iniciar(q, status) {
   if (urlLugares) ctx.lugares = visitas(ctx, urlLugares, estado);
   const acciones = actividades(ctx, estado);
   const guardar = () => {
+    if (!disco.vigente()) return false;
     const pos = p.bote?.regreso ?? p;
     if (world.listo(pos.x, pos.z))
       try {
