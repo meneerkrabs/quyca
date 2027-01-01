@@ -16,8 +16,7 @@ const ejemplos = await casos();
 for (const mobile of [false, true]) {
   const { page, close, errors } = await open({ mobile });
   try {
-    const vista = await page.context().newPage();
-    await vista.setViewportSize(page.viewportSize());
+    const vista = await page.context().browser().newPage({ viewport: page.viewportSize(), isMobile: mobile, hasTouch: mobile });
     await vista.route('**/perfil.html', route => route.fulfill({ contentType: 'text/html', body:
       '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#172335;color:white;font:16px sans-serif}aside{position:absolute;left:12px;top:10px}</style><aside></aside>' }));
     await vista.goto(new URL('perfil.html', page.url()).href);
