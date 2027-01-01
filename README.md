@@ -4,7 +4,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 **Juega en [quyca.world](https://quyca.world/).**
 
-**Estado:** prueba temprana en San Andrés. Las ideas y los próximos pasos están en los [issues](https://github.com/meneerkrabs/quyca/issues).
+**Estado:** prueba temprana en San Andrés. Hacia dónde vamos: [un país vivo](docs/VISION.md). Las ideas y los próximos pasos están en los [issues](https://github.com/meneerkrabs/quyca/issues).
 
 ## Qué se puede hacer
 
