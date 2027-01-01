@@ -1,3 +1,4 @@
+import { clima } from '../net/publico.js';
 // Jaarhoek, tijdvereffening en declinatie volgens de benadering van NOAA.
 const rad = Math.PI / 180;
 export function solar(day, hour) {
@@ -23,7 +24,8 @@ const presets = {
 const cycle = ['clear', 'clear', 'cloudy', 'storm', 'cloudy', 'clear', 'fog', 'clear', 'cloudy'];
 const url = 'https://api.open-meteo.com/v1/forecast?latitude=12.54&longitude=-81.715&wind_speed_unit=ms&timeformat=unixtime&current=weather_code,cloud_cover,precipitation,wind_speed_10m,wind_direction_10m';
 
-export function climate({ clock, weather, net, test, bus }) {
+export function climate(ctx) {
+  const {clock,weather,net,test,bus}=ctx;
   let mode = 'fast', source = test ? 'cycle' : 'live', next = 0, data, seconds = 0, sync = 0, following = false;
   // Al despertar no volver a la hora civil, tampoco al heredar la sesión.
   bus?.on('interiors:morning', () => {
@@ -37,7 +39,7 @@ export function climate({ clock, weather, net, test, bus }) {
     sync = now + 60000;
   }
   function setTime(value, hours) {
-    if (!net.host || !['real', 'fast', 'fixed'].includes(value)) return;
+    if (net.publico || !net.host || !['real', 'fast', 'fixed'].includes(value)) return;
     mode = value;
     clock.rate = mode === 'real' ? 1 : mode === 'fast' ? 24 : 0;
     if (mode === 'real') local(Date.now());
@@ -54,6 +56,16 @@ export function climate({ clock, weather, net, test, bus }) {
   }
   function update(dt) {
     seconds += dt;
+    if(net.publico) {
+      const {hours,...tiempo}=clima(Date.now(),net.publico);
+      Object.assign(weather,tiempo);
+      mode='fast'; following=false;
+      if(!ctx.paused) {
+        clock.rate=24;
+        if(!ctx.enMision?.()) clock.hours=hours;
+      }
+      return;
+    }
     if (!net.host) { clock.rate = 0; following = true; return; }
     if (following) { following = false; setTime(mode); }
     const now = Date.now();

@@ -1,11 +1,22 @@
 import { invitation } from '../game/plek.js';
 import { connect } from '../net/room.js';
 import { goodName, invite } from '../net/protocol.js';
+import { plaza } from '../net/plaza.js';
 import { view } from '../net/view.js';
 
 export function create(ctx) {
   if (ctx.test && new URLSearchParams(location.search).get('net') !== '1') return {};
-  const draw = view(ctx), blocked = new Set(), t = ctx.t;
+  const moderno=!ctx.test || new URLSearchParams(location.search).has('publico');
+  let render=moderno?null:view(ctx);
+  const draw=()=>{ if(render || ctx.peers.size || ctx.visitantes.size) (render??=view(ctx))(); };
+  const blocked = new Set(), t = ctx.t;
+  const clave=ctx.test?'quyca.test.red':'quyca.red';
+  let pref={};
+  try {pref=JSON.parse(localStorage.getItem(clave))??{}} catch {}
+  const guardar=modo=>{
+    pref={modo,nombre:name.value.trim()};
+    try {localStorage.setItem(clave,JSON.stringify(pref))} catch {}
+  };
   let session, state = 'solo', prev = '', refresh = 0;
   const root = document.createElement('div'); root.className = 'net-panel'; ctx.hud.append(root);
   root.style.cssText = 'position:fixed;' + (innerWidth < 720 ? 'top:182px;right:10px;' : 'top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);') + 'text-align:center;z-index:20;pointer-events:auto';
@@ -26,6 +37,7 @@ export function create(ctx) {
     close.onclick=()=>open.click();
   }
   open.onclick = () => {
+    ctx.avisoPublico=false;
     panel.hidden = !panel.hidden;
     if (ctx.drive) {
       ctx.netOpen=!panel.hidden;
@@ -33,7 +45,14 @@ export function create(ctx) {
     }
   };
   panel.onkeydown = panel.onkeyup = e => e.stopPropagation();
-  const form = add(panel,'div');
+  const modos=add(panel,'section'); modos.hidden=!moderno;
+  add(modos,'p','Openbaar speel je rechtstreeks met onbekenden. Zij kunnen je IP-adres, naam en positie in het spel zien.', 'En público te conectas directamente con desconocidos. Pueden ver tu IP, nombre y posición en el juego.');
+  const publico=add(modos,'button','Openbaar spelen','Jugar en público');
+  publico.className='net-publico'; publico.style.cssText+=';background:#85f2cc;color:#072c37;font-weight:bold';
+  const solo=add(modos,'button','Alleen spelen','A solas'); solo.className='net-solo';
+  const privado=add(modos,'button','Privé met link','Privado con enlace');
+  add(modos,'p','Alleen privé: samen slapen, dansen en voertuigen lenen. Dat vraagt vertrouwen.', 'Solo en privado: dormir en grupo, bailar juntos y prestar vehículos. Requiere confianza.');
+  const form = add(panel,'div'); form.hidden=moderno;
   add(form,'p','Spelers kunnen elkaars IP-adres zien. Deel de link alleen met bekenden.', 'Los jugadores pueden ver sus direcciones IP. Comparte el enlace solo con conocidos.');
   function input(parent,nl,es,type='text') {
     const label = add(parent,'label'); label.style.display = 'block';
@@ -41,7 +60,10 @@ export function create(ctx) {
     const e = add(label,'input'); e.type = type; e.autocomplete = 'off'; e.style.cssText = 'display:block;margin:4px auto;padding:6px;width:95%';
     return e;
   }
-  const name = input(form,'Naam','Nombre'); name.maxLength = 20;
+  const name = input(moderno?modos:form,'Naam','Nombre'); name.maxLength = 20;
+  if(moderno) name.value=goodName(pref.nombre)?pref.nombre:`Viajera ${Math.floor(100+Math.random()*900)}`;
+  const cifra=add(root,'small'); cifra.hidden=!moderno;
+  cifra.style.cssText='background:#052535e8;color:white;border-radius:10px;padding:3px 7px;font:12px system-ui';
   const details = add(form,'details'); add(details,'summary','Eigen TURN-server (optioneel)','Servidor TURN propio (opcional)');
   const url = input(details,'Adres (turn: of turns:)','Dirección (turn: o turns:)');
   const user = input(details,'Gebruiker','Usuario'), password = input(details,'Wachtwoord','Contraseña','password');
@@ -52,6 +74,7 @@ export function create(ctx) {
   const leave = add(online,'button','Verlaten','Salir');
   const list = add(online,'div'), text = add(panel,'p'); text.setAttribute('role','status');
   const messages = () => ({
+    local:t('Je speelt alleen. We blijven zoeken.','Juegas a solas. Seguimos buscando.'),
     solo:t('Je speelt alleen','Juegas a solas'), search:t('Spelers zoeken…','Buscando jugadores…'),
     waiting:t('Niemand gevonden. Blokkeert je netwerk directe verbindingen? Probeer TURN.','Sin jugadores. Si tu red bloquea conexiones directas, prueba TURN.'),
     relay:t('Geen relay bereikbaar. Nieuwe spelers kunnen je niet vinden.','Sin relés disponibles. No te pueden encontrar.'),
@@ -77,6 +100,7 @@ export function create(ctx) {
       const turn = urls ? [{urls, username:user.value, credential:password.value}] : undefined;
       history.replaceState(null,'',invitation(location.href,hash)); link.value = location.href; link.hidden = true;
       session = connect(ctx,hash,name.value.trim(),turn,blocked,status);
+      if(moderno) guardar('privado');
       password.value = ''; online.hidden = false; form.hidden = true; status('search');
     } catch { status('offline'); }
   };
@@ -96,20 +120,48 @@ export function create(ctx) {
       online.hidden = true; form.hidden = false; leave.disabled = false; status('solo'); draw();
     }
   };
-  addEventListener('pagehide', () => { if (session) leave.click(); });
+  if(moderno) {
+    function salir() {
+      const old=session; session=null; old?.leave().catch(()=>{});
+      online.hidden=form.hidden=true; draw(); status('solo'); prev=''; list.replaceChildren();
+      if(location.hash.startsWith('#wereld=')) history.replaceState(null,'',location.pathname+location.search);
+    }
+    solo.onclick=leave.onclick=()=>{salir(); guardar('solo');if(ctx.netOpen) open.click()};
+    publico.onclick=()=>{
+      if(!goodName(name.value.trim())) return status('name');
+      salir(); guardar('publico');
+      session=plaza(ctx,name.value.trim(),blocked,status); status('local');
+      if(ctx.netOpen) open.click();
+    };
+    privado.onclick=()=>{salir();form.hidden=false;join.focus()};
+    name.onkeydown=e=>{if(e.key==='Enter' && session?.publico) publico.click()};
+    panel.append(list);
+    if(location.hash && invite(location.hash)===location.hash) join.click();
+    else if(pref.modo==='publico') publico.click();
+    else if(pref.modo==='privado') join.click();
+    else if(pref.modo!=='solo') {open.click();ctx.avisoPublico=true;publico.focus()}
+    addEventListener('pagehide',()=>{session?.leave().catch(()=>{});session=null});
+    addEventListener('pageshow',e=>{if(e.persisted && pref.modo==='publico') publico.click()});
+  } else addEventListener('pagehide', () => { if (session) leave.click(); });
   return {
     toggle: () => open.click(),
     get session() { return ctx.test ? session : undefined; },
     ...(ctx.test ? { draw } : {}),
     update() {
+      const peers=session?.publico?ctx.visitantes:ctx.peers;
+      if(moderno) {
+        cifra.hidden=!panel.hidden || !session;
+        const txt=(session?.publico?t('Openbaar','Público'):t('Privé','Privado'))+' · '+peers.size+' '+t('verbonden','en línea');
+        if(cifra.textContent!==txt) cifra.textContent=txt;
+      }
       if (!session) return;
       session.update(); draw();
       if (performance.now() < refresh) return;
       refresh = performance.now()+300;
-      const key = ctx.lang + ctx.net.hostId + [...ctx.peers.keys()].join();
+      const key = ctx.lang + ctx.net.hostId + [...peers.keys()].join();
       if (key === prev) return;
       prev = key; list.replaceChildren();
-      for (const [id,p] of ctx.peers) {
+      for (const [id,p] of peers) {
         const row = add(list,'div');
         const label = add(row,'span'); label.style.color = p.color;
         label.textContent = p.name + (ctx.net.hostId === id ? ' ★ ' : ' ');

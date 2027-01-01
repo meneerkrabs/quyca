@@ -125,6 +125,7 @@ export function create(ctx) {
   bus.on('interiors:morning',save);
   bus.on('interiors:dorm',()=>{ if (focus?.id==='segunda-almohada') focus=null; });
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
+  ctx.enMision=()=>!!s.job || !!focus || crabTime>0 || !!ctx.player.busy;
   ctx.inventory = {
     get stay() { return s.stay; },
     get dorm() { return s.dorm; },
@@ -841,6 +842,7 @@ export function create(ctx) {
     button(t('De bagageband', 'La cinta de equipaje'), story);
     for (const v of [shop, home, stall]) button(v.name, () => visit(v));
     button('Radio', radio);
+    button(t('Samen spelen','Jugar juntos'),()=>{close();ctx.openNet()});
     button(t('Instellingen', 'Ajustes'), settings);
     text(
       t(
@@ -923,7 +925,7 @@ export function create(ctx) {
     refresh = 0;
   });
   u.map.onclick = map;
-  u.menu.onclick = menu;
+  u.menu.onclick = () => { if(ctx.netOpen) ctx.openNet(); menu(); };
   function toggle() {
     screen ? close() : menu();
   }
@@ -936,7 +938,10 @@ export function create(ctx) {
     'keydown',
     (e) => {
       if (ctx.netOpen) {
-        if (e.code === 'Escape') ctx.openNet();
+        if (e.code === 'Escape') {
+          const aviso=ctx.avisoPublico;ctx.openNet();
+          if(aviso) menu();
+        }
         return;
       }
       // Bailando, Esc deja de bailar; el módulo de baile se encarga.
@@ -987,6 +992,15 @@ export function create(ctx) {
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => !!buttons[i]?.pressed && !held[i];
+    if(ctx.netOpen) {
+      const opciones=[...document.querySelectorAll('.net-panel button:not(:disabled)')].filter(e=>e.offsetWidth);
+      const i=opciones.indexOf(document.activeElement), n=opciones.length;
+      if(edge(1)||edge(9)) ctx.openNet();
+      else if(edge(12)||edge(14)) opciones[(i+n-1)%n]?.focus();
+      else if(edge(13)||edge(15)) opciones[(i+1)%n]?.focus();
+      else if(edge(0)) opciones[i]?.click();
+      held=buttons.map(b=>b.pressed);return;
+    }
     // A también es el freno de mano: confirmar el piloto al soltar, no al pulsar.
     if (confirmPilot && !buttons[0]?.pressed) {
       if (screen && document.activeElement===confirmPilot) confirmPilot.click();

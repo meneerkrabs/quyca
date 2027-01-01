@@ -25,6 +25,7 @@ export function makeContext(world, { quality = 'hoog', level, lang = 'nl', test 
     clock: { hours: 9, day: 1, rate: 24 }, // rate: spelseconden per echte seconde
     weather: { rain: 0, cloud: 0.3, wind: 5, windDir: 70, wet: 0, live: false },
     dynamic: new Map(), // id -> { x, z, r, vx, vz, kind }
+    visitantes: new Map(), // Solo representación, nunca física ni mensajes de juego.
     peers: new Map(), // id -> { x, y, z, yaw, speed, mode, vehicle, name }
     net: { host: true, id: 'ik', send() {} },
   };

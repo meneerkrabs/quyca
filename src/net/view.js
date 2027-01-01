@@ -4,10 +4,10 @@ import { vehicles } from '../models/vehicles.js';
 // Hoogte van de heup boven de oorsprong van een zittend mens.
 const HIP = { ride:.53, drive:.47 };
 export function view(ctx) {
-  const {THREE:T,scene,peers,clock} = ctx;
-  const labels = new Map(), fleet = vehicles(ctx,19);
+  const {THREE:T,scene,clock} = ctx;
+  const labels = new Map(), fleet = vehicles(ctx,20);
   let crowd, last = performance.now();
-  people(ctx,19).then(value => { crowd = value; });
+  people(ctx,20).then(value => { crowd = value; });
   const color = new T.Color();
   function tag(name, tint) {
     const canvas = document.createElement('canvas');
@@ -22,6 +22,7 @@ export function view(ctx) {
     return sprite;
   }
   return () => {
+    const peers=ctx.net.publico?ctx.visitantes:ctx.peers;
     for (const [id,s] of labels) if (!peers.has(id)) {
       scene.remove(s); s.material.map.dispose(); s.material.dispose(); labels.delete(id);
     }

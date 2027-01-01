@@ -7,7 +7,7 @@ export function nombre(s) {
   return /puta|mierda|marica|hijueputa|kut|kanker|lul|hoer|fuck|shit|bitch|nigger/.test(clave)?'Viajera':s;
 }
 export function zona({x,z},anterior='') {
-  const [a,b]=anterior.split(':').map(Number);
+  const [a,b]=anterior?anterior.split(':').map(Number):[];
   const eje=(v,i)=>Math.abs(v-i*800)<=480?i:Math.round(v/800);
   return `${eje(x,a)}:${eje(z,b)}`;
 }

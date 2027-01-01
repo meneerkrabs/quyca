@@ -289,6 +289,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.interiors = await start('interiors', interiors);
   await start('game', game);
+  if (!test) loadNet().catch(() => {});
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);
   progress('Klaar', 'Listo');

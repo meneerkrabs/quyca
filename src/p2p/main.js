@@ -19,7 +19,7 @@ if (ctx.test) {
 function draw() {
   if (!lab.paused) net.update?.();
   g.clearRect(0,0,canvas.width,canvas.height);
-  for (const p of [ctx.player,...ctx.peers.values()]) {
+  for (const p of [ctx.player,...ctx.peers.values(),...ctx.visitantes.values()]) {
     g.fillStyle = p.color || '#d99a1c'; g.beginPath(); g.arc(p.x,p.z,9,0,7); g.fill();
     if (p.name) g.fillText(p.name,p.x,p.z-12);
   }

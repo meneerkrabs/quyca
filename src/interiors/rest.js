@@ -42,9 +42,9 @@ export function rest(ctx) {
       if (hotel) s.returnTo = hotel.id;
       return true;
     },'Descanso')) return;
-    vote.request();
+    if(!ctx.net.publico) vote.request();
     bus.emit('notify',{text:t('Uitgerust · opgeslagen','Descanso guardado')});
     return true;
   }
-  return {update,sleep,propose:vote.request};
+  return {update,sleep,propose:()=>!ctx.net.publico && vote.request()};
 }
