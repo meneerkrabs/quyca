@@ -274,9 +274,30 @@ export function calles(t, g, x, z) {
       for (const lado of [-1,1]) {
         const d=lado*r.width/2, h=r.bridge?1:5.8;
         cara([puntoVia(a,d,-.45),puntoVia(a,d,h),puntoVia(b,d,h),puntoVia(b,d,-.45)],0x9e9a8d);
-        if (r.bridge && lado===1 && tramo%3===0) {
-          const base=Math.min(-.5,t.height(...a)-puntoVia(a,0,0)[1]-.3);
-          cara([puntoVia(a,-1,base),puntoVia(a,1,base),puntoVia(a,1,0),puntoVia(a,-1,0)],0x878881);
+        if (r.bridge) {
+          cinta(.13,d,0xe5d6ac,1.15);
+          cara([puntoVia(a,d,1),puntoVia(a,d,1.15),puntoVia(b,d,1.15),puntoVia(b,d,1)],0x554f46);
+        }
+      }
+      if (r.bridge) {
+        const d=r.width/2;
+        cara([puntoVia(a,-d,-.45),puntoVia(a,d,-.45),puntoVia(b,d,-.45),puntoVia(b,-d,-.45)],0x696761);
+        // La pila ocupa un volumen, no una lámina que desaparece de perfil.
+        if (tramo%3===0 && a===r.line[tramo]) {
+          const cota=puntoVia(a,0,0)[1], suelo=t.height(...a);
+          const debajo=t.plataforma?.via(...a,suelo);
+          const libre=!debajo || debajo===r;
+          if (libre && suelo<cota-.5) {
+            const anillo=[];
+            for(let j=0;j<8;j++) {
+              const ang=j*Math.PI/4, X=a[0]+.85*Math.cos(ang), Z=a[1]+.85*Math.sin(ang);
+              anillo.push([[X-x,t.height(X,Z)-.3,Z-z],[X-x,cota-.2,Z-z]]);
+            }
+            anillo.forEach(([p,q],j)=>{
+              const [s,r]=anillo[(j+1)%8];
+              cara([p,q,r,s],0x878881);
+            });
+          }
         }
       }
       if(r.tunnel) {

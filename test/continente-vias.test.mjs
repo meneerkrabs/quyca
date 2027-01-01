@@ -78,6 +78,20 @@ test('El pretil impide saltar a la calzada inferior, sin bloquear el paso por de
     assert.equal(d.dz,y===107?0:.3);
   }
 });
+test('Tablero cerrado, pasamanos y pilas fuera de la calzada inferior', () => {
+  const r={bridge:true,width:8,kind:'primary',line:[[10,10],[25,10],[40,10]],cotas:[20,20,20]};
+  const bajo={width:6,kind:'primary',line:[[10,0],[10,20]],cotas:[10,10]};
+  const t={X0:0,Z0:0,dx:W/20,dz:H/20,height:()=>10,plataforma:plataforma([r,bajo],()=>10)};
+  const [g]=dividir(t,{roads:[r],buildings:[],trees:[],areas:[]});
+  const {position:p}=calles(t,g,0,0);
+  const puntos=Array.from({length:p.length/3},(_,i)=>Array.from(p.slice(i*3,i*3+3)));
+  assert.ok(puntos.every(([,y])=>y>19));
+  assert.ok(puntos.some(([,y])=>y>21.1));
+  assert.ok(puntos.some(([,y,z])=>Math.abs(y-19.55)<.001 && z===14));
+  t.plataforma=plataforma([r],()=>10);
+  const pila=calles(t,g,0,0).position;
+  assert.ok(pila.some((n,i)=>i%3===1 && n<10));
+});
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
 test('Perfil milimétrico sin inclinación transversal', () => {
