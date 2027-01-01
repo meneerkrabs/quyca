@@ -1,8 +1,6 @@
 const tomas=[
   ['isla','San Andrés','88001'],
   ['lago','Bogotá · Simón Bolívar','simon-bolivar'],
-  ['via','Salento · Quindío','4.636,-75.574'],
-  ['centro','Cartagena','10.426,-75.551'],
   ['luna','San Andrés · Spratt Bight','88001'],
 ];
 

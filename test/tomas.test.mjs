@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 
-test('cinco tomas bajo demanda y portada ligera',()=>{
+test('tres tomas bajo demanda y portada ligera',()=>{
   const archivos=readdirSync('dist/tomas');
-  assert.equal(archivos.filter(a=>a.endsWith('.mp4')).length,5);
+  assert.equal(archivos.filter(a=>a.endsWith('.mp4')).length,3);
   assert.ok(archivos.includes('isla.jpg'));
   for (const a of archivos) {
     const bytes=statSync('dist/tomas/'+a).size;

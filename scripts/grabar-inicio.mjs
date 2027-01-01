@@ -9,8 +9,6 @@ import { capas } from '../src/continente/capas.js';
 const tomas={
   isla:['',10,[-80,22,-42],[50,1,2],[28,-4,3]],
   lago:['simon-bolivar',7,[-65,24,75],[60,2,-50],[28,-4,0]],
-  via:['4.636,-75.574',16,[-110,31,90],[20,2,0],[25,1,0]],
-  centro:['10.426,-75.551',13,[-132,46,-150],[0,2,0],[28,-4,-6]],
   luna:['',18.8,[90,12,-35],[-45,3,-14],[-24,1,0]],
 };
 const [direccion,salida='tomas',...lista]=process.argv.slice(2);
