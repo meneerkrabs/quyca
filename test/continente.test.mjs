@@ -94,3 +94,22 @@ test('bordes idénticos con detalle mixto en Salento', async () => {
   assert.equal(a.size, 21);
   assert.deepEqual(a, await borde('-755_46', 0, false));
 });
+import { retiro } from '../src/continente/retiro.js';
+test('el retiro de fachada también libera la colisión', () => {
+  const g = {
+    buildings: [
+      {
+        ring: [
+          [1, 0],
+          [10, 0],
+          [10, 10],
+          [1, 10],
+        ],
+      },
+    ],
+    tramos: [[{ width: 6, kind: 'primary' }, [0, -5], [0, 20]]],
+  };
+  retiro(g);
+  assert.equal(g.buildings.length, 1);
+  assert.ok(g.buildings[0].ring.every(([x]) => x >= 3));
+});

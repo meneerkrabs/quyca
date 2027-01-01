@@ -1,6 +1,7 @@
 import { relieve, suelo, vectores } from './datos.js';
 import { dividir, terreno, calles, casas } from './malla.js';
 import { N, W, H } from './mundo.js';
+import { retiro } from './retiro.js';
 let t, bloques;
 self.onmessage = async ({ data }) => {
   try {
@@ -21,6 +22,10 @@ self.onmessage = async ({ data }) => {
     const lotes = [terreno(t, i, j, nivel > 0, g.areas)];
     let datos;
     if (nivel) {
+      if (!g.preparado) {
+        retiro(g);
+        g.preparado = true;
+      }
       lotes.push(calles(t, g, x, z), casas(t, g, x, z, nivel === 2));
       if (nivel === 2) datos = { roads: g.roads, buildings: g.buildings, trees: g.trees };
     }

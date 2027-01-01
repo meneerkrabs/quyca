@@ -161,7 +161,7 @@ export function calles(t, g, x, z) {
           ),
       );
     }
-    cinta(r.width / 2, 0, tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a, 0.073);
+    cinta(r.width / 2, 0, tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a, r.width < 3 ? 0.033 : 0.073);
     if (r.width >= 5 && !tierra) {
       if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
@@ -208,7 +208,12 @@ export function casas(t, g, x, z, detalle) {
       color[i + 1] *= 0.39;
       color[i + 2] *= 0.31;
     }
-    if (cafe && techo) {
+    if (cafe && !techo) {
+      color[i] = Math.min(255, color[i] * 1.25);
+      color[i + 1] = Math.min(255, color[i + 1] * 1.28);
+      color[i + 2] = Math.min(255, color[i + 2] * 1.32);
+    }
+    if (cafe && Math.abs(a.normal.array[i + 1]) > 65) {
       color[i] = 156;
       color[i + 1] = 39;
       color[i + 2] = 17;

@@ -6,7 +6,7 @@ export function destinos(indice) {
     ['cali', 'Cali', -76.532, 3.451],
     ['cartagena', 'Cartagena', -75.534, 10.423],
     ['salento', 'Salento', -75.571, 4.638],
-    ['tolima', 'Nevado del Tolima', -75.3877, 4.6637],
+    ['tolima', 'Nevado del Tolima', -75.3297, 4.658],
   ];
   return [
     ...ciudades.map(([id, nombre, lon, lat]) => ({
@@ -40,6 +40,12 @@ export function panel(ctx, lugares, indice, traer, estado) {
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
     km = crear(barra, 'span'),
     mensaje = crear(barra, 'div');
+  const subir = crear(barra, 'button');
+  barra.insertBefore(subir, km);
+  subir.onclick = () => {
+    ctx.drive.toggle();
+    subir.blur();
+  };
   const nota = t(
     'Voorlopige versie · Alleen spelen · Op het platteland ontbreken huizen.',
     'Versión preliminar · Un jugador · En zonas rurales faltan casas.',
@@ -145,6 +151,7 @@ export function panel(ctx, lugares, indice, traer, estado) {
   });
   const tiempo = performance.now();
   return () => {
+    subir.textContent = p.mode === 'voet' ? t('Instappen · E', 'Subir · E') : t('Lopen · E', 'Bajar · E');
     km.textContent =
       `${Math.round(Math.abs(p.speed) * 3.6)} km/h · $${estado.cash}` +
       (destino ? ` · ${Math.round(Math.hypot(p.x - destino.x, p.z - destino.z))} m` : '');
