@@ -169,7 +169,8 @@ export function controller(ctx) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const movimiento = step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
+    const guia=world.blocks && !(rebound>0 || p.fall>0) ? auto.seguir() : null;
+    const movimiento = guia ?? step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));

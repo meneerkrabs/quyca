@@ -1,3 +1,4 @@
+import { planificador, pose } from '../continente/vida/carriles.js';
 import { network, distance } from '../game/map.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from '../life/pass.js';
 import { clamp, profiles, DT } from './physics.js';
@@ -34,10 +35,10 @@ export function automatic(ctx,source) {
   function stop(message) {
     braking=false;
     hold=false;
-    edges=pass=waiting=null;
+    edges=pass=waiting=carril=null;
     if(message) notify(message);
   }
-  let destination,endpoint,calles;
+  let destination,endpoint,calles,carril,metros;
   const spanOf=o=>o.end??(o.kind==='mens' || o.mode==='voet'?0:1);
   function free(q) {
     const {radius,span}=profiles[p.vehicle];
@@ -62,6 +63,21 @@ export function automatic(ctx,source) {
   function start(goal) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
+    if(ctx.world.blocks) {
+      stop();
+      if(!plan || calles!==ctx.world.roads) { calles=ctx.world.roads; plan=planificador(ctx); }
+      const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
+      destination=goal && {...goal};
+      if(goal && distance(p,goal)<5 && free(p)) { park(); notify(arrival()); return true; }
+      const ruta=goal && plan(p,goal,{r,end,radio:wheelbase*1.15,cruise:10});
+      if(!ruta) { stop(t('Geen route','Sin ruta')); return false; }
+      const {x,z,dx,dz}=ruta.at(-1);
+      endpoint={x,z,yaw:Math.atan2(-dx,-dz),vehicle:p.vehicle};
+      if(!free(endpoint)) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
+      edges=carril=ruta; metros=blocked=0;
+      notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
+      return true;
+    }
     if (!plan || calles!==ctx.world.roads) {
       calles=ctx.world.roads;
       plan=network(calles);
@@ -97,10 +113,43 @@ export function automatic(ctx,source) {
   function cancel() {
     if((edges || hold) && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
   }
+  // Avanzar solo lo recorrido: un contacto físico no autoriza saltar al
+  // siguiente punto de la tabla. Conservar el resolvedor de golpes de control.
+  function seguir() {
+    if(!carril) return;
+    const fin=carril.at(-1).d;
+    if(distance(p,endpoint)<.3 || blocked>17) {
+      p.speed=0;
+      stop(blocked>17?t('Route geblokkeerd','Ruta bloqueada'):arrival());
+      hold=true;
+      return {dx:0,dz:0};
+    }
+    const q=pose(carril,metros), cerca=distance(q,p);
+    const limite=Math.min(q.limite,Math.sqrt(7*Math.max(.1,fin-metros)));
+    p.speed=Math.min(limite,Math.max(0,p.speed)+3*DT);
+    const paso=p.speed*DT;
+    const meta=cerca>.001?q:pose(carril,metros+paso);
+    const escala=Math.min(1,paso/(distance(p,meta)||1));
+    const dx=(meta.x-p.x)*escala,dz=(meta.z-p.z)*escala;
+    const giro=Math.atan2(-dx,-dz)-p.yaw;
+    const diferencia=Math.atan2(Math.sin(giro),Math.cos(giro));
+    p.steer=clamp(-diferencia*4,-.55,.55);
+    p.yaw+=clamp(diferencia,-DT*1.8,DT*1.8);
+    if(ctx.drive.space.contact(p,p.x+dx,p.z+dz)) {
+      blocked+=DT; p.speed=0; return {dx:0,dz:0};
+    }
+    if(cerca<=.001) metros=Math.min(fin,metros+paso);
+    blocked=0;
+    return {dx,dz};
+  }
   function controls() {
     if(braking && Math.abs(p.speed)>.55) return p.speed>0?{brake:.55}:{throttle:.55};
     braking=false;
     if(!edges) return hold?{handbrake:true}:input;
+    if(carril) {
+      const error=pose(carril,metros).limite-p.speed;
+      return {throttle:clamp(error,0,1),brake:clamp(-error,0,1)};
+    }
     const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
     let e=edges[index];
     const along=o=>(p.x-o.a.x)*o.dx+(p.z-o.a.z)*o.dz;
@@ -212,5 +261,5 @@ export function automatic(ctx,source) {
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
   }
   function park() { stop(); hold=true; }
-  return {start,stop,park,cancel,controls,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
+  return {start,stop,park,cancel,controls,seguir,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
 }

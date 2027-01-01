@@ -157,6 +157,14 @@ test('una visita cruza el umbral abierto y vuelve por la puerta sin desaparecer'
   assert.ok(volvio);
 });
 import { automatic } from '../src/drive/automatic.js';
+test('el automático descarta antes de arrancar un enlace continental que atraviesa un muro',()=>{
+  const ctx=contexto(); ctx.input={};ctx.t=(_,es)=>es;ctx.weather={wet:0};
+  Object.assign(ctx.player,{mode:'voertuig',vehicle:'auto',yaw:-Math.PI/2,speed:0,z:0});
+  Object.assign(ctx.drive.space,{wall:x=>x>31 && x<35,at:()=>true,shore:()=>0,free:()=>true,dry:()=>true});
+  const auto=automatic(ctx,()=>null);
+  assert.equal(auto.start({x:90,z:0}),false);
+  assert.equal(auto.active,false);
+});
 test('el automático no conserva las calles de la ciudad anterior',()=>{
   const ctx=contexto();
   ctx.input={};ctx.t=(_,es)=>es;ctx.weather={wet:0};
@@ -166,6 +174,7 @@ test('el automático no conserva las calles de la ciudad anterior',()=>{
   assert.ok(auto.start({x:90,z:0}));
   auto.stop();
   ctx.player.x=10000;
+  ctx.world.listo=x=>x>=10000 && x<=10100; // La segunda ciudad ya está cargada.
   ctx.world.roads=[via(2,[[10000,0],[10100,0]])];
   assert.ok(auto.start({x:10090,z:0}));
 });
