@@ -39,3 +39,16 @@ test('Troncos medidos y estimados: fuera de agua, canchas y caminos',()=>{
 });
 import { distancia } from '../src/continente/parque.js';
 import { inside } from '../src/world.js';
+import { vistaParque } from '../src/continente/parque-vista.js';
+import { Scene } from 'three';
+test('Rejas abiertas, huellas y descarga de la escena',()=>{
+  const a=parque(d), scene=new Scene();
+  const v=vistaParque(a,{scene,origen:{x:X,z:Z},player:{x:X,z:Z}});
+  v.actualizar();
+  for(const [,[[x,z]]] of d.reja) assert.equal(a.contacto(X+x,Z+z,.32)?.kind,'reja');
+  const m=scene.getObjectByName('Equipamiento');
+  assert.ok(m);
+  scene.traverse(o=>{if(o.geometry) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));});
+  v.dispose();
+  assert.equal(scene.children.length,0);
+});

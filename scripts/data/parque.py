@@ -60,8 +60,14 @@ def generar(osm, via):
         linea = LineString(p)
         # Las canchas del entorno no pertenecen al Parque Central.
         if ocio=='pitch' or d.get('barrier')=='fence':
+            if ocio!='pitch':
+                recorte = linea.intersection(limite.buffer(85))
+                for parte in getattr(recorte, 'geoms', [recorte]):
+                    if not parte.is_empty and parte.geom_type=='LineString':
+                        datos['reja'].append([e['id'], [(round(x,1),round(z,1)) for x,z in parte.coords]])
+                continue
             if limite.distance(linea)<=85:
-                datos['cancha' if ocio=='pitch' else 'reja'].append(fila+[d.get('sport','')])
+                datos['cancha'].append(fila+[d.get('sport','')])
         elif not limite.intersects(linea):
             continue
         elif 'building' in d: datos['edificio'].append(fila+[d.get('name','')])

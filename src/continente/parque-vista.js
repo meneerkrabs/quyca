@@ -1,3 +1,4 @@
+import { equipamiento } from './equipamiento.js';
 import { arboleda, pradera } from './arboleda.js';
 import * as T from 'three';
 import { superficie } from './parque.js';
@@ -12,6 +13,7 @@ export function vistaParque(a,ctx) {
     grupo.add(mesh);
     return mesh;
   }
+  equipamiento(a,poner);
   const tierra=new T.MeshLambertMaterial({color:0x76944e,side:T.DoubleSide});
   pradera(tierra);
   const lago=d.agua[0][1], isla=d.isla[0][1];

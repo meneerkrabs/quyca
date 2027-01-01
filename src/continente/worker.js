@@ -39,9 +39,9 @@ self.onmessage = async ({ data }) => {
       base = bloques[i + j * N],
       x = t.X0 + i * W,
       z = t.Z0 + j * H;
-    const cerca=jardin && Math.abs(x+W/2-jardin.d.origen[0])<W/2+850 && Math.abs(z+H/2-jardin.d.origen[1])<H/2+910;
+    const cerca=jardin && Math.abs(x+W/2-jardin.d.origen[0])<W/2+900 && Math.abs(z+H/2-jardin.d.origen[1])<H/2+960;
     const g=cerca ? {...base,trees:base.trees.filter(a=>!jardin.dentro(a.x,a.z)),
-      roads:base.roads.filter(r=>!r.line.every(p=>jardin.dentro(...p))),
+      roads:base.roads.filter(r=>!jardin.vias.has(String(r.id)) && !r.line.every(p=>jardin.dentro(...p))),
       buildings:base.buildings.filter(b=>!jardin.dentro(...b.ring[0]))} : base;
     const mapa=cerca ? {...t,height:(x,z)=>jardin.altura(x,z,t.height(x,z))} : t;
     if (data.ampliar) {
