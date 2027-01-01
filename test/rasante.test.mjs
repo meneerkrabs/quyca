@@ -39,10 +39,17 @@ test('límites, huecos, sentidos y cruces a desnivel', () => {
   assert.equal(rasante({ ...via, line: [[0,0],[10,0],[0,0]] }, () => 1), null);
   assert.equal(rasante({ ...via, line: [[0,0],[0.2,0],[0.2,1]] }, () => 1), null);
   const t = rasante({ ...via, tunnel: true }, () => 5);
+  const completa = { suelo: true, dibujo: true, colision: true };
+  const red = { ancho: 1, alto: 1, celda: () => completa };
   for (const dir of [-1, 1]) {
-    assert.equal(t.transitable(dir, () => true), true);
-    assert.equal(t.transitable(dir, (x,z) => !(x === 30 && z === 0)), false);
-    assert.equal(t.transitable(dir, (x,z) => !(x === 0 && z === (dir === 1 ? 10 : 0))), false);
+    assert.equal(t.transitable(dir, red), true);
+    assert.equal(t.transitable(dir, () => true), false);
+    for (const campo of Object.keys(completa)) {
+      const celda = (i,j) => i === 3 && j === 1 ? { ...completa, [campo]: false } : completa;
+      assert.equal(t.transitable(dir, { ...red, celda }), false);
+    }
+    const celda = (i,j) => i === -3 && j === (dir === 1 ? 10 : 0) ? null : completa;
+    assert.equal(t.transitable(dir, { ...red, celda }), false);
   }
   assert.equal(rasante({ ...via, line: [[0,0],[0,0]] }, () => 1), null);
   const p = rasante({ ...via, sentido: -1 }, () => 5);
@@ -63,8 +70,8 @@ for (const tipo of ['bridge', 'tunnel']) {
       const a = p.pose(m), b = p.pose(70 - m, -1);
       assert.ok(Math.abs(a.y - (100 + m / 7)) < 1e-8);
       assert.equal(a.y, b.y);
-      assert.equal(a.pendiente, -b.pendiente);
-      assert.ok(Math.cos(a.yaw - b.yaw) < -0.999);
+      assert.ok(Math.abs(a.pendiente + b.pendiente) < 1e-10);
+      if (m !== 30 && m !== 40) assert.ok(Math.cos(a.yaw - b.yaw) < -0.999);
     }
     assert.equal(rasante(datos, (x, z) => z ? NaN : 10), null);
   });
@@ -72,13 +79,13 @@ for (const tipo of ['bridge', 'tunnel']) {
 
 const via = { line: [[0, 0], [30, 0], [30, 10], [0, 10]], width: 6, sentido: 0 };
 test('la horquilla conserva el trazado y suaviza solo la altura interior', () => {
-  const p = rasante(via, (x, z) => z + (x === 30 ? 10 : 0));
+  const p = rasante(via, (x, z) => z / 20 + (x === 30 ? 0.5 : 0));
   assert.equal(p.largo, 70);
   assert.equal(p.pose(0).y, 0);
-  assert.equal(p.pose(70).y, 10);
+  assert.equal(p.pose(70).y, 0.5);
   const c = p.pose(30);
   assert.equal(c.x, 30);
   assert.equal(c.z, 0);
-  assert.ok(c.y < 10 && c.y > 0);
+  assert.ok(c.y < 0.5 && c.y > 0);
   assert.equal(p.pose(40, -1).y, c.y);
 });

@@ -45,7 +45,7 @@ for (const mobile of [false, true]) {
         const a = p.pose(p.largo * 0.55);
         marca.position.set(a.x-o.x, a.y-o.y+0.5, a.z-o.z);
         marca.setDirection(new T.Vector3(-Math.sin(a.yaw), a.pendiente, -Math.cos(a.yaw)).normalize());
-        document.querySelector('aside').textContent = `Prueba de rasante: ${nombre} · OSM ${road.id}`;
+        document.querySelector('aside').textContent = `Rasante estimada: ${nombre} · OSM ${road.id}`;
         gl.render(scene, cam);
         const triangles = gl.info.render.triangles;
         gl.dispose();

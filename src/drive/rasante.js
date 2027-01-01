@@ -1,3 +1,18 @@
+// Límites de jugabilidad, no especificaciones de ingeniería vial.
+const MAX_PENDIENTE = 0.18, MAX_CAMBIO = 0.08;
+
+// Solo fragmentos consecutivos de la misma vía en el orden de digitalización.
+export function unir(a, b) {
+  if (a.id == null || a.line.length < 2 || b.line.length < 2) return null;
+  for (const k of ['id', 'sentido', 'oneway', 'width', 'bridge', 'tunnel']) {
+    if (a[k] !== b[k]) return null;
+  }
+  const [x, z] = a.line.at(-1);
+  if (x !== b.line[0][0] || z !== b.line[0][1] || a.fin !== b.inicio) return null;
+  const line = a.line.concat(b.line.slice(1));
+  return { ...a, line, n: line.length, fin: b.fin, owner: undefined };
+}
+
 // Un eje ya decodificado por vectores. La distancia siempre se mide en planta.
 export function rasante({ line, width, sentido = 0, oneway, bridge, tunnel }, altura) {
   if (!Array.isArray(line) || !Number.isFinite(width) || width <= 0 || width > 60) return null;
@@ -39,28 +54,71 @@ export function rasante({ line, width, sentido = 0, oneway, bridge, tunnel }, al
     for (const p of puntos) p.y = inicio + (fin - inicio) * (p.s / largo);
   } else {
     for (const p of puntos) {
-      p.dem = altura(p.x, p.z);
-      if (!Number.isFinite(p.dem)) return null;
+      p.y = altura(p.x, p.z);
+      if (!Number.isFinite(p.y)) return null;
     }
-    for (const p of puntos) {
-      const d = Math.min(8, p.s, largo - p.s);
-      p.y = (interpolar(p.s - d, 'dem') + 2 * p.dem + interpolar(p.s + d, 'dem')) / 4;
+    for (let pasada = 0; pasada < 3; pasada++) {
+      const cotas = puntos.map(p => {
+        const d = Math.min(8, p.s, largo - p.s);
+        return d ? (interpolar(p.s - d, 'y') + 2 * p.y + interpolar(p.s + d, 'y')) / 4 : p.y;
+      });
+      for (const [i, y] of cotas.entries()) puntos[i].y = y;
     }
+  }
+  let anterior;
+  for (let i = 1; i < puntos.length; i++) {
+    const a = puntos[i - 1], b = puntos[i];
+    const g = (b.y - a.y) / (b.s - a.s);
+    if (!Number.isFinite(g) || Math.abs(g) > MAX_PENDIENTE + 1e-10) return null;
+    if (i > 1 && Math.abs(g - anterior) > MAX_CAMBIO + 1e-10) return null;
+    anterior = g;
   }
   function pose(m, dir = 1) {
     if (!Number.isFinite(m) || m < 0 || m > largo || ![1, -1].includes(dir) || (sentido && dir !== sentido)) return null;
     const s = dir === 1 ? m : largo - m;
-    const i = tramo(s), a = puntos[i], b = puntos[i + 1];
-    return { tramo: i, x: interpolar(s, 'x'), y: interpolar(s, 'y'), z: interpolar(s, 'z'),
+    let i = tramo(s);
+    if (dir < 0 && i > 0 && Math.abs(s - puntos[i].s) < 1e-9) i--;
+    const a = puntos[i], b = puntos[i + 1];
+    return { estimada: true, tramo: i, x: interpolar(s, 'x'), y: interpolar(s, 'y'), z: interpolar(s, 'z'),
       yaw: Math.atan2(dir * (a.x - b.x), dir * (a.z - b.z)), pendiente: dir * (b.y - a.y) / (b.s - a.s) };
   }
   const malla = calzada(puntos, width / 2);
   if (!malla) return null;
-  // Consultar de nuevo antes de entrar: el cargador puede haber retirado la salida.
-  function transitable(dir, listo) {
-    return !!pose(0, dir) && malla.vertices.every(({ x, z }) => listo(x, z));
+  // La red decide si hay enlace. Aquí solo se comprueba la continuidad geométrica.
+  function empalma(dir, siguiente, sentidoSalida) {
+    const a = pose(largo, dir), b = siguiente?.pose(0, sentidoSalida);
+    return !!a && !!b && Math.cos(a.yaw - b.yaw) > -0.999999 && Math.hypot(a.x - b.x, a.z - b.z) < 1e-6 &&
+      Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.pendiente - b.pendiente) <= MAX_CAMBIO + 1e-10;
   }
-  return { largo, puntos, pose, width, transitable, ...malla };
+  function transitable(dir, red) {
+    const salida = pose(largo, dir);
+    if (!salida || !red || !cubierta(malla.vertices, red)) return false;
+    if (!tunnel) return true;
+    const borde = dir === 1 ? malla.vertices.slice(-3) : malla.vertices.slice(0, 3);
+    return cubierta(borde.concat(borde.map(({ x, z }) => ({
+      x: x - 4 * Math.sin(salida.yaw), z: z - 4 * Math.cos(salida.yaw),
+    }))), red);
+  }
+  return { estimada: true, largo, puntos, pose, width, empalma, transitable, ...malla };
+}
+
+// Cada caja encierra los cuatro triángulos entre dos filas completas. Se exige
+// cobertura de toda celda tocada, incluso si no contiene ningún vértice.
+function cubierta(vertices, { ancho, alto, celda }) {
+  if (![ancho, alto].every(n => Number.isFinite(n) && n >= 0.1) || typeof celda !== 'function') return false;
+  for (let k = 0; k + 5 < vertices.length; k += 3) {
+    const caja = vertices.slice(k, k + 6);
+    const xs = caja.map(p => Math.floor(p.x / ancho)), zs = caja.map(p => Math.floor(p.z / alto));
+    if (!xs.every(Number.isSafeInteger) || !zs.every(Number.isSafeInteger)) return false;
+    const finX = Math.max(...xs), finZ = Math.max(...zs);
+    for (let i = Math.min(...xs); i <= finX; i++) {
+      for (let j = Math.min(...zs); j <= finZ; j++) {
+        const c = celda(i, j);
+        if (c?.suelo !== true || c.dibujo !== true || c.colision !== true) return false;
+      }
+    }
+  }
+  return true;
 }
 
 // La fila central garantiza que ninguna diagonal corte el eje al girar.

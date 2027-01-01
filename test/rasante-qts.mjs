@@ -23,8 +23,10 @@ export async function muestra(id) {
     const k = 4 + i * 17, flags = d.getUint8(k + 11);
     let x = Math.round(X0 * 10), z = Math.round(Z0 * 10);
     const line = Array.from({ length: d.getUint16(k + 15, true) }, () => [(x += delta()) / 10, (z += delta()) / 10]);
-    roads.push({ owner: id, id: d.getBigUint64(k, true), kind: d.getUint8(k + 8), width: d.getUint8(k + 9) / 2,
-      sentido: d.getInt8(k + 10), bridge: !!(flags & 1), tunnel: !!(flags & 2), line });
+    const osm = d.getBigUint64(k, true), sentido = d.getInt8(k + 10);
+    const clave = ([u,v]) => `${osm}:${Math.round(u*10)}:${Math.round(v*10)}`;
+    roads.push({ owner: id, id: osm, width: d.getUint8(k + 9) / 2, inicio: clave(line[0]), fin: clave(line.at(-1)),
+      sentido, oneway: sentido !== 0, bridge: !!(flags & 1), tunnel: !!(flags & 2), line });
   }
   if (pos !== bytes.length) throw Error('Longitud de vías incorrecta');
   return { roads, altura };
