@@ -174,3 +174,10 @@ test('el piloto no queda de frente durante la reincorporación',()=>{
   avanzar(260);
   assert.ok(p.z>1,`${p.x},${p.z}`);
 });
+test('avanza los últimos metros aunque la salida y la meta compartan nodo',()=>{
+  const {drive,ctx,p,avanzar}=recta();
+  ctx.bus.emit('teleport',{x:-9,z:2,yaw:-Math.PI/2});
+  assert.ok(drive.auto.start({x:0,z:0})); avanzar(180);
+  assert.ok(!drive.auto.active && p.x>-2 && p.speed===0,`${p.x}`);
+  assert.ok(!drive.auto.start({x:0,z:2000}));
+});

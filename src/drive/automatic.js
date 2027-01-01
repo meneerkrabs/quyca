@@ -68,8 +68,9 @@ export function automatic(ctx,source) {
     if(path.length && distance(p,goal)<=5 && Math.abs(p.speed)<.1 && ctx.drive.space.at(p.x,p.z) && free(p)) {
       park(); notify(arrival()); return true;
     }
-    if(path.length===1 && distance(p,path[0])<16 && ctx.drive.space.at(p.x,p.z)) {
-      park(); notify(free(p)?arrival():t('Geen vrije stopplek','Sin espacio para parar')); return free(p);
+    if(path.length===1 && distance(path[0],goal)<=100 && distance(p,path[0])<16 && ctx.drive.space.at(p.x,p.z)) {
+      const safe=free(p);
+      park(); notify(safe?arrival():t('Geen vrije stopplek','Sin espacio para parar')); return safe;
     }
     if(path.length<2 || distance(path[0],p)>16 || distance(path.at(-1),goal)>100) {
       stop(t('Geen route','Sin ruta')); return false;

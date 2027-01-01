@@ -73,8 +73,19 @@ export function network(roads) {
       }
     }
     const result = [];
-    if(lanes && nearest(from)===dest) return [{x:dest.x,z:dest.z}];
-    for (let n = nearest(from); n && isFinite(n.cost); n = n.next) result.push(lanes
+    const origin=nearest(from);
+    if(lanes && origin===dest) {
+      let best=Infinity, start;
+      for(const {node,road} of dest.incoming) {
+        const x=node.x-dest.x,z=node.z-dest.z;
+        const u=((from.x-dest.x)*x+(from.z-dest.z)*z)/(x*x+z*z);
+        if(!(u>0 && u<=1)) continue;
+        const q={x:dest.x+x*u,z:dest.z+z*u,road}, d=distance(q,from);
+        if(d<best && d<=road.width/2) { start=q; best=d; }
+      }
+      if(start) result.push(start);
+    }
+    for (let n = origin; n && isFinite(n.cost); n = n.next) result.push(lanes
       ? {x:n.x,z:n.z,road:n.road,crossing:n.incoming.length>2} : { x: n.x, z: n.z });
     return result;
   };
