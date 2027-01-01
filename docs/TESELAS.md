@@ -108,7 +108,7 @@ El JSON con el `hoogte.bin` en int16 plano, como se midió primero, llega a 2.37
 
 El lector acepta la versión 2 a 0,1°. Las tablas de medición anteriores describen el experimento original (versión 1). El constructor también publica una quinta tesela, al este de Salento, solo para comprobar la unión; no entra en la extrapolación. Las otras rejillas son experimentales.
 
-Little-endian. Cabecera de 40 bytes y una tabla de ocho secciones de (uint32 bytes crudos, uint32 bytes comprimidos); después, las secciones en orden, cada una con deflate propio (zlib, nivel 6) para poder descomprimirlas por separado.
+Little-endian. Cabecera de 40 bytes y una tabla de ocho secciones de (uint32 bytes crudos, uint32 bytes comprimidos); después, las secciones en orden, cada una con deflate propio (zlib, nivel 9 para edificios y 6 para el resto) para poder descomprimirlas por separado.
 
 | Offset | Tipo | Campo |
 |---|---|---|
@@ -144,6 +144,13 @@ Secciones y codificación:
 8. `costa`: `uint16 ancho, uint16 alto, uint8 paso (8 m)` y un uint8 por píxel: 128 en la línea de costa, más alto en tierra y más bajo en el mar, en unidades de píxel hasta 126 (1 km). La fila 0 es el norte. Es la misma distancia con signo que hoy calcula `coastline()` en `src/nature/coast.js`, pero hecha una vez en la construcción.
 
 La máscara de tierra sale de la costa de OSM cerrada con el borde de la tesela. En Cartagena la costa de OSM tiene hoy cabos sueltos en la bahía y el mar se une a la tierra en una sola cara; el script recurre entonces a la tierra grosera de Natural Earth (dominio público) para decidir qué cara es tierra. La construcción nacional debe usar los polígonos de tierra de osmdata (derivados de la costa de OSM con los cabos cerrados) o arreglar esos cabos en OSM; hasta entonces la costa fina de esas teselas es grosera.
+
+### 5.1 Identidad y propiedad en la frontera
+
+- **Vías.** La sección contiene primero todas las cabeceras de 17 bytes y después los puntos en ese mismo orden. Cada fragmento conserva el `id` uint64 de la vía OSM (no convertirlo en `Number`), su sentido y atributos. El recorte usa la misma frontera en grados en ambos lados. Se cuantiza el punto en dm nacionales antes de restar el ancla vectorial `floor((origen_cm + 5) / 10)` por eje. Al cargar se suma esa ancla entera. Se enlazan el final de un fragmento y el inicio del siguiente por `(id, x_dm, z_dm)` compartidos, respetando el sentido. No se deduplica por id solo: una vía puede salir y volver a entrar. Dos vías superpuestas con distinto id no se conectan por mera proximidad.
+- **Edificios.** Por cada polígono de un multipolígono se toma el centro de su envolvente en coordenadas OSM (unidades de 10⁻⁷ grados). La tesela propietaria es `floor(10 × lon), floor(10 × lat)`: en caso de empate gana el este o el norte. Solo ella guarda y dibuja el polígono entero, incluso si el centro cae en un patio. Se permiten coordenadas locales negativas o fuera de la caja. Tras el contador van todas las parejas `(niveles, anillos)`, luego las longitudes y finalmente los puntos de cada anillo, primero el exterior y después los patios. El cargador de #48 debe conservar la propietaria mientras la geometría sea visible; el borde no genera paredes.
+
+`python scripts/data/test_teselas.py` comprueba el id y los extremos codificados en dos teselas y la presencia de un solo edificio con patio al cruzar la misma frontera.
 
 ## 6. Índice y versionado
 

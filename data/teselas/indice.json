@@ -32,13 +32,13 @@
    "iz": 45,
    "archivo": "t-741_45.tesela",
    "muestra": "ciudad",
-   "bytes": 1300673,
-   "sha256": "dcfba8adee7ec1476011c1e051d612f3e3096732dd3d8ab878b7676cba7a854d",
+   "bytes": 1298965,
+   "sha256": "e2c76132c12b728d12a38978a30cc705ee45e0f5fe572d74b93a0c1c7577f8a6",
    "alturas_m": [
     2519.247314453125,
     3671.412353515625
    ],
-   "edificios": 41380,
+   "edificios": 41329,
    "vias_km": 1004.71,
    "lugares": 1800,
    "zonas": 3689,
@@ -50,15 +50,15 @@
    "iz": 46,
    "archivo": "t-756_46.tesela",
    "muestra": "pueblo",
-   "bytes": 253458,
-   "sha256": "01bfcb0dffd85793340ec6f8b6db97891968effae244e819a7b73e818c6de922",
+   "bytes": 253404,
+   "sha256": "7e07a17dcd7f876cb18031d7cee7d7e79a61ce9181bf9b0395c20fe89958d442",
    "alturas_m": [
     1657.2484130859375,
     3071.572021484375
    ],
-   "edificios": 1893,
+   "edificios": 1892,
    "vias_km": 197.82,
-   "lugares": 389,
+   "lugares": 390,
    "zonas": 54,
    "arboles": 2
   },
@@ -68,15 +68,15 @@
    "iz": 46,
    "archivo": "t-754_46.tesela",
    "muestra": "montanas",
-   "bytes": 189930,
-   "sha256": "680c00de4d542565a913de7534380d1eca9186aa5a4cc8fee006933d208a1938",
+   "bytes": 189939,
+   "sha256": "73ac4cae7f345dca7f9829c6d8be3615effbb7897be8d68e6987e5c8a3acd931",
    "alturas_m": [
     2508.82421875,
     5219.34423828125
    ],
    "edificios": 4,
-   "vias_km": 70.76,
-   "lugares": 58,
+   "vias_km": 70.77,
+   "lugares": 59,
    "zonas": 52,
    "arboles": 0
   },
@@ -86,13 +86,13 @@
    "iz": 104,
    "archivo": "t-756_104.tesela",
    "muestra": "costa",
-   "bytes": 375123,
-   "sha256": "f6cf0a4b4aba56b2f4229d91a6c89302012ac27076a8d6f0d7a04b670b84ac79",
+   "bytes": 374635,
+   "sha256": "31c3adfb42d8c682b5a79b3cfd87b6a7549c6bbe336f0208c846182e6739958c",
    "alturas_m": [
     -4.510397434234619,
     157.05673217773438
    ],
-   "edificios": 8117,
+   "edificios": 8103,
    "vias_km": 578.27,
    "lugares": 1534,
    "zonas": 803,
@@ -104,8 +104,8 @@
    "iz": 46,
    "archivo": "t-755_46.tesela",
    "muestra": "vecina",
-   "bytes": 199227,
-   "sha256": "997e9d4aeeadda3f6df98df57a20b936b499e068d3b8e5e8dc5657f32946cce2",
+   "bytes": 199218,
+   "sha256": "f1eed05c2c9c03ee6b50083073ddc11113b45c452d5119c48dca7a3c153ba935",
    "alturas_m": [
     2248.275634765625,
     4371.67041015625

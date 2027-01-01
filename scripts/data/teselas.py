@@ -27,7 +27,7 @@ LON0, LAT0 = -81.9, 13.5
 KX, KZ = 110585.9, 111195.1   # m por grado: esfera autálica de WGS84 (6371007,18 m), paralelo estándar de 6°
 GLO = 3600                    # muestras por grado del DEM
 REJILLAS = (0.05, 0.1, 0.25)
-NIVEL = 6                     # nivel de deflate y gzip en todas las mediciones
+NIVEL = 6                     # nivel general de deflate y gzip; edificios QTS1 a nivel 9
 PREDICTOR = True              # alturas como diferencias zigzag antes de deflate
 MUESTRAS = [                  # nombre, lon y lat del punto de anclaje, hoja DEM
     ('ciudad', -74.0721, 4.5981, 'N04_00_W075_00'),    # Bogotá, Plaza de Bolívar (La Candelaria)
@@ -474,8 +474,9 @@ def codificar_binario(t, capas, alturas, predictor=PREDICTOR):
     cabecera = struct.pack('<4sHHiiHHiiHHB7x', b'QTS1', 2, round(t['g'] * 1000), t['ix'], t['iz'], t['nx'], t['nz'],
                            round(t['X0'] * 100), round(t['Z0'] * 100), 0, 0, flags)
     tabla, comprimido = b'', []
-    for crudo in secciones:
-        z = zlib.compress(crudo, NIVEL) if crudo is not None else b''
+    for nombre_capa, crudo in zip(SECCIONES, secciones):
+        nivel = 9 if nombre_capa == 'edificios' else NIVEL
+        z = zlib.compress(crudo, nivel) if crudo is not None else b''
         comprimido.append(z)
         tabla += struct.pack('<II', len(crudo) if crudo is not None else 0, len(z))
     return cabecera + tabla + b''.join(comprimido), [len(c) if c is not None else 0 for c in secciones], [len(z) for z in comprimido]
@@ -521,7 +522,10 @@ def indices(r):
 
 def preparar(t, r, ind):
     """Recorta al recuadro de la tesela, proyecta a dm locales y separa por capa."""
-    caja = s.box(t['lon0'], t['lat0'], t['lon0'] + t['g'], t['lat0'] + t['g'])
+    escala = round(1 / t['g'])
+    ix, iz = t['ix'], t['iz']
+    # Ambos recortes deben recibir exactamente la misma coordenada de frontera.
+    caja = s.box(ix / escala, iz / escala, (ix + 1) / escala, (iz + 1) / escala)
     X0, Z0 = t['X0'], t['Z0']
     capas = {}
     vias = []
@@ -532,11 +536,22 @@ def preparar(t, r, ind):
             g = g.intersection(caja)
             partes_ = [g] if g.geom_type == 'LineString' else [p for p in getattr(g, 'geoms', []) if p.geom_type == 'LineString']
         vias += [(*v[:7], p) for p in partes_]
-    capas['vias'] = [(*v[:7], g) for v, g in zip(vias, proyecta([v[7] for v in vias], X0, Z0))] if vias else []
+    # Redondear en el marco nacional antes de restar el ancla en dm.
+    origen = np.array([(round(m * 100) + 5) // 10 for m in (X0, Z0)])
+    lineas_via = np.array([v[7] for v in vias], dtype=object)
+    c = s.get_coordinates(lineas_via)
+    mundo = np.column_stack([KX * (c[:, 0] - LON0), KZ * (LAT0 - c[:, 1])])
+    locales = s.set_coordinates(lineas_via, np.floor(mundo * 10 + 0.5) - origen)
+    capas['vias'] = [(*v[:7], g) for v, g in zip(vias, locales)]
     edificios = [(r.edificios[i][0], p) for i in ind['edificios'].query(caja, predicate='intersects') for p in partes(r.edificios[i][1])]
-    geoms, viva = recorta([e[1] for e in edificios], caja)
-    geoms = proyecta(geoms[viva], X0, Z0)
-    capas['edificios'] = [(e[0], g) for e, g in zip([e for e, v in zip(edificios, viva) if v], geoms)]
+    # El centro de la envolvente asigna cada polígono completo, incluidos sus patios.
+    limites = s.bounds(np.array([p for _, p in edificios], dtype=object))
+    # OSM almacena grados en unidades de 1e-7; evita que un empate cambie por redondeo.
+    doble_centro = np.rint((limites[:, :2] + limites[:, 2:]) * 1e7)
+    propios = np.all(np.floor(doble_centro * escala / 2e7) == [ix, iz], axis=1)
+    seleccion = [e for e, propio in zip(edificios, propios) if propio]
+    geoms = proyecta([p for _, p in seleccion], X0, Z0)
+    capas['edificios'] = [(e[0], g) for e, g in zip(seleccion, geoms)]
     zonas = [(r.zonas[i][0], r.zonas[i][1], p) for i in ind['zonas'].query(caja, predicate='intersects') for p in partes(r.zonas[i][2])]
     geoms, viva = recorta([z[2] for z in zonas], caja)
     geoms = proyecta(geoms[viva], X0, Z0)
