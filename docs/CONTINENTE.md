@@ -42,6 +42,22 @@ En esta pasada sin capa adicional no se registraron choques, pérdida de suelo n
 
 Son carreteras asfaltadas sin bandera de túnel o puente en esos tramos. La inclinación del terreno no es una medición de la inclinación de la vía real. No se ha sustituido por un perfil inventado.
 
+## Rasante nacional QV1
+
+Desde enero de 2027 el mapa normal usa [vías v1](https://meneerkrabs.github.io/quyca-vias/vias/v1/indice.json), SHA-256 `550c70487dbbb5464e75097d96b8120f3bcc32cfe863e4d147d902d1e32f8b07`. La comparación anterior corresponde al recorrido histórico sin rasantes. En `?test` no se activa por defecto. Para una prueba manual añadir `&vias=https://meneerkrabs.github.io/quyca-vias/vias/v1/` al mapa nacional. El índice identifica el mapa por versión y suma. Se comprueban la longitud, ambas sumas por tesela, la cabecera y cada muestra en orden de sección 2 antes de modificar las vías. Si falla, toda la tesela conserva el comportamiento anterior. El límite de espera de la capa es 2,1 segundos; no hay intercambio tardío de geometrías.
+
+El perfil estima alturas, no reproduce planos de obra. Las líneas QTS1 ya vienen recortadas. Se reúnen por coordenadas antes del ajuste nacional, no por identificadores de nodos OSM. Las obras se distinguen por banderas. [Gálibos pendientes](https://meneerkrabs.github.io/quyca-vias/vias/v1/galibos.json): 416 registros inferiores a 6,4 m. La malla y la consulta de altura interpolan las mismas cotas; en una superposición se usan nivel, dirección y ancho para elegir la vía. Al abandonar la calzada el terreno vuelve gradualmente al relieve. Una tesela vecina sin capa puede diferir en la frontera.
+
+Máximos del eje sobre los mismos itinerarios, antes con muestras cada 0,5 m o menos y después con cada tramo QV1, sin segmentos perdidos:
+
+| Trayecto | km | DEM | QV1 |
+| --- | ---: | ---: | ---: |
+| Bogotá a Medellín | 453,48 | 133,48 % | 16,00 % |
+| Cali a Popayán | 139,11 | 81,80 % | 12,04 % |
+| Cartagena a Barranquilla | 126,23 | 39,08 % | 10,01 % |
+
+No confundir con la pendiente instantánea de la moto al cruzar dos superficies. En una prueba de 27,99 km por sentido entre Honda y Villeta, el máximo por paso de física fue 30,17 % y 19,90 %, con cambios de altura inferiores a 4,6 cm por fotograma de simulación a 30 Hz. Sin colisiones, salida de la vía ni pérdida del suelo. La prueba acelerada duró más de 43 minutos simulados por sentido. La suma de memoria de página, trabajadores y geometrías medida cada 2 km tras recolección no superó 65 MB en esa prueba. No incluye el proceso completo de Chrome.
+
 ## Ciudades y segunda capa
 
 M muestra el selector nacional, la búsqueda sin tildes y el mapa local desplegable. Los números de tesela siguen admitidos por URL. Los andenes comparten el lote de las calles; la clasificación del suelo combina zonas, vías residenciales y huellas de la base. El color puede cambiar en zonas de cobertura desigual. La puerta toma la altura del frente, no la cota máxima del solar. Las paletas son aproximaciones por ubicación y altura, no datos socioeconómicos.
