@@ -926,7 +926,7 @@ export function create(ctx) {
       }
       if (e.repeat) return;
       if (e.code === 'Escape') toggle();
-      else if (e.code === 'KeyP' && !screen) pilot();
+      else if (e.code === 'KeyP') screen ? panel.querySelector('.game-automatic')?.click() : pilot();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;
@@ -935,15 +935,21 @@ export function create(ctx) {
     },
     true,
   );
-  let held = [];
+  let held = [], confirmPilot;
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => buttons[i]?.pressed && !held[i];
+    // A también es el freno de mano: confirmar el piloto al soltar, no al pulsar.
+    if (confirmPilot && !buttons[0]?.pressed) {
+      if (screen && document.activeElement===confirmPilot) confirmPilot.click();
+      confirmPilot=null;
+    }
     if (edge(9)) toggle();
     else if (edge(8)) screen ? close() : map();
     else if (screen) {
       if (edge(1)) close();
       else if (edge(12) || edge(13)) move(edge(12) ? -1 : 1);
+      else if (edge(0) && document.activeElement.matches('.game-automatic')) confirmPilot=document.activeElement;
       else if (edge(0) && document.activeElement.tagName === 'BUTTON' && panel.contains(document.activeElement))
         document.activeElement.click();
       else if ((edge(14) || edge(15)) && document.activeElement.type === 'range') {

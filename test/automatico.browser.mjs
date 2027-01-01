@@ -49,6 +49,17 @@ for(const mobile of [false,true]) {
       assert.ok(await active());
       await page.evaluate(()=>pad.axes[0]=.6);
       await page.waitForFunction(()=>!quyca.ctx.drive.auto.active);
+      await page.evaluate(()=>{pad.axes[0]=0; pad.buttons[15]={value:0,pressed:false};});
+      await page.keyboard.press('m');
+      await page.locator('.game-automatic').focus();
+      await page.evaluate(()=>pad.buttons[0]={pressed:true,value:1});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))));
+      await page.evaluate(()=>pad.buttons[0]={pressed:false,value:0});
+      await page.waitForFunction(()=>quyca.ctx.drive.auto.active,null,{timeout:3000});
+      await page.keyboard.press('p');
+      await page.keyboard.press('m');
+      await page.keyboard.press('p');
+      assert.ok(await active());
     }
     assert.deepEqual(errors,[]);
   } finally {await close();}
