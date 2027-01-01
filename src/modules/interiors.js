@@ -36,6 +36,7 @@ export function create(ctx) {
     .interiors-use,.interiors-back{left:14px;top:108px;background:#136855}
     .interiors-back{background:#613a33;top:136px}
     .interiors-plaza .interiors-info{font-size:12px;line-height:1.35;padding:9px;white-space:pre-line}
+    .interiors-stop{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     .interiors-plaza .interiors-use{top:auto;bottom:140px;left:14px;min-height:44px}
     .interiors-plaza .interiors-act{bottom:196px;min-height:44px;max-width:92vw}
     #hud:has(.interiors-plaza:not([hidden])) .game-toast:not(:has(output:empty)){bottom:275px}
@@ -57,6 +58,10 @@ export function create(ctx) {
     return el;
   }
   const info = element('info'), act = element('act',action), use = element('use',secondary), back = element('back',secondary);
+  const stop=element('stop');
+  stop.setAttribute('role','status');
+  stop.setAttribute('aria-live','polite');
+  stop.setAttribute('aria-atomic','true');
   const item = () => edible(ctx.inventory.items);
   const eat = id => ctx.inventory.change(s => consume(s,id),'Consumo');
   const notify = text => bus.emit('notify',{text});
@@ -105,6 +110,7 @@ export function create(ctx) {
     };
     hud.hidden = false;
     hud.classList.toggle('interiors-plaza',!!shop.locales);
+    stop.hidden=!shop.locales;
     lastSent = 0;
     frame(0);
     if (shop.locales) use.focus({preventScroll:true});
@@ -129,6 +135,7 @@ export function create(ctx) {
     ctx.net.send('interior',null);
     release = true;
     if (shop.locales) {
+      stop.textContent='';
       notify('');
       ctx.hud.querySelector('.game-menu')?.focus({preventScroll:true});
     }
@@ -205,6 +212,18 @@ export function create(ctx) {
     const title = option ? option.label+suffix : '';
     if (act.textContent !== title) act.textContent = title;
     if (shop.locales) {
+      // Una sola indicación por parada, no al cambiar la opción ni en cada cuadro.
+      const local=counter(shop,active.z);
+      const here=local ?? (active.z< -shop.fondo/2?'end':'door');
+      if (active.stop!==here) {
+        active.stop=here;
+        stop.lang=ctx.lang;
+        const side=local?.lado<0?t('links','izquierda'):t('rechts','derecha');
+        const place=local ? `${local.nombre}, ${local.tipo}, ${side}` :
+          here==='end'?t('Einde van de gang','Fondo del pasillo'):t('Ingang en uitgang','Entrada y salida');
+        const action=local && option ? `. ${t(...local.accion)}${t(' met F of X',' con F o X')}` : '';
+        stop.textContent=place+action+t('. Naar buiten met E of Y.','. Salir con E o Y.');
+      }
       back.hidden=true;
       use.hidden=false;
       const label=t('Naar buiten','Salir')+(suffix?' · E / Y':'');
