@@ -46,3 +46,13 @@ test('dos coches en una calle angosta negocian el paso',()=>{
   for(let i=0;i<200 && f.cars[0].x<f.cars[1].x+6;i++) paso(f,4);
   assert.ok(f.cars[0].x>f.cars[1].x+6);
 });
+
+test('enfrentados sobre la raya, el de menor prioridad retrocede y abre paso',()=>{
+  const f=calle(5,[[7,-66],[8,-61,-1]]);
+  for(const c of f.cars) { c.z=0; c.vx=c.vz=c.speed=0; }
+  let cedio=false;
+  for(let i=0;i<400 && f.cars[0].x<f.cars[1].x+6;i++) {
+    paso(f,5); cedio ||= f.cars.some(c=>c.speed<0);
+  }
+  assert.ok(cedio && f.cars[0].x>f.cars[1].x+6);
+});

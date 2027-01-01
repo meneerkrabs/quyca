@@ -330,7 +330,7 @@ export function traffic(ctx,rand,visible,seed) {
       }
 
     }
-    if(!c.pass && obstacle && nearest<22 && !c.dwell) {
+    if(!c.pass && !c.apartar && !c.dejar && obstacle && nearest<22 && !c.dwell) {
       if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
       const wait=patience(c.kind)*c.driver.wait;
       if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
@@ -371,12 +371,28 @@ export function traffic(ctx,rand,visible,seed) {
     if(!c.pass && !c.dwell && c.wait>2 && opuesto && dist(c,player)<9**2 && c.s>6 && !c.ceder) {
       c.ceder=c.s-5;
     }
+    // Sale primero el que ya abandona la calle. En igualdad de
+    // condiciones cede el id mayor; el otro espera hasta abrir hueco.
+    if(c.wait>1.5 && !c.dwell && c.s>2 && !c.apartar && !c.ceder) {
+      const rival=cars.find(o=>o!==c && o.wait>1 && dist(c,o)<(c.r+o.r+c.end+o.end+2)**2 &&
+        c.dx*o.dx+c.dz*o.dz<-.6 && (o.x-c.x)*c.dx+(o.z-c.z)*c.dz>0);
+      if(rival && !rival.apartar && (rival.s<=2 || (e.salida && !rival.edge.salida?false:
+        !e.salida && rival.edge.salida || c.id>rival.id))) {
+        c.pass=rival.pass=null; c.apartar=Math.max(.5,c.s-6); rival.dejar=c;
+      }
+    }
+    if(c.dejar?.apartar) speed=0;
+    else c.dejar=null;
+    if(c.apartar) {
+      if(c.s<=c.apartar+.01 || c.wait>5) c.apartar=null;
+      else c.preparar=c.apartar;
+    }
     if(c.ceder!=null) {
       if(c.s<=c.ceder+.01 || !opuesto || c.pass) c.ceder=null;
       else c.preparar=c.ceder;
     }
     if(c.preparar!=null) {
-      lado=c.ceder?margen:0;
+      lado=c.ceder?margen:c.apartar?Math.max(0,margen-.45):0;
       const detras=o=>{
         if(!o || o===c || o.air || o.water || o.small) return false;
         const x=c.x-o.x,z=c.z-o.z,d=x*c.dx+z*c.dz;
