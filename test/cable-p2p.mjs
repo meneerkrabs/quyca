@@ -11,7 +11,12 @@ try {
     const run=await open({mobile:name==='Luna',query:'test&net=1&taal=es&kwaliteit=laag'+hash});
     runs.push(run);
     const {page}=run;
-    await page.evaluate(()=>quyca.ctx.bus.emit('vehicle',{vehicle:'voet'}));
+    // Preparar la parada antes de conectar: un salto en sala no es una pose válida.
+    await page.evaluate(()=>{
+      const {ctx}=quyca, stop=ctx.life.line.served[1][0];
+      ctx.bus.emit('vehicle',{vehicle:'voet'});
+      ctx.bus.emit('teleport',{x:stop.x,z:stop.z,yaw:0});
+    });
     await page.locator('.game-net').click();
     await page.getByLabel('Nombre',{exact:true}).fill(name);
     await click(page,'Conectar');
@@ -22,12 +27,6 @@ try {
   const [a,b,c]=runs.map(r=>r.page);
   // B sigue en la isla mientras el anfitrión visita el andén.
   await Promise.all([a,b,c].map(p=>p.waitForFunction(()=>quyca.ctx.peers.size===2,null,{timeout:60000})));
-  await a.evaluate(()=>{
-    const {ctx}=quyca, stop=ctx.life.line.served[1][0];
-    ctx.bus.emit('teleport',{x:stop.x,z:stop.z,yaw:0});
-  });
-  const punto=await a.evaluate(()=>[quyca.ctx.player.x,quyca.ctx.player.z]);
-  await b.evaluate(([x,z])=>quyca.ctx.bus.emit('teleport',{x,z,yaw:0}),punto);
   await b.waitForFunction(()=>quyca.ctx.life.snapshot().some(row=>row[1]===9));
   await a.locator('.game-menu').click();
   await click(a,'Bogotá · TransMiCable');
@@ -75,7 +74,11 @@ try {
   await runs[0].close();
   await pasajero.waitForFunction(()=>quyca.ctx.linea.aviso==='perdida');
   assert.equal(await pasajero.evaluate(()=>quyca.ctx.linea.anden),0);
-  await pasajero.waitForFunction(()=>quyca.ctx.peers.size===1);
+  // El otro extremo puede seguir eligiendo al anfitrión anterior durante el corte.
+  await Promise.all([b,c].map(p=>p.waitForFunction(()=>quyca.ctx.peers.size===1)));
+  const jefe=await pasajero.evaluate(()=>quyca.ctx.net.hostId);
+  await otro.waitForFunction(id=>quyca.ctx.net.hostId===id,jefe);
+  assert.ok(await pasajero.evaluate(id=>quyca.ctx.net.hostId===id,jefe));
   await subir(pasajero);
   await click(pasajero,'Partir');
   await pasajero.waitForFunction(()=>quyca.ctx.linea.anden===1);
