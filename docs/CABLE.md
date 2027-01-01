@@ -4,9 +4,9 @@ Desde el menú a pie, en solitario o después de conectar la sala, elegir Bogot�
 
 Caminar al andén de Tunal. Elegir la misma estación contigua en ambos equipos. El primero espera a que aparezca el segundo y pulsa Partir. Hay dos cupos por sentido y tramo, ocho segundos de viaje y descenso al llegar. Son reglas del juego, no horarios ni capacidades reales. En Mirador del Paraíso se puede visitar la tienda y la cancha. El paisaje, las alturas, los habitantes y el comercio son ficticios.
 
-## Enlace pendiente con #11
+## Transbordo desde la ruta 3
 
-Después de completar el descenso a pie en Portal Tunal, el futuro módulo de TransMilenio podrá emitir `ctx.bus.emit('transmilenio:anden',{portal:'Tunal'})` localmente, fuera de cualquier otra actividad. Se abre el menú con el acceso enfocado. Se requiere una acción del jugador y se comprueba de nuevo el acceso al terminar la carga. No hay bus troncal ni transbordo jugable todavía.
+Después de bajar en Portal Tunal en [la ruta 3](../src/transmilenio/README.md), elegir **Ir a TransMiCable**. Tras devolver los controles al personaje a pie, fuera de cualquier otra actividad, el juego emite `ctx.bus.emit('transmilenio:anden',{portal:'Tunal'})` localmente. Se abre el menú con el acceso enfocado. Se requiere una acción del jugador y se comprueba de nuevo el acceso al terminar la carga. Bajar en Biblioteca o Parque no ofrece este enlace.
 
 ## Datos
 

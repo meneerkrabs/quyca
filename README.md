@@ -16,7 +16,7 @@ En San Andrés, busca **New Point Plaza** en el mapa y entra a pie. El pasillo n
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Desde la plaza, elegir **Pintar muro** para [crear un diseño propio en un taller ficticio](docs/MURO.md). Solo se guarda en el navegador.
-- A pie, abrir **Bogotá · TransMiCable** en el menú, también en una sala. Recorrer [cuatro estaciones en una cabina ilustrada](docs/CABLE.md). El bus de TransMilenio todavía no está disponible.
+- A pie, abrir **Bogotá · TransMilenio** para recorrer [el último tramo de la ruta 3](src/transmilenio/README.md) con reloj simulado. Bajar en Portal Tunal y elegir **Ir a TransMiCable**. También se puede abrir **Bogotá · TransMiCable** directamente para recorrer [cuatro estaciones en una cabina compartida](docs/CABLE.md).
 - Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
 - Jugar un partido de fútbol playa tres contra tres en la arena de Spratt Bight, con amigos si están conectados.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
@@ -52,6 +52,8 @@ Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcci�
 Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm run guard` lo revisa en la CI.
 
 ## Fuentes
+
+TRANSMILENIO S.A., Bogotá: [ruta 3, estaciones y franjas de servicio](src/transmilenio/README.md#fuentes). Representación propia, sin mapas ni horarios individuales del operador.
 
 Investigación fuera del juego: [Muro Intervenido - Distrito Grafiti. Bogotá D.C.](docs/MURO.md), Secretaría Distrital de Cultura, Recreación y Deporte, CC BY 4.0. Selección de metadatos sin imágenes.
 

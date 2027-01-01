@@ -45,7 +45,7 @@ export function abrir(ctx,volver) {
     clave=nueva; botones.replaceChildren();
     titulo.textContent=v ? nombres[a]+' → '+nombres[v.b] : paseo ? nombres[a] : 'Portal Tunal';
     if(!paseo) {
-      texto.textContent=t('Vanaf TransMilenio te voet naar het perron. De bus is nog niet speelbaar.', 'Pasaje peatonal desde TransMilenio. El bus aún no está disponible.');
+      texto.textContent=t('Vanaf TransMilenio te voet naar het perron.', 'Pasaje peatonal desde TransMilenio.');
       boton(t('Naar het perron','Caminar al andén'),()=>{paseo=true;});
     } else if(barrio) {
       texto.textContent=frase || t('Bij de buurtwinkel','Junto a la tienda del barrio');
