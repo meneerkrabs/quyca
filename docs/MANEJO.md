@@ -22,7 +22,7 @@ Las cajas se proyectan sobre los ejes de ambas carrocerías. Para los muros se c
 
 ### Comprobación del giro
 
-Antes (`97570a4`) / ahora. `node scripts/medir-trafico.mjs` con cámara fija y hasta 40 vehículos; `node scripts/medir-cruces.mjs` para la espera de una persona a pie. Los roces son entre vehículos de la flota. El último contador suma los adelantamientos de motos y scooters, sin distinguir el lado.
+Antes (`97570a4`) / primer giro (`60dcf9b`). `node scripts/medir-trafico.mjs` con cámara fija y hasta 40 vehículos; `node scripts/medir-cruces.mjs` para la espera de una persona a pie. Los roces son entre vehículos de la flota. El último contador suma los adelantamientos de motos y scooters, sin distinguir el lado.
 
 | Semilla | Roces | Máx. parado en cruce (s) | A pie p50 (s) | A pie máx. (s) | Velocidad p50 (m/s) | Pasos de motos |
 |---|---|---|---|---|---|---|
@@ -32,7 +32,33 @@ Antes (`97570a4`) / ahora. `node scripts/medir-trafico.mjs` con cámara fija y h
 
 `node scripts/medir-trafico.mjs --coste`: con 40 vehículos, `life.update` pasa de 0,382 a 0,750 ms de mediana y de 0,486 a 1,164 ms en p90 (5553 / 5634 pasos de flota completa). Son tiempos locales, sensibles a la carga. `node test/recorridos.browser.mjs`: 40 llegadas de 40. En los casos de `test/giro.test.mjs` la deriva máxima medida del centro fue de 1,96°.
 
-**Límite pendiente:** el máximo de la tabla solo cuenta los últimos 14 m antes de una intersección y la simulación retira vehículos fuera de cámara tras 20 s de espera. No mide todos los atascos. La velocidad mediana y los pasos de motos bajaron. En calles sin salida se observaron filas que no podían dar media vuelta con el radio disponible. El relevo prefiere seguir por la misma calle antes que entrar en un ramal cerrado, pero no hay giro en tres tiempos para toda la flota. Un peatón encerrado antes de llegar a la mitad puede volver al andén si el camino está libre.
+### Retornos y bloqueos en toda la red
+
+`node test/flujo.mjs` ejecuta `scripts/medir-trafico.mjs` durante 36 000 pasos de 50 ms por semilla. Se mide el desplazamiento del centro, no la velocidad deseada. `red` es el máximo de todos los tramos por debajo de 0,15 m/s, incluso fuera de los últimos 14 m del cruce. `episodios` registra id, posición, instante, motivo y duración desde 10 s de espera. `retirados` incluye a los que salen del radio de simulación; `retiradosParados` cuenta aparte los que llevaban 10 s o más parados al desaparecer. Se mantiene la retirada anterior a los 20 s de espera solo fuera de cámara.
+
+Diagnóstico de `60dcf9b`: un voto por vehículo, el de su episodio más largo. La clasificación a los 10 s es una aproximación geométrica: una fila identifica al seguidor, no necesariamente la causa que detuvo al primero. Curva incluye desalineación y proximidad a la esquina. No se identificó ningún regreso bloqueado después del punto de reintegro. Se conservan los casos sin identificar.
+
+| Semilla | Vehículos | Callejón | Fila | Curva | De frente | Peatón | Otros |
+|---|---|---|---|---|---|---|---|
+| 715 | 113 | 67 | 25 | 18 | 0 | 1 | 2 |
+| 136 | 118 | 63 | 28 | 19 | 4 | 1 | 3 |
+| 120 | 134 | 69 | 39 | 13 | 4 | 5 | 4 |
+
+`src/life/retorno.js` reserva una plaza por cada 55 m de ramal (mínimo una). Prueba primero un solo arco y luego series impares de arcos de radio firmado, con pausa de 0,2 s para cambiar de marcha. Comprueba las esquinas contra los bordes y los obstáculos antes de avanzar. No se generan buses en ramales con menos de 18 m de tramo final o menos de 9 m de ancho. Si dos vehículos se encuentran de frente, tiene prioridad quien sale y, en igualdad de condiciones, el identificador menor. Quien retrocede comprueba la parte trasera y puede pedir espacio al siguiente. El peatón que esquivó al jugador sentado se levanta para poder volver al andén. Tras ocho segundos atrapado entre vehículos puede usar parte del margen de cortesía.
+
+Con cámara fija, antes (`60dcf9b`) / después, sin cambiar la duración ni los umbrales del contador de adelantamientos:
+
+| Semilla | Velocidad p50 (m/s) | Pasos de motos | % de `97570a4` | Máx. red (s) | Retirados | De ellos parados |
+|---|---|---|---|---|---|---|
+| 715 | 2,41 / 5,78 | 231 / 732 | 95,4 | 1790,35 / 26,95 | 610 / 905 | 81 / 20 |
+| 136 | 3,466 / 6,015 | 309 / 740 | 96,4 | 1783,45 / 20 | 633 / 903 | 83 / 16 |
+| 120 | 0,615 / 6,071 | 196 / 702 | 91,3 | 1798,9 / 20 | 563 / 895 | 91 / 22 |
+
+Cero roces, deriva máxima de 1,791° y desplazamiento nulo en reposo. La mediana supera 5,5 m/s, pero no alcanza la meta de 6,5. Estas mediciones no prueban la ausencia de bloqueos en cualquier calle: un vehículo fuera de cámara puede retirarse antes de los 60 s. La espera peatonal de `medir-cruces.mjs` sigue en 11,7 / 9,475 / 13,975 s de mediana y 27,55 / 31,2 / 31,3 s de máximo.
+
+En `--coste`, con 5584 pasos de 40 vehículos, la mediana fue 0,547 ms y el p90 0,863 ms. El tiempo depende de la carga: también se observó un p90 de 1,007 ms con las pruebas de navegador en paralelo. No es una garantía para todo dispositivo. En `node test/recorridos.browser.mjs` llegaron 40 de 40. El conductor automático deja espacio para la esquina trasera del vehículo que viene de frente si está casi parado y todavía inclinado al salir de un giro.
+
+`test/retorno.test.mjs` incluye cinco y seis metros y medio de ancho para automóviles, siete para motos y doce para bus. No hay garantía de poder dar la vuelta si una pared ocupa la calzada o si la diagonal de la carrocería supera el ancho libre. Si no cabe ningún plan, se espera en lugar de atravesar el obstáculo.
 
 ## Medición original de #136
 
