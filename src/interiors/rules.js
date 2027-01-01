@@ -41,6 +41,7 @@ export function clear(shop,x,z) {
   if (shop.lodging) return Math.abs(x)<3.15 && z<=-.32 && z>=-2.84 &&
     !(x< -1.26 && z< -2.7);
   if (Math.abs(x) > shop.ancho/2-.32 || z > -.32 || z < .32-shop.fondo) return false;
+  if (shop.locales) return Math.abs(x)<=1.85 && !(x>shop.mesa.x-.71 && Math.abs(z-shop.mesa.z)<.87);
   const blocks = ([a,b,width]) => Math.abs(a-x) < width/2+.29 && Math.abs(b-z) < .71;
   const [a,b] = shop.caja;
   return !blocks(shop.caja) && !shop.estantes.some(blocks) && !blocks([a,b-1,.55]) &&
