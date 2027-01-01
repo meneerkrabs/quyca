@@ -43,7 +43,12 @@ self.onmessage = async ({ data }) => {
           ? silueta(v.buildings, t.height, centro.x, centro.z, 2551.5)
           : undefined;
       bloques = dividir(t, v);
-      bloques.forEach(compactar);
+      bloques.forEach((b) => compactar(b, t.X0, t.Z0));
+      // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
+      for (const r of v.roads) {
+        r.inicio = undefined;
+        r.fin = undefined;
+      }
       postMessage({ ciudad, listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
       return;
     }

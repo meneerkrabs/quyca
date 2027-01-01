@@ -121,6 +121,12 @@ export function restore(raw) {
         !s.ledger.includes('job' + s.count),
     );
   }
+  // El día de la isla cuenta jornadas; el del continente es el día de la semana.
+  if (raw.amanecer) {
+    const { minuto, dia } = raw.amanecer;
+    check(Number.isSafeInteger(minuto) && minuto >= 0 && Number.isInteger(dia) && dia >= 0 && dia < 7);
+    s.amanecer = { minuto, dia };
+  }
   return s;
 }
 export function pay(s, id, amount) {
