@@ -131,7 +131,14 @@ test('rescate sin compra ni recorrido al quedar bajo tierra o con dos cuadros ne
   assert.ok(r.antes());
   assert.equal(player.x,0);
 });
-test('Pereira: el nivel que decide el siguiente tramo incluye el realce del vehículo',()=>{
+import { nivelFirme } from '../src/continente/vias.js';
+test('La rasante descuenta el realce del vehículo también al salir de la vía',()=>{
+  assert.equal(nivelFirme(10.13,true),10);
+  assert.equal(nivelFirme(10.015,true),10.015-.13);
+  assert.equal(nivelFirme(10,false),10);
+  assert.equal(nivelFirme(undefined,true),undefined);
+});
+test('Pereira: medir transmite al selector el nivel calculado en el paso anterior',()=>{
   const ground=(x,z,nivel)=>x>.3 && x<.5 && nivel>10.1 ? 10.011 : 10;
   ground.nivel=(x,z,y)=>y+.13;
   const perfil=medir({via:[0,0],x:1,z:0},ground);

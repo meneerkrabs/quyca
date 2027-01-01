@@ -16,7 +16,7 @@ export function medir(p,ground) {
       const f=sentido>0 ? i/n : 1-i/n;
       const x=a+(p.x-a)*f,z=b+(p.z-b)*f;
       const y=ground(x,z,nivel,p);
-      // El salto se mide en el suelo, pero el selector recibe la Y del vehículo.
+      // Medir en el suelo y actualizar la referencia del selector por separado.
       nivel=ground.nivel?.(x,z,y,nivel) ?? y;
       if (i===0) inicial=y;
       else salto=Math.max(salto,Math.abs(y-previo));

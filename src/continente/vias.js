@@ -1,5 +1,9 @@
 import { limitado, suma, MAPA } from './red.js';
 
+export function nivelFirme(y, vehiculo) {
+  return Number.isFinite(y) ? y - (vehiculo ? .13 : 0) : undefined;
+}
+
 export function seleccion(q, base) {
   const url = 'https://meneerkrabs.github.io/quyca-vias/vias/v1/';
   const firma = '550c70487dbbb5464e75097d96b8120f3bcc32cfe863e4d147d902d1e32f8b07';

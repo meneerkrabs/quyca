@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { aplicar, plataforma } from '../src/continente/vias.js';
+import { aplicar, nivelFirme, plataforma } from '../src/continente/vias.js';
 import { vectores, suelo, relieve, edificiosExtra, ancho, alto } from '../src/continente/datos.js';
 import { ubicar, medir } from '../src/combustible/ubicacion.js';
 const rutas = process.argv.slice(2,6);
@@ -52,9 +52,8 @@ for (const [id,t] of Object.entries(indices[3])) {
     conductor.yaw=p ? Math.atan2(-p.dx,-p.dz) : undefined;
     return altura ? altura(x,z,false,nivel) : dem.height(x,z);
   }
-  // Igual que height en drive/control.js. En Pereira, incluso en la misma
-  // vía, 13 cm pueden cambiar qué segmento gana en una curva.
-  if (altura) ground.nivel=(x,z,y,nivel)=>y+(altura.via(x,z,nivel) ? .13 : .015);
+  // Reproducir height de drive/control y después actualizar de continente/mundo.
+  if (altura) ground.nivel=(x,z,y,nivel)=>nivelFirme(y+(altura.via(x,z,nivel) ? .13 : .015),true);
   const piso=altura && malla(dem,(x,z)=>{conductor.yaw=undefined;return altura(x,z,true);});
   const adicionales=e && await edificiosExtra(leer(1,e),e.edificios,true);
   const onLand=(x,z)=>x>=dem.X0 && z>=dem.Z0 && x<dem.X0+ancho && z<dem.Z0+alto && dem.tierra(x,z);
