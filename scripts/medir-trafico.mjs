@@ -25,6 +25,7 @@ function overlapBox(a,b) {
 
 
 // Un episodio por contacto continuo. Separación neta en el mismo tramo y sentido.
+const coste=process.argv.includes('--coste');
 function medir(seed,quality='hoog',n=36000) {
   const ctx=makeContext(world,{quality}), life=create(ctx,seed), tiempos=[], v=[], h=[], l=[];
   // Vista fija a pie de calle, no la cámara por defecto a kilómetros del tráfico.
@@ -38,6 +39,10 @@ function medir(seed,quality='hoog',n=36000) {
   for(let i=0;i<n;i++) {
     const t=performance.now(); life.update(.05); tiempos.push(performance.now()-t);
     const coches=[...ctx.dynamic.values()].filter(c=>c.edge), ahora=new Set();
+    if(coste) {
+      if(i<500 || coches.length!==(quality==='laag'?15:40)) tiempos.pop();
+      continue;
+    }
     minimo=Math.min(minimo,coches.length); maximo=Math.max(maximo,coches.length);
     for(const c of coches) {
       const e=c.edge, lado=e.offset+(c.x-e.a.x)*e.dz-(c.z-e.a.z)*e.dx;
@@ -77,8 +82,16 @@ function medir(seed,quality='hoog',n=36000) {
     anteriores=ahora;
   }
   const pct=a=>{a.sort((x,y)=>x-y);return [.1,.5,.9].map(p=>+a[Math.floor(a.length*p)]?.toFixed(3));};
+  if(coste) {
+    console.log(JSON.stringify({seed,quality,muestras:tiempos.length,ms:pct(tiempos)}));
+    return;
+  }
   for(const g of Object.values(grupos)) { g.v=pct(g.v); g.h=pct(g.h); }
   console.log(JSON.stringify({seed,quality,minimo,maximo,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos,cruces}));
 }
-for(const seed of [715,136,120]) medir(seed);
-medir(715,'laag');
+if(coste) {
+  for(const quality of ['laag','hoog']) medir(715,quality,6500);
+} else {
+  for(const seed of [715,136,120]) medir(seed);
+  medir(715,'laag');
+}
