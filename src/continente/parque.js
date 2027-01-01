@@ -1,0 +1,49 @@
+import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
+import { inside } from '../world.js';
+
+export const centro = { x: 863155, z: 983104 };
+export function distancia(x,z,p) {
+  let d = Infinity;
+  for (let i=1;i<p.length;i++) {
+    const [a,b]=p[i-1], u=p[i][0]-a, v=p[i][1]-b;
+    const f=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
+    d=Math.min(d,(x-a-f*u)**2+(z-b-f*v)**2);
+  }
+  return Math.sqrt(d);
+}
+
+export function superficie(borde,huecos,y) {
+  const anillo=p=>p.map(([x,z])=>new Vector2(x,z));
+  const exterior=anillo(borde), interiores=huecos.map(anillo);
+  const caras=ShapeUtils.triangulateShape(exterior,interiores);
+  const g=new BufferGeometry();
+  g.setIndex(caras.flatMap(([a,b,c])=>[a,c,b]));
+  g.setAttribute('position',new Float32BufferAttribute([...exterior,...interiores.flat()].flatMap(p=>[p.x,y,p.y]),3));
+  g.computeVertexNormals();
+  return g;
+}
+
+export function parque(d) {
+  const [X,Z]=d.origen, lago=d.agua[0][1], isla=d.isla[0][1];
+  // Mediana de GLO-30 en los vértices de la orilla, no una batimetría.
+  const nivel=2551.16, suelo=nivel+.34;
+  const dentro=(x,z)=>inside(x-X,z-Z,d.borde);
+  function terreno(x,z,h) {
+    x-=X; z-=Z;
+    if (Math.abs(x)>850 || Math.abs(z)>910) return h;
+    if (inside(x,z,lago) || distancia(x,z,lago)<46) return nivel-2;
+    if (inside(x,z,d.borde)) return suelo;
+    const f=Math.min(1,Math.max(0,(distancia(x,z,d.borde)-46)/85));
+    return suelo+(h-suelo)*f;
+  }
+  function altura(x,z,h) {
+    return dentro(x,z) ? suelo+.025 : terreno(x,z,h);
+  }
+  function contacto(x,z,r) {
+    x-=X; z-=Z;
+    if (Math.abs(x)>800 || Math.abs(z)>850) return;
+    if ((inside(x,z,lago) && !inside(x,z,isla) || distancia(x,z,lago)<r || distancia(x,z,isla)<r)
+        && !d.puente.some(([,p,a])=>distancia(x,z,p)<a/2-r)) return {kind:'agua',id:d.agua[0][0]};
+  }
+  return { d, nivel, suelo, dentro, terreno, altura, contacto };
+}

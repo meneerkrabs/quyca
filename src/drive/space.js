@@ -139,7 +139,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     const u = Math.sin(p.yaw), v = Math.cos(p.yaw);
     for (let i = span ? -1 : 0; i <= (span ? 1 : 0); i++) {
       const a = x + i * u * span, b = z + i * v * span;
-      const hit = wall(a, b, radius) ?? stem(a, b, radius);
+      const hit = wall(a, b, radius) ?? stem(a, b, radius) ?? world.parque?.contacto(a,b,radius);
       if (hit) return hit;
       const d = shore(a, b);
       if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };

@@ -1,3 +1,5 @@
+import { centro, parque } from './parque.js';
+import { vistaParque } from './parque-vista.js';
 import { profiles } from '../drive/physics.js';
 import { permitido } from './capas.js';
 import * as T from 'three';
@@ -154,6 +156,23 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       if (performance.now() - inicio >= 3) break;
     }
   }
+  let solicitud, vista;
+  function dibujar(alcance) {
+    if (!world.parque) return;
+    if (alcance<2100) vista ??= vistaParque(world.parque,ctx);
+    else if (alcance>2400) { vista?.dispose(); vista=undefined; }
+    vista?.actualizar();
+  }
+  function retirar() {
+    solicitud?.abort();
+    solicitud=undefined;
+    vista?.dispose();
+    vista=world.parque=undefined;
+    for (const t of tiles.values()) if (t.parque) {
+      t.worker.postMessage({retirarParque:true});
+      t.parque=false;
+    }
+  }
   function actualizar() {
     const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
@@ -174,6 +193,15 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         if (!tiles.has(f.id)) abrir(f);
       }
     publicar();
+    const alcance=cerca(centro.x,centro.z,0,0);
+    if (solicitud && alcance>vista+2550) retirar();
+    if (!solicitud && alcance<vista+2100) {
+      const control=solicitud=new AbortController();
+      fetch('./data/parques/23592328.json',{signal:control.signal}).then(r=>r.json()).then(d=>{
+        if (!control.signal.aborted) world.parque=parque(d);
+      }).catch(()=>{ if (!control.signal.aborted) world.parque=null; });
+    }
+    dibujar(alcance);
     let memoria = 0;
     for (const b of blocks.values()) memoria += b.bytes;
     for (const t of tiles.values()) {
@@ -218,6 +246,14 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           }
         }
       if (siguiente && !t.ocupado && !t.error) {
+        const b=blocks.get(siguiente.key);
+        if (distancia(centro,b.x,b.z,W,H)<1050 && solicitud && !t.parque) {
+          if (world.parque===undefined) continue;
+          if (world.parque) {
+            siguiente.parque=world.parque.d;
+            t.parque=true;
+          }
+        }
         t.ocupado = true;
         blocks.get(siguiente.key).pedido = true;
         t.worker.postMessage(siguiente);
@@ -282,6 +318,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     }
   }
   function dispose() {
+    retirar();
     for (const t of tiles.values()) salir(t);
     cola.length = 0;
     material.dispose();

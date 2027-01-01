@@ -96,7 +96,7 @@ export async function iniciar(q, status) {
     traer,
   );
   await gestor.inicio();
-  Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima'));
+  Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'));
   await gestor.completar(activo.spawn);
   const drive = create(ctx);
   async function viajar(l, signal) {
@@ -114,7 +114,7 @@ export async function iniciar(q, status) {
     try {
       await siguiente.inicio(signal);
       signal.throwIfAborted();
-      pos = posicion(nuevo, estado.ride, l.id !== 'tolima');
+      pos = posicion(nuevo, estado.ride, l.id !== 'tolima' && l.id !== 'simon-bolivar');
       await siguiente.completar(pos, signal);
       signal.throwIfAborted();
     } catch (error) {

@@ -2,6 +2,7 @@ import { W, H } from './mundo.js';
 import { ancho, alto } from './datos.js';
 export function destinos(indice) {
   const ciudades = [
+    ['simon-bolivar', 'Parque Simón Bolívar', -74.09316115, 4.66187224],
     ['bogota', 'Bogotá', -74.073, 4.596],
     ['medellin', 'Medellín', -75.568, 6.248],
     ['cali', 'Cali', -76.532, 3.451],
