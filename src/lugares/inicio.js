@@ -4,7 +4,7 @@ import { efectuar } from './compra.js';
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
-import { rotulo, fachadas, visibles, despejar } from './fachadas.js';
+import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export const URL_LUGARES = '';
@@ -107,14 +107,16 @@ export function visitas(
     panel.style.bottom = '4%';
     Object.assign(pose, {
       x: 0,
-      z: l.formato === 'estadio' ? -5 : -0.62,
+      z: l.formato === 'estadio' ? -5 : -.62,
       yaw: ['hotel', 'hostal', 'hospital'].includes(l.formato)
         ? 0.4
         : ['gasolinera', 'tienda', 'farmacia'].includes(l.formato)
           ? 0.14
-          : l.formato === 'estadio'
-            ? 0.51
-            : 0,
+          : ['ropa', 'muebles', 'peluquería'].includes(l.formato)
+            ? 0.45
+            : l.formato === 'estadio'
+              ? 0.51
+              : 0,
     });
     figuras(edificio.userData.personal);
     paredes = barreras(edificio);
@@ -225,10 +227,15 @@ export function visitas(
       }
     const lista = visibles(dentro, casas, p);
     dibujados = lista;
+    for (const l of lista)
+      if (l.formato === 'gasolinera' && l.frente)
+        l.isla = isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
     const nueva = [
       ctx.origen.x,
       ctx.origen.z,
-      ...lista.map((l) => l.id + (l.frente ? ':' + l.frente.x + ':' + l.frente.z : '')).sort(),
+      ...lista
+        .map((l) => l.id + (l.isla ? '+' : '') + (l.frente ? ':' + l.frente.x + ':' + l.frente.z : ''))
+        .sort(),
     ].join(':');
     despejar(world.blocks.values(), lista);
     if (nueva !== clave) {

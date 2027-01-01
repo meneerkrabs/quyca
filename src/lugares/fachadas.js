@@ -226,9 +226,11 @@ export function fachadas(ctx, lista) {
       edificios.push({ l, h });
       const y = l.formato === 'templo' ? 4.57 : l.isla ? 3.68 : 2.86;
       if (['templo', 'museo'].includes(l.formato) && ancho < 4.5) {
-        const desplazamiento = ancho / 2 + 0.63;
-        plano(0.095, 0, 2.62, -0.35, 1, 1, 6, 6, desplazamiento);
-        plano(3.52, 2.38, 0.86, -0.32, 1, 1, 511, 63, desplazamiento);
+        // El poste queda al lado del paso y el tablero vuelve sobre el vano para no
+        // atravesar una medianera en una parcela estrecha.
+        const poste = Math.min(1.28, Math.max(0.92, ancho * 0.46));
+        plano(0.095, 0, 2.85, -0.52, 1, 1, 6, 6, poste);
+        plano(3.04, 2.74, 0.69, -0.49, 1, 1, 511, 63);
       } else plano(ancho, y, 0.76, l.isla ? 2.19 : -0.45, 1, 1, 511, 63);
       const mensaje = {
         hospital: 'URGENCIAS',

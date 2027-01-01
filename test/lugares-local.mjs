@@ -124,6 +124,9 @@ try {
       (vias ? '&vias=/fuente/vias/' : '');
     await page.goto(s.url + '?test&lugar=bogota');
     const galeria = !!process.env.GALERIA;
+    const estaciones = new Set(
+      process.env.ESTACIONES ? JSON.parse(readFileSync(process.env.ESTACIONES)) : [],
+    );
     const seleccion = galeria
       ? ciudades
       : (process.env.MUNICIPIOS?.split(';') ?? ciudades.slice(0, mobile ? ciudades.length : 10));
@@ -142,6 +145,10 @@ try {
           Math.abs(l.area - 155) +
           Math.max(0, 9 - Math.hypot(l.puerta[0] - l.puerta[3], l.puerta[1] - l.puerta[4])) * 50;
         opciones.sort((a, b) => puntaje(a) - puntaje(b));
+        if (galeria && f === 'gasolinera' && estaciones.size) {
+          if (!opciones.some((l) => estaciones.has(l.id))) continue;
+          opciones.sort((a, b) => Number(estaciones.has(b.id)) - Number(estaciones.has(a.id)));
+        }
         if (!opciones.length) continue;
         const centro = lista[0] ?? opciones.find((l) => l.nombre) ?? opciones[0];
         const distancia = (l) => Math.hypot(centro.x - l.x, centro.z - l.z);
@@ -204,6 +211,7 @@ try {
               const ctx = quyca.ctx,
                 l = ctx.lugares.visibles().find((v) => v.id === id);
               if (!l?.frente) return false;
+              if (galeriaActiva && l.formato === 'gasolinera' && !l.isla) return false;
               const { x, z, yaw, ancho } = l.frente;
               const u = Math.sin(yaw),
                 v = Math.cos(yaw),
