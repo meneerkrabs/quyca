@@ -30,8 +30,20 @@ for (const mobile of [false,true]) {
     await click('.plaza-cerro');
     const elegir=id=>click(`.cerro [data-id="${id}"]`);
     const texto=()=>page.locator('.cerro header').innerText();
+    const aviso=()=>page.locator('.cerro [role=status][aria-live=polite]').textContent();
+    const foco=()=>page.evaluate(()=>document.activeElement.dataset.id);
+    // Sin dar un paso, la vuelta termina en la estación de origen.
+    await elegir('pie');
+    await page.keyboard.press('Tab');
+    assert.equal(await foco(),'regreso');
+    await page.keyboard.press('Enter');
+    await step(1);
+    assert.match(await texto(),/Pie del cerro/);
+    assert.equal(await foco(),'cable');
+    assert.match(await aviso(),/Pie del cerro/);
     await elegir('cable');
     await step(25);
+    assert.equal(await aviso(),'');
     await elegir('paso');
     const pausa=await texto();
     await step(25);
@@ -55,18 +67,37 @@ for (const mobile of [false,true]) {
         await step(160);
         await page.keyboard.up('w');
         assert.match(await texto(),subida?/Cumbre/:/Pie del cerro/);
+        assert.match(await aviso(),subida?/Cumbre/:/Pie del cerro/);
         if (subida) {
+          if (ruta==='cable') {
+            await elegir('pie');
+            await page.evaluate(()=>{
+              const pad={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+              Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+              pad.axes[0]=1; quyca.step(.05);
+              pad.axes[0]=0; quyca.step(.05);
+              pad.buttons[2]={pressed:true,value:1}; quyca.step(.05);
+              // Mantener X no debe abrir el mirador al recuperar el foco.
+              quyca.step(.05);
+              delete navigator.getGamepads;
+              quyca.step(.05);
+            });
+            assert.match(await aviso(),/Cumbre/);
+            assert.equal(await foco(),'vista');
+          }
           if (ruta==='cable') await foto('iglesia');
           await elegir('comida');
           assert.match(await texto(),/almojábana/);
           await elegir('postal');
           assert.match(await texto(),/álbum/);
+          assert.match(await aviso(),/álbum/);
           await step(1);
           if (ruta==='cable') await foto('postal');
           await elegir('vista');
           if (ruta==='cable') await foto('ocaso');
           await step(130);
           assert.match(await texto(),/Noche/);
+          assert.match(await aviso(),/Noche/);
           if (ruta==='cable') await foto('luces');
           await elegir('cumbre');
         }
@@ -97,6 +128,7 @@ for (const mobile of [false,true]) {
     assert.match(await texto(),/Noche/);
     await page.keyboard.press('Escape');
     assert.deepEqual(await estado(),antes);
+    assert.ok(await page.evaluate(()=>document.activeElement.matches('.plaza-cerro')));
     await click('.plaza-cerro');
     await elegir('pie');
     await page.keyboard.down('w');

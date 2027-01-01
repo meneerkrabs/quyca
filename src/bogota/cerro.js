@@ -19,8 +19,9 @@ export function excursion(ctx,panel,volver) {
     .cerro button[data-id=plaza]{background:#364d5d;color:white}
     .cerro button:focus{outline:2px solid #ffda8b;outline-offset:1px}
     @media(max-height:500px){.cerro nav{bottom:22px;padding:4px}.cerro header{padding:2px 8px;top:3px}}
-  </style><canvas></canvas><header><small></small><div></div></header><nav></nav>`;
+  </style><canvas></canvas><header><small></small><div role="status" aria-live="polite" aria-atomic="true"></div><div class="avance"></div></header><nav></nav>`;
   const canvas=root.querySelector('canvas'), titulo=root.querySelector('div'), nav=root.querySelector('nav');
+  const avance=root.querySelector('.avance');
   root.querySelector('small').textContent='MONSERRATE · '+t('MAQUETTE','MAQUETA');
   const rutas={cable:t('Kabelbaan','Teleférico'),riel:t('Kabeltrein','Funicular'),pie:t('Wandelpad','Sendero a pie')};
   const estado={vista:'base',ruta:null,x:0,sentido:1,noche:0};
@@ -43,17 +44,24 @@ export function excursion(ctx,panel,volver) {
     estado.noche=0;
     sucio=true;
     nav.replaceChildren();
+    avance.textContent='';
     if (vista==='vista') {
       boton('noche',t('Stadslichten','Encender luces'),()=>estado.noche=1);
       boton('ocaso',t('Zonsondergang','Atardecer'),()=>estado.noche=0);
       boton('cumbre',t('Terug naar de top','Volver a la cumbre'),()=>pantalla('cumbre'));
     } else if (vista==='viaje') {
+      // Solo los hitos se anuncian. El porcentaje sigue disponible para lectura manual.
+      titulo.textContent='';
       const pie=estado.ruta==='pie';
       const etiqueta=()=>pie?(marcha?t('Rusten','Descansar'):t('Lopen','Caminar')):
         (marcha?t('Pauzeren','Pausar'):t('Doorgaan','Continuar'));
       marcha=!pie;
       boton('paso',etiqueta(),b=>{ marcha=!marcha; b.textContent=etiqueta(); });
-      boton('regreso',t('Omkeren','Cambiar de sentido'),()=>estado.sentido*=-1);
+      boton('regreso',t('Omkeren','Cambiar de sentido'),()=>{
+        // Al invertir en el punto de partida no habrá un paso que active la llegada.
+        if (estado.x===0 || estado.x===1) return pantalla(estado.x?'cumbre':'base');
+        estado.sentido*=-1;
+      });
     } else {
       const arriba=vista==='cumbre';
       estado.ruta=null;
@@ -98,7 +106,7 @@ export function excursion(ctx,panel,volver) {
       const descanso=pie && [1/3,2/3].some(u=>Math.abs(u-estado.x)<1/30);
       const texto=`${sentido>0?'↑':'↓'} ${rutas[ruta]} · ${Math.floor(progreso*100)} %`+
         (descanso?t(' · Rustpunt',' · Descanso'):pie?' · W / S':'');
-      if (titulo.textContent!==texto) titulo.textContent=texto;
+      if (avance.textContent!==texto) avance.textContent=texto;
     } else if (vista==='vista') {
       if (!reducido.matches && estado.noche<1) {
         estado.noche=Math.min(1,estado.noche+dt/12);
