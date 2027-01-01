@@ -56,11 +56,14 @@ export function parque(d) {
   }
   const celdas = new Map(),
     clave = (x, z) => Math.floor(x / 12) * 1000 + Math.floor(z / 12);
-  for (const [, [[x, z]]] of d.arbol) {
+  function registrar(x, z, radio, kind, id) {
     const k = clave(x, z);
     if (!celdas.has(k)) celdas.set(k, []);
-    celdas.get(k).push([x, z]);
+    celdas.get(k).push([x, z, radio, kind, id]);
   }
+  for (const [, [[x, z]]] of d.arbol) registrar(x, z, 0.24, 'tree', 'tree');
+  // La base mide 11 cm de lado. Cubrir las esquinas, no el reflector a cinco metros.
+  for (const [id, [[x, z]]] of d.luz) registrar(x, z, 0.078, 'poste', id);
   function contacto(x, z, r) {
     x -= X;
     z -= Z;
@@ -72,9 +75,9 @@ export function parque(d) {
       for (let j = -1; j <= 1; j++) {
         const lista = celdas.get(clave(x, z) + i * 1000 + j);
         if (lista)
-          for (const [u, v] of lista)
-            if ((x - u) ** 2 + (z - v) ** 2 < (r + 0.24) ** 2)
-              return { kind: 'tree', id: 'tree', dx: x - u, dz: z - v };
+          for (const [u, v, radio, kind, id] of lista)
+            if ((x - u) ** 2 + (z - v) ** 2 < (r + radio) ** 2)
+              return { kind, id, dx: x - u, dz: z - v };
       }
     if (
       ((inside(x, z, lago) && !inside(x, z, isla)) ||

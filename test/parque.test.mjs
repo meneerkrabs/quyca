@@ -289,3 +289,7 @@ test('La silueta solo recibe las huellas orientales y respeta sus pisos', () => 
   assert.equal(perfil[512], 36);
   assert.equal(perfil[12], 0);
 });
+test('las lámparas ocupan el ancho de su poste y no el del reflector',()=>{
+  const p=parque(d);
+  for(const [,[[x,z]]] of d.luz) assert.ok(p.contacto(x+X,z+Z,.32));
+});
