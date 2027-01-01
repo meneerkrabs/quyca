@@ -22,6 +22,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `water` | nadar, bucear, lancha, pescar; `player` mientras `player.busy` sea `'water'` | sea, world |
 | `bus` | pasajero del bus: `player` y cámara mientras `player.busy` sea `'bus'`; `ctx.busride` (`canBoard`, `board`, `alight`) | life, drive.space, input |
 | `life` | `dynamic`: tráfico, gente, animales | player, peers, clock, net.host |
+| `baile` | local de baile ficticio en Spratt Bight, juego de ritmo, `player` y cámara mientras `player.busy` sea `'baile'`; `ctx.baile` (`near`, `open`, `start`, `stop`) | drive.space, peers, net |
 | `net` | `peers`, `net` | player, clock, weather |
 | `police` | un puesto de control en la Vía Circunvalar, el agente, el panel de papeles; `ctx.police` (`checkpoint`, `control()`; en modo de prueba también `state()`) | player, clock, `ctx.helmet`, `ctx.warnings` |
 | `interiors` | `ctx.interiors`, escena y cámara locales, `player.busy` durante la visita | drive, input, clock, inventory, peers |
@@ -39,6 +40,7 @@ Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, 
 | `money` | game | `{ amount, balance, reason }` |
 | `police` | police | `{ kind: 'warning' }` suma una advertencia; `{ kind: 'fine', amount, reason }` suma una multa y la cobra game con la clave `fine<n>` |
 | `net:msg` | net | `{ from, type, data }`; se envía con `ctx.net.send(type, data)` |
+| `dance:ask`, `dance:yes`, `dance:no`, `dance:start`, `dance:cancel`, `dance:stop` | baile, por `net:msg` | invitación a bailar (`kind`, `to`, `group`), respuesta, ritmo con el que alguien baila y parada |
 | `net:host` | net | `{ host }`: indica si este jugador es el anfitrión |
 | `lang` | context | `'nl'` o `'es'` |
 | `gfx` | main | `ctx.gfx` después de un cambio de nivel |
@@ -52,6 +54,12 @@ Estado del juego (`src/game/state.js`): además de dinero, trabajo y vivienda gu
 Caídas: en `scooter` o `motor`, un choque a más de 7 m/s contra algo hace caer al conductor. Con casco es un tropiezo de 0,8 s sin coste; sin casco son 2,5 s sin poder acelerar y después la clínica cobra 45.000. Durante la caída `player.fall` es mayor que cero, la entrada se ignora y subir o bajar no funciona; no se envía por la red.
 
 Bus de la vía circunvalar: `world.stops` son las paradas de OpenStreetMap (`paradas` en osm.json, `scripts/data/paradas.py`). El tráfico para al lado derecho de cada parada (`dwell`, `stop`); donde faltan más de 2 km añade paradas estimadas, marcadas como tales. Subir: a pie, junto a la puerta y con puertas abiertas, F. Dentro: WASD o botones caminan por el pasillo en el marco del bus (`src/bus/model.js`), F sienta o levanta, E baja solo con el bus parado. Los pasajeros se envían como posición normal con `vehicle: 'bus'`, así que los demás los ven en su asiento.
+
+Baile: `Rincón del Son` es un bar ficticio en la playa de Spratt Bight (`src/baile/floor.js`, modelos propios). A pie, cerca de la tarima, F abre el menú: cinco ritmos (cumbia 96, salsa 180, champeta 130, reggae 76, vallenato 120 BPM), solo, en pareja o en grupo, y calibración del retraso. La partida es local (`src/baile/model.js`): cuatro carriles con D F J K, botones táctiles o los cuatro botones de la cara del mando, ventanas de 50, 100 y 160 ms, pulso visible en la línea y en las luces de la tarima, puntaje sobre el propio reloj con el retraso guardado en `localStorage`. La música es propia y sintetizada con WebAudio (`src/baile/music.js`), sin grabaciones; sin sonido se juega igual. La acción F y su aviso comparten prioridad: trabajo en el hotel, puerta, bus, baile, vehículo y objetivo habitual. La tarima se instala en terreno llano y la cámara deja la cabeza por debajo del marcador. La medición queda en el menú de calibración, no sobre la pista. `Listo`, `Parar`, Esc, el final, la pérdida de pareja, la caída, la detención y el teletransporte cierran el contexto de audio.
+
+Cada invitación dura quince segundos. Solo cuenta el sí de un invitado conectado con el mismo `id`, ritmo, modalidad y destinatario. En pareja se espera hasta cinco segundos tras el sí por un `dance:start` dirigido por quien invitó. En grupo se muestran las respuestas y se decide al contestar todos, al vencer el plazo o con `Empezar` si hay algún sí. Sin aceptaciones se ofrece bailar solo. Una única confirmación `dance:start` lleva `members` (quien invita primero) e `inicio` (milisegundos de época, con 800 ms de margen). Cada participante ajusta la cuenta atrás si su reloj coincide; si no, usa la entrada local. Se reservan cinco segundos para recibir la decisión de grupo, nunca para votar tarde. Un anuncio de ritmo sin identificador no confirma nada. `dance:cancel` cierra la invitación y se puede ignorar en clientes anteriores. La espera se revisa incluso en pausa, también al salir la última conexión. Prueba con tres mundos: `node test/baile-p2p.mjs`.
+
+En pareja o en grupo solo se baila después de un sí, por mensaje entre jugadores o con uno de los tres personajes ficticios del local, y Esc o `Parar` corta al instante. Los pasos son ciclos propios horneados en `data/modellen/mensen.bin` (`scripts/data/mensen.mjs`, dos tiempos por ciclo, `tempo` en ciclos por segundo); quien baila viaja como `mode: 'baile'` y lo dibuja siempre la vista de red, con el paso del ritmo que le presta el módulo (`ctx.baile.peerStep`), así un espectador también lo ve y nadie queda dibujado dos veces. La música avanza por cuartos de tiempo (`events` en `src/baile/music.js`, probado sin audio en `test/baile.music.test.mjs`); con sonido el reloj de la ronda es el del audio, para que notas y música no se separen.
 
 Mar: `ctx.drive.space.shore(x, z)` da los metros desde la costa y `ground(x, z)` el suelo visible, también bajo el agua. Los vehículos se apagan si el agua es muy profunda; a pie sigue `water:enter`. Ratón: arrastrar con el botón derecho para acelerar, frenar y girar; con el izquierdo para mirar. Zoom: rueda del ratón o pellizco con dos dedos. Teclas: F acción, E subir y bajar, C vista, R volver a la vía, M mapa, B mar, Esc menú. En el bus: F sentarse o pararse, E bajar.
 
@@ -125,7 +133,7 @@ Los modelos compartidos están en `src/models/` y sus archivos en `data/modellen
 
 En cada frame: registrar todo con `add` y después llamar una vez a `flush`. Solo instancing, con el modelo completo de cerca y uno sencillo de lejos. En el `yaw` de esta biblioteca, 0 mira hacia `+Z`.
 
-Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga.
+Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 250.000 triángulos y 6 MB de descarga. `mensen.bin` (495 KB con los cinco bailes) es la mayor parte.
 
 ## Pruebas
 
@@ -133,7 +141,7 @@ Presupuesto adicional en móvil para todos los modelos juntos: 45 draw calls, 25
 
 `node test/movilidad.browser.mjs` cubre las dos pantallas sin red. Tras construir, `node test/movilidad.p2p.mjs` usa tres clientes y relés reales: dos solicitan el mismo vehículo, sale el anfitrión y los otros dos prueban un viaje y un préstamo. Con `RELEVO=1` se pierde la primera confirmación y sale el anfitrión antes de que se retire la fila en el sucesor. Solo se congela la simulación local para sincronizar las solicitudes; las poses, decisiones y permisos viajan por el canal de la sala.
 
-`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar y la red se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores).
+`?test` en la URL hace que el juego sea predecible: sin red, sin datos en vivo y sin sonido. `window.quyca` ofrece `ctx`, `step(dt)`, `errors` e `info`. Cada módulo tiene `test/<module>.test.mjs` para la lógica pura y, si hace falta, `test/<module>.browser.mjs` con `test/browser.mjs`. En modo de prueba el bus, el mar, la red y el baile se cargan por adelantado (`modules.bus.door(bus)` da la puerta; `modules.net.draw()` dibuja a los demás jugadores; `modules.baile.state()` e `hit(lane)` permiten jugar una ronda sin esperar).
 
 ### Sombras al bucear
 
