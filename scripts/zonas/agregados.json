@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "fuente": {
+    "proveedor": "Geofabrik",
+    "url": "https://download.geofabrik.de/south-america/colombia-latest.osm.pbf",
+    "archivo": "colombia-latest.osm.pbf",
+    "atribucion": "© OpenStreetMap contributors",
+    "licencia": "ODbL 1.0",
+    "url_licencia": "https://www.openstreetmap.org/copyright",
+    "fecha_cabecera_pbf": "2026-12-30T21:21:26Z",
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f"
+  },
+  "categorias": {
+    "parque": {
+      "etiqueta": "leisure=park",
+      "total": 15093,
+      "geometria": {
+        "nodo": 1026,
+        "via_abierta": 0,
+        "via_cerrada": 13501,
+        "relacion": 566
+      },
+      "relaciones_por_tipo": {
+        "multipolygon": 565,
+        "boundary": 0,
+        "site": 1,
+        "otro": 0,
+        "sin_tipo": 0
+      }
+    },
+    "zona_juegos": {
+      "etiqueta": "leisure=playground",
+      "total": 2839,
+      "geometria": {
+        "nodo": 722,
+        "via_abierta": 0,
+        "via_cerrada": 2111,
+        "relacion": 6
+      },
+      "relaciones_por_tipo": {
+        "multipolygon": 6,
+        "boundary": 0,
+        "site": 0,
+        "otro": 0,
+        "sin_tipo": 0
+      }
+    },
+    "reserva_natural": {
+      "etiqueta": "leisure=nature_reserve",
+      "total": 390,
+      "geometria": {
+        "nodo": 86,
+        "via_abierta": 1,
+        "via_cerrada": 270,
+        "relacion": 33
+      },
+      "relaciones_por_tipo": {
+        "multipolygon": 31,
+        "boundary": 2,
+        "site": 0,
+        "otro": 0,
+        "sin_tipo": 0
+      }
+    },
+    "parque_nacional": {
+      "etiqueta": "boundary=national_park",
+      "total": 66,
+      "geometria": {
+        "nodo": 0,
+        "via_abierta": 2,
+        "via_cerrada": 15,
+        "relacion": 49
+      },
+      "relaciones_por_tipo": {
+        "multipolygon": 31,
+        "boundary": 18,
+        "site": 0,
+        "otro": 0,
+        "sin_tipo": 0
+      }
+    },
+    "jardin_botanico": {
+      "etiqueta": "garden:type=botanical",
+      "total": 27,
+      "geometria": {
+        "nodo": 9,
+        "via_abierta": 0,
+        "via_cerrada": 16,
+        "relacion": 2
+      },
+      "relaciones_por_tipo": {
+        "multipolygon": 2,
+        "boundary": 0,
+        "site": 0,
+        "otro": 0,
+        "sin_tipo": 0
+      }
+    }
+  },
+  "elementos_unicos": 18407,
+  "superposicion_explicita": {
+    "elementos": 8,
+    "combinaciones": [
+      {
+        "categorias": [
+          "parque_nacional",
+          "reserva_natural"
+        ],
+        "elementos": 8
+      }
+    ]
+  },
+  "limites": [
+    "Recuento de elementos OSM con la etiqueta exacta; no son lugares únicos ni superficies y pueden incluir objetos repetidos o mal etiquetados.",
+    "La geometría es la estructura del elemento (nodo, vía abierta, vía cerrada, relación); no se resuelven anillos, áreas, intersecciones ni contención.",
+    "Una vía cerrada tiene al menos cuatro nodos y el mismo nodo al inicio y al final; no se valida que forme un área correcta.",
+    "El type de una relación es texto libre y se agrupa en una lista fija (multipolygon, boundary, site); cualquier otro valor cuenta como otro y la ausencia como sin_tipo.",
+    "La superposición explícita cuenta etiquetas simultáneas de las cinco categorías en el mismo elemento; no mide superposición geométrica.",
+    "No se leen ni infieren condiciones de acceso, horarios, uso público ni permisos.",
+    "No se publican identificadores, nombres, contactos, coordenadas ni ubicaciones individuales.",
+    "La fuente es una suposición fija: se declara el extracto de Geofabrik de Colombia sin comprobar el archivo recibido. Solo la fecha de la cabecera y el SHA-256 se leen del PBF; con otro extracto la declaración no corresponde. No se usan otras fuentes ni integración con el juego.",
+    "La fecha procede solo de la cabecera del PBF y el SHA-256 del archivo; no se fija manualmente una hora de extracción."
+  ]
+}
