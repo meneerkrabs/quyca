@@ -81,7 +81,7 @@ test('Un lote por bloque, sin árboles en la calzada y sin recursos al salir', (
   vivero.dispose();
   assert.equal(bajas, 4);
 });
-import { calles } from '../src/continente/malla.js';
+import { dividir, calles } from '../src/continente/malla.js';
 
 test('La franja de desgaste conserva el ancho de la vía y deja las marcas intactas', () => {
   const r = { line: [[0,0],[0,10]], width: 6, kind: 'primary', cotas: [8,8] };
@@ -90,6 +90,19 @@ test('La franja de desgaste conserva el ancho de la vía y deja las marcas intac
   assert.equal(g.position[6], 3);
   assert.deepEqual([...g.borde.slice(0, 4)], [-1,-1,1,1]);
   assert.ok(g.borde.slice(4).every(k => k === 0));
+});
+test('El desgaste del acceso 403090395 no cruza la Avenida Carrera 68', () => {
+  const nodo = [861450.9,984557.6];
+  const roads = [
+    { line: [[861453.6,984545.4],nodo], kind: 'service', width: 4 },
+    { line: [[861460.2,984548.1],[...nodo]], kind: 'primary', width: 9 },
+    { line: [[...nodo],[861424.9,984583.8]], kind: 'primary', width: 9 },
+  ];
+  for (const r of roads) r.cotas = [2550,2550];
+  const t = { X0: 861000, Z0: 984200, dx: 30, dz: 30 };
+  const bloques = dividir(t, { roads, buildings: [], areas: [], trees: [] });
+  const g = calles(t, bloques.find(b => b.tramos.length), t.X0, t.Z0);
+  assert.ok(g.borde.slice(0, 4).every(k => k === 0));
 });
 test('Una fachada paralela fuera del brazo no acerca la cámara a la cabeza', () => {
   const camera = new THREE.PerspectiveCamera();
