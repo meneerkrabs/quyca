@@ -15,8 +15,8 @@ export function network(roads) {
         n = Math.ceil(distance(a, { x, z }) / 22);
       for (let i = 1; i <= n; i++) {
         const b = i === n ? point(x, z) : point(start.x + ((x - start.x) * i) / n, start.z + ((z - start.z) * i) / n);
-        if (road.oneway !== -1) b.incoming.push(a);
-        if (!road.oneway || road.oneway === -1) a.incoming.push(b);
+        if (road.oneway !== -1) b.incoming.push({node:a,road});
+        if (!road.oneway || road.oneway === -1 || road.oneway === 'no') a.incoming.push({node:b,road});
         a = b;
       }
     }
@@ -34,8 +34,20 @@ export function network(roads) {
     return best;
   }
   let end;
-  return (from, to) => {
-    const dest = nearest(to);
+  return (from, to, lanes=false) => {
+    let dest = nearest(to);
+    // Proyectar la parada sobre el tramo, no sobre una muestra a diez metros.
+    if(lanes && dest) {
+      let best=distance(dest,to), ends=[];
+      for(const b of nodes.values()) for(const {node:a,road} of b.incoming) {
+        const x=b.x-a.x,z=b.z-a.z;
+        const u=((to.x-a.x)*x+(to.z-a.z)*z)/(x*x+z*z);
+        if(!(u>0 && u<1)) continue;
+        const q={x:a.x+u*x,z:a.z+u*z}, d=distance(q,to);
+        if(d<best-1e-6) { best=d; ends=[]; dest={...q,incoming:ends}; }
+        if(distance(dest,q)<1e-6) ends.push({node:a,road});
+      }
+    }
     if (!dest) return [];
     if (dest !== end) {
       end = dest;
@@ -49,10 +61,11 @@ export function network(roads) {
         let u;
         for (const n of open) if (!u || n.cost < u.cost) u = n;
         open.delete(u);
-        for (const v of u.incoming) {
+        for (const {node:v,road} of u.incoming) {
           const cost = u.cost + distance(u, v);
           if (cost < v.cost) {
             v.next = u;
+            v.road = road;
             v.cost = cost;
             open.add(v);
           }
@@ -60,7 +73,20 @@ export function network(roads) {
       }
     }
     const result = [];
-    for (let n = nearest(from); n && isFinite(n.cost); n = n.next) result.push({ x: n.x, z: n.z });
+    const origin=nearest(from);
+    if(lanes && origin===dest) {
+      let best=Infinity, start;
+      for(const {node,road} of dest.incoming) {
+        const x=node.x-dest.x,z=node.z-dest.z;
+        const u=((from.x-dest.x)*x+(from.z-dest.z)*z)/(x*x+z*z);
+        if(!(u>0 && u<=1)) continue;
+        const q={x:dest.x+x*u,z:dest.z+z*u,road}, d=distance(q,from);
+        if(d<best && d<=road.width/2) { start=q; best=d; }
+      }
+      if(start) result.push(start);
+    }
+    for (let n = origin; n && isFinite(n.cost); n = n.next) result.push(lanes
+      ? {x:n.x,z:n.z,road:n.road,crossing:n.incoming.length>2} : { x: n.x, z: n.z });
     return result;
   };
 }
@@ -147,6 +173,8 @@ export function atlas(ctx, places) {
       dot(goal, '#fff', 12);
       dot(goal, '#fa275c', 8);
     }
+    const stop=ctx.drive?.auto?.endpoint;
+    if(stop) { dot(stop,'#092633',8); dot(stop,'#ffdd59',5); }
     g.translate(p.x, p.z);
     g.rotate(-p.yaw);
     g.scale(1 / k, 1 / k);
