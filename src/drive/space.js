@@ -146,6 +146,16 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     for (const [id, other] of dynamic) {
       // Una lagartija se aparta; las aves vuelan por encima y los peces nadan por debajo.
       if (other === ignore || other.small || other.air || other.water) continue;
+      if (p.vehicle === 'voet' && other.end && Number.isFinite(other.dx + other.dz)) {
+        // La misma cápsula que usa el tráfico al frenar, incluso frente al bus.
+        const distance = (a,b) => {
+          const along = clamp(a*other.dx+b*other.dz,-other.end,other.end);
+          return (a-along*other.dx)**2+(b-along*other.dz)**2;
+        };
+        const dx=x-other.x, dz=z-other.z, d=distance(dx,dz);
+        if (d >= (radius+other.r)**2 || d > distance(p.x-other.x,p.z-other.z)+1e-12) continue;
+        return {kind:other.kind,id,dx,dz,vx:other.vx,vz:other.vz};
+      }
       const ox = x - other.x, oz = z - other.z;
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;

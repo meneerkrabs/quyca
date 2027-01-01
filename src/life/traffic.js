@@ -1,6 +1,7 @@
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
+import { blocks, dodge, yielding, reserved } from './calle.js';
 
 const kinds=['scooter','motor','scooter','motor','scooter','motor','golfkar','auto','taxi','bus'];
 const widths=[.4,.4,.4,.4,.4,.4,.75,.88,.88,1.06];
@@ -97,6 +98,7 @@ export function stopAhead(l,c) {
 
 export function traffic(ctx,rand,visible,seed) {
   const edges=graph(ctx.world.roads), cars=[], {player,dynamic}=ctx;
+  const district=blocks(ctx,edges);
   const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
   const add=c=>{ cars.push(c); dynamic.set('life:v'+c.id,c); };
@@ -169,6 +171,15 @@ export function traffic(ctx,rand,visible,seed) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
       if(gap<=0 || gap>25) return;
       let side=x*c.dz-z*c.dx;
+      if(o.mode==='voet' || o.kind==='mens') {
+        if(!yielding(c.id,side,c.r)) return;
+        const early=c.id%4===0;
+        if(!early && gap<10 && c.speed>3 && dist(c,player)<25**2 && !(c.horn>0)) {
+          ctx.bus.emit('traffic:horn'); c.horn=4;
+        }
+        speed=Math.min(speed,Math.max(0,(gap-c.end-c.r-(early?3.2:.95))*(early?.65:1.55)));
+        return;
+      }
       if(c.pass) {
         if(sameObstacle(c.pass.obstacle,o) && stationary(o)) return;
         const future=side+lateral(c.pass,c.s)-lateral(c.pass,c.s+gap);
@@ -185,7 +196,8 @@ export function traffic(ctx,rand,visible,seed) {
     if(!riding(player)) brake(player,1.3);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
-    for(const o of walkers) if(!o.air && !o.water) brake(o,o.r,0,true);
+    c.horn=Math.max(0,(c.horn||0)-dt);
+    for(const o of walkers) if(!o.air && !o.water && !o.small) brake(o,o.r,0,true);
     for(const o of cars) {
       if(c===o || dist(c,o)>32**2) continue;
       brake(o,o.r,o.end);
@@ -233,6 +245,10 @@ export function traffic(ctx,rand,visible,seed) {
     }
     if(!next) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
     const p=point(edge,s,prev,next);
+    if(!c.pass && edge.damage && !reserved(ctx,edge.damage,3)) {
+      const shift=dodge(s-edge.length/2,c.r,edge.offset||edge.road.width/2);
+      p.x+=shift*edge.dz; p.z-=shift*edge.dx;
+    }
     if(c.pass) {
       const side=lateral(c.pass,Math.max(s,c.pass.merge||0));
       p.x+=side*edge.dz; p.z-=side*edge.dx;
@@ -240,7 +256,19 @@ export function traffic(ctx,rand,visible,seed) {
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
     const playerGap=1.1+c.r;
-    const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
+    // Proteger también la punta del bus aunque alguien salga de detrás de otro vehículo.
+    const foot=o=>{
+      if(o.small || riding(o) || (o.mode!=='voet' && o.kind!=='mens') || dist(o,c)>49) return false;
+      const gap=v=>{
+        const x=o.x-v.x,z=o.z-v.z;
+        const t=Math.max(-v.end,Math.min(v.end,x*v.dx+z*v.dz));
+        return (x-t*v.dx)**2+(z-t*v.dz)**2;
+      };
+      const d=gap(candidate);
+      return d<(c.r+.5)**2 && d<gap(c);
+    };
+    const blocked=foot(player) || walkers.some(foot) || [...ctx.peers.values()].some(foot) ||
+      (!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player));
     const closer=o=>o && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
       dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
     const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
@@ -362,5 +390,5 @@ export function traffic(ctx,rand,visible,seed) {
     }
     for(let i=cars.length-1;i>=0;i--) if(!cars[i].reserved && !seen.has(cars[i].id)) remove(i);
   }
-  return {...boarding,cars,update,snapshot,apply,line:track,next: c=>stopAhead(track,c)};
+  return {...boarding,cars,update,snapshot,apply,district,line:track,next: c=>stopAhead(track,c)};
 }

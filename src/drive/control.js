@@ -1,6 +1,7 @@
 import { automatic } from './automatic.js';
 import { step, DT, clamp, profiles } from './physics.js';
 import { makeSpace } from './space.js';
+import { suspension } from '../life/calle.js';
 
 // Dieper dan dit loopt er water in de motor.
 const stall = { golfkar: .42, scooter: .42, motor: .48, auto: .55, taxi: .55, suv: .65, pickup: .62, 'golfkar-lang': .42 };
@@ -10,6 +11,7 @@ const CRASH = 7, CLINIC = 45000;
 export function controller(ctx) {
   const { world, dynamic, trunks, player: p, bus, input, weather, t, sea } = ctx;
   const space = makeSpace(world, dynamic, trunks, sea?.bed);
+  const bounce=suspension(), impact=amp=>bus.emit('street:bump',amp);
   let parked, elapsed = 0, cooldown = 0, rebound = 0, suspended = false, stuck = 0, soaked = 0;
   let fallCost = false, serial = 0;
   const session = ctx.test ? 'test' : (globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
@@ -184,7 +186,7 @@ export function controller(ctx) {
       }
     }
     if (p.busy) return;
-    p.y = height(p.x, p.z);
+    p.y = height(p.x, p.z)+bounce(p,ctx.life?.damage?.(p),DT,impact);
     if (p.mode !== 'voet' && -space.ground(p.x, p.z) > stall[p.vehicle]) drown();
   }
   function update(dt) {

@@ -768,6 +768,10 @@ export function create(ctx) {
       audio.toggle();
       settings();
     });
+    button(t('Huismuziek','Música de las casas')+`: ${(ctx.houseVolume??.5)*100} %`,()=>{
+      ctx.houseVolume=ctx.houseVolume===0?1:ctx.houseVolume===1?.5:0;
+      settings();
+    });
     if (s.helmet)
       button(helmetLabel(), () => {
         s.wear = !s.wear;
