@@ -80,6 +80,16 @@ export function anden(ctx,lista,azar) {
       a.pausa=12; a.accion='vender'; a.wave=true;
     }
   }
+  function puertaLibre(l) {
+    const f=l.frente;
+    for(let i=1;i<=16;i++) {
+      const x=f.x-i*1.85/16*Math.sin(f.yaw),z=f.z-i*1.85/16*Math.cos(f.yaw);
+      if(!world.listo(x,z) || ctx.drive.space.stem?.(x,z,.36)) return false;
+      const muro=ctx.drive.space.wall(x,z,.36);
+      if(muro && l.edificio && !l.edificio.endsWith(':'+muro.id)) return false;
+    }
+    return true;
+  }
   function pasoLibre(a) {
     const {e,w,x,z}=a;
     for(let i=1,n=Math.ceil(Math.abs(w)*7);i<=n;i++) {
@@ -179,12 +189,14 @@ export function anden(ctx,lista,azar) {
   }
   return function paso(dt,muestra,meta,inicio,cars) {
     vehiculo=p.mode==='voertuig'?cuerpo(p):null;
+    if(ctx.drive.parked) cars=[...cars,cuerpo(ctx.drive.parked)];
     tiempo-=dt;
     if (inicio || tiempo<=0) { poblacion(muestra,meta,inicio,cars); tiempo=1; }
     for (const a of lista) {
       const {e}=a;
       a.vx=a.vz=0;
-      if(distancia2(a,a.ancla)>.8**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
+      // Oscilar dentro de un círculo de medio metro no es avanzar.
+      if(distancia2(a,a.ancla)>1.05**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
       else a.quieto+=dt;
       if(a.quieto>10 && !a.destino && !a.desvio && a.pausa<=dt) salir(a,cars,dt);
       if(a.desvio) {
@@ -220,6 +232,7 @@ export function anden(ctx,lista,azar) {
             // El frente está 1,2 m por fuera del muro. Solo se atraviesa por
             // el eje de la puerta, conservando la instancia detrás de la fachada.
             if (a.accion==='entrar') {
+              if(!puertaLibre(a.destino)) { a.accion='volver'; continue; }
               a.accion='umbral';
               a.interior={x:f.x-1.85*Math.sin(f.yaw),z:f.z-1.85*Math.cos(f.yaw)};
             } else if (a.accion==='umbral') {

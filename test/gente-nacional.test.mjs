@@ -185,3 +185,15 @@ test('el andén conserva su rasante aunque otro sendero quede por debajo',()=>{
   const [a]=lista;
   assert.ok(Math.abs(a.y-(11+a.s/20))<.001);
 });
+test('al bajar del carro, el caminante respeta la carrocería estacionada',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:20,dx:1,dz:0,road:{width:6}};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  ctx.drive.parked={x:a.x+2,z:a.z,vehicle:'auto',yaw:0,y:a.y};
+  for(let i=0;i<60;i++) {
+    paso(.05,[e],1,false,[]);
+    assert.ok(a.x<=ctx.drive.parked.x-1.32);
+  }
+});
