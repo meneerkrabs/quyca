@@ -18,9 +18,10 @@ export function controller(ctx) {
   const anterior = {}, dibujo = {};
   let continuo = false, desnivel = 0, previo = 0;
   function pose() {
-    if (!continuo || p.fall || p.busy || p.sentado || source === 'guest' || route ||
+    if (!continuo || Math.abs(p.x-anterior.x) > 1 || Math.abs(p.z-anterior.z) > 1 || p.fall || p.busy || p.sentado || source === 'guest' || route ||
         p.mode !== anterior.mode || p.vehicle !== anterior.vehicle) return p;
     const f = clamp(elapsed / DT, 0, 1);
+    // Copiar la pose completa para no compartir un estado de juego mutable.
     Object.assign(dibujo, p);
     for (const k of ['x', 'y', 'z', 'yaw', 'steer']) dibujo[k] = anterior[k] + (p[k] - anterior[k]) * f;
     dibujo.y += previo + (desnivel - previo) * f;

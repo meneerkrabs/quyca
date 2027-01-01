@@ -81,3 +81,29 @@ test('La franja de desgaste conserva el ancho de la vía y deja las marcas intac
   assert.deepEqual([...g.borde.slice(0, 4)], [-1,-1,1,1]);
   assert.ok(g.borde.slice(4).every(k => k === 0));
 });
+test('Una fachada paralela fuera del brazo no acerca la cámara a la cabeza', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const player = { x: 0, y: 0, z: 0, yaw: 0, vehicle: 'motor', speed: 8 };
+  const mirar = follow({ THREE, camera, player, input: {} }, {
+    ground: () => 0, wall: (x,z,r) => x+r > .84,
+  });
+  for (let i=0; i<120; i++) {
+    player.z -= player.speed*DT;
+    mirar(DT);
+    assert.ok(camera.position.z-player.z > 5);
+  }
+});
+
+test('Un cambio de destino externo y una caída descartan la muestra anterior', () => {
+  const ctx = makeContext({ buildings: [], areas: [], roads: [], height: () => 1, onLand: () => true,
+    spawn: { x: 0, z: 0, yaw: 0, vehicle: 'motor', mode: 'voertuig' } });
+  const drive = controller(ctx);
+  ctx.input.throttle = 1;
+  drive.update(2*DT);
+  ctx.player.fall = .4;
+  assert.equal(drive.pose, ctx.player);
+  ctx.player.fall = 0;
+  ctx.player.z = 800000;
+  drive.update(DT/2);
+  assert.equal(drive.pose.z, ctx.player.z);
+});

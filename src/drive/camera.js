@@ -6,7 +6,7 @@ const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
 export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
   let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
-  let shorten = 0;
+  let shorten = 0, ultimoAngulo;
   // Proyectar la carrocería completa, incluso cuando cruza en diagonal.
   function blocked(x, z, u, v, reach) {
     let most = 0, cut = 0;
@@ -79,6 +79,12 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     const largo = Math.max(.001, Math.hypot(desired.x, desired.z));
     const ux = desired.x / largo, uz = desired.z / largo;
     const paso = high ? .5 : .12;
+    // Proyectar el giro, no engordar todas las paredes de una calle estrecha.
+    const cambio = theta - (ultimoAngulo ?? theta);
+    ultimoAngulo = theta;
+    const giro = clamp(Math.atan2(Math.sin(cambio), Math.cos(cambio)) * .16 / Math.max(.001, dt), -.55, .55);
+    const anticipar = !high && Math.abs(giro) > .002;
+    const futuroX = Math.sin(theta + giro), futuroZ = Math.cos(theta + giro);
     let limite = largo, aviso = largo, pendiente = desired.y / largo;
     for (let s = paso; s < largo + paso; s += paso) {
       const d = Math.min(s, largo), a = x + ux * d, b = z + uz * d;
@@ -86,8 +92,8 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
         limite = Math.max(.04, d - paso);
         break;
       }
-      // Anticipar las esquinas con un segundo radio antes del corte de seguridad.
-      if (!high && aviso === largo && space.wall(a, b, .95)) aviso = Math.max(.25, d - paso);
+      if (anticipar && aviso === largo && space.wall(x + futuroX*d, z + futuroZ*d, .24))
+        aviso = Math.max(.25, d - paso);
       // Junto al eje puede cambiar la vía elegida. No extrapolar un bordillo
       // de pocos centímetros a toda la longitud del brazo.
       const suelo = space.ground(a, b);
