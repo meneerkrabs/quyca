@@ -1,3 +1,5 @@
+import estaciones from '../../../data/estaciones.json' with {type:'json'};
+import { mobiliario } from '../../lugares/obstaculos.js';
 import { cuerpo, ocupa } from '../../drive/cuerpo.js';
 import { distancia2, permitido, frente, altura } from './red.js';
 
@@ -8,10 +10,19 @@ export function afluencia(formato,{hours:h,day}) {
   if (formato==='terminal') return h>=4 && h<23?4:1;
   return h>=8 && h<20?2:0;
 }
+// Reservar también las estaciones aún no dibujadas. El surtidor cambia al
+// acercarse el jugador, pero nunca aparece sobre un peatón o su bandeja.
+const bahias=mobiliario(32);
+for(const [,,,,x,z,dx,dz,grande,a,b] of estaciones.estaciones) {
+  const yaw=Math.atan2(dx,dz)+(grande?0:Math.PI/2);
+  if(grande) bahias.agregar('cubierta',x,z,yaw,6.7,6.7,0);
+  else bahias.agregar('islero',x+Math.sin(yaw),z+Math.cos(yaw),yaw,3.5,4.4,0);
+  bahias.agregar('entrada',(x+a)/2,(z+b)/2,Math.atan2(x-a,z-b),3.5,Math.hypot(x-a,z-b)+3.5,0);
+}
 export function anden(ctx,lista,azar) {
   const {world,player:p,dynamic}=ctx;
   let serie=0, tiempo=0;
-  const mueble=(x,z,id)=>ctx.lugares?.muebles?.toca(x,z,.36,id);
+  const mueble=(x,z,id)=>bahias.toca(x,z,.36) || ctx.lugares?.muebles?.toca(x,z,.36,id);
   const libre=(x,z,cruce=false)=>{
     if(mueble(x,z) || !world.listo(x,z) || world.onLand?.(x,z)===false || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.36) || ctx.drive.space.stem?.(x,z,.36)) return false;
     // Un andén lateral puede terminar sobre la calzada transversal.
@@ -79,7 +90,7 @@ export function anden(ctx,lista,azar) {
       } else a.accion='esperar';
     } else if (u<.39 && ctx.clock.hours>=6 && ctx.clock.hours<20) {
       // La bandeja gira con la persona y sobresale hasta 62 cm.
-      if(lista.some(o=>o!==a && distancia2(a,o)<(o.accion==='vender'?1.26:.96)**2)) return;
+      if(bahias.toca(a.x,a.z,.64) || lista.some(o=>o!==a && distancia2(a,o)<(o.accion==='vender'?1.26:.96)**2)) return;
       a.pausa=12; a.accion='vender'; a.wave=true;
     }
   }
