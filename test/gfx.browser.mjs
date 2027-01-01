@@ -82,7 +82,20 @@ for (const method of ['log','gewoon','omgekeerd']) {
 }
 
 for (const mobile of [false,true]) {
-  const {page,close,errors} = await open({ mobile,query:'taal=es&regreso=1' });
+  const {page,close,errors} = await open({
+    mobile, query:'taal=es&regreso=1',
+    // Mantener el arranque real; no depender de la cuota o del clima actual de Open-Meteo.
+    beforeNavigation: page => page.route(
+      /^https:\/\/api\.open-meteo\.com\/v1\/forecast\?/,
+      route => route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: { current: {
+          time: Math.floor(Date.now()/1000), weather_code: 0, cloud_cover: 14,
+          precipitation: 0, wind_speed_10m: 4, wind_direction_10m: 70,
+        } },
+      }),
+    ),
+  });
   try {
     const panel = page.locator('.game-panel');
     await page.keyboard.press('Escape');
@@ -110,8 +123,7 @@ for (const mobile of [false,true]) {
     await page.reload();
     await page.waitForFunction(()=>window.quyca?.frames>3);
     assert.equal(await page.evaluate(()=>quyca.ctx.gfx.level),'basico');
-    // La recarga de esta prueba puede cancelar la consulta del tiempo en curso.
-    const own = errors.filter(e => !/^https:\/\/api\.open-meteo\.com\/.*net::ERR_ABORTED$/.test(e));
-    assert.deepEqual([...own,...await page.evaluate(()=>quyca.errors)],[]);
+    await page.waitForFunction(() => quyca.ctx.weather.live === true);
+    assert.deepEqual([...errors,...await page.evaluate(()=>quyca.errors)],[]);
   } finally { await close(); }
 }
