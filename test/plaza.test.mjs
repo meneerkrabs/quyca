@@ -61,4 +61,14 @@ test('200 clientes: aforo, cruce en pareja, salida, reunión y abuso',async()=>{
   for(let i=0;i<25;i++) canal.acepta({...datos,userId:'46',peerId:'46',byteLength:50});
   assert.ok(grupo[0].bloqueados.has('46'));
   await paso(2);assert.equal(grupo[0].ctx.visitantes.size,1);
+  const sala=salas.get('todos').get('44');
+  let aceptados=0;
+  for(let i=0;i<200;i++) {
+    const meta={userId:'nuevo'+i,peerId:'nuevo'+i};
+    sala.alta(meta);
+    if(canal.acepta({...meta,kind:'message',byteLength:50})) aceptados++;
+    sala.baja(meta);
+  }
+  assert.ok(aceptados<=20,'limitar la rotación de identidades');
+  assert.ok(canal.acepta({userId:'47',peerId:'47',kind:'message',byteLength:50}));
 });

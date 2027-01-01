@@ -11,6 +11,15 @@ export function plaza(ctx,label,ocultos,estado,{unir=joinRoom,ahora=()=>performa
 
   let activa=0, fin=false, celda, llenas=0, cambio=0, proxima=0, rotar=0, espera=30000;
   ctx.net.publico=region;
+  // Presupuesto compartido entre sectores. Un cruce de sala no es un alta nueva.
+  let cupos=limite, recarga=ahora();
+  function admitir(id,t) {
+    if([...salas.values()].some(s=>s.links.has(id))) return true;
+    cupos=Math.min(limite,cupos+(t-recarga)/500);
+    recarga=t;
+    if(cupos<1) return false;
+    cupos--;return true;
+  }
   // Contar también las negociaciones con descripción remota, no las ofertas vacías.
   class Conexion extends (globalThis.RTCPeerConnection??Object) {
     async setRemoteDescription(d) {
@@ -51,6 +60,9 @@ export function plaza(ctx,label,ocultos,estado,{unir=joinRoom,ahora=()=>performa
       const pc=room.getPeers()[peerId]?.connection;
       if(fin || s.cerrada || ocultos.has(id) || s.links.has(id)) return pc?.close();
       const t=ahora();
+      if(!admitir(id,t)) {
+        pc?.close();pc?.dispatchEvent(new Event('connectionstatechange'));return;
+      }
       s.links.set(id,{pc,peerId,q:[],visto:t,enviado:-Infinity,inicio:t,n:0});
     });
     room.onPeerLeave(({userId:id,peerId})=>{if(s.links.get(id)?.peerId===peerId) s.links.delete(id)});
