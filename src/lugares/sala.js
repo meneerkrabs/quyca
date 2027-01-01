@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { ambiente } from './ambiente.js';
+import { precios } from './compra.js';
 import { room, workshop } from '../interiors/scene.js';
 import { color, rotulo } from './fachadas.js';
 
@@ -8,17 +10,27 @@ export function acciones(l) {
   if (!l.puerta || l.soloBusqueda || l.estado !== 'registrado') return null;
   const f = l.formato;
   if (tiendas.includes(f)) return ['Water kopen', 'Comprar agua', 1500];
-  if (comidas.includes(f)) return ['Eten', 'Comer', 6000];
+  if (comidas.includes(f)) return ['Eten', 'Comer', precios.Comer];
   if (['hotel', 'hostal'].includes(f)) return ['Slapen', 'Dormir', 24000];
-  if (f === 'gasolinera') return ['Tanken', 'Tanquear', 10000];
+  if (f === 'gasolinera') return ['Rondkijken', 'Mirar alrededor', 0];
   if (['templo', 'museo', 'estadio', 'escuela', 'hospital'].includes(f))
     return ['Rondkijken', 'Mirar alrededor', 0];
   return null;
 }
 export function plantilla(l) {
   const f = l.formato,
-    ancho = Math.max(6, Math.min(14, Math.floor(Math.sqrt(l.area)))),
-    fondo = ancho + 2;
+    ancho = Math.max(
+      6,
+      Math.min(
+        { tienda: 6, farmacia: 7, gasolinera: 7, hotel: 9, hostal: 9, hospital: 10 }[f] ?? 14,
+        Math.floor(Math.sqrt(l.area || 36)),
+      ),
+    ),
+    fondo = ['hotel', 'hostal', 'hospital'].includes(f)
+      ? Math.max(10, ancho + 2)
+      : ['tienda', 'gasolinera', 'farmacia'].includes(f)
+        ? 6
+        : ancho + 2;
   const estantes = [],
     compra = tiendas.includes(f),
     mostrador = f === 'tienda' || f === 'farmacia';
@@ -33,6 +45,7 @@ export function plantilla(l) {
   return {
     ancho,
     fondo,
+    cristiano: l.cristiano,
     color: color(l),
     lema: rotulo(l),
     estantes,
@@ -46,7 +59,8 @@ export function sala(l) {
   const datos = plantilla(l),
     f = l.formato,
     campo = f === 'estadio';
-  const root = campo ? new T.Group() : room(datos);
+  const propio = ['templo', 'hotel', 'hostal', 'hospital', 'tienda', 'farmacia', 'gasolinera'].includes(f);
+  const root = campo ? new T.Group() : propio ? ambiente(datos, f) : room(datos);
   const { box, round, finish } = workshop(root),
     { ancho: w, fondo: d } = datos;
   const madera = '#915533',
@@ -62,6 +76,12 @@ export function sala(l) {
     }
     for (const z of [-4, -88]) box(0, 2.4, z, 7.3, 0.14, 0.14, blanco);
     for (const z of [-4, -46, -88]) box(0, 0.01, z, 56, 0.02, 0.14, blanco);
+    for (const lado of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        box(lado * (28.5 + i * 0.54), 0.54 + i * 0.67, -46, 0.57, 1, 88, i % 2 ? azul : oro);
+        box(0, 0.54 + i * 0.67, -46 + lado * (43 + i * 0.54), 52, 1, 0.57, i % 2 ? azul : oro);
+      }
+    }
     for (const lado of [-1, 1])
       for (const z of [-10, -82]) {
         box(lado * 29, 9, z, 0.23, 18, 0.23, '#52636a');
@@ -85,6 +105,20 @@ export function sala(l) {
       for (const lado of [-1, 1]) {
         box(lado * w * 0.3, 0.27, z, w * 0.32, 0.54, 0.52, madera);
         box(lado * w * 0.3, 0.71, z + 0.2, w * 0.32, 0.48, 0.1, madera);
+      }
+  }
+  if (comidas.includes(f)) {
+    const pasteleria = f === 'panadería';
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * Math.min(w * 0.26, 2.1);
+      box(x, 2.87, -d * 0.45, 0.033, 0.65, 0.033, madera);
+      round(x, 2.52, -d * 0.45, 0.66, 0.33, 0.66, f === 'café' ? madera : oro);
+    }
+    if (pasteleria || f === 'café')
+      for (let j = 0; j < 3; j++) {
+        box(0, 0.31 + j * 0.39, -d + 1.45, Math.min(w - 1, 5), 0.08, 0.35, madera);
+        for (let i = -5; i <= 5; i++)
+          round(i * 0.398, 0.46 + j * 0.39, -d + 1.42, 0.36, 0.23, 0.3, pasteleria ? '#edab58' : '#dfc9a7');
       }
   }
   if (f === 'museo') {
@@ -136,5 +170,23 @@ export function sala(l) {
         }
       }
   }
+  const puestos = ['hospital', 'hotel', 'hostal'].includes(f)
+    ? [
+        [-w * 0.17, -4.27],
+        [0.68, -6.3],
+      ]
+    : ['tienda', 'farmacia', 'gasolinera'].includes(f)
+      ? [[-0.18, -4.24]]
+      : ['templo', 'estadio'].includes(f)
+        ? []
+        : ['museo', 'escuela'].includes(f)
+          ? [[-0.92, -d + 2.12]]
+          : comidas.includes(f)
+            ? [
+                [-0.54, -d + 1.86],
+                [1.53, -d * 0.4],
+              ]
+            : [[0.83, -3.65]];
+  root.userData.personal = { id: l.id, puestos };
   return finish();
 }

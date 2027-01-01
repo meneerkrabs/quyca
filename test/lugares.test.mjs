@@ -1,16 +1,71 @@
 import test from 'node:test';
+import { fresh } from '../src/game/state.js';
+import { efectuar } from '../src/lugares/compra.js';
+import { mover } from '../src/lugares/paseo.js';
+import { detalles } from '../src/lugares/volumen.js';
+
+test('El saldo y el descanso son los de la partida, no contadores paralelos', () => {
+  const estado = fresh(),
+    reloj = { hours: 14, day: 1 };
+  estado.hours = 14;
+  estado.energy = 15;
+  const datos = new Map();
+  const almacenamiento = { getItem: (k) => datos.get(k), setItem: (k, v) => datos.set(k, v) };
+  const pagar = (a) => efectuar(estado, reloj, 'partida', almacenamiento, a);
+  assert.ok(pagar('Comer'));
+  assert.ok(estado.energy > 15 && estado.cash < 85000);
+  assert.ok(pagar('Dormir'));
+  assert.equal(estado.energy, 100);
+  assert.equal(reloj.hours, 7);
+  assert.equal(JSON.parse(datos.get('partida')).cash, estado.cash);
+  const antes = estado.cash;
+  assert.equal(pagar('Tanquear'), false);
+  assert.equal(estado.cash, antes);
+  almacenamiento.setItem = () => {
+    throw Error('sin cuota');
+  };
+  assert.equal(pagar('Comer'), false);
+  assert.equal(estado.cash, antes);
+});
+test('Caminar en ambos ejes sin atravesar muebles', () => {
+  const p = { x: 0, z: -1, yaw: 0 };
+  const obstaculos = [[-0.5, -2.2, 0.5, -1.5]];
+  mover(p, 0, 1, 1, obstaculos);
+  assert.ok(p.z > -1.5);
+  mover(p, 1, 0, 1, obstaculos);
+  assert.ok(p.x > 1);
+});
+test('Variaciones estables y volumen específico por formato', () => {
+  const l = { id: 'w12', formato: 'templo', cristiano: true };
+  assert.deepEqual(detalles(l, 6), detalles(l, 6));
+  assert.notDeepEqual(detalles(l, 6), detalles({ ...l, formato: 'hotel' }, 6));
+  assert.ok(detalles(l, 6).some((b) => b[1] > 7));
+});
 import { plantilla, acciones } from '../src/lugares/sala.js';
 import { rotulo, frente } from '../src/lugares/fachadas.js';
 
 import { visibles } from '../src/lugares/fachadas.js';
 
-test('Un solo nombre en la puerta y la sala, sin acceso si desaparece el volumen',()=>{
-  const l={id:'w1',nombre:'Makro',formato:'tienda',estado:'registrado',edificio:'a:1',puerta:[5,-1.2,Math.PI],area:100};
-  assert.equal(plantilla(l).lema,rotulo(l));
-  assert.deepEqual(visibles([l],new Map(),{x:5,z:-1}),[]);
-  const r=[[0,0],[10,0],[10,10],[0,10]];
-  const cerca=visibles([{...l,id:'w2',nombre:''},l],new Map([['a:1',r]]),{x:5,z:-1});
-  assert.deepEqual(cerca.map(rotulo),['Makro']);
+test('Un solo nombre en la puerta y la sala, sin acceso si desaparece el volumen', () => {
+  const l = {
+    id: 'w1',
+    nombre: 'Makro',
+    formato: 'tienda',
+    estado: 'registrado',
+    edificio: 'a:1',
+    puerta: [5, -1.2, Math.PI],
+    area: 100,
+  };
+  assert.equal(plantilla(l).lema, rotulo(l));
+  assert.deepEqual(visibles([l], new Map(), { x: 5, z: -1 }), []);
+  const r = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+  const cerca = visibles([{ ...l, id: 'w2', nombre: '' }, l], new Map([['a:1', r]]), { x: 5, z: -1 });
+  assert.deepEqual(cerca.map(rotulo), ['Makro']);
 });
 
 test('Un acceso en una esquina no deja el letrero en el aire', () => {

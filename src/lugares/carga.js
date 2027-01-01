@@ -61,8 +61,9 @@ export function fuente(url, firma) {
     }
     return JSON.parse(new TextDecoder().decode(b));
   }
-  let indice, turno=0;
-  const cache=new Map();
+  let indice,
+    turno = 0;
+  const cache = new Map();
   async function abrir() {
     indice ??= leer('indice.json', 1800000, firma, AbortSignal.timeout(18000)).catch((error) => {
       indice = null;
@@ -89,20 +90,25 @@ export function fuente(url, firma) {
   return {
     ...zona,
     async consultar(texto) {
-      const ahora=++turno;
-      const lista=[];
-      for(const t of (await abrir()).buscar){
-        if(ahora!==turno)return [];
-        let solicitud=cache.get(t.archivo);
-        if(!solicitud){
-          solicitud=leer(t.archivo, Math.min(t.bytes, 2000000),t.sha256,AbortSignal.timeout(30000)).catch(e=>{cache.delete(t.archivo);throw e;});
-          cache.set(t.archivo,solicitud);
-          if(cache.size>2)cache.delete(cache.keys().next().value);
+      const ahora = ++turno;
+      const lista = [];
+      for (const t of (await abrir()).buscar) {
+        if (ahora !== turno) return [];
+        let solicitud = cache.get(t.archivo);
+        if (!solicitud) {
+          solicitud = leer(t.archivo, Math.min(t.bytes, 2000000), t.sha256, AbortSignal.timeout(30000)).catch(
+            (e) => {
+              cache.delete(t.archivo);
+              throw e;
+            },
+          );
+          cache.set(t.archivo, solicitud);
+          if (cache.size > 2) cache.delete(cache.keys().next().value);
         }
-        lista.push(...buscar(await solicitud,texto));
-        if(lista.length>=30)break;
+        lista.push(...buscar(await solicitud, texto));
+        if (lista.length >= 30) break;
       }
-      return lista.slice(0,30);
+      return lista.slice(0, 30);
     },
   };
 }

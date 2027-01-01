@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { volumen, semilla } from './volumen.js';
 
 export const rotulo = (l) => l.nombre || l.red || l.formato.toLocaleUpperCase('es');
 const simbolos = {
@@ -31,7 +32,7 @@ export function color(l) {
   if (['farmacia', 'salud', 'hospital'].includes(l.formato)) return '#00665f';
   if (['templo', 'hotel', 'museo', 'hostal'].includes(l.formato)) return costa ? '#16476d' : '#50395b';
   if (l.tipo?.includes('=')) return '#153248';
-  return costa ? '#06717e' : ['#944331', '#16575e', '#33478a'][Math.floor(l.x) % 3];
+  return (costa ? ['#06717e', '#743942', '#2c4862'] : ['#944331', '#16575e', '#33478a'])[semilla(l.id) % 3];
 }
 // Se usa el anillo recortado que consume la colisión, no la huella previa al retiro vial.
 export function frente(l, ring) {
@@ -44,7 +45,7 @@ export function frente(l, ring) {
     if (longitud < 1.5) continue;
     const u = (c - a) / longitud,
       v = (d - b) / longitud;
-    const ancho = Math.min(4, longitud - 0.05, Math.sqrt(l.area) * 0.47);
+    const ancho = Math.min(l.formato ? 10 : 4, longitud - 0.05, Math.sqrt(l.area) * 0.94);
     const k = Math.min(longitud - ancho / 2, Math.max(ancho / 2, (px - a) * u + (pz - b) * v));
     const x = a + k * u,
       z = b + k * v;
@@ -64,23 +65,33 @@ export function frente(l, ring) {
 
 // Una sola selección para el lote de dibujo, el botón y la transición de entrada.
 export function visibles(filas, casas, p) {
-  const lista=[];
-  for(const l of filas) {
-    if(l.centro||l.soloBusqueda||['cerrado','revisar'].includes(l.estado))continue;
-    const [x,z]=l.puerta??[l.x,l.z];
-    const ring=casas.get(l.edificio);
-    const cara=l.puerta&&ring&&frente(l,ring);
-    if(l.puerta&&!cara)continue;
-    if(!cara && !l.tipo?.includes('=') && !['library','theatre','cinema','arts_centre','marketplace','aerodrome','terminal'].includes(l.tipo))continue;
-    lista.push({...l,frente:cara,ring,d:Math.hypot(x-p.x,z-p.z)});
+  const lista = [];
+  for (const l of filas) {
+    if (l.centro || l.soloBusqueda || ['cerrado', 'revisar'].includes(l.estado)) continue;
+    const [x, z] = l.puerta ?? [l.x, l.z];
+    const ring = casas.get(l.edificio);
+    const cara = l.puerta && ring && frente(l, ring);
+    if (l.puerta && !cara) continue;
+    if (
+      !cara &&
+      !l.tipo?.includes('=') &&
+      !['library', 'theatre', 'cinema', 'arts_centre', 'marketplace', 'aerodrome', 'terminal'].includes(
+        l.tipo,
+      )
+    )
+      continue;
+    lista.push({ ...l, frente: cara, ring, d: Math.hypot(x - p.x, z - p.z) });
   }
-  lista.sort((a,b)=>a.d-b.d||Number(!!b.nombre)-Number(!!a.nombre)||a.id.localeCompare(b.id));
-  const vistos=new Set();
-  return lista.filter(l=>{
-    const clave=l.edificio||l.id;
-    if(vistos.has(clave))return false;
-    vistos.add(clave);return true;
-  }).slice(0,32);
+  lista.sort((a, b) => a.d - b.d || Number(!!b.nombre) - Number(!!a.nombre) || a.id.localeCompare(b.id));
+  const vistos = new Set();
+  return lista
+    .filter((l) => {
+      const clave = l.edificio || l.id;
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    })
+    .slice(0, 32);
 }
 
 // Un atlas y una sola malla para todas las puertas del barrio.
@@ -88,8 +99,9 @@ export function fachadas(ctx, lista) {
   const { world, player: p, origen: o } = ctx;
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 1024;
+  canvas.height = 2048;
   const g = canvas.getContext('2d'),
+    edificios = [],
     puntos = [],
     uv = [];
   for (const [i, l] of lista.slice(0, 32).entries()) {
@@ -119,9 +131,12 @@ export function fachadas(ctx, lista) {
     g.font = 'bold 32px system-ui';
     g.fillText(simbolos[l.formato] ?? '◆', a + 44, b + 29, 74);
     g.fillStyle = 'white';
-    g.font = 'bold 40px ' + (['templo', 'museo'].includes(l.formato) ? 'serif' : 'system-ui');
+    const fuente = ['templo', 'museo'].includes(l.formato)
+      ? 'serif'
+      : ['system-ui', 'Georgia', 'Verdana', 'monospace'][semilla(l.id) % 4];
+    g.font = 'bold 40px ' + fuente;
     g.fillText(rotulo(l), a + 292, b + 27, 402);
-    function plano(w, y, alto, distancia, u0, v0, u1, v1) {
+    function plano(w, y, alto, distancia, u0, v0, u1, v1, centro = 0) {
       for (const [s, t] of [
         [0, 0],
         [1, 0],
@@ -130,43 +145,54 @@ export function fachadas(ctx, lista) {
         [1, 1],
         [0, 1],
       ]) {
-        const r = (s - 0.5) * w;
+        const r = (s - 0.5) * w + centro;
         puntos.push(x - o.x + r * dz + dx * distancia, h + y + alto * t, z - o.z - r * dx + dz * distancia);
-        uv.push((a + u0 + (u1 - u0) * s) / 1024, 1 - (b + v1 + (v0 - v1) * t) / 1024);
+        uv.push((a + u0 + (u1 - u0) * s) / 1024, 1 - (b + v1 + (v0 - v1) * t) / 2048);
       }
     }
     if (puerta) {
-      plano(1.44, -0.14, 2.48, -0.99, 2, 2, 5, 5);
-      plano(0.06, 0.03, 2.24, -0.96, 2, 59, 4, 61);
-      plano(1.16, 1.05, 0.055, -0.96, 2, 59, 4, 61);
-      if (l.formato === 'templo') {
-        plano(0.8, 2.89, 0.48, -0.96, 2, 2, 5, 5);
-        plano(1.1, 3.37, 0.09, -0.96, 2, 59, 4, 61);
+      edificios.push({ l, h });
+      const y = l.formato === 'templo' ? 4.57 : ['hotel', 'hostal'].includes(l.formato) ? 2.87 : 2.71;
+      plano(ancho, y, 0.72, -0.66, 1, 1, 511, 63);
+      const mensaje = {
+        hospital: 'URGENCIAS',
+        gasolinera: 'CORRIENTE  $ 14.900',
+        supermercado: 'CARGUE',
+        hipermercado: 'CARGUE',
+        escuela: 'PATIO',
+      }[l.formato];
+      if (mensaje || ['hostal', 'hotel'].includes(l.formato)) {
+        // Una franja del atlas en la mitad inferior de la textura.
+        const x0 = (i % 8) * 128,
+          y0 = 1024 + Math.floor(i / 8) * 240;
+        const vertical = !mensaje;
+        g.fillStyle = l.formato === 'hospital' ? '#a13030' : '#193747';
+        g.fillRect(x0, y0, 128, 240);
+        g.fillStyle = 'white';
+        g.font = 'bold 35px system-ui';
+        if (vertical)
+          [...l.formato.toUpperCase()].forEach((c, j) => g.fillText(c, x0 + 64, y0 + 20 + 39 * j));
+        else
+          mensaje
+            .split(' ')
+            .filter(Boolean)
+            .forEach((c, j) => g.fillText(c, x0 + 64, y0 + 42 + 62 * j, 120));
+        plano(
+          Math.min(ancho * 0.25, vertical ? 0.74 : 1.16),
+          vertical ? 3.45 : 0.47,
+          vertical ? 3.18 : 1.69,
+          -0.75,
+          x0 - a + 1,
+          y0 - b + 1,
+          x0 - a + 127,
+          y0 - b + 239,
+          ancho * 0.35,
+        );
       }
-      if (l.formato === 'gasolinera' || l.formato === 'estadio') {
-        plano(ancho, 2.95, 0.12, -0.96, 2, 59, 4, 61);
-        plano(ancho, 0.31, 0.21, -0.96, 2, 59, 4, 61);
-      }
-      for (const lado of [-1, 1]) {
-        const r = lado * 0.55;
-        for (const [s, t] of [
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 0],
-          [1, 1],
-          [0, 1],
-        ]) {
-          puntos.push(
-            x - o.x + (r + s * 0.05) * dz - dx * 0.97,
-            h + t * 2.25,
-            z - o.z - (r + s * 0.05) * dx - dz * 0.97,
-          );
-          uv.push((a + 3) / 1024, 1 - (b + 60) / 1024);
-        }
-      }
-    } else plano(0.08, 0, 2.35, 0, 1, 1, 4, 4);
-    plano(ancho, 2.31, 0.58, puerta ? -0.92 : 0, 1, 1, 511, 63);
+    } else {
+      plano(0.08, 0, 2.35, 0, 1, 1, 4, 4);
+      plano(ancho, 2.31, 0.58, 0, 1, 1, 511, 63);
+    }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(puntos, 3));
@@ -175,5 +201,8 @@ export function fachadas(ctx, lista) {
   map.colorSpace = T.SRGBColorSpace;
   map.generateMipmaps = false;
   map.minFilter = T.LinearFilter;
-  return new T.Mesh(geo, new T.MeshBasicMaterial({ map, side: T.DoubleSide }));
+  const grupo = new T.Group();
+  grupo.add(new T.Mesh(geo, new T.MeshBasicMaterial({ map, side: T.DoubleSide })));
+  if (edificios.length) grupo.add(volumen(edificios, o));
+  return grupo;
 }

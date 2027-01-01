@@ -2,7 +2,9 @@
 
 La escena continental acepta `?lugar=bogota&lugares=URL` con la raíz de `lugares/v1/`. La URL admite un servidor local. Sin el parámetro no se pide la capa. La firma de este candidato está fijada en `src/lugares/inicio.js`. No hay publicación ni activación por defecto. Datos derivados © OpenStreetMap contributors y Google Open Buildings v3, ODbL 1.0. Fuente: 30 de diciembre de 2026. No se afirma que ningún lugar esté abierto, en servicio hoy o sea seguro.
 
-En la vista del país, **Lugares de Colombia** busca por nombre, formato, red, etiqueta o municipio. Elegir un resultado marca un destino y muestra la distancia; no calcula un itinerario. `E` para bajar del vehículo, `F` o botón para entrar junto a una puerta, flechas del panel para avanzar, retroceder o mirar, `Esc` o **Salir** para volver. Las salas usan `room`, `workshop` y `dispose` de San Andrés. El campo es una escena de visita, no una simulación de fútbol. Los saldos de visita, compras, comidas, horas y litros son locales a la sesión continental. No se escribe la partida de la isla ni se simula consumo de combustible en carretera.
+En la vista del país, **Lugares de Colombia** busca por nombre, formato, red, etiqueta o municipio. Elegir un resultado marca un destino y muestra la distancia; no calcula un itinerario. `E` para bajar del vehículo, `F` o botón para entrar junto a una puerta y `Esc` o **Salir** para volver. Caminar con WASD, girar con flechas o usar los controles táctiles. Los muebles producen obstáculos con las mismas matrices de la escena. El campo es una escena de visita, no una simulación de fútbol.
+
+Los pagos se registran en la partida de Quyca, no en un monedero nuevo. El agua entra en el inventario con `checkout`. Comer utiliza los precios de pan y jugo y los consume con `consume`; esta rama tiene energía pero no un medidor de hambre independiente. El alojamiento usa `pay`, la transición de `night` a las 07:00 y recupera energía. No hay combustible ni depósito en el estado del vehículo, por lo que la estación se puede visitar sin cobrar por litros ficticios. No se tocan las salas de San Andrés.
 
 ## Reproducción
 
@@ -11,11 +13,14 @@ En `quyca-lugares` seguir el README para generar y verificar los datos. En esta 
 ```sh
 npm run build
 node --test test/lugares.test.mjs
+GALERIA=1 node test/lugares-local.mjs "$T/mapa/mapa/v2026-12-30" "$T/edificios/edificios/v1" "$DATOS/lugares/v1" "$T/galeria"
 node test/lugares-local.mjs "$T/mapa/mapa/v2026-12-30" "$T/edificios/edificios/v1" "$DATOS/lugares/v1" "$T/fotos"
 ```
 
 La prueba sirve `dist` por loopback y entrega a Chrome los bytes locales de las tres versiones. Selecciona puertas reales del archivo, coloca al jugador junto al acceso y usa la función de entrada del juego. No conduce entre municipios. También prueba la tecla F, compra sin conexión, salida, doce ciclos por perfil, recolección de memoria y consulta del catálogo nacional. No hay teselas inventadas. El tiempo incluye dos cuadros de animación tras pedir la entrada, no la descarga previa de una ciudad. El perfil de 390 × 844 es emulación en Chrome, no un teléfono físico. La memoria comunicada es el heap de la página después de recoger basura, no el proceso entero, GPU ni todos los trabajadores.
 
-## Qué falta comprobar
+## Criterios y límites
 
-Los indicadores de acceso se calculan desde geometría, no desde una inspección del negocio. Se adapta la fachada al anillo de colisión ya recortado; si ese edificio no se carga se usa un rótulo, no una casa ficticia. En las esquinas el rótulo puede quedar al lado del campo visual. Los templos, estadios y estaciones de servicio necesitan una silueta exterior mejor que el rótulo y el marco. Las habitaciones son variaciones de una sala, con recorrido por el pasillo. La muestra geométrica no demuestra que el negocio ocupe el edificio correcto. No publicar como inventario comercial ni como información de seguridad.
+`GALERIA=1` recorre los 17 formatos visitables y toma vistas de la calle a 1,65 m y de la sala en los dos perfiles. `GALERIA=1280` repite solo la galería horizontal. No ejecutar `npm run build` mientras esté sirviendo la página. La prueba nacional toma candidatos de la capa base y puede pasar al siguiente si la protección o el recorte impiden una entrada. Registra cada rechazo, exige veinte municipios con cinco clases y verifica movimiento, tiempo, presupuesto, compra sin conexión y doce ciclos de entrada y salida. Los archivos de búsqueda se leen por región con una caché de dos archivos. No se descargan las teselas para buscar.
+
+El objeto de la fachada se selecciona una vez por huella visible. A una tienda dentro de un centro comercial no se le asigna un frente de calle. Una referencia de puerta no equivale a un acceso activo. Si el bloque no ha llegado al nivel de detalle del anillo de colisión o si esa huella se descartó al ajustar vías, no se puede entrar. Sin volumen confirmado se conserva la búsqueda, sin inventar una casa. Las formas de fachada se agrupan por barrio en un lote de cajas con colores por instancia y una malla de rótulos. No se reconstruyen edificios históricos ni marcas. Algunos volúmenes se ven todavía como relieves: patios, terrazas, bombas y cargue no son espacios independientes de juego. Los usos de un centro de salud y de sus dependencias son ficticios.

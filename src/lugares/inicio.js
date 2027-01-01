@@ -1,3 +1,6 @@
+import { personal } from './ambiente.js';
+import { mover, barreras } from './paseo.js';
+import { efectuar } from './compra.js';
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
@@ -19,15 +22,21 @@ export function visitas(
   panel.hidden = true;
   ctx.hud.append(panel);
   const mando = ctx.hud.querySelector('.drive-pad');
-  const sesion = { agua: 0, comidas: 0, litros: 0, horas: 0 };
-  let dibujados=[];
+  const clavePartida = ctx.test ? 'quyca.test.game' : 'quyca.game';
+  const figuras = personal(ctx),
+    teclas = new Set(),
+    pose = { x: 0, z: 0, yaw: 0 };
+  const ambiente = scene.children.find((m) => m.isHemisphereLight);
+  const exterior = ambiente?.color.clone();
+  let paredes = [],
+    ultimo = 0;
+  Object.assign(ctx.clock, { hours: estado.hours, day: estado.day });
+  let dibujados = [];
   let cerca,
     edificio,
     malla,
     clave = '',
     proxima = 0,
-    angulo = 0,
-    paso = 0,
     anterior;
   function boton(texto, fn) {
     const b = document.createElement('button');
@@ -38,8 +47,13 @@ export function visitas(
   function salir() {
     if (!edificio) return;
     if (mando) mando.style.visibility = '';
+    figuras(null);
+    teclas.clear();
+    paredes = [];
     dispose(edificio);
     edificio = null;
+    if (ambiente) ambiente.color.copy(exterior);
+    camera.far = anterior.far;
     camera.fov = anterior.fov;
     camera.updateProjectionMatrix();
     panel.style.bottom = 'max(22%,185px)';
@@ -53,12 +67,21 @@ export function visitas(
   }
   function mirar() {
     const altura = edificio.position.y + 1.65;
-    camera.position.set(ctx.origen.x, altura, ctx.origen.z - 0.55 - paso);
-    camera.rotation.set(-0.14, angulo, 0, 'YXZ');
+    camera.position.set(ctx.origen.x + pose.x, altura, ctx.origen.z + pose.z);
+    camera.rotation.set(-0.09, pose.yaw, 0, 'YXZ');
   }
   function entrar(l) {
-    l=dibujados.find(v=>v.id===l?.id);
-    if(!l?.frente || !world.buildings.some(b=>b.ring===l.ring))return false;
+    l = dibujados.find((v) => v.id === l?.id);
+    if (
+      !l?.frente ||
+      ![...world.blocks.values()].some(
+        (b) =>
+          b.nivel === 2 &&
+          b.datos?.buildings.some((c) => c.ring === l.ring) &&
+          b.meshes.some((m) => m.visible),
+      )
+    )
+      return false;
     const a = acciones(l);
     if (
       !a ||
@@ -75,55 +98,65 @@ export function visitas(
     scene.add(edificio);
     ctx.paused = true;
     p.busy = 'lugares';
+    if (ambiente) ambiente.color.set(edificio.userData.luz ?? '#fffbeb');
+    camera.far = 130;
     camera.fov = camera.aspect < 1 ? 91 : 68;
     camera.updateProjectionMatrix();
     panel.style.bottom = '4%';
-    paso = 0;
-    angulo = l.formato === 'estadio' ? 0.49 : camera.aspect < 1 ? 0.36 : 0.12;
+    Object.assign(pose, {
+      x: 0,
+      z: l.formato === 'estadio' ? -5 : -0.62,
+      yaw: ['hotel', 'hostal', 'hospital'].includes(l.formato)
+        ? 0.4
+        : ['gasolinera', 'tienda', 'farmacia'].includes(l.formato)
+          ? 0.14
+          : l.formato === 'estadio'
+            ? 0.51
+            : 0,
+    });
+    figuras(edificio.userData.personal);
+    paredes = barreras(edificio);
+    for (const [x, z] of edificio.userData.personal.puestos)
+      paredes.push([x - 0.2, z - 0.2, x + 0.2, z + 0.2]);
+    if (l.formato === 'estadio') paredes.push([-35, 0, 35, 1], [-35, -95, 35, -94]);
+    ultimo = performance.now();
     mirar();
     panel.replaceChildren();
     panel.hidden = false;
     const texto = document.createElement('div');
     panel.append(texto);
     texto.textContent = t('Verzonnen inrichting', 'Distribución ficticia') + ' · ' + rotulo(l);
-    boton('↶', () => {
-      angulo += 0.42;
-      mirar();
-    });
-    boton('↷', () => {
-      angulo -= 0.42;
-      mirar();
-    });
-    boton('↑', () => {
-      paso = Math.min(paso + 0.7, l.formato === 'estadio' ? 80 : 3.4);
-      mirar();
-    });
-    boton('↓', () => {
-      paso = Math.max(0, paso - 0.7);
-      mirar();
-    });
+    for (const [etiqueta, codigo] of [
+      ['↶', 'ArrowLeft'],
+      ['←', 'KeyA'],
+      ['↑', 'KeyW'],
+      ['↓', 'KeyS'],
+      ['→', 'KeyD'],
+      ['↷', 'ArrowRight'],
+    ]) {
+      const b = document.createElement('button');
+      b.textContent = etiqueta;
+      b.style.touchAction = 'none';
+      b.onpointerdown = (e) => {
+        b.setPointerCapture(e.pointerId);
+        teclas.add(codigo);
+      };
+      b.onlostpointercapture = () => teclas.delete(codigo);
+      panel.append(b);
+    }
     boton(t(a[0], a[1]) + (a[2] ? ` $${a[2]}` : ''), () => {
-      if (estado.cash < a[2]) {
-        texto.textContent = t('Niet genoeg geld', 'Saldo insuficiente');
-        return;
-      }
-      estado.cash -= a[2];
       if (!a[2]) {
-        angulo += Math.PI / 3;
+        pose.yaw += Math.PI / 3;
         mirar();
         return;
       }
-      if (a[1] === 'Comprar agua')
-        texto.textContent = t('Flessen water', 'Botellas de agua') + ': ' + ++sesion.agua;
-      if (a[1] === 'Comer') texto.textContent = t('Maaltijden', 'Comidas') + ': ' + ++sesion.comidas;
-      if (a[1] === 'Tanquear')
-        texto.textContent = t('Getankt', 'Combustible') + ': ' + (sesion.litros += 3) + ' L';
-      if (a[1] === 'Dormir') {
-        sesion.horas += 8;
-        ctx.clock.day += Math.floor((ctx.clock.hours + 8) / 24);
-        ctx.clock.hours = (ctx.clock.hours + 8) % 24;
-        texto.textContent = t('Geslapen', 'Descanso') + ': ' + sesion.horas + ' h';
-      }
+      const ok = efectuar(estado, ctx.clock, clavePartida, localStorage, a[1]);
+      texto.textContent =
+        rotulo(l) +
+        ' · ' +
+        (ok
+          ? `$${estado.cash} · ${t('Energie', 'Energía')} ${Math.round(estado.energy)}%`
+          : t('Betaling of opslag mislukt', 'No se pudo pagar o guardar'));
     });
     boton(t('Naar buiten', 'Salir'), salir);
     return true;
@@ -133,13 +166,32 @@ export function visitas(
     (e) => {
       if (edificio) {
         e.stopImmediatePropagation();
+        e.preventDefault();
         if (e.code === 'Escape') salir();
+        else teclas.add(e.code);
       } else if (cerca && !e.repeat && e.code === 'KeyF' && !ctx.paused) entrar(cerca);
     },
     true,
   );
+  addEventListener('keyup', (e) => teclas.delete(e.code));
+  addEventListener('blur', () => teclas.clear());
   function actualizar() {
-    if (edificio) return;
+    if (edificio) {
+      const ahora = performance.now(),
+        dt = Math.min(0.08, (ahora - ultimo) / 1000);
+      ultimo = ahora;
+      const pulsada = (k) => Number(teclas.has(k));
+      pose.yaw += (pulsada('ArrowLeft') - pulsada('ArrowRight')) * dt * 1.8;
+      mover(
+        pose,
+        pulsada('KeyD') - pulsada('KeyA'),
+        (pulsada('KeyW') || pulsada('ArrowUp')) - (pulsada('KeyS') || pulsada('ArrowDown')),
+        dt,
+        paredes,
+      );
+      mirar();
+      return;
+    }
     if (ctx.paused) {
       panel.hidden = true;
       cerca = null;
@@ -157,17 +209,22 @@ export function visitas(
     );
     const dentro = [];
     const casas = new Map();
-    for(const b of world.blocks.values())if(b.nivel===2&&b.datos&&b.meshes.some(m=>m.visible))
-      for(const casa of b.datos.buildings)casas.set(b.t.id+':'+casa.id,casa.ring);
+    for (const b of world.blocks.values())
+      if (b.nivel === 2 && b.datos && b.meshes.some((m) => m.visible))
+        for (const casa of b.datos.buildings) casas.set(b.t.id + ':' + casa.id, casa.ring);
     for (const item of capa.datos.values())
       for (const l of item.lista ?? []) {
         const [x, z] = l.puerta ?? [l.x, l.z];
         if (l.centro || Math.abs(x - p.x) > 150 || Math.abs(z - p.z) > 150 || !world.listo(x, z)) continue;
         dentro.push(l);
       }
-    const lista=visibles(dentro,casas,p);
-    dibujados=lista;
-    const nueva = [ctx.origen.x, ctx.origen.z, ...lista.map((l) => l.id + (l.frente ? '+' : ''))].join(':');
+    const lista = visibles(dentro, casas, p);
+    dibujados = lista;
+    const nueva = [
+      ctx.origen.x,
+      ctx.origen.z,
+      ...lista.map((l) => l.id + (l.frente ? ':' + l.frente.x + ':' + l.frente.z : '')).sort(),
+    ].join(':');
     if (nueva !== clave) {
       if (malla) dispose(malla);
       malla = null;
@@ -193,6 +250,6 @@ export function visitas(
     get dentro() {
       return !!edificio;
     },
-    ...(ctx.test ? { entrar, salir, capa, sesion, visibles:()=>dibujados } : {}),
+    ...(ctx.test ? { entrar, salir, capa, estado, pose, visibles: () => dibujados } : {}),
   };
 }
