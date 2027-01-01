@@ -457,6 +457,12 @@ export function traffic(ctx,rand,visible,seed,barrio) {
     const p=conducir(c,lado,dt,c.pass?.retreat?c.pass.start:c.preparar);
     let edge=e, s=c.s+p.avance, prev=c.prev, next=c.next;
     if(!c.pass && p.avance>0) s=Math.max(s,(p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz);
+    // En la bisectriz la nueva calzada ya puede quedar más cerca aunque
+    // la proyección sobre el eje anterior aún no llegue hasta el vértice.
+    if(barrio && !c.pass && !final && c.speed>0 && next!==e && s<e.length && left<espacio) {
+      const u=(p.x-e.b.x)*next.dx+(p.z-e.b.z)*next.dz;
+      if(u>e.length-s && u<next.length && p.dx*next.dx+p.dz*next.dz>0) s=e.length+u;
+    }
     while(s>=edge.length && next) {
       s-=edge.length; prev=edge; edge=next; next=route(edge,c.type===9);
     }

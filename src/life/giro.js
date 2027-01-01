@@ -21,7 +21,10 @@ export function conducir(c,lado,dt,retroceso) {
   const {edge:e,s,next,pass}=c, radio=radios[c.kind];
   let viaje=c.speed*dt;
   if(retroceso!=null && viaje<0) viaje=Math.max(viaje,Math.min(0,retroceso-s));
-  const alcance=Math.max(2.1,radio*.95,Math.abs(c.speed)*.44);
+  // En la red continental una esquina puede abarcar varios arcos cortos.
+  // Iniciar el giro antes de perder el margen lateral al cambiar de arco.
+  const cerrado=c.modelo && next!==e && e.dx*next.dx+e.dz*next.dz<.4;
+  const alcance=Math.max(2.1,radio*(cerrado?1.65:.95),Math.abs(c.speed)*.44);
   const u=s+(viaje<0?-alcance:alcance);
   const q=u>e.length && next!==e?point(next,u-e.length,e):point(e,u,c.prev,next);
   const x=q.x-lado*e.dz-c.x,z=q.z+lado*e.dx-c.z;

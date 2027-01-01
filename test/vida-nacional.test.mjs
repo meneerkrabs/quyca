@@ -206,3 +206,15 @@ test('no se alimenta un circuito sin salida que vuelve al mismo cruce',()=>{
   const vida=calle(ctx); vida.iniciar();
   assert.ok(vida.cars.length<=1);
 });
+test('un giro cerrado de varios arcos no inmoviliza la primera moto',()=>{
+  const ctx=contexto();
+  Object.assign(ctx.player,{x:0,z:12,yaw:Math.PI/2});
+  const r=via(21,[[-100,0],[-10,0],[0,0],[-1,3],[-2,8],[-10,160]],1,{width:3});
+  ctx.world.blocks.set(1,bloque(r));
+  const vida=calle(ctx); vida.iniciar();
+  const a=vida.cars.filter(c=>c.x< -5).sort((a,b)=>b.x-a.x)[0];
+  assert.ok(a);
+  ctx.player.z=-30;
+  for(let i=0;i<800 && a.z<15;i++) vida.actualizar(.05);
+  assert.ok(a.z>=15,`${a.x}, ${a.z}: ${a.causa}`);
+});
