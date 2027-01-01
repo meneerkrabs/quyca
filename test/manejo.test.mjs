@@ -21,3 +21,14 @@ test('el carácter sobrevive al relevo sin depender de ropa ni vehículo',()=>{
   assert.deepEqual(a.c.driver,calle(a.f.snapshot()).c.driver);
   assert.notDeepEqual(a.c.driver,calle(a.f.snapshot(),136).c.driver);
 });
+import { conductor, isla } from '../src/life/conductores.js';
+test('la mezcla no se agrupa por identificador ni por tipo',()=>{
+  for(const seed of [715,136,120]) for(let t=0;t<9;t++) {
+    const counts={};
+    for(let i=1;i<=2000;i++) {
+      const k=conductor(i*9+t,seed).name;
+      counts[k]=(counts[k]||0)+1;
+    }
+    for(const [k,p] of Object.entries(isla)) assert.ok(Math.abs(counts[k]/20-p)<4);
+  }
+});
