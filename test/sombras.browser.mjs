@@ -28,7 +28,7 @@ for (const depth of ['log', 'gewoon', 'omgekeerd']) {
   const { page, errors, close } = await open({ query: `test&nivel=escritorio&diepte=${depth}` });
   try {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(async () => {
       const { ctx, modules, step } = quyca;
       const { renderer, scene, player, camera } = ctx;
       renderer.setAnimationLoop(null);
@@ -37,6 +37,12 @@ for (const depth of ['log', 'gewoon', 'omgekeerd']) {
       Object.assign(player, pose, { speed: 0 });
       ctx.bus.emit('teleport', pose);
       for (let i = 0; i < 45; i++) step(1 / 60);
+      // Los pasos sincrónicos no permiten que llegue la respuesta del barrio.
+      for (let i=0;i<180 && modules.buildings.pending;i++) {
+        await new Promise(requestAnimationFrame);
+        modules.buildings.update();
+      }
+      if (modules.buildings.pending) throw Error('No llegaron las fachadas para la sombra');
       const casters = new Set();
       scene.traverse(m => {
         if (!m.castShadow || !m.receiveShadow) return;

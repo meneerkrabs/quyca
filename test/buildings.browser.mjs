@@ -13,8 +13,13 @@ for (const quality of ['laag','hoog']) {
     await page.evaluate(async () => {
       const {ctx,modules} = window.quyca, casas = modules.buildings;
       const cerca = () => ctx.scene.children.filter(m=>m.name==='casas-cerca');
+      for (let i=0;i<120 && casas.pending;i++) {
+        await new Promise(requestAnimationFrame);
+        casas.update();
+      }
       if (!cerca().length || cerca().length>20) throw Error('Se cargaron barrios fuera de alcance');
       const anteriores = cerca();
+      const publicados = new Set(anteriores);
       let bajas = 0;
       for (const m of anteriores) m.geometry.addEventListener('dispose',()=>bajas++);
       Object.assign(ctx.player,{x:1894,z:-4758});
@@ -23,7 +28,11 @@ for (const quality of ['laag','hoog']) {
         throw Error('Falta el respaldo al viajar');
       for (let i=0;i<120 && (casas.pending || bajas<anteriores.length);i++) {
         await new Promise(requestAnimationFrame);
+        const antes = bajas;
         casas.update();
+        const nuevos = cerca().filter(m=>!publicados.has(m));
+        if (nuevos.length>1 || bajas-antes>1) throw Error('Demasiados cambios en un cuadro');
+        for (const m of nuevos) publicados.add(m);
       }
       if (bajas!==anteriores.length || !cerca().some(m=>m.visible)) throw Error('No cambió el barrio');
     });

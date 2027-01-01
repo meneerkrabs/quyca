@@ -20,7 +20,7 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
     worker.onmessage = (e) => resolve(e.data);
     worker.onerror = (e) => reject(Error(e.message));
     worker.postMessage({ files: packet(world, true), low: quality === 'laag', test });
-  });
+  }).catch(error => { worker.terminate(); throw error; });
   const low = quality === 'laag',
     night = { value: 0 },
     close = facade(night);
@@ -38,7 +38,8 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
     atlas.add(...aviso);
     if (performance.now() - start > 4) await pause();
   }
-  for (const b of blocks.values()) {
+  for (const [key,b] of blocks) {
+    b.key = key;
     if (mask) b.path = foundations(b.far);
     b.far = new T.Mesh(geometry(b.far), far);
     b.far.name = 'casas-lejos';
@@ -48,18 +49,31 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
   }
   drive.space.addFences(fences);
   scene.add(...meshes, atlas.mesh());
+  // La precarga de programas de escritorio recorre también las mallas
+  // ocultas. Compartir una geometría hasta que llegue la primera fachada.
+  let preview;
+  if (!low && gfx.shadows && meshes.length) {
+    preview = new T.Mesh(meshes[0].geometry, close);
+    preview.visible = false;
+    scene.add(preview);
+  }
   // Un único encargo en vuelo. Cada cuadro elige de nuevo el barrio más
   // próximo, incluso si el jugador acaba de saltar al otro lado de la isla.
-  let pending = false, ready;
+  let pending = false, ready, failed = false;
   worker.onmessage = ({data}) => { ready = data; };
-  worker.onerror = () => worker.terminate();
+  worker.onerror = () => {
+    failed = true;
+    pending = false;
+    worker.terminate();
+  };
   function update() {
     night.value = T.MathUtils.smoothstep(Math.abs(clock.hours - 12), 5.7, 6.7);
     const view = (gfx?.view ?? 1) / (low ? 1 : 1.25);
     const limit = low ? 110 : 205;
     const preload = limit + 22 + Math.min(75, Math.abs(player.speed || 0)*2);
     let next, best = preload**2, removed = false;
-    for (const [key,b] of blocks) {
+    for (const b of blocks.values()) {
+      const key = b.key;
       const dx = Math.max(0, b.x - player.x, player.x - b.x - b.size);
       const dz = Math.max(0, b.z - player.z, player.z - b.z - b.size);
       const d = (dx * dx + dz * dz) / (view * view);
@@ -68,6 +82,7 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
         mesh.name = 'casas-cerca';
         mesh.castShadow = mesh.receiveShadow = mesh.userData.static = true;
         upload(mesh);
+        if (preview) { scene.remove(preview); preview = null; }
         scene.add(mesh);
         b.near = mesh;
       }
@@ -83,7 +98,7 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
       b.far.visible = !b.near?.visible && d < (low ? 690 : 1800)**2;
     }
     if (ready) { ready = null; pending = false; }
-    if (!pending && next !== undefined) {
+    if (!pending && !failed && next !== undefined) {
       pending = true;
       worker.postMessage(next);
     }
