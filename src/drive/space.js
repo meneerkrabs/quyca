@@ -222,5 +222,5 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
     if (start) return nearest(p);
   }
-  return { addFences, addTrees, move, free, dry, shore, ground, wall, nearest, contact, ...route };
+  return { addFences, addTrees, move, free, dry, shore, ground, wall, stem, nearest, contact, ...route };
 }

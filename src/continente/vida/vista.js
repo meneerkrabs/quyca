@@ -9,7 +9,7 @@ export function orientar() {
   return (a,dt)=>{
     const meta=Math.atan2(a.dx,a.dz), antes=previo.get(a)??meta;
     const cambio=Math.atan2(Math.sin(meta-antes),Math.cos(meta-antes));
-    const yaw=antes+cambio*(1-Math.exp(-dt*(a.edge?24:10)));
+    const yaw=antes+cambio*(1-Math.exp(-dt*(a.edge?24:12)));
     previo.set(a,yaw);
     return yaw;
   };
@@ -18,7 +18,7 @@ export async function vista(ctx) {
   const rumbo=orientar();
   const camera={position:new T.Vector3()}, player={}, {scene}=ctx;
   const local={scene,camera,player,gfx:ctx.gfx,quality:ctx.quality};
-  const flota=vehicles(local,32), gente=await people(local,72);
+  const flota=vehicles(local,32), gente=await people(local,100);
   const mat=new T.MeshLambertMaterial(), raiz=new T.Object3D(), pieza=new T.Object3D(), color=new T.Color();
   function lote(g,n) {
     const m=new T.InstancedMesh(g,mat,n);
@@ -76,9 +76,10 @@ export async function vista(ctx) {
         pedal:c.modelo==='bici'?(c.pedal=(c.pedal??0)+dt*c.speed*2):undefined});
     }
     for(const a of vida.peatones) {
-      const x=a.x-X,z=a.z-Z,y=a.y+.1,yaw=rumbo(a,dt),speed=Math.hypot(a.vx,a.vz);
-      gente.add({id:a.id,look:a.look,x,y,z,yaw,speed,phase:a.phase,beach:y<900 && a.look%3===0,
-        shirt:y>2000?[0x294158,0x723f39,0x3a4d51,0x914334][a.look%4]:undefined,
+      const x=a.x-X,z=a.z-Z,y=a.y+(a.e.road.cotas?0:.055),yaw=rumbo(a,dt),speed=Math.hypot(a.vx,a.vz);
+      gente.add({id:a.id,look:a.look,x,y,z,yaw,speed,phase:a.phase,abrigo:y>2000,
+        talla:.94+(a.look%13)*.01,complexion:.9+((a.look>>>5)%24)*.01,
+        shirt:y>2000?[0x294158,0x723f39,0x3a4d51,0x914334,0xba914e,0x435849,0xabafa9,0x723759][(a.look>>>8)%8]:undefined,
         clip:speed>2.4?'run':speed>.02?'walk':a.wave?'wave':'idle'});
       if(a.accion==='vender') {
         raiz.position.set(x,y,z); raiz.rotation.set(0,yaw,0); raiz.updateMatrix();

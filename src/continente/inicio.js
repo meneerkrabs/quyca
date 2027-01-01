@@ -150,7 +150,7 @@ export async function iniciar(q, status) {
   llegada(ctx,id);
   const dibujar = await vista(ctx), vida = calle(ctx);
   // No exponer el grafo cíclico en el contexto serializable de las pruebas.
-  ctx.vida = { datos: vida.datos, vehiculos: () => vida.cars };
+  ctx.vida = { datos: vida.datos, vehiculos: () => vida.cars, peatones: () => vida.peatones };
   vida.iniciar();
   async function viajar(l, signal) {
     const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });

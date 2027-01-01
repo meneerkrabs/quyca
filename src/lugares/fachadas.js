@@ -1,3 +1,4 @@
+import { mobiliario } from './obstaculos.js';
 import { materiales } from './materiales.js';
 import * as T from 'three';
 import { volumen, semilla } from './volumen.js';
@@ -169,6 +170,7 @@ export function isla({ x, z, yaw, ancho }, espacio, h) {
 // Un atlas y una sola malla para todas las puertas del barrio.
 export function fachadas(ctx, lista) {
   const { world, player: p, origen: o } = ctx;
+  const muebles = mobiliario();
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 2048;
@@ -208,6 +210,7 @@ export function fachadas(ctx, lista) {
       : ['system-ui', 'Georgia', 'Verdana', 'monospace'][semilla(l.id) % 4];
     texto(g, rotulo(l), fuente, a, b);
     function plano(w, y, alto, distancia, u0, v0, u1, v1, centro = 0) {
+      muebles.agregar(l.formato, x + centro * dz + dx * distancia, z - centro * dx + dz * distancia, yaw, w, 0.08, y);
       for (const [s, t] of [
         [0, 0],
         [1, 0],
@@ -281,6 +284,7 @@ export function fachadas(ctx, lista) {
   map.minFilter = T.LinearFilter;
   const grupo = new T.Group();
   grupo.add(new T.Mesh(geo, materiales.rotulo(map)));
-  if (edificios.length) grupo.add(volumen(edificios, o));
+  if (edificios.length) grupo.add(volumen(edificios, o, muebles));
+  grupo.userData.muebles = muebles;
   return grupo;
 }

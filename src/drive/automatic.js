@@ -236,14 +236,24 @@ export function automatic(ctx,source) {
     // Giro en tres tiempos: frenar antes de invertir y orientar las ruedas en parado.
     if(turn && blocked<=17) {
       const heading=dx*e.dx+dz*e.dz;
-      if(heading>=(turn.reverse ? .35 : -.45)) {
+      if(turn.origen ? distance(p,turn.origen)>1.8 : heading>=(turn.reverse ? .35 : -.45)) {
         if(Math.abs(p.speed)>.01) return {handbrake:true,steer:turn.reverse?turn.sign:-turn.sign};
         if(turn.reverse) turn=null;
         else turn.reverse=true;
       }
       if(turn) {
         const dir=turn.reverse?-1:1,steer=dir*turn.sign;
-        const near=o=>o && !o.air && !o.small && !o.water && distance(o,p)<r+end+1.6+(o.r??1)+spanOf(o)+Math.min(3,Math.hypot(o.vx||0,o.vz||0));
+        const near=o=>{
+          if(!o || o.air || o.small || o.water) return false;
+          // En la maniobra lenta importa el barrido del extremo que avanza,
+          // no un círculo que incluya a quien charla en el andén de atrás.
+          if(o.kind==='mens' && o.accion) {
+            const x=o.x-p.x,z=o.z-p.z;
+            const frente=(x*dx+z*dz)*dir, lado=Math.abs(x*dz-z*dx);
+            return frente>=-end && frente<end+r+o.r+.65 && lado<r+o.r+.17;
+          }
+          return distance(o,p)<r+end+1.6+(o.r??1)+spanOf(o)+Math.min(3,Math.hypot(o.vx||0,o.vz||0));
+        };
         if(steer*p.steer<.57 || p.speed*dir<-.01 || near(ctx.drive?.parked) ||
           [...ctx.dynamic.values(),...ctx.peers.values()].some(near)) return {handbrake:true,steer};
         const pedal=clamp(1.6-p.speed*dir,0,1);
@@ -273,6 +283,10 @@ export function automatic(ctx,source) {
       if(ctx.world.blocks && o.edge && Math.abs(p.speed)<1.5 && aim===e && gap<8 && side*(side+drift)>0 &&
           Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.05+Math.abs(dx*o.dz-dz*o.dx)*(width+o.end)) {
         speed=Math.min(speed,1.4); return;
+      }
+      if(o.kind==='mens' && o.accion && o.accion!=='cruzar' && Math.abs(side)>r+width+.06) {
+        if(gap<5) speed=Math.min(speed,1.45);
+        return;
       }
       const stopped=stationary(o), margin=width+r+end+spanOf(o)+(stopped?6:1);
       const flow=Math.max(0,vx*dx+vz*dz);
@@ -306,6 +320,13 @@ export function automatic(ctx,source) {
     const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
     const limit=Math.min(.58,Math.atan(10*(1-.32*ctx.weather.wet)*wheelbase/(1+p.speed**2)));
     const steer=clamp(Math.atan(2*wheelbase*Math.sin(pass?.retreat?angle:clamp(angle,-1.57,1.57))/Math.hypot(x,z))/limit,-1,1);
+    // Tras ceder en una curva cerrada, el capó puede quedar contra una
+    // fachada. Recuperar espacio con el mismo control de reversa del giro.
+    if(ctx.world.blocks && !pass && blocked>1 && blocked<12 && Math.abs(p.speed)<.01 &&
+        Math.abs(steer)>.8 && ctx.drive.space.wall?.(p.x+(end+.12)*dx,p.z+(end+.12)*dz,r)) {
+      turn={reverse:true,sign:Math.sign(steer),origen:{x:p.x,z:p.z}};
+      return {handbrake:true,steer:-turn.sign};
+    }
     if(pass?.retreat) return {steer,brake:clamp(1.65+p.speed,0,1)};
     if(Math.abs(angle)>.55) speed=Math.min(speed,3);
     const error=speed-p.speed;

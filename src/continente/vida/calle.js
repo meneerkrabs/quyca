@@ -38,7 +38,7 @@ export function demanda({clock:{hours:h,day},world,quality}) {
   const pico=day>0 && day<6 && (h>=6 && h<9 || h>=16 && h<19);
   const factor=(quality==='laag'?.6:1)*(h<5 || h>=22?.19:pico?1.25:day===0?.77:1);
   const via=world.roads.some(principal);
-  return {autos:Math.round(factor*((via?6:2)+18*ciudad)),gente:Math.round(factor*(1+(h>=6 && h<19?35:28)*ciudad))};
+  return {autos:Math.round(factor*((via?6:2)+18*ciudad)),gente:Math.min(68,Math.round(factor*(1+(h>=6 && h<19?54:30)*ciudad)))};
 }
 const tipos={motor:1,bici:1,motocarro:6,auto:7,willys:7,taxi:8,bus:9,chiva:9,camion:9};
 export function calle(ctx,semilla=715) {
