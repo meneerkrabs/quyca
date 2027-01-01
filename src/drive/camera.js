@@ -105,7 +105,12 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     const margen = Math.min(.24, 14 * dt);
     distance = distance && !high ? Math.min(limite, Math.max(distance - margen, Math.min(aviso, distance + margen))) : limite;
-    const altura = anchor.y + distance * pendiente;
+    let altura = anchor.y + distance * pendiente;
+    // Con el brazo recogido, la pendiente limitada no basta para salvar un talud cercano.
+    if (!high && distance < 1.6) for (let s = paso; s < distance + paso; s += paso) {
+      const d = Math.min(s, distance), suelo = space.ground(x + ux * d, z + uz * d);
+      if (Number.isFinite(suelo)) altura = Math.max(altura, suelo + .35);
+    }
     camera.position.set(x + ux * distance, altura, z + uz * distance);
     anchor.y += (narrow ? (p.passenger ? .035 : .078) : .12) * distance;
     camera.lookAt(anchor);

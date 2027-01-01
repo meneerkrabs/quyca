@@ -159,3 +159,18 @@ test('Tres bytes por normal de superficie sin perder la pendiente', () => {
   assert.ok(Math.abs(normal.getY(0) - .995) < .004);
   g.dispose();
 });
+
+test('Entre un talud y una pared la cámara queda por encima del suelo', () => {
+  for (const borde of [.2, .36, .6]) for (const muro of [.72, 1, 1.4, 1.9]) for (const alto of [1, 2.5, 3.5]) {
+    const camera = new THREE.PerspectiveCamera();
+    const player = { x: 0, y: 0, z: 0, yaw: 0, vehicle: 'motor', speed: 0 };
+    const ground = (x, z) => z >= borde ? alto : 0;
+    const mirar = follow({ THREE, camera, player, input: {} }, { ground, wall: (x,z,r) => z+r >= muro });
+    for (let i = 0; i < 120; i++) {
+      mirar(DT);
+      const { x, y, z } = camera.position;
+      assert.ok(z < muro);
+      assert.ok(y >= ground(x, z) + .3, `talud ${borde}/${alto}, pared ${muro}: cámara ${y.toFixed(2)}`);
+    }
+  }
+});
