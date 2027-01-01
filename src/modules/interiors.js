@@ -8,7 +8,8 @@ import { shops, restaurant, products, hours, openAt, clear, total, checkout, edi
 import { facade, room, dispose } from '../interiors/scene.js';
 
 import { comedor } from '../interiors/comedor.js';
-const places = [...shops,...hotels,dorm,restaurant].filter(Boolean);
+import { plaza, counter, choice, mapText, serve, visitorsAt } from '../interiors/plaza.js';
+const places = [...shops,...hotels,dorm,restaurant,plaza].filter(Boolean);
 const money = n => '$' + n.toLocaleString('es-CO');
 const distance = (p,x,z) => Math.hypot(p.x-x,p.z-z);
 
@@ -34,6 +35,11 @@ export function create(ctx) {
     .interiors-act{bottom:138px;left:50%;transform:translateX(-50%);background:#ffd361;color:#11373c;width:max-content;max-width:90vw}
     .interiors-use,.interiors-back{left:14px;top:108px;background:#136855}
     .interiors-back{background:#613a33;top:136px}
+    .interiors-plaza .interiors-info{font-size:12px;line-height:1.35;padding:9px;white-space:pre-line}
+    .interiors-stop{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .interiors-plaza .interiors-use{top:auto;bottom:140px;left:14px;min-height:44px}
+    .interiors-plaza .interiors-act{bottom:196px;min-height:44px;max-width:92vw}
+    #hud:has(.interiors-plaza:not([hidden])) .game-toast:not(:has(output:empty)){bottom:275px}
     #hud:has(.game-panel:not([hidden]),.net-panel>div:not([hidden])) .interiors-hud{display:none}
     @media(pointer:coarse){.interiors-act{bottom:154px}.interiors-info{font-size:12px}}
   `;
@@ -52,6 +58,10 @@ export function create(ctx) {
     return el;
   }
   const info = element('info'), act = element('act',action), use = element('use',secondary), back = element('back',secondary);
+  const stop=element('stop');
+  stop.setAttribute('role','status');
+  stop.setAttribute('aria-live','polite');
+  stop.setAttribute('aria-atomic','true');
   const item = () => edible(ctx.inventory.items);
   const eat = id => ctx.inventory.change(s => consume(s,id),'Consumo');
   const notify = text => bus.emit('notify',{text});
@@ -99,8 +109,11 @@ export function create(ctx) {
       ctx.renderer.render(scene,camera);
     };
     hud.hidden = false;
+    hud.classList.toggle('interiors-plaza',!!shop.locales);
+    stop.hidden=!shop.locales;
     lastSent = 0;
     frame(0);
+    if (shop.locales) use.focus({preventScroll:true});
   }
   function exit() {
     dining.close();
@@ -121,6 +134,11 @@ export function create(ctx) {
     bus.emit('teleport',{x:x+1.65*Math.sin(yaw),z:z+1.65*Math.cos(yaw),yaw:yaw+Math.PI});
     ctx.net.send('interior',null);
     release = true;
+    if (shop.locales) {
+      stop.textContent='';
+      notify('');
+      ctx.hud.querySelector('.game-menu')?.focus({preventScroll:true});
+    }
   }
 
   // La posición pública queda en la puerta. Nunca se recibe dinero ni inventario por la red.
@@ -141,6 +159,10 @@ export function create(ctx) {
     }
     camera.position.set(x,1.58,z);
     camera.rotation.set(pitch,yaw,0,'YXZ');
+    if (active.seated) {
+      camera.position.set(shop.mesa.x-1.02,1.22,shop.mesa.z);
+      camera.lookAt(shop.mesa.x+.69,1.13,shop.mesa.z);
+    }
     if (shop.dining) {
       camera.position.set(0,2.25,-.36);
       camera.lookAt(0,.82,-4.25);
@@ -151,11 +173,15 @@ export function create(ctx) {
       ctx.net.send('interior',[shop.id,x,z,yaw]);
     }
     if (crowd) {
-      const [u,v] = shop.caja;
-      const look = shop.tipo==='hostal'?8:shop.tipo==='hotel'?12:4;
-      crowd.add({x:u,y:0,z:v-1,look,id:'caja'});
-      shop.clientes.forEach(([x,z,yaw],i) => crowd.add({x,y:0,z,yaw,look:i+6,id:'fila'+i}));
-      for (const [id,p] of visitors) if (p.shop === shop && distance(p,x,z)>.42) {
+      if (shop.locales) visitorsAt(active,crowd,ctx.quality==='laag',dt);
+      else {
+        const [u,v] = shop.caja;
+        const look = shop.tipo==='hostal'?8:shop.tipo==='hotel'?12:4;
+        crowd.add({x:u,y:0,z:v-1,look,id:'caja'});
+        shop.clientes.forEach(([x,z,yaw],i) => crowd.add({x,y:0,z,yaw,look:i+6,id:'fila'+i}));
+      }
+      const eye=active.seated?camera.position:active;
+      for (const [id,p] of visitors) if (p.shop === shop && distance(p,eye.x,eye.z)>.42) {
         const look = Array.from(id).reduce((v,c) => (v*33+c.charCodeAt(0))%997,0);
         crowd.add({id,look,x:p.x,y:0,z:p.z,yaw:p.yaw+Math.PI,shirt:ctx.peers.get(id)?.color});
       }
@@ -176,14 +202,34 @@ export function create(ctx) {
   }
   function display(shop,basket) {
     const {inventory} = ctx;
-    const text = shop.lodging ? summary(shop) : shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
+    const text = shop.locales ? mapText(shop,active.z) : shop.lodging ? summary(shop) : shop.nombre+' · '+money(inventory.cash)+'\n'+t('Mandje','Canasta')+' '+basket.length+' · '+money(total(basket))+
       '\n'+(openAt(shop,clock) ? t('Spelprijzen','Precios de juego') : t('Gesloten · uitgang vrij','Cerrado · salida libre'));
     if (info.textContent !== text) info.textContent = text;
     const option = target();
+    if (shop.locales && !option && document.activeElement===act) use.focus({preventScroll:true});
     act.hidden = !option;
     const suffix = coarse.matches ? '' : ' · F / X';
     const title = option ? option.label+suffix : '';
     if (act.textContent !== title) act.textContent = title;
+    if (shop.locales) {
+      // Una sola indicación por parada, no al cambiar la opción ni en cada cuadro.
+      const local=counter(shop,active.z);
+      const here=local ?? (active.z< -shop.fondo/2?'end':'door');
+      if (active.stop!==here) {
+        active.stop=here;
+        stop.lang=ctx.lang;
+        const side=local?.lado<0?t('links','izquierda'):t('rechts','derecha');
+        const place=local ? `${local.nombre}, ${local.tipo}, ${side}` :
+          here==='end'?t('Einde van de gang','Fondo del pasillo'):t('Ingang en uitgang','Entrada y salida');
+        const action=local && option ? `. ${t(...local.accion)}${t(' met F of X',' con F o X')}` : '';
+        stop.textContent=place+action+t('. Naar buiten met E of Y.','. Salir con E o Y.');
+      }
+      back.hidden=true;
+      use.hidden=false;
+      const label=t('Naar buiten','Salir')+(suffix?' · E / Y':'');
+      if (use.textContent!==label) use.textContent=label;
+      return;
+    }
     if (shop.lodging) {
       use.hidden = true;
       back.hidden = !(hasKey(shop) && desk());
@@ -200,6 +246,14 @@ export function create(ctx) {
   }
   function target() {
     const {shop,x,z,basket} = active;
+    if (shop.locales) {
+      if (active.seated) return {stand:true,label:t('Opstaan','Levantarse')};
+      const local=counter(shop,z);
+      if (!local) return;
+      const next=choice(ctx.inventory.items,local);
+      if (next===null) return;
+      return {local,label:t(...local.accion)+(next && local.opciones.length>1?' · '+next:'')};
+    }
     if (Math.abs(x)<1.15 && z> -1.25 && Math.cos(active.yaw)<0) return {exit:true,label:active.privateRoom?t('Balie','Recepción'):t('Naar buiten','Salir')};
     if (shop.lodging) {
       if (shop===dorm) {
@@ -233,6 +287,17 @@ export function create(ctx) {
     if (option.exit) return exit();
     const {inventory} = ctx;
     const {basket,token,shop} = active;
+    if (option.stand) { active.seated=false; return; }
+    if (option.local) {
+      const l=option.local;
+      const name=choice(inventory.items,l);
+      if (inventory.change(s=>serve(s,l),l.nombre)) {
+        active.seated=!!l.silla;
+        notify(name || (l.silla?'Un tinto para ti':'Helado de mango'));
+        if (l.opciones?.length===1) use.focus({preventScroll:true});
+      }
+      return;
+    }
     if (option.dorm) return bedroomUI.open(active);
     if (option.sleep) {
       if (hasKey(shop) && !active.rested) {
@@ -261,6 +326,7 @@ export function create(ctx) {
   }
   function secondary() {
     if (!active || ctx.paused || ctx.netOpen) return;
+    if (active.shop.locales) return exit();
     if (active.shop.lodging) {
       if (desk() && hasKey(active.shop)) checkoutStay();
       return;
@@ -308,6 +374,12 @@ export function create(ctx) {
     if (release && input.brake) return;
     release = false;
     const p = active;
+    if (p.seated) {
+      if (input.enter) return exit();
+      if (input.action) action();
+      frame(dt);
+      return;
+    }
     if (p.shop.dining) {
       dining.update();
       if (active) frame(dt);

@@ -8,6 +8,8 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 ## Qué se puede hacer
 
+En San Andrés, busca **New Point Plaza** en el mapa y entra a pie. El pasillo no tiene escalones. Avanza hasta cada puesto, usa F o X para interactuar y E o Y para salir desde cualquier punto. También puedes tocar los botones. Los cinco locales, el acceso y la distribución son ficticios, no una guía del edificio ni un patrocinio. Nombre y ubicación de referencia: [vía 374898224](https://www.openstreetmap.org/way/374898224), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). No llega a Monserrate.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.

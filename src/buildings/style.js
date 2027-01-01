@@ -1,4 +1,5 @@
 import { shops, restaurant } from '../interiors/rules.js';
+import { plaza } from '../interiors/plaza.js';
 import { hotels } from '../interiors/stay.js';
 import { inside } from '../world.js';
 
@@ -106,7 +107,7 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     }
     if (!nearest) continue;
     nearest.signs.push(p.name);
-    const local = shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
+    const local = p.id===plaza.id ? plaza : shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
     if (local) {
       nearest.entrance = p.id;
       nearest.puerta = local.puerta;
