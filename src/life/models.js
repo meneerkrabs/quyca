@@ -43,8 +43,12 @@ export function models(ctx) {
     const bike=c.r<.6, seats=fleet.seats(kind);
     const hours=clock?.hours??12;
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
-      speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
+      steer:c.volante,speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
       paint:kind==='bus'?0x09a992:shirts[c.id%4]});
+    if(c.cortesia>0 && time%.5<.25) for(const s of sides)
+      box(cream,s*c.r*.7,.65,c.end+c.r,.25,.13,.12);
+    if((c.dwell>0 || c.giro) && time%.8<.42) for(const s of sides) if(c.dwell || c.giro===s) for(const d of sides)
+      box(gold,s*c.r*.83,.62,d*(c.end+c.r),.18,.12,.09);
     if(bike) {
       if(c.armHelmet) {
         gem(cream,.39,1.16,.31,.43,.42,.43);
@@ -71,12 +75,22 @@ export function models(ctx) {
   return (dt,cars,actors)=>{
     time+=dt;
     for(const b of batches) b.count=0;
+    for(const q of ctx.cruces??[]) {
+      if(!q.marked || (ctx.player.x-q.x)**2+(ctx.player.z-q.z)**2>130**2) continue;
+      root.rotation.set(0,Math.atan2(q.dx,q.dz),0);
+      for(let i=0;i<Math.floor(q.road.width/.8);i++) {
+        const d=.5+i*.8-q.road.width/2,x=q.x-d*q.dz,z=q.z+d*q.dx;
+        root.position.set(x,world.height(x,z)+.145,z); root.updateMatrix();
+        box(i%3?0xded7bd:0xaaa99b,0,0,-.62,.39,.014,1.15);
+        box(0xc9c6b8,0,0,.58,.37,.014,i%3?1.04:.79);
+      }
+    }
     for(const group of [cars,actors]) for(const a of group) {
       const t=time+(a.phase||0), car=group===cars;
       const lift=car?.15:.025;
       const y=a.air?14+6*Math.sin(t*.17):a.water?.06:world.height(a.x,a.z)+lift;
       root.position.set(a.x,y+(a.jump?.58*Math.sin(a.jump*Math.PI/.55):0),a.z);
-      root.rotation.set(0,Math.atan2(a.dx,a.dz),0); root.updateMatrix();
+      root.rotation.set(0,Math.atan2(a.dx,a.dz),a.inclinacion||0,'YXZ'); root.updateMatrix();
       if(!car && a.kind!=='mens') { fauna.add(a,root.position.y); continue; }
       if(a.fall>0) {
         const lean=Math.min(1,(2.5-a.fall)/.38,a.fall/.68);

@@ -1,3 +1,4 @@
+import { cuerpo, touches } from './cuerpo.js';
 import { inside } from '../world.js';
 import { clamp, profiles } from './physics.js';
 
@@ -148,6 +149,11 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       // Una lagartija se aparta; las aves vuelan por encima y los peces nadan por debajo.
       if (other === ignore || other.small || other.air || other.water) continue;
       const ox = x - other.x, oz = z - other.z;
+      if (other.end && other.dx!=null) {
+        if (ox*ox+oz*oz>81 || !touches(other,cuerpo(p,x,z))) continue;
+        if (ox*ox+oz*oz>(p.x-other.x)**2+(p.z-other.z)**2 && touches(other,cuerpo(p))) continue;
+        return { kind:other.kind, id, dx:ox, dz:oz, vx:other.vx, vz:other.vz };
+      }
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;
       const d2 = dx * dx + dz * dz;

@@ -20,6 +20,9 @@ export function controller(ctx) {
     p.y = height(p.x, p.z);
     rebound = 0;
   }
+  bus.on('traffic:fall',()=>{
+    if(p.mode==='voet' && !p.busy && !p.fall) { fallCost=false; p.fall=.75; p.speed=0; }
+  });
   const reset = () => { if (!p.busy && p.fall <= 0) place(space.nearest(p)); };
   place(world.spawn ?? space.nearest(p, true));
   // El vehículo propio sigue estacionado mientras se usa uno temporal.

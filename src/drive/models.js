@@ -38,7 +38,7 @@ export function models(ctx) {
       }
       if (p.bici) fase += dt * speed * 1.4;
       avatar?.add({ x: p.x - origen.x, y: p.y + (p.bici ? .34 : 0), z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER, shirt,
-        pedal: p.bici ? fase : undefined, clip: p.sentado ? 'sit' : p.bici ? 'ride' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
+        pedal: p.bici ? fase : undefined, clip: p.fall > 0 ? 'fall' : ctx.input.horn && !p.bici && !p.sentado ? 'wave' : p.sentado ? 'sit' : p.bici ? 'ride' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;
     if (car) {

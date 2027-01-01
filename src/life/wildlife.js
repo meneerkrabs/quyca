@@ -1,4 +1,5 @@
 import { perchas, carrera } from '../models/animals/habitat.js';
+import { cruzar } from './cruces.js';
 import { inside } from '../world.js';
 
 const distance=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2);
@@ -21,6 +22,10 @@ export function wildlife(ctx,rand,visible) {
         shoulders.push({x:x+dx*d-dz*w,z:z+dz*d+dx*w,dx,dz,road,w});
       }
     }
+  }
+  for(const {x,z,dx,dz,road} of ctx.cruces??[]) for(const lado of [-1,1]) {
+    const w=lado*(road.width/2+.75);
+    shoulders.push({x:x-dz*w,z:z+dx*w,dx,dz,road,w,paso:true});
   }
   for(const {kind,ring} of world.areas) if(kind==='natural=beach') {
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
@@ -126,6 +131,11 @@ export function wildlife(ctx,rand,visible) {
       const a=actors[i], h=a.home, t=(a.age+=dt)+a.phase;
       if(a.perch) continue;
       let speed=a.pace;
+      if(a.kind==='mens' && !a.sit && h.w && h.road.width>=4 && (a.travesia ||
+          (h.paso || a.phase>4.2) && a.age>(a.proximo??(6+a.phase*2)) && distance(a,h)<1)) {
+        a.proximo=a.age+25; a.jump=0;
+        cruzar(a,cars,dt,player); continue;
+      }
       if(a.air || a.water) {
         const angle=t*(a.air?.23:.55);
         a.dx=Math.cos(angle); a.dz=Math.sin(angle); speed=a.air?6:.7;
@@ -144,7 +154,10 @@ export function wildlife(ctx,rand,visible) {
           a.vx=a.dx*speed; a.vz=a.dz*speed; a.x+=dt*a.vx; a.z+=dt*a.vz; continue;
         }
         a.jump=Math.max(0,a.jump-dt);
-        if(range<2.8 && !a.jump) { a.jump=.55; a.escape=[(a.x-threat.x)/(range||1),(a.z-threat.z)/(range||1)]; }
+        if(range<2.8 && !a.jump) {
+          // Al esquivar un carro se levanta y puede volver al andén.
+          if(a.sit) { a.sit=false; a.pace=1.2; }
+          a.jump=.55; a.escape=[(a.x-threat.x)/(range||1),(a.z-threat.z)/(range||1)]; }
         if(a.jump) {
           a.vx=a.escape[0]*4; a.vz=a.escape[1]*4; a.x+=dt*a.vx; a.z+=dt*a.vz; continue;
         }
