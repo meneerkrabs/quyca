@@ -248,6 +248,11 @@ export function casas(t, g, x, z, detalle) {
   );
   const grupos = new Map();
   for (const [i, s] of styles.entries()) {
+    // streetFronts ya eligió la fachada. La cimentación no incluye la cota de acceso.
+    const frente = s.front ?? 0,
+      a = s.outline[frente],
+      b = s.outline[(frente + 1) % s.outline.length];
+    s.ground = height((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
     const zona = region(x + s.x, z + s.z, s.ground);
     s.conPisos = !!buildings[i].levels;
     // Sin colisión propia en el continente no se dibuja la reja.

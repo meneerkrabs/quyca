@@ -28,7 +28,7 @@ export function adaptar(s, z) {
 export function pintar(a, z) {
   const c = a.color.array;
   for (let i = 0; i < c.length; i += 3) {
-    const tipo = a.surface?.array[i / 3],
+    const tipo = a.surface?.array[i / 3] % 8,
       techo = tipo === 5 || a.normal.array[i + 1] > 65;
     const tono = 0.8 + (0.2 * c[i]) / 255;
     let rgb;

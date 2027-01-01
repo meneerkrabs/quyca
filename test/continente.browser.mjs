@@ -14,6 +14,36 @@ try {
   console.log(info);
 
   await page.waitForFunction(() => quyca.frames > 55);
+  // Comparar imágenes consecutivas congeladas, con y sin el material de las casas.
+  const pixeles = await page.evaluate(async () => {
+    const { ctx } = quyca;
+    const gl = document.querySelector('#wereld canvas').getContext('webgl2');
+    const materiales = new Set();
+    ctx.scene.traverse((m) => {
+      if (!m.geometry?.attributes.surface) return;
+      if (!Number.isFinite(m.geometry.boundingSphere?.radius)) throw Error('Casa sin esfera finita');
+      materiales.add(m.material);
+    });
+    const foto = () => new Promise((resolve) => requestAnimationFrame(() => {
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const rgba = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      resolve(new Uint32Array(rgba.buffer));
+    }));
+    ctx.paused = true;
+    try {
+      const antes = await foto();
+      for (const m of materiales) m.visible = false;
+      const sin = await foto();
+      for (const m of materiales) m.visible = true;
+      const con = await foto();
+      return con.reduce((n, v, i) => n + Number(v === antes[i] && v !== sin[i]), 0);
+    } finally {
+      for (const m of materiales) m.visible = true;
+      ctx.paused = false;
+    }
+  });
+  assert.ok(pixeles > 500, `Píxeles de casas en Bogotá: ${pixeles}`);
   const cdp = await page.context().newCDPSession(page);
   // Contar también las memorias aisladas de los trabajadores. No confundir esta
   // suma con la memoria residente de todo el proceso de Chrome.
