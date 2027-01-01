@@ -3,6 +3,8 @@ import { radios } from '../life/radios.js';
 
 export function engine(ctx) {
   let audio, motor, gain, music;
+  // El menú puede pausar drive.update antes de que termine el último pulso.
+  ctx.bus.on('street:mute',()=>music?.([],0));
   ctx.bus.on('street:bump',amp=>{
     if(!audio || ctx.soundOn?.()===false) return;
     const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();

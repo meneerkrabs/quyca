@@ -90,7 +90,9 @@ try {
     const create=AudioContext.prototype.createStereoPanner;
     window.channels=[];
     AudioContext.prototype.createStereoPanner=function(){
-      const channel=create.call(this); channels.push(channel);return channel;
+      const channel=create.call(this),connect=channel.connect.bind(channel);
+      channel.connect=node=>{channels.push(node.gain);return connect(node)};
+      return channel;
     };
   });
   await page.mouse.click(560,350);
@@ -106,11 +108,27 @@ try {
       }
       if(active) break;
     }
-    modules.drive.update(.02);
+    modules.drive.update(0);
     ctx.bus.emit('street:bump',.12);
     return {active,n:channels.length,errors:quyca.errors};
   });
   assert.deepEqual(sound,{active:true,n:2,errors:[]});
-  await page.waitForFunction(()=>channels[0].context.state==='running');
+  const audible=()=>page.waitForFunction(()=>channels.every(g=>g.value>0));
+  const silent=()=>page.waitForFunction(()=>channels.every(g=>g.value===0));
+  await audible();
+  await page.evaluate(()=>{
+    const {ctx,modules}=quyca;
+    (ctx.reserved??=[]).push({x:ctx.player.x,z:ctx.player.z,r:1});
+    modules.drive.update(0);
+  });
+  await silent();
+  await page.evaluate(()=>{quyca.ctx.reserved.pop();quyca.modules.drive.update(0)});
+  await audible();
+  await page.evaluate(()=>quyca.ctx.setLang('es'));
+  await page.locator('.game-menu').click();
+  await page.getByText('Ajustes',{exact:true}).click();
+  await page.getByText('Música de las casas: 50 %',{exact:true}).click();
+  await silent();
+  console.log('Ganancias al silenciar',await page.evaluate(()=>channels.map(g=>g.value)));
   assert.deepEqual(errors,[]);
 } finally {await close()}

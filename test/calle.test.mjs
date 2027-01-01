@@ -5,9 +5,72 @@ import {mix, radios} from '../src/life/radios.js';
 import {traffic} from '../src/life/traffic.js';
 import {makeContext} from '../src/context.js';
 import {makeSpace} from '../src/drive/space.js';
+import {barrio} from '../src/life/barrio.js';
 
 const road={name:'Circunvalar',kind:'trunk',width:8,line:[[0,0],[100,0],[200,0],[300,0]]};
 const world={roads:[road],areas:[],height:()=>0,land:[[[-10,-10],[310,-10],[310,10],[-10,10]]],buildings:[]};
+for(const role of ['local','par','vecino']) test('el bus anticipa el cruce: '+role,()=>{
+  function run(v) {
+    const ctx=makeContext(world,{quality:'laag'});
+    ctx.net.host=false;
+    Object.assign(ctx.player,{x:40,z:18});
+    const fleet=traffic(ctx,()=>.9,()=>true,7);
+    const p={mode:'voet',vehicle:'voet',x:48,z:4,yaw:0,speed:v};
+    if(role==='local') Object.assign(ctx.player,p);
+    if(role==='par') ctx.peers.set('sol',p);
+    const walkers=role==='vecino'?[{kind:'mens',x:48,z:4,vx:0,vz:-v,r:.34}]:[];
+    fleet.apply([[1,9,4000,200,800,0,157]]);
+    ctx.net.host=true;
+    fleet.update(.05,walkers);
+    const first=fleet.cars[0].speed;
+    fleet.update(.05,walkers);
+    return [first,fleet.cars[0].speed];
+  }
+  const [a,b]=run(2);
+  assert.ok(a<8 && b<a,JSON.stringify([a,b]));
+  assert.ok(run(-2)[0]>8);
+});
+test('desvío máximo de la moto: tras el relevo no se inventa un adelantamiento',()=>{
+  const w={...world,onLand:()=>true,roads:[{...road,line:[[1500,-4600],[1600,-4600],[1700,-4600],[1800,-4600]]}]};
+  const ctx=makeContext(w,{quality:'laag'});
+  ctx.drive={space:makeSpace(w,ctx.dynamic)};
+  ctx.net.host=false;
+  Object.assign(ctx.player,{x:1556,z:-4595,vehicle:'auto',mode:'voertuig',speed:0});
+  const fleet=traffic(ctx,()=>.9,()=>true,7);
+  const h=fleet.district.sites[0];
+  const max=dodge(0,.44,2);
+  fleet.apply([[1,1,h.x*100,Math.round((h.z-max)*100),500,0,157,0]]);
+  ctx.net.host=true;
+  for(let i=0;i<36;i++) {
+    fleet.update(.05,[]);
+    const c=fleet.cars[0];
+    assert.equal(c.pass,null);
+    assert.ok(Math.abs(c.z-h.z+dodge(c.x-h.x,c.r,2))<.001);
+  }
+});
+test('dos tiendas cercanas: el saludo depende de la pareja de esa puerta',()=>{
+  const ctx=makeContext(world);
+  Object.assign(ctx.player,{x:10,z:-4500});
+  const local=(id,x)=>({id,puerta:[x,-4500,0],horario:[6,19],festivo:[6,19]});
+  let count=0;
+  ctx.bus.on('notify',()=>count++);
+  const street=barrio(ctx,{sites:[],homes:[]},[local(1,30),local(2,10)]);
+  assert.equal(street.update(.05,[],[]).length,4);
+  assert.equal(count,1);
+  ctx.drive={space:{wall:x=>x>10&&x<30}};
+  assert.equal(street.update(20,[],[]).length,2);
+  assert.equal(count,1);
+});
+test('silencio dentro de la reserva aunque la radio esté fuera',()=>{
+  const ctx=makeContext(world);
+  const street=barrio(ctx,{sites:[],homes:[{x:110,z:0,dx:-1,dz:0,seed:1}]});
+  for(const key of ['quiet','reserved']) {
+    assert.equal(street.sources().length,1);
+    ctx[key]=[{x:100,z:0,r:3}];
+    assert.deepEqual(street.sources(),[]);
+    ctx[key]=[];
+  }
+});
 test('relevo: moto, auto y bus frenan ante un peatón que aparece de golpe',()=>{
   for(const type of [1,7,9]) {
     const ctx=makeContext(world,{quality:'laag'});

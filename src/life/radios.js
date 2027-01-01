@@ -25,8 +25,14 @@ export function radios(ac) {
     let playing=0;
     for(const [i,c] of channels.entries()) {
       const h=sources[i];
-      c.gain.gain.setTargetAtTime((h?.gain??0)*volume,now,.04);
-      if(!h || !volume) continue;
+      if(!h || !volume) {
+        if(c.seed!==undefined) {
+          c.gain.gain.setValueAtTime(0,now);
+          c.seed=undefined;
+        }
+        continue;
+      }
+      c.gain.gain.setTargetAtTime(h.gain*volume,now,.04);
       playing++;
       c.pan.pan.setTargetAtTime(h.pan,now,.05);
       c.filter.frequency.setTargetAtTime(h.cut,now,.05);

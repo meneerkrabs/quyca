@@ -3,7 +3,7 @@ import { bags, drift, exhaust, near, reserved } from './calle.js';
 import { mix } from './radios.js';
 import { model } from './access.js';
 
-export function barrio(ctx,{sites,homes}) {
+export function barrio(ctx,{sites,homes},stores=shops) {
   const {clock,player,world,weather,THREE:T}=ctx;
   const smoke=[],limit=ctx.quality==='laag'?6:14;
   const clouds=new T.InstancedMesh(new T.IcosahedronGeometry(.5),
@@ -12,7 +12,7 @@ export function barrio(ctx,{sites,homes}) {
   const puff=new T.Object3D();
   let time=0,next=0;
   const damage=p=>sites.find(h=>near(h,p,.71)&&!reserved(ctx,h,3));
-  const sources=()=>homes.filter(h=>near(h,player,32)&&!reserved(ctx,h,3))
+  const sources=()=>reserved(ctx,player)?[]:homes.filter(h=>near(h,player,32)&&!reserved(ctx,h,3))
     .map(h=>mix(h,player,clock)).filter(Boolean).sort((a,b)=>b.gain-a.gain).slice(0,2);
   function update(dt,cars,actors) {
     time+=dt;
@@ -47,17 +47,18 @@ export function barrio(ctx,{sites,homes}) {
     }
     if(clouds.count) clouds.instanceMatrix.needsUpdate=true;
     const neighbors=[];
-    for(const shop of shops) {
+    for(const shop of stores) {
       if(!shop.puerta || shop.lodging || !openAt(shop,clock)) continue;
       const [x,z,yaw]=shop.puerta,dx=Math.sin(yaw),dz=Math.cos(yaw);
       if(z>-4150 || !near(player,{x,z},50) || reserved(ctx,{x,z},4)) continue;
+      const before=neighbors.length;
       for(const s of [-1,1]) {
         const a={kind:'mens',id:'calle'+shop.id+(s+1),phase:s+1,x:x+dx*1.15+s*.88*dz,z:z+dz*1.15-s*.88*dx,
           dx:-s*dz,dz:s*dx,wave:Math.sin(time*1.6)*s>.45};
         if(ctx.drive?.space.wall(a.x,a.z,.3)) continue;
         neighbors.push(a);
       }
-      if(time>next && !player.busy && near(player,{x,z},8) && neighbors.length===2) {
+      if(time>next && !player.busy && near(player,{x,z},8) && neighbors.length-before===2) {
         ctx.bus.emit('notify',{text:near(player,{x,z},4)?'¡Buenas! ¿Cómo va todo?':'¿Nos vemos en la playa? ¡De una!'});
         next=time+15;
       }
