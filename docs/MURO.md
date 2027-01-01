@@ -2,7 +2,9 @@
 
 En la maqueta de la Plaza de Bolívar, elige **Pintar muro**. El taller es ficticio y solo allí está permitido pintar dentro del juego. No señala una pared real. Elige un color y arrastra el pincel o coloca un círculo o un rombo. La primera muestra es el borrador. Con teclado, usa Tab para elegir controles, las flechas sobre el muro para mover el cursor y Espacio o Intro para pintar. **Deshacer** recupera hasta 40 cambios de esta visita; **Borrar todo** pide confirmación. Esc o **Volver a la plaza** devuelve el foco y conserva la posición.
 
-El diseño son 32 × 18 celdas en `quyca.muro.v1` del navegador, sin perfil, importación de fotos ni intercambio por la red. Si no se puede leer o validar el diseño, se ofrece un muro temporal sin sobrescribirlo. Si falla la escritura, el último cambio puede perderse al salir.
+El cursor indica la fila, la columna y el color de la celda. Al deshacer, el foco vuelve al muro.
+
+El diseño son 32 × 18 celdas en `quyca.muro.v1` del navegador, sin perfil, importación de fotos ni intercambio por la red. Si no se puede leer o validar el diseño, se ofrece un muro temporal sin sobrescribirlo. Si falla la escritura, usa **Reintentar guardado** antes de salir para guardar el mismo diseño sin volver a pintar. Si no se guarda, se pierden los cambios pendientes al salir.
 
 ## Investigación separada de la compilación (#53)
 

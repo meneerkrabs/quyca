@@ -33,11 +33,19 @@ for(const mobile of [false,true]) {
     else {
       await page.locator('.plaza-muro').focus();
       await page.keyboard.press('Enter');
-      assert.ok(await lienzo.evaluate(c=>c===document.activeElement));
+      const cursor=page.locator('#muro-cursor');
+      assert.ok(await page.getByRole('application',{name:'Muro de práctica'}).evaluate(c=>c===document.activeElement));
+      assert.match(await cursor.innerText(),/Fila 10, columna 17: Sin pintar/);
+      await page.keyboard.press('ArrowUp');
       await page.keyboard.press('ArrowRight');
+      assert.match(await cursor.innerText(),/Fila 9, columna 18: Sin pintar/);
       await page.keyboard.press('Space');
-      assert.equal((await guardado())[9*32+17],'1');
-      await boton('Deshacer');
+      assert.equal((await guardado())[8*32+17],'1');
+      assert.match(await cursor.innerText(),/Fila 9, columna 18: Azul/);
+      await page.getByRole('button',{name:'Deshacer'}).press('Enter');
+      assert.equal(await guardado(),'0'.repeat(576));
+      assert.match(await cursor.innerText(),/Fila 9, columna 18: Sin pintar/);
+      assert.ok(await lienzo.evaluate(c=>c===document.activeElement));
     }
     const {x,y,width,height}=await lienzo.boundingBox();
     const punto=(a,b)=>[x+(a+.5)*width/32,y+(b+.5)*height/18];
@@ -62,7 +70,7 @@ for(const mobile of [false,true]) {
     assert.ok(await page.evaluate(()=>{
       const rect=el=>el.getBoundingClientRect();
       const c=rect(document.querySelector('.muro canvas'));
-      return c.left>=0 && c.right<=innerWidth && [...document.querySelectorAll('.muro button')].every(b=>{
+      return c.left>=0 && c.right<=innerWidth && [...document.querySelectorAll('.muro button:not([hidden])')].every(b=>{
         const r=rect(b); return r.height>=44 && r.top>c.bottom && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth;
       });
     }));
@@ -84,13 +92,44 @@ for(const mobile of [false,true]) {
       assert.equal(await guardado(),aceptar?'0'.repeat(576):final);
     }
     await boton('Deshacer'); assert.equal(await guardado(),final);
-    await page.evaluate(()=>{ Storage.prototype.setItem=()=>{throw Error('cuota');}; });
+    await page.evaluate(()=>{
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k==='quyca.muro.v1') throw new DOMException('cuota','QuotaExceededError');
+        return original.call(this,k,v);
+      };
+      window.restaurar=()=>Storage.prototype.setItem=original;
+    });
     await sello(2,2);
     assert.match(await aviso(),/No se pudo guardar/);
     assert.equal(await guardado(),final);
+    const imagen=()=>lienzo.evaluate(c=>{ c.blur(); return c.toDataURL(); });
+    const pendiente=await imagen();
+    await foto('reintentar');
+    await boton('Reintentar guardado');
+    assert.equal(await guardado(),final);
+    await page.evaluate(()=>window.restaurar());
+    await boton('Reintentar guardado');
+    const correcto=final.slice(0,66)+'1'+final.slice(67);
+    assert.equal(await guardado(),correcto);
+    assert.match(await aviso(),/Guardado solo/);
+    assert.ok(await lienzo.evaluate(c=>c===document.activeElement));
+    await page.reload();
+    await page.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:90000});
+    await abrir(); await boton('Pintar muro');
+    assert.equal(await guardado(),correcto);
+    assert.ok((await imagen())===pendiente,'El muro recuperado debe coincidir píxel por píxel');
     await boton('Volver a la plaza');
-    await page.evaluate(()=>{ Storage.prototype.getItem=()=>{throw Error('bloqueado');}; });
+    await page.evaluate(()=>{
+      const original=Storage.prototype.getItem;
+      Storage.prototype.getItem=()=>{throw Error('bloqueado');};
+      window.restaurar=()=>Storage.prototype.getItem=original;
+    });
     await boton('Pintar muro'); assert.match(await aviso(),/No se pudo leer/);
+    await page.evaluate(()=>window.restaurar());
+    await sello(3,3);
+    assert.equal(await guardado(),correcto);
+    assert.equal(await page.getByRole('button',{name:'Reintentar guardado'}).count(),0);
     await boton('Volver a la plaza');
     assert.deepEqual(errors,[]);
     console.log(mobile?'móvil':'escritorio','muro, foco, persistencia y fallos OK');

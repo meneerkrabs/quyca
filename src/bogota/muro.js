@@ -35,10 +35,14 @@ export function taller({t,drive},panel,volver) {
     .muro output{color:#ffda8b}
   </style><strong id="muro-titulo">${t('Oefenmuur','Muro de práctica')}</strong><br>
     ${t('Fictieve plek in het spel waar je mag schilderen.','Espacio ficticio del juego donde puedes pintar.')}
-    <canvas width="960" height="540" tabindex="0" aria-describedby="muro-ayuda"></canvas>
+    <canvas width="960" height="540" tabindex="0" role="application" aria-labelledby="muro-titulo" aria-describedby="muro-ayuda muro-cursor"></canvas>
+    <div id="muro-cursor" aria-live="polite" aria-atomic="true"></div>
     <span id="muro-ayuda">${t('Sleep of gebruik de pijlen en spatie.','Arrastra o usa las flechas y la barra espaciadora.')}</span>
     <nav></nav><nav></nav><nav><button>${t('Ongedaan maken','Deshacer')}</button><button>${t('Alles wissen','Borrar todo')}</button><button>${t('Terug','Volver a la plaza')}</button></nav>
-    <output role="status">${t('Alleen in deze browser','Solo en este navegador')}</output>`;
+    <output role="status">${t('Alleen in deze browser','Solo en este navegador')}</output>
+    <button class="muro-reintentar" hidden>${t('Opnieuw opslaan','Reintentar guardado')}</button>`;
+  const cursor=vista.querySelector('#muro-cursor'), reintentar=vista.querySelector('.muro-reintentar');
+  const nombres=[t('Gum','Borrador'),t('Blauw','Azul'),t('Rood','Rojo'),t('Geel','Amarillo'),t('Groen','Verde'),t('Paars','Violeta')];
   const lienzo=vista.querySelector('canvas'), g=lienzo.getContext('2d'), aviso=vista.querySelector('output');
   const [colores,formas,acciones]=vista.querySelectorAll('nav');
   const [deshacer,borrar,salir]=acciones.children;
@@ -65,15 +69,29 @@ export function taller({t,drive},panel,volver) {
     }
     deshacer.disabled=!historial.length;
     borrar.disabled=dibujo===blanco;
+    if(!trazo) {
+      const celda=Number(dibujo[y*ancho+x]);
+      const tinta=celda ? nombres[celda] : t('Onbeschilderd','Sin pintar');
+      const texto=t(`Rij ${y+1}, kolom ${x+1}: ${tinta}`,`Fila ${y+1}, columna ${x+1}: ${tinta}`);
+      if(cursor.textContent!==texto) cursor.textContent=texto;
+    }
   }
   function guardar() {
     mostrar();
-    if(protegido) return;
+    if(protegido || trazo) return;
     try {
       localStorage.setItem(clave,dibujo);
+      reintentar.hidden=true;
       aviso.textContent=t('In deze browser opgeslagen','Guardado solo en este navegador');
-    } catch { aviso.textContent=t('Niet opgeslagen. Tijdelijke muur.','No se pudo guardar. Muro temporal.'); }
+    } catch {
+      aviso.textContent=t('Niet opgeslagen. Tijdelijke muur.','No se pudo guardar. Muro temporal.');
+      reintentar.hidden=false;
+    }
   }
+  reintentar.onclick=()=>{
+    guardar();
+    if(reintentar.hidden) lienzo.focus();
+  };
   function registrar(antes) {
     if(antes!==dibujo) {
       historial.push(antes);
@@ -96,11 +114,12 @@ export function taller({t,drive},panel,volver) {
       nav.append(boton);
     });
   }
-  opciones(colores,[t('Gum','Borrador'),t('Blauw','Azul'),t('Rood','Rojo'),t('Geel','Amarillo'),t('Groen','Verde'),t('Paars','Violeta')],color,i=>color=i);
+  opciones(colores,nombres,color,i=>color=i);
   opciones(formas,[t('Penseel','Pincel'),t('Cirkel','Círculo'),t('Ruit','Rombo')],forma,i=>forma=i);
   deshacer.onclick=()=>{
     if(trazo || !historial.length) return;
     dibujo=historial.pop(); guardar();
+    lienzo.focus();
   };
   borrar.onclick=()=>{
     if(trazo || !confirm(t('Hele muur wissen?','¿Borrar todo el diseño?'))) return;
