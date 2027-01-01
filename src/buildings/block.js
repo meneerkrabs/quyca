@@ -44,9 +44,9 @@ export function streetFronts(styles, roads, height, step) {
       for (const seg of grid.get(k+i*1000+j) || []) {
         const {a,b} = seg, dx = b[0]-a[0], dz = b[1]-a[1];
         const t = ((s.x-a[0])*dx+(s.z-a[1])*dz)/(dx*dx+dz*dz || 1);
-        const p = mix(a,b,Math.max(0,Math.min(1,t)));
-        const d = (p[0]-s.x)**2+(p[1]-s.z)**2;
-        if (d < best) { street = p; best = d; nearest = seg; }
+        const f = Math.max(0,Math.min(1,t)), x = a[0]+dx*f, z = a[1]+dz*f;
+        const d = (x-s.x)**2+(z-s.z)**2;
+        if (d < best) { street = [x,z]; best = d; nearest = seg; }
       }
     }
     // Solo un contorno sin despejar que realmente corta una calzada recta.
@@ -78,10 +78,12 @@ export function streetFronts(styles, roads, height, step) {
       const a = ring[s.front], b = ring[(s.front+1)%ring.length];
       const mid = mix(a,b,.5);
       s.clearance = 4;
-      const span = Math.ceil((length(a,b)/2+18)/40), cell = key(...mid);
+      const half = length(a,b)/2, span = Math.ceil((half+18)/40), cell = key(...mid);
       for (let i=-span;i<=span;i++) for (let j=-span;j<=span;j++) {
         for (const {a:c,b:d,radius} of grid.get(cell+i*1000+j) || []) {
-          const dist = Math.min(distance2(...a,c,d),distance2(...b,c,d),distance2(...c,a,b),distance2(...d,a,b));
+          if (distance2(mid[0],mid[1],c,d)>(half+radius+s.clearance)**2) continue;
+          const dist = Math.min(distance2(a[0],a[1],c,d),distance2(b[0],b[1],c,d),
+            distance2(c[0],c[1],a,b),distance2(d[0],d[1],a,b));
           s.clearance = Math.min(s.clearance, Math.sqrt(dist)-radius-.08);
         }
       }
@@ -94,13 +96,24 @@ export function streetFronts(styles, roads, height, step) {
   }
 }
 
-export function makeBlock(styles, detail, sign) {
-  const pos = [], colors = [], indices = [], uv = [], types = [], color = new T.Color();
+export function makeBlock(styles, detail, sign, height) {
+  const pos = [], colors = [], indices = [], uv = [], types = [], normals = [];
+  const cache = new Map(), color = new T.Color(), normal = new T.Vector3(), edge = new T.Vector3(), origin = new T.Vector3();
   function face(points, tint, type = 0, coords = []) {
     const start = pos.length/3;
-    color.setHex(tint);
+    let rgb = cache.get(tint);
+    if (!rgb) {
+      color.setHex(tint);
+      rgb = [color.r*255,color.g*255,color.b*255];
+      cache.set(tint,rgb);
+    }
+    // Las caras planas no comparten vértices. Una normal por cara, sin búfer flotante intermedio.
+    origin.fromArray(points[0]);
+    normal.fromArray(points[1]).sub(origin).cross(edge.fromArray(points[2]).sub(origin)).normalize().multiplyScalar(127);
     for (let i=0;i<points.length;i++) {
-      pos.push(...points[i]); colors.push(color.r*255,color.g*255,color.b*255);
+      const p = points[i];
+      pos.push(p[0],p[1],p[2]); colors.push(rgb[0],rgb[1],rgb[2]);
+      normals.push(normal.x,normal.y,normal.z);
       if (detail) { uv.push(coords[2*i] || 0, coords[2*i+1] || 0); types.push(type); }
       if (i>=2) indices.push(start,start+i-1,start+i);
     }
@@ -176,6 +189,47 @@ export function makeBlock(styles, detail, sign) {
           for (const t of [l,r]) face([at(t,y,d),at(t,base-floor,d),at(t,base-floor,d+step),at(t,y,d+step)],0x918573);
         }
       }
+      const panel = (a,b,y,t,d,c) => face([at(a,y,d),at(a,t,d),at(b,t,d),at(b,y,d)],c);
+      if (height && !s.signs.length && !shed && w>3 && s.clearance>.45) {
+        const depth = Math.min(3.8,s.clearance), half = (s.notice ? 1.45 : 1)/w;
+        const suelo = (t,d) => {
+          const [x,,z] = at(t,0,d);
+          return [x,z];
+        };
+        // La entrada sigue los triángulos del terreno, incluso en ladera.
+        drape([suelo(.5-half,0),suelo(.5-half,depth),suelo(.5+half,depth),suelo(.5+half,0)],32,poly => {
+          face(poly.map(p=>point(p,height(...p)+.047)),s.notice ? 0xcfad87 : 0xc6b99f);
+        });
+        if (s.yard && depth>1.5 && w>6 && w<16) {
+          const d = depth-.09;
+          for (const [l,r] of [[.03,.5-half],[.5+half,.97]]) {
+            const y = height(...suelo((l+r)/2,d))-floor;
+            panel(l,r,y-.4,y+.27,d,wall);
+            panel(l,r,y+1,y+1.08,d,0x324747);
+            for (let j=0;j<=8;j++) {
+              const t = l+(r-l)*j/8;
+              panel(t-.026/w,t+.026/w,y+.27,y+1,d,0x324747);
+            }
+          }
+        }
+      }
+      if (!s.notice && s.clearance>.32 && w>4) {
+        if (s.detail==='contador') {
+          panel(.85,.85+.3/w,1.22,1.65,.047,0x555e63);
+          panel(.85+.04/w,.85+.26/w,1.36,1.61,.058,0xd5d7bc);
+          panel(.85+.14/w,.85+.17/w,1.65,2.88,.025,0x51585c);
+        } else if (s.detail==='aire') {
+          const t = .06+.83/w;
+          panel(.06,t,2.48,2.96,.29,0xe8e6d7);
+          for (const x of [.06,t]) face([at(x,2.48,0),at(x,2.96,0),at(x,2.96,.29),at(x,2.48,.29)],0xbab9b0);
+          for (const y of [2.48,2.96]) face([at(.06,y,0),at(t,y,0),at(t,y,.29),at(.06,y,.29)],0xc4c5c1);
+          for (const y of [2.58,2.68,2.78]) panel(.06+.1/w,t-.1/w,y,y+.044,.3,0x58686b);
+        } else if (s.detail==='ropa') {
+          panel(.1,.9,3.85,3.88,.25,0x564032);
+          for (const t of [.1,.9]) face([at(t,3.84,0),at(t,3.9,0),at(t,3.9,.25),at(t,3.84,.25)],0x564032);
+          for (let j=0;j<4;j++) panel(.14+j*.69/w,.14+(j*.69+.57)/w,3.08+.17*(j%2),3.86,.26,[white,0xe89777,0x387499,0xffd562][j]);
+        }
+      }
       if (kind === 'hotel' && w > 3) {
         const depth = Math.min(1.2,s.clearance*.74);
         if (depth > .3) {
@@ -196,7 +250,6 @@ export function makeBlock(styles, detail, sign) {
         const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
         sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
       } else if (porch) {
-        const panel = (a,b,y,t,d,c) => face([at(a,y,d),at(a,t,d),at(b,t,d),at(b,y,d)],c);
         face([at(.03,2.9,0),at(.03,2.56,1.45),at(.97,2.56,1.45),at(.97,2.9,0)],roof,5,[0,0,0,1,w,1,w,0]);
         panel(.03,.97,2.43,2.56,1.45,white);
         face([at(.04,.06,0),at(.04,.06,1.4),at(.96,.06,1.4),at(.96,.06,0)],0xbb875c);
@@ -244,7 +297,6 @@ export function makeBlock(styles, detail, sign) {
     g.setAttribute('uv',new T.Float16BufferAttribute(uv,2));
     g.setAttribute('surface',new T.Uint8BufferAttribute(types,1));
   }
-  g.computeVertexNormals();
-  g.setAttribute('normal',new T.Int8BufferAttribute(g.attributes.normal.array.map(n => 127*n),3,true));
+  g.setAttribute('normal',new T.Int8BufferAttribute(normals,3,true));
   return g;
 }

@@ -39,7 +39,10 @@ export function facade(night) {
         paint = mix(paint,baseType==6.?vec3(.14):vec3(.53,.44,.35),junta*cerca*.85);
       } else if (baseType > .5) {
         bool wood = baseType < 2.5;
-        bool door = (baseType==2. || baseType==4.) && abs(u)<.19 && v<.70;
+        bool entrada = (baseType==2. || baseType==4.) && abs(u)<.5 && v<1.;
+        bool door = entrada && abs(u)<.19 && v<.70;
+        if (!entrada && patron==2.) x*=.82;
+        if (!entrada && patron==1.) x*=1.13;
         float reja = 0.;
         if (patron>0. && cerca>0.) {
           float a = u*19., b = v*13.;
@@ -59,7 +62,7 @@ export function facade(night) {
         else {
           if (wood) {
             float seam = abs(fract(18.*y+.5)-.5);
-            float aa = clamp(fwidth(v)*10.,.01,.40);
+            float aa = clamp(pixel.y*10.,.01,.40);
             paint *= .74+.26*smoothstep(.015,.045+aa,seam);
           }
           if(code>=128. && v>=1.) {
@@ -85,8 +88,8 @@ export function facade(night) {
               paint = mix(paint,cream*.72,reja);
               if (length(vec2(u-.113,y-.319))<.015) paint = vec3(1.,.65,.17);
             }
-          } else if (abs(y-.5)<.217) {
-            if (wood && !(baseType==2. && abs(u)<.5 && v<1.) && x>.213 && x<.355) {
+          } else if (!entrada && abs(y-.5)<.217) {
+            if (wood && x>.213 && x<.355) {
               paint = diffuseColor.rgb*.32;
               if (x<.34 && x>.23 && fract(y*32.)>.24) paint *= 1.6;
             }
@@ -100,7 +103,7 @@ export function facade(night) {
                 totalEmissiveRadiance += night*lit*detail*(1.-reja)*vec3(1.,.58,.19);
               }
             }
-          } else if (!(baseType==2. || baseType==4. ? abs(u)<.5 && v<1. : false) && x<.24 && y>.25 && y<.285) paint = cream;
+          } else if (!entrada && x<.24 && y>.25 && y<.285) paint = cream;
         }
       }
       diffuseColor.rgb = mix(diffuseColor.rgb,paint,detail);`);
@@ -124,16 +127,16 @@ export function signAtlas(signs) {
       const x = (i%8)*256, y = Math.floor(i/8)*48;
       if (index===null) {
         cells.set(label,i);
-      g.fillStyle = '#ffefc4'; g.fillRect(x,y,256,48);
-      g.fillStyle = ['#106168','#ae4736','#213858'][i%3]; g.fillRect(x+3,y+3,250,42);
-      g.fillStyle = '#fff5db'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (pintado) {
-        g.font = 'italic bold 30px cursive';
-        const letras = [...names[0]], paso = Math.min(17,230/letras.length);
-        letras.forEach((c,j) => g.fillText(c,x+128+(j-(letras.length-1)/2)*paso,y+24+2*Math.sin(j),paso+1));
-      } else {
-        g.font = 'bold 27px sans-serif'; g.fillText(names.join(' · '),x+128,y+25,236);
-      }
+        g.fillStyle = '#ffefc4'; g.fillRect(x,y,256,48);
+        g.fillStyle = ['#106168','#ae4736','#213858'][i%3]; g.fillRect(x+3,y+3,250,42);
+        g.fillStyle = '#fff5db'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (pintado) {
+          g.font = 'italic bold 30px cursive';
+          const letras = [...names[0]], paso = Math.min(17,230/letras.length);
+          letras.forEach((c,j) => g.fillText(c,x+128+(j-(letras.length-1)/2)*paso,y+24+2*Math.sin(j),paso+1));
+        } else {
+          g.font = 'bold 27px sans-serif'; g.fillText(names.join(' · '),x+128,y+25,236);
+        }
       }
       for (const k of [0,1,2,0,2,3]) {
         pos.push(...points[k]); uv.push((x+(k<2 ? 255 : 1))/canvas.width,1-(y+(k===1 || k===2 ? 1 : 47))/canvas.height);

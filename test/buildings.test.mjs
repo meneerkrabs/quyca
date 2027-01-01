@@ -107,3 +107,19 @@ test('En toda la isla coinciden los muros y las colisiones; hay ampliaciones y v
   const share = group => group.filter(s=>s.kind==='wood').length/group.length;
   assert.ok(share(south)>share(north));
 });
+
+test('El antejardín se detiene también ante una vía lateral y no ocupa el nivel lejano', () => {
+  const ring = [[-5,7],[5,7],[5,15],[-5,15]];
+  const height = () => 1;
+  const styles = describeBuildings({buildings:[{id:14167,levels:1,ring}],places:[],height});
+  const [s] = styles;
+  assert.equal(s.yard,true);
+  streetFronts(styles,[{width:6,line:[[-15,0],[15,0]]},{width:4,line:[[7.5,2],[7.5,16]]}],height);
+  assert.ok(s.clearance<=.5);
+  for (const detail of [true,false]) {
+    const mesh = makeBlock(styles,detail,null,height);
+    mesh.computeBoundingBox();
+    assert.ok(mesh.boundingBox.min.z >= (detail ? 6.5 : 7));
+    assert.ok(mesh.boundingBox.max.x <= (detail ? 5.5 : 5));
+  }
+});

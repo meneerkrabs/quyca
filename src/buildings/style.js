@@ -65,6 +65,9 @@ function finishes(s, region) {
   s.grille = Math.floor(random(id,13)*3);
   s.addition = home && levels===2 && !wood && random(id,15)<.45 ? 'segundo'
     : home && wood && area>36 && random(id,15)<.34 ? (random(id,16)<.5 ? 'zinc' : 'bloque') : null;
+  s.yard = home && !shop && !wood && random(id,18)<.27;
+  s.detail = !home ? null : random(id,19)<.18 ? 'contador' : !wood && random(id,20)<.24 ? 'aire'
+    : levels>1 && random(id,21)<.23 ? 'ropa' : null;
   s.rebar = slab && levels <= 2 && random(id,12)<.36;
   s.tank = slab && area>36 && random(id,10)<.52;
   if (shop) s.notice = region.avisos[Math.floor(random(id,14)*region.avisos.length)];
