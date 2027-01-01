@@ -140,13 +140,16 @@ export function dividir(t, v) {
   for (const b of v.buildings) marcar(...b.ring[0], 1);
   // Contar ramales antes de cortar por bloque. Dos ramales son una continuación,
   // tres o más comparten asfalto: allí no hay orilla de tierra entre las vías.
-  const grados = new Map(), cruces = new WeakSet();
+  const grados = new Map(), cruces = new WeakMap();
   const clave = ([x,z]) => Math.round((x-t.X0)*10)*1000000 + Math.round((z-t.Z0)*10);
   for (const r of v.roads) {
-    if (!r.cotas || r.width < 2.5) continue;
+    if (r.width < 2.5) continue;
     r.line.forEach((p,i) => {
       const k = clave(p);
-      grados.set(k, (grados.get(k) ?? 0) + (i && i < r.line.length-1 ? 2 : 1));
+      let nodo=grados.get(k);
+      if(!nodo) grados.set(k,nodo={ramales:0,radio:0});
+      nodo.ramales+=i && i<r.line.length-1 ? 2 : 1;
+      nodo.radio=Math.max(nodo.radio,r.width/2);
     });
   }
   const bloques = Array.from({ length: N * N }, () => ({
@@ -165,7 +168,10 @@ export function dividir(t, v) {
   for (const b of v.buildings) bloque(...b.ring[0]).buildings.push(b);
   for (const a of v.trees) bloque(a.x, a.z).trees.push(a);
   for (const r of v.roads) {
-    if (r.cotas) for (const p of r.line) if (grados.get(clave(p)) >= 3) cruces.add(p);
+    if(r.width>=2.5) for(const p of r.line) {
+      const nodo=grados.get(clave(p));
+      if(nodo.ramales>=3) cruces.set(p,nodo.radio);
+    }
     const visitados = new Set();
     for (let k = 1; k < r.line.length; k++) {
       const a = r.line[k - 1],
@@ -245,11 +251,11 @@ export function calles(t, g, x, z) {
       }
       return [p[0]+nx*lado-x,rasante(r,tramo,f,lado)+y,p[1]+nz*lado-z];
     }
-    function cinta(ancho, offset, c, y) {
+    function cinta(ancho, offset, c, y, a0=a, b0=b) {
       if (r.cotas) {
         if (y<.1) y-=r.width<3?.033:.073;
-        cara([puntoVia(a,offset-ancho,y),puntoVia(b,offset-ancho,y),
-          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)], c, !cruce && (c === 0x53565a || c === 0xbfb9ad));
+        cara([puntoVia(a0,offset-ancho,y),puntoVia(b0,offset-ancho,y),
+          puntoVia(b0,offset+ancho,y),puntoVia(a0,offset+ancho,y)], c, !cruce && (c === 0x53565a || c === 0xbfb9ad));
         return;
       }
       const punto = (p, s, k) => [
@@ -257,7 +263,7 @@ export function calles(t, g, x, z) {
         (p[1] - u * (offset + s) - k * v - t.Z0) / t.dz,
       ];
       drape(
-        [punto(a, -ancho, 0.15), punto(b, -ancho, -0.15), punto(b, ancho, -0.15), punto(a, ancho, 0.15)],
+        [punto(a0, -ancho, 0.15), punto(b0, -ancho, -0.15), punto(b0, ancho, -0.15), punto(a0, ancho, 0.15)],
         1,
         (poly) =>
           cara(
@@ -270,7 +276,9 @@ export function calles(t, g, x, z) {
           ),
       );
     }
-    // Una banda inferior deja libres las bocacalles.
+    // En pendiente, bajar la banda unos centímetros no basta: la rasante
+    // transversal puede quedar por debajo. Recortar desde el vértice original,
+    // no desde el corte de bloque, con margen para el solape de 15 cm.
     if (
       !tierra &&
       !r.bridge &&
@@ -278,8 +286,12 @@ export function calles(t, g, x, z) {
       r.width >= 3 &&
       /^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(r.kind) &&
       g.densidad?.((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) >= 3
-    )
-      cinta(r.width / 2 + 1.55, 0, 0xbfb9ad, 0.052);
+    ) {
+      const recorte=(p,q)=>Math.max(0,(g.cruces?.get(q)??-1)+.3-Math.hypot(p[0]-q[0],p[1]-q[1]));
+      const i=recorte(a,r.line[tramo]), j=recorte(b,r.line[tramo+1]);
+      if(i+j<l) cinta(r.width/2+1.55,0,0xbfb9ad,.052,
+        [a[0]+u*i,a[1]+v*i],[b[0]-u*j,b[1]-v*j]);
+    }
     cinta(
       r.width / 2,
       0,
