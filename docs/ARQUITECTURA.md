@@ -103,6 +103,12 @@ Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en l
 
 `ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
 
+### La Olla Azul
+
+Desde el menú de pausa se marca la ruta al corrientazo ficticio de North End. Se entra a pie. E o Y selecciona y F o X confirma. También se puede tocar cada opción. El organizador pide mesa, espera a sus amigos y elige «Sentarse». Cada persona pide su plato y acepta una parte fija de los patacones. La propina individual empieza en No. El turno individual de mesero se juega con un cliente ficticio.
+
+`mesa1` anuncia invitaciones y pedidos, nunca órdenes de cobro. La lista se cierra con una ficha por puesto, hasta seis. Si se pierde la invitación antes de sentarse, se puede salir y volver a pedir mesa. Tras pedir, la partida local conserva la lista, el plato y el paso alcanzado. La cuenta visible suma solo pedidos presentes, sin propinas. La salida de alguien no reparte su deuda. Al volver al local se retoma el pedido o se muestra el recibo. Saldo, energía y recibo `mesa:grupo:puesto` se guardan en la misma operación. El turno sin terminar no se guarda. `node test/mesa-p2p.mjs` prueba una caída entre dos pagos.
+
 ### Noche compartida
 
 El anfitrión consulta a los presentes durante 30 segundos. La solicitud lleva un identificador que el anfitrión devuelve en la consulta. Solo se vota automáticamente si coinciden la solicitud, el anfitrión y el amanecer. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.

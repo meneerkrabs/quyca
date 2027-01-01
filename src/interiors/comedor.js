@@ -1,0 +1,142 @@
+import { group, shift } from './service.js';
+import { menu, order, advance, settle, total } from './mesa.js';
+import { workshop } from './scene.js';
+
+const money=n=>'$'+n.toLocaleString('es-CO');
+const side=i=>i%2?1:-1;
+const row=i=>-3-Math.floor(i/2);
+
+export function comedor(ctx,hud,exit) {
+  const {t,bus,peers}=ctx;
+  const panel=document.createElement('section'), info=document.createElement('div'), keys=document.createElement('div');
+  panel.className='mesa';
+  panel.hidden=true;
+  panel.append(info,keys);
+  hud.append(panel);
+  const style=document.createElement('style');
+  style.textContent=`
+    #hud:has(.mesa:not([hidden])) :is(.drive-pad,.interiors-hud>button,.interiors-info,.game-toast){display:none!important}
+    .mesa:not([hidden]){position:absolute;inset:10px 0 max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;flex-direction:column;gap:8px;font:600 14px/1.45 system-ui;color:white}
+    .mesa div{background:#102e37f5;padding:10px 14px;border-radius:16px;box-sizing:border-box;overflow:auto;max-height:42%;max-width:min(94vw,620px);pointer-events:auto;white-space:pre-line;text-align:center}
+    .mesa div:first-child{max-width:min(62vw,560px);border-bottom:3px solid #ffc459}
+    .mesa div:last-child{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+    .mesa button{background:#146857;color:white;border:0;border-radius:10px;padding:8px 12px;min-height:44px;font:inherit}
+    .mesa button.selected{background:#ffd264;color:#102637}
+    @media(min-width:1000px){.mesa div:first-child{align-self:flex-start;margin-left:12px;max-width:31vw}}
+    @media(max-width:550px){.mesa{font-size:12px!important}.mesa div:first-child{margin-top:52px;max-width:92vw}}
+  `;
+  hud.append(style);
+  let room,job,tip,selection,last,plates,message;
+  const seen=new Map();
+  bus.on('net:msg',({from,type,data})=>{
+    if (!room || type!=='mesa1' || !peers.has(from)) return;
+    room.receive(from,data);
+    seen.set(from,performance.now());
+  });
+  function open(scene) {
+    room=group(ctx.inventory.mesa);
+    selection=0; last=-Infinity; tip=false; message='';
+    panel.hidden=false;
+    plates=Array.from({length:6},(_,i)=>menu.map((_,dish)=>{
+      const plate=new ctx.THREE.Group(), {round,finish}=workshop(plate);
+      const x=side(i)*.48,z=row(i);
+      round(x,.89,z,.27,.12,.19,dish?'#d57f3d':'#fff0b2');
+      for(const d of [-1,0,1]) round(x+.07*d,.89,z+.1,.08,.08,.09,d?'#72ae49':'#e04e35');
+      scene.add(finish());
+      return plate;
+    }));
+  }
+  function close() {
+    if (!room) return;
+    ctx.net.send('mesa1',null);
+    panel.hidden=true;
+    room=job=plates=null;
+    seen.clear(); keys.replaceChildren();
+  }
+  function update() {
+    if (ctx.input.enter) {
+      selection=(selection+1)%keys.childElementCount;
+      keys.children[selection]?.scrollIntoView({block:'nearest'});
+    } else if (ctx.input.action) keys.children[selection]?.click();
+  }
+  function draw(crowd) {
+    const {inventory}=ctx, m=inventory.mesa, now=performance.now();
+    for (const [id,time] of seen) if (!peers.has(id) || now-time>3000) {room.remove(id);seen.delete(id);}
+    if (now-last>350 && peers.size) {ctx.net.send('mesa1',room.packet(m));last=now;}
+    const rows=room.table?room.members(m):[];
+    const lines=['La Olla Azul · '+money(inventory.cash)+' · '+t('Spelprijzen','Precios de juego')];
+    const actions=[];
+    const add=(id,label,fn)=>actions.push({id,label,fn});
+    const fail=()=>{message=t('Niet opgeslagen. Controleer je saldo.','No se guardó. Revisa tu saldo.');};
+    const change=fn=>inventory.change(fn,'La Olla Azul') || fail();
+    if (job) {
+      lines.push(t('Bediening','Turno de mesero')+' · $8.000');
+      const labels={take:t('Bestelling opnemen','Tomar pedido'),deliver:t('Serveren','Servir'),bill:t('Afrekenen','Cerrar cuenta'),clean:t('Afruimen','Limpiar la mesa'),wage:t('Loon ontvangen','Recibir pago')};
+      if (job.next==='take') lines.push('«'+menu[job.dish][0]+', por favor».');
+      const step=k=>{
+        if (!job.step(k,inventory.change)) message=k==='wage'?t('Opslaan mislukt','No se pudo guardar'):t('Probeer nog eens','Revisa la comanda');
+        else if (!job.next) {job=null;message=t('Dienst klaar','Turno completo')+' · +$8.000';}
+      };
+      if (labels[job.next]) add(job.next,labels[job.next],()=>step(job.next));
+      else menu.forEach(([dish],i)=>add('tray'+i,dish,()=>step(String(i))));
+    } else if (!room.id) {
+      add('create',t('Tafel vragen','Pedir mesa'),room.create);
+      for (const [id,p] of room.peers) if (p.kind==='open') add('join'+id,t('Aanschuiven bij ','Unirme a ')+peers.get(id)?.name,()=>room.join(id));
+      add('work',t('Bedienen','Trabajar de mesero'),()=>{job=shift();});
+    } else if (!room.table) {
+      if (room.host) lines.push(room.peers.get(room.host)?.kind==='open'?t('Wachten op tafel','Esperando mesa'):t('Geen plaats. Ga naar buiten en probeer opnieuw.','Sin puesto. Sal y vuelve a intentar.'));
+      else {
+        lines.push(t('Wachten op vrienden','Esperando a tus amigos')+' · '+room.waiting().length+'/6');
+        add('start',t('Gaan zitten','Sentarse'),room.start);
+      }
+    } else {
+      const n=rows.length, ordered=rows.filter(p=>p?.phase), paid=ordered.filter(p=>p.phase==='pagado');
+      const subtotal=ordered.reduce((v,p)=>v+total(p,false),0);
+      lines.push(t('Tafel','Mesa')+' · '+ordered.length+'/'+n+' '+t('besteld','pedidos')+' · '+money(subtotal)+' · '+paid.length+'/'+n+' '+t('betaald','pagados'));
+      if (rows.includes(undefined)) lines.push(t('Onvolledig overzicht. Vast aandeel.','Cuenta parcial. Tu parte no cambia.'));
+      lines.push(t('Gedeelde bakbanaan','Patacones para compartir')+' · $6.000 / '+n+' = '+money(6000/n));
+      if (!m) menu.forEach(([dish],i)=>add('dish'+i,t('Bestel','Pedir')+' · '+dish+' · '+money(total({dish:i,seats:rows},false)),()=>change(s=>order(s,room.id,room.table.seats,room.seat,i))));
+      else {
+        lines.push(menu[m.dish][0]+' · '+money(menu[m.dish][1]));
+        const label={pedido:t('Bord aannemen','Recibir plato'),servido:t('Eten','Comer'),comido:t('Rekening vragen','Pedir la cuenta')}[m.phase];
+        if (label) add(m.phase,label,()=>change(s=>advance(s,m.id,m.phase)));
+        else if (m.phase==='cuenta') {
+          add('pay',t('Mijn deel betalen','Pagar mi parte')+' · '+money(total(m,tip)),()=>change(s=>settle(s,m.id,tip)));
+          add('tip',t('Vrijwillige fooi','Propina voluntaria')+' · '+(tip?'+$1.000':t('Nee','No')),()=>{tip=!tip;});
+        } else {
+          lines.push(t('Betaald','Pagado')+' · '+money(total(m,m.tip))+' · '+t('Fooi','Propina')+' '+money(m.tip?1000:0));
+          add('done',t('Opstaan','Levantarme'),()=>{if(change(s=>{s.mesa=null;return true;})) {room=group();tip=false;}});
+        }
+      }
+    }
+    plates.forEach((variants,i)=>{
+      const p=rows[i];
+      if (p || (job && !i)) crowd?.add({id:'silla'+i,x:side(i)*1.08,y:0,z:row(i),yaw:-side(i)*Math.PI/2,clip:'sit',look:6+i});
+      variants.forEach((obj,d)=>{obj.visible=job ? !i && job.dish===d && ['bill','clean'].includes(job.next) : p?.phase==='servido' && p.dish===d;});
+    });
+    add('exit',t('Naar buiten','Salir'),exit);
+    if (message) lines.push(message);
+    if (!matchMedia('(pointer:coarse)').matches) lines.push(t('E/Y kiezen · F/X bevestigen','E/Y elegir · F/X confirmar'));
+    const text=lines.join('\n');
+    if (info.textContent!==text) info.textContent=text;
+    if (selection>=actions.length) selection=0;
+    while (keys.childElementCount>actions.length) keys.lastChild.remove();
+    actions.forEach(({id,label,fn},i)=>{
+      let b=keys.children[i];
+      if (!b || b.dataset.mesa!==id) {
+        const next=document.createElement('button'); next.dataset.mesa=id;
+        if (b) b.replaceWith(next); else keys.append(next);
+        b=next;
+      }
+      b.classList.toggle('selected',selection===i);
+      if (b.textContent!==label) b.textContent=label;
+      b.onclick=e=>{
+        if (ctx.paused || ctx.netOpen || !keys.contains(b) || (id==='pay' && e.detail>1)) return;
+        selection=0;message='';last=-Infinity;
+        fn();
+        if (room) draw(null);
+      };
+    });
+  }
+  return {open,close,update,draw};
+}

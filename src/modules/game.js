@@ -124,10 +124,12 @@ export function create(ctx) {
   addEventListener('pagehide', save);
   bus.on('interiors:morning',save);
   bus.on('interiors:dorm',()=>{ if (focus?.id==='segunda-almohada') focus=null; });
+  bus.on('interiors:mesa',()=>{ if (focus?.id==='olla-azul') focus=null; });
   // Saldo, recibo e inventario se guardan juntos o se descarta el cambio.
   ctx.inventory = {
     get stay() { return s.stay; },
     get dorm() { return s.dorm; },
+    get mesa() { return s.mesa; },
     get audible() { return audio.enabled; },
     expireStay() {
       const stay = s.stay;
@@ -849,6 +851,8 @@ export function create(ctx) {
       ),
     );
     const dorm = ctx.interiors?.returnPoint('segunda-almohada');
+    const local=ctx.interiors?.restaurant;
+    if (local && !p.busy) button(t('Route · ','Ruta · ')+local.nombre+' · Corrientazo',()=>go(ctx.interiors.destination(local)));
     if (dorm && !p.busy) button(t('Route · ','Ruta · ')+dorm.nombre+' · $12.000', () => go(ctx.interiors.destination(dorm)));
     const lodging = ctx.interiors?.returnPoint(s.returnTo);
     if (lodging && !p.busy && !p.passenger)

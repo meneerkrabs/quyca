@@ -3,6 +3,12 @@ import corrections from './san-andres/correcciones-tiendas.json' with { type: 'j
 import { pay } from '../game/state.js';
 
 export const shops = data.locales.filter(shop => !corrections.cierres.some(c => c.id === shop.id && c.fuente));
+// Local ficticio en una fachada sin rótulo de North End.
+export const restaurant = corrections.cierres.some(c=>c.id==='olla-azul' && c.fuente) ? null : {
+  id:'olla-azul',nombre:'La Olla Azul',tipo:'corrientazo',puerta:[1646.1,-4731.4,-.67052],
+  horario:[0,24],festivo:[0,24],ancho:8,fondo:8,color:'#126579',lema:'Sopa · seco · jugo',
+  caja:[0,-6.5,4],clientes:[],estantes:[],mostrador:true,dining:true,
+};
 export const products = data.productos;
 export function hours(shop, clock) {
   return data.festivos.includes((clock.day - 1) % 30 + 1) ? shop.festivo : shop.horario;
