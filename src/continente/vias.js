@@ -1,14 +1,15 @@
 import { limitado, suma } from './red.js';
 
-export function perfiles(url, base) {
-  const raiz = new URL(url.replace(/\/?$/, '/'), location.href);
+export function perfiles(url, base, firma) {
+  const raiz = new URL(url.replace(/\/?$/, '/'), globalThis.location?.href);
   let indice;
   async function leer(archivo, signal, max) {
     return limitado(await fetch(new URL(archivo, raiz), { signal, credentials: 'omit' }), max);
   }
   return async (f, control) => {
     const signal = AbortSignal.any([control, AbortSignal.timeout(2100)]);
-    indice ??= leer('indice.json', AbortSignal.timeout(2000), 5000000).then(b => {
+    indice ??= leer('indice.json', AbortSignal.timeout(2000), 5000000).then(async b => {
+      if (firma && await suma(b)!==firma) throw Error('SHA-256 del índice de rasantes');
       const j = JSON.parse(new TextDecoder().decode(b));
       if (j.capa !== 'vias/v1' || j.mapa !== 'v2026-12-30' || j.mapa_sha256 !== base.suma ||
           !Array.isArray(j.teselas) || j.teselas.length > base.mapa.size) throw Error('Mapa incompatible');

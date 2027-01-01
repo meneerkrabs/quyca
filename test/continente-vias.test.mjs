@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dividir, calles, terreno } from '../src/continente/malla.js';
 import { mundo, W, H } from '../src/continente/mundo.js';
-import { aplicar, rasante, plataforma } from '../src/continente/vias.js';
+import { aplicar, rasante, plataforma, perfiles } from '../src/continente/vias.js';
 test('Sobre el viaducto y debajo: conservar el nivel incluso al girar', () => {
   const superior={id:1,bridge:true,line:[[-15,0],[15,0]],width:8,cotas:[107,107]};
   const inferior={id:2,line:[[0,-15],[0,15]],width:8,cotas:[100,100]};
@@ -27,6 +27,30 @@ test('El detalle lejano conserva el contorno de la plataforma con menos caras', 
   const cerca=terreno(t,0,0,true),lejos=terreno(t,0,0,false);
   assert.deepEqual(borde(cerca),borde(lejos));
   assert.ok(lejos.index.length<cerca.index.length/3);
+});
+test('Índice fijado, perfil ausente, cancelado o intercambiado sin depender de la red', async t => {
+  const {suma}=await import('../src/continente/red.js');
+  const f={id:'-746_50',sha256:'0'.repeat(64)};
+  const base={suma:'1'.repeat(64),mapa:new Map([[f.id,f]])};
+  const real=JSON.stringify({capa:'vias/v1',mapa:'v2026-12-30',mapa_sha256:base.suma,
+    teselas:[{id:f.id,fuente:f.sha256,archivo:`t${f.id}.qv`,bytes:archivo.length,sha256:await suma(archivo)}]});
+  const firma=await suma(new TextEncoder().encode(real));
+  let modo='bien';
+  t.mock.method(globalThis,'fetch',async (url,{signal})=>{
+    if(url.pathname.endsWith('indice.json'))return new Response(real);
+    if(modo==='ausente')return new Response(null,{status:404});
+    if(modo==='lento')return new Promise((_,reject)=>{
+      signal.throwIfAborted();signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+    });
+    return new Response(modo==='bien'?archivo:archivo.slice().reverse());
+  });
+  const leer=perfiles('https://example.invalid/',base,firma);
+  const c=new AbortController();
+  assert.deepEqual(new Uint8Array(await leer(f,c.signal)),archivo);
+  await assert.rejects(perfiles('https://example.invalid/',base,f.sha256)(f,c.signal),/SHA-256/);
+  modo='otro';assert.equal(await leer(f,c.signal),undefined);
+  modo='ausente';await assert.rejects(leer(f,c.signal),/404/);
+  modo='lento';const pendiente=leer(f,c.signal);c.abort();await assert.rejects(pendiente,{name:'AbortError'});
 });
 const via = () => ({ line: [[0,0],[10,0]], width: 6 });
 const archivo = Uint8Array.from([81,86,49,0,...Array(32).fill(0),1,0,2,0,0,144,78,232,7]);
