@@ -107,3 +107,14 @@ test('Un cambio de destino externo y una caída descartan la muestra anterior', 
   drive.update(DT/2);
   assert.equal(drive.pose.z, ctx.player.z);
 });
+import { geometria } from '../src/continente/carga.js';
+
+test('Tres bytes por normal de superficie sin perder la pendiente', () => {
+  const g = geometria({ position: new Float32Array([0,0,0, 0,0,1, 1,.1,0]),
+    color: new Uint8Array(9), index: new Uint16Array([0,1,2]) });
+  const normal = g.attributes.normal;
+  assert.equal(normal.array.byteLength, 9);
+  assert.ok(Math.abs(normal.getX(0) + .0995) < .004);
+  assert.ok(Math.abs(normal.getY(0) - .995) < .004);
+  g.dispose();
+});

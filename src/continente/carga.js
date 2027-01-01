@@ -9,14 +9,20 @@ import { facade } from '../buildings/material.js';
 import { ancho, alto, relieve } from './datos.js';
 import { W, H, N, clave, idEn, origen } from './mundo.js';
 
-function geometria(l) {
+export function geometria(l) {
   const g = new T.BufferGeometry();
   g.setIndex(new T.BufferAttribute(l.index, 1));
   g.setAttribute('position', new T.BufferAttribute(l.position, 3));
   g.setAttribute('color', new T.BufferAttribute(l.color, 3, true));
   if (l.borde) g.setAttribute('borde', new T.BufferAttribute(l.borde, 1));
   if (l.normal) g.setAttribute('normal', new T.BufferAttribute(l.normal, 3, true));
-  else g.computeVertexNormals();
+  else {
+    // Igual que las fachadas: acumular en flotante y cuantizar una sola vez.
+    g.computeVertexNormals();
+    const n = g.attributes.normal.array, compacta = new Int8Array(n.length);
+    for (let i = 0; i < n.length; i++) compacta[i] = Math.round(n[i] * 127);
+    g.setAttribute('normal', new T.BufferAttribute(compacta, 3, true));
+  }
   if (l.uv) {
     g.setAttribute('uv', new T.Float16BufferAttribute(l.uv, 2));
     g.setAttribute('surface', new T.BufferAttribute(l.surface, 1));
