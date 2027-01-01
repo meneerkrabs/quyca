@@ -16,17 +16,39 @@ Un galón estadounidense equivale a 3,785411784 L. El surtidor limita el valor a
 
 ## Reproducción y límites
 
-Después de `npm run build`, con los directorios locales de mapa v2026-12-30, edificios v1, vías v1 y lugares v1:
+Con Chrome, un directorio de trabajo `$SALIDA` fuera de `dist` y los directorios locales de mapa v2026-12-30, edificios v1, vías v1 y lugares v1:
 
 ```sh
-node scripts/estaciones.mjs "$MAPA" "$EDIFICIOS" "$VIAS" "$LUGARES"
-node scripts/probar-estaciones.mjs "$MAPA" "$EDIFICIOS" "$VIAS" "$LUGARES"
+git show fd38097:data/estaciones.json > "$SALIDA/antes.json"
+node scripts/estaciones.mjs "$MAPA" "$EDIFICIOS" "$VIAS" "$LUGARES" "$SALIDA/medidas.json" "$SALIDA/antes.json"
+npm run build
+node scripts/probar-estaciones.mjs "$MAPA" "$EDIFICIOS" "$VIAS" "$LUGARES" "$SALIDA/medidas.json"
+node test/tanqueo.browser.mjs
 node scripts/simular-tanqueo.mjs
 node scripts/fotos-tanqueo.mjs "$FOTOS"
 ```
 
-La generación lee las teselas con sus sumas de control. Para auditar edificios usa todas las huellas de las celdas próximas sin recorte de dibujo. Busca segmentos transitables a 150 m como máximo en la misma tesela y comprueba costa, polígonos de agua y militares, huellas, otras vías y el paso desde la calzada. No garantiza que no haya mobiliario o vegetación añadida al renderizar. `data/estaciones.json` guarda filas `[id,nombre,municipio,departamento,x,z,dx,dz,grande,xVia,zVia]`, normales hacia el surtidor y la lista `descartes` con motivo. La capa se puede usar antes de cargar fachadas. Se dibuja la estación más cercana a menos de 140 m.
+La generación lee las teselas con sus sumas de control. Para auditar edificios usa todas las huellas de las celdas próximas sin recorte de dibujo. Busca segmentos transitables a 150 m como máximo en la misma tesela y comprueba costa, polígonos de agua y militares, huellas, otras vías y el paso desde la calzada. No garantiza que no haya mobiliario o vegetación añadida al renderizar. `data/estaciones.json` guarda filas `[id,nombre,municipio,departamento,x,z,dx,dz,grande,xVia,zVia]`, normales de entrada desde la vía y la lista `descartes` con motivo. La capa se puede usar antes de cargar fachadas. Se dibuja la estación más cercana a menos de 140 m.
 
-De 4.313 filas, 4.300 tienen bahía (2.614 con techo y 1.686 sencillas), con 4.286 coordenadas distintas. Hay 9 registros restringidos y 4 sin bahía. El mundo insular usa las 4 estaciones propias en su proyección local. En Chrome se prueban 200 bahías distintas de 33 territorios. El salto entre regiones es artificial, la entrada y salida usan `space.move` desde el eje vial, con comprobación del saldo y litros tras cortar en la interfaz. No es una conducción manual con tráfico.
+De 4.313 filas, 4.228 tienen bahía (579 con techo y 3.649 sencillas), con 4.192 coordenadas distintas. En `descartes` quedan 9 registros restringidos, 4 sin espacio y 72 sin acceso estable o apoyo nivelado. Las cuatro estaciones propias de San Andrés se calculan aparte con `makeSpace`, `coastline` y `makeBed` en Chrome. Los dos últimos argumentos del generador son opcionales: informe de medidas y catálogo de referencia. No intervienen en la selección.
+
+### Altura del acceso
+
+En Cali (`w50762080`) y Medellín (`w576822366`) se eligieron vías de servicio, no puentes. La rasante se conserva hasta 3 m más allá del borde de la calzada. La parada anterior, a 5,25 m del borde, ya estaba en la transición al DEM. En Cali la rasante estaba a 998,06 m y el DEM en la parada a 970,49 m; en Medellín, a 1.927,37 y 1.859,50 m. El desnivel inicial de 4,31 y 10,61 m crecía al rodar sin freno. A los tres segundos el vehículo había bajado a 971,19 y 1.912,13 m, respectivamente. La cámara se pegaba al vehículo. No era un fallo de la interpolación de `space.ground`.
+
+Se mide la superficie, sin el realce del modelo de 0,13 m en vía y 0,015 m fuera. En tierra firme se usa `plataforma` con el rumbo de acceso y la cota anterior en ambos sentidos, en intervalos de hasta 20 cm. Se limita el salto a 35 cm y la pendiente absoluta al 4 %; se revisan además la inclinación al parar, la base del surtidor, los apoyos del techo y los triángulos de la malla fina. Si el techo no cabe, se gira el surtidor para usar el espacio paralelo a la calzada, sobre la misma losa que el vehículo. La búsqueda prueba el otro lado, otros segmentos y puntos medios. En el continente se vuelve a una vía seca si el jugador queda bajo el suelo o se detectan dos imágenes oscuras junto a una estación. El rescate no genera recorrido, consumo ni cobro.
+
+Medidas de las 4.300 + 4 paradas anteriores y 4.228 + 4 nuevas. Para cada acceso se toma el peor sentido. Los máximos de pendiente incluyen discontinuidades entre superficies, no son pendientes longitudinales de carreteras.
+
+| Magnitud | Catálogo | Mediana | P90 | P95 | P99 | Máximo |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Desnivel absoluto (m) | anterior | 0,0294 | 3,127 | 8,563 | 21,958 | 39,156 |
+| | nuevo | 0,000004 | 0,0113 | 0,0280 | 0,0478 | 0,2039 |
+| Salto máximo (m) | anterior | 0,0055 | 0,504 | 1,367 | 3,650 | 25,587 |
+| | nuevo | <0,000001 | 0,0026 | 0,0048 | 0,0070 | 0,0079 |
+| Pendiente máxima (m/m) | anterior | 0,0282 | 2,571 | 6,978 | 18,631 | 130,592 |
+| | nuevo | 0,000001 | 0,0133 | 0,0245 | 0,0358 | 0,0399 |
+
+Antes, 496 accesos tenían un salto superior a 35 cm y 1.911 superaban el 4 %. Ahora ninguno supera esos límites en el muestreo. La prueba continental exige 300 bahías distintas de 33 territorios, incluidas las 50 con mayor desnivel restante. El salto entre regiones es artificial. Se comprueban la rasante cargada, entrada y salida con `space.move`, dos segundos en reposo, alturas de vehículo y cámara, píxeles del lienzo, botón visible, saldo y litros. No es conducción manual con tráfico. La prueba insular recorre además las cuatro bahías locales.
 
 La simulación de Bogotá a Medellín es un itinerario de diseño de 418 km en scooter, no un cálculo de ruta. A 14 m/s con pendientes alternas de 5 %, tres paradas cuestan $12.153, $15.601 y $23.365. Para los turnos se usa la referencia ordinaria más cara, con dos períodos sin pedido de cada cinco, sin propina y sin bono inicial. En 20 turnos de taxi (16 km) y reparto en scooter (8 km) el saldo mínimo fue $74.203 y $82.980 respectivamente, sin deuda inicial ni cuotas de vivienda. No se ajustaron salarios ni referencias.
