@@ -1,6 +1,8 @@
 import { PerspectiveCamera } from 'three';
 import { people } from '../models/people.js';
 import { escenario } from './escena.js';
+import { excursion } from './cerro.js';
+import { taller } from './muro.js';
 import { enRed } from './acceso.js';
 import { altura, inicio, paso, saludo, suelo, vecinos, venta } from './plaza.js';
 
@@ -19,16 +21,38 @@ export async function preparar(ctx) {
     .plaza-hud button{cursor:pointer;background:#185949;min-height:44px}
     .plaza-voz{position:fixed;bottom:calc(135px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(94vw - env(safe-area-inset-left) - env(safe-area-inset-right));text-align:center}
     .plaza-voz:empty{display:none}
-  </style><header>Plaza de Bolívar<br><small></small></header><button class="plaza-volver"></button><output class="plaza-voz"></output>`;
+    .plaza-cerro{position:absolute;top:calc(100% + 8px);left:0}
+    .plaza-muro{position:absolute;top:calc(100% + 8px);right:0}
+    @media(max-width:370px){.plaza-muro{top:calc(100% + 60px);left:0;right:auto}}
+  </style><header>Plaza de Bolívar<br><small></small></header><button class="plaza-volver"></button><output class="plaza-voz"></output><button class="plaza-cerro"></button><button class="plaza-muro"></button>`;
   const volver = panel.querySelector('button'), cota = panel.querySelector('small'), voz = panel.querySelector('output');
+  const traslado = panel.querySelector('.plaza-cerro');
+  const pintar = panel.querySelector('.plaza-muro');
+  pintar.textContent=t('Oefenmuur','Pintar muro');
   function persona(look,x,z,yaw,clip='idle') {
     gente.add({id:look,look,x,y:suelo(x,z),z,yaw,clip,speed:1.35});
   }
   return function entrar(alVolver) {
     const dibujar = ctx.draw, anterior = player.busy, p = inicio();
-    let tiempo = 0;
+    let tiempo = 0, cerro, muro;
+    function regresar() {
+      const origen=muro ? pintar : traslado;
+      (muro || cerro).quitar();
+      muro = cerro = null;
+      ctx.drive.resetInput();
+      origen.focus({preventScroll:true});
+    }
+    pintar.onclick=()=>{
+      if (!muro && !cerro && ctx.plaza?.p===p && !enRed(ctx)) muro=taller(ctx,panel,regresar);
+    };
+    traslado.textContent = t('Naar de voet van Monserrate','Ir al pie de Monserrate')+' · F';
+    traslado.onclick = () => {
+      if (!muro && !cerro && ctx.plaza?.p===p && !enRed(ctx)) cerro = excursion(ctx,panel,regresar);
+    };
     function salir() {
       if (ctx.plaza?.p !== p) return;
+      cerro?.quitar();
+      muro?.quitar();
       panel.remove();
       ctx.draw = dibujar;
       player.busy = anterior;
@@ -37,7 +61,11 @@ export async function preparar(ctx) {
       alVolver?.();
     }
     function update(dt) {
-      if (enRed(ctx) || ctx.input.enter) return salir();
+      if (enRed(ctx)) return salir();
+      if (ctx.input.enter) return cerro || muro ? regresar() : salir();
+      if (muro) return;
+      if (cerro) return cerro.actualizar(dt);
+      if (ctx.input.action) return traslado.click();
       paso(p,ctx.input,dt);
       tiempo += dt;
       if (camera.aspect !== ctx.camera.aspect) {
@@ -68,8 +96,12 @@ export async function preparar(ctx) {
     volver.onclick = salir;
     hud.append(panel);
     player.busy = 'plaza';
-    ctx.plaza = {p,camera,update,salir};
+    ctx.plaza = {p,camera,update,salir:()=>cerro || muro ? regresar() : salir()};
     ctx.draw = () => {
+      if (cerro) {
+        renderer.info.reset();
+        return cerro.dibujar();
+      }
       if (!renderer.info.autoReset) renderer.info.reset();
       renderer.render(scene,camera);
     };

@@ -156,7 +156,25 @@ try {
       }));
   let last = performance.now(),
     frames = 0;
+  function avanzarReloj(dt) {
+    ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
+    if (ctx.clock.hours >= 24) {
+      ctx.clock.hours -= 24;
+      ctx.clock.day++;
+    }
+  }
   const step = (dt) => {
+    ctx.linea?.tick(Math.round(dt*1000));
+    if (ctx.transmilenio || ctx.cable) {
+      // En sala, la isla sigue viva aunque el anfitrión esté en el andén.
+      // No procesar la conducción ni las acciones locales del avatar aparcado.
+      if (ctx.peers.size) {
+        avanzarReloj(dt);
+        modules.life?.update(dt);
+      }
+      modules.net?.update?.(dt);
+      return ctx.cable?.update(dt);
+    }
     // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
     const visita = ctx.vuelo || ctx.plaza;
     if (visita) {
@@ -165,11 +183,7 @@ try {
     }
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
-    ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
-    if (ctx.clock.hours >= 24) {
-      ctx.clock.hours -= 24;
-      ctx.clock.day++;
-    }
+    avanzarReloj(dt);
     for (const [name, m] of running)
       if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol'].includes(name))
         try {
@@ -223,8 +237,10 @@ try {
       }
       step(dt);
     }
-    if (ready) render(t);
-    else ctx.draw();
+    if (!ctx.cable && !ctx.transmilenio) {
+      if (ready) render(t);
+      else ctx.draw();
+    }
     if (!interactive) {
       interactive = true;
       performance.mark('rijden');

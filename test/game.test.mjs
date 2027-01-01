@@ -40,7 +40,12 @@ test('migratie, eenmalige boeking en aflosstop', () => {
 });
 test('oude save zonder casco, waarschuwingen en boetes behoudt de standaardwaarden', () => {
   const old = fresh();
+  old.cash = 71357;
+  const defaults = {...old};
+  const keys = ['helmet','wear','warnings','fines','rental','stay','returnTo','dorm','vuelo','mesa','delivery','pendingDeliveries'];
+  for (const k of keys) assert.ok(added.includes(k), k);
   for (const k of added) delete old[k];
+  assert.deepEqual(restore(restore(JSON.parse(JSON.stringify(old)))), defaults);
   const s = restore(JSON.parse(JSON.stringify(old)));
   assert.deepEqual([s.helmet, s.wear, s.warnings, s.fines], [false, true, 0, 0]);
   assert.deepEqual([s.cash, s.ride, s.version], [old.cash, old.ride, 2]);
