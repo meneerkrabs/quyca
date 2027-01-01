@@ -154,7 +154,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const e=c.edge, left=e.length-c.s;
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
-    if(c.type===8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input.horn) {
+    if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input.horn) {
       const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
       if(d>0 && d<24 && lado>1.5 && lado<5) {
         speed=Math.min(speed,Math.sqrt(8*Math.max(0,d-1)));
@@ -179,7 +179,7 @@ export function traffic(ctx,rand,visible,seed) {
         const near=player.mode==='voet'&&!player.busy&&dist(player,c)<14**2;
         c.waited=(c.waited??0)+dt;
         if(near && c.dwell<4 && c.waited<20) c.dwell=4;
-        if((c.dwell-=dt)<=0) { c.dwell=0; c.waited=0; c.cleared=c.stop; }
+        if((c.dwell-=dt)<=0) { c.dwell=0; c.waited=0; c.cleared=c.stop; c.salida=2; }
       }
     }
     let obstacle, nearest=Infinity;
@@ -197,6 +197,10 @@ export function traffic(ctx,rand,visible,seed) {
         if(borde<=margen) lado=Math.max(lado,borde);
       }
       lado*=Math.min(1,left/3,c.s/3);
+    }
+    if(c.salida>0) {
+      c.salida=Math.max(0,c.salida-dt);
+      if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
     const previo=c.lado||0;
     lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
@@ -275,7 +279,7 @@ export function traffic(ctx,rand,visible,seed) {
         c.pass.merge=Math.min(c.pass.end,Math.max(c.s,c.pass.merge||0)+dt*3);
       }
     }
-    c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+2.6*dt));
+    c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+(c.type===9?3.45:2.6)*dt));
     if(c.pass?.retreat && speed===0 && c.speed<0) c.speed=0;
     let edge=e, s=c.s+c.speed*dt, prev=c.prev, next=c.next;
     if(c.pass?.retreat) s=Math.max(s,c.pass.start);

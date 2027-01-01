@@ -55,3 +55,4 @@ function pasajero(tipo) {
   assert.ok(a.c.x>-6 && a.c.x<2 && a.c.speed<.15 && a.c.dwell>0);
 }
 test('un taxi recoge a quien levanta la mano',()=>pasajero(8));
+test('el bus también atiende la mano',()=>pasajero(9));
