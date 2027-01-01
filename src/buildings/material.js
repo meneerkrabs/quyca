@@ -28,6 +28,10 @@ export function facade(night) {
         // conservar el zócalo, idéntico en los dos niveles de detalle.
         float visible = 1.-smoothstep(55.,76.,length(vViewPosition));
         if (v>=visible || (v<visible*.9 && raya(u,.067,pixel.x)*cerca<.42)) discard;
+      } else if (code==16.) {
+        float marco = min(min(u,1.-u)*.6,min(v,1.-v));
+        if (marco>.05) paint *= 1.22-.72*cerca*raya(v*12.,.14,pixel.y*12.);
+        else paint *= .7;
       } else if (baseType == 5.) {
         float lamina = floor(u*1.12);
         float tono = fract(sin(lamina*71.+3.)*241.);

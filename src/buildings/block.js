@@ -259,7 +259,7 @@ export function makeBlock(styles, detail, sign, height) {
         });
       }
       if (!s.notice && s.clearance>.32 && w>4) {
-        if (s.detail==='contador') {
+        if (s.detail==='contador' && !(porch && u===.5)) {
           panel(.85,.85+.3/w,1.22,1.65,.047,0x555e63);
           panel(.85+.04/w,.85+.26/w,1.36,1.61,.058,0xd5d7bc);
           panel(.85+.14/w,.85+.17/w,1.65,2.88,.025,0x51585c);
@@ -298,9 +298,15 @@ export function makeBlock(styles, detail, sign, height) {
         panel(.04,.96,base-floor,.06,1.4,raised ? 0x503527 : 0x998475);
         if (raised) {
           for (const t of [.07,.36,.64,.93]) post(t,1.28,base-floor,-.13,.18,0x755542);
-          panel(.025,.975,2.4,2.51,1.48,0x637d88);
-          post(.115,1.36,.71,2.5,.13,0xa7bcc3);
-          tank(.115,1.08,.06,.32,.65,0x367589);
+        }
+        panel(.025,.975,2.4,2.51,1.48,0x637d88);
+        face([at(.025,2.4,1.32),at(.025,2.4,1.48),at(.975,2.4,1.48),at(.975,2.4,1.32)],0x637d88);
+        post(.15,1.36,.71,2.5,.13,0xa7bcc3);
+        tank(.15,1.08,.06,.32,.65,0x367589);
+        // En una sola crujía, postigos a ambos lados de la puerta.
+        if (u===.5) for (const [l,r] of [[.105,.27],[.73,.895]]) {
+          face([at(l,.95,.032),at(l,2.35,.032),at(r,2.35,.032),at(r,.95,.032)],
+            0x83503a,16,[0,0,0,1,1,1,1,0]);
         }
         for (const t of [.04,.96]) face([at(t,base-floor,0),at(t,.06,0),at(t,.06,1.4),at(t,base-floor,1.4)],0x998475);
         for (const x of [.07,.93]) {

@@ -191,3 +191,15 @@ test('La base elevada está cerrada y no hay escalones suspendidos en el acceso'
   assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getY(i)<0 && Math.abs(p.getZ(i)+1.4)<.001));
   for(let i=0;i<p.count;i++) if(p.getZ(i)<-1.5) assert.ok(p.getY(i)<.11);
 });
+
+test('Veranda estrecha: dos postigos, canal y bajante hasta la cisterna sin pilotes', () => {
+  const height = () => 0;
+  const [s] = describeBuildings({buildings:[{id:1296,levels:1,ring:[[0,0],[5,0],[5,4],[0,4]]}],places:[],height});
+  streetFronts([s],[],height);
+  s.support = 'base';
+  const {surface,position:p} = makeBlock([s],true,null,height).attributes;
+  assert.equal(surface.array.filter(v=>v===16).length,8);
+  const tiene = (y,d) => Array.from({length:p.count},(_,i)=>i).some(i=>
+    Math.abs(p.getY(i)-s.floor-y)<.001 && Math.abs(p.getZ(i)+d)<.001);
+  assert.ok(tiene(2.51,1.48) && tiene(.71,1.36) && tiene(2.5,1.36));
+});
