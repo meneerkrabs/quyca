@@ -11,7 +11,12 @@ export function afluencia(formato,{hours:h,day}) {
 export function anden(ctx,lista,azar) {
   const {world,player:p,dynamic}=ctx;
   let serie=0, tiempo=0;
-  const libre=(x,z)=>world.listo(x,z) && !world.parque?.dentro(x,z) && !ctx.drive.space.wall(x,z,.32);
+  const libre=(x,z)=>{
+    if(!world.listo(x,z) || world.parque?.dentro(x,z) || ctx.drive.space.wall(x,z,.32)) return false;
+    // Un andén lateral puede terminar sobre la calzada transversal.
+    const via=ctx.drive.space.at?.(x,z);
+    return !via || ['footway','pedestrian','path','steps'].includes(via.kind);
+  };
   function poblacion(muestra,meta,inicio,cars) {
     for (let i=lista.length-1;i>=0;i--) {
       const a=lista[i], d=distancia2(a,p);
@@ -20,7 +25,7 @@ export function anden(ctx,lista,azar) {
       }
     }
     for(let j=0;j<(inicio?180:15) && muestra.length && lista.length<meta;j++) {
-      const cerca=inicio && meta>6 && j<10 && frente(muestra,p,11+Math.floor(j/2)*6);
+      const cerca=inicio && meta>6 && j<18 && frente(muestra,p,9+Math.floor(j/2)*4);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)];
       if(e.road.bridge || e.road.tunnel || e.road.kind==='trunk') continue;
       const {dx,dz}=e, s=cerca?.s??(1+azar()*(e.length-2)), w=(cerca?j%2?1:-1:azar()<.5?-1:1)*(e.road.width/2+.8);

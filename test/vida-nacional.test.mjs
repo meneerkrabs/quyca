@@ -218,3 +218,12 @@ test('un giro cerrado de varios arcos no inmoviliza la primera moto',()=>{
   for(let i=0;i<800 && a.z<15;i++) vida.actualizar(.05);
   assert.ok(a.z>=15,`${a.x}, ${a.z}: ${a.causa}`);
 });
+test('nadie empieza una conversación en la calzada de una transversal',()=>{
+  const ctx=contexto();
+  ctx.drive.space.at=()=>({kind:'primary'});
+  const vida=calle(ctx); vida.iniciar();
+  assert.equal(vida.peatones.length,0);
+});
+test('a mediodía una zona urbana tiene más peatones incluso en celular',()=>{
+  assert.ok(demanda(contexto()).gente>17);
+});
