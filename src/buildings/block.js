@@ -85,15 +85,48 @@ export function makeBlock(styles, detail, sign) {
     const top = floor + levels*h + (detail ? 0 : rise*.45), palette = wood ? timber : stone;
     const wall = palette[Math.floor(random(id,3)*palette.length)];
     const roof = rise || shed ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
+    const raised = detail && s.support === 'pilotes';
+    const bottom = raised ? floor-.14 : base;
+    if (raised) face(r.map(a => point(a,bottom)),0x654334);
     for (let i=0;i<r.length;i++) {
       const a = r[i], b = r[(i+1)%r.length], w = length(a,b);
       if (!w) continue;
       const front = i === (s.front ?? 0), bays = Math.floor(w/3.2);
-      const u = (Math.max(1,bays) | 1)/2, v = (base-floor)/h;
-      face([point(a,base),point(a,top),point(b,top),point(b,base)],wall,
-        shed || w < 1.75 ? 0 : (wood ? 1 : 3) + Number(front), [-u,v,-u,levels,u,levels,u,v]);
-      if (!detail || !front) continue;
+      const u = (Math.max(1,bays) | 1)/2, v = (bottom-floor)/h;
+      const bare = !front && (s.side === 'bloque' || s.side === 'ladrillo');
+      const type = (wood ? 1 : 3) + Number(front);
+      // Las unidades de muro visto son metros. Las ventanas usan crujías y pisos.
+      const pattern = s.opening === 'reja' || s.notice ? 1+s.grille : 0;
+      const code = type + 8*pattern + (front && s.frontFinish === 'baldosa' ? 32 : 0) + (front && s.notice ? 64 : 0);
+      face([point(a,bottom),point(a,top),point(b,top),point(b,bottom)],bare ? (s.side==='bloque'?0xa39f96:0xc46f50) : wall,
+        bare ? (s.side==='bloque'?6:7) : shed || w<1.75 ? 0 : code,
+        bare ? [0,v*h,0,levels*h,w,levels*h,w,v*h] : [-u,v,-u,levels,u,levels,u,v]);
+      if (!detail) continue;
       const at = (t,y,d) => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w, floor+y, a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
+      // Dos caras cruzadas por poste; comparten el lote de la fachada.
+      function post(t,d,y,z,width,c) {
+        const q = width/(2*w), e = width/2;
+        face([at(t-q,y,d),at(t-q,z,d),at(t+q,z,d),at(t+q,y,d)],c);
+        face([at(t,y,d-e),at(t,z,d-e),at(t,z,d+e),at(t,y,d+e)],c);
+      }
+      if (raised) for (let j=0;j<Math.ceil(w/4);j++) post((j*4+.13)/w,-.11,base-floor,-.12,.21,0x775642);
+      if (s.rebar && w>3) {
+        const y = levels*h;
+        face([at(0,y,0),at(0,y+.26,0),at(1,y+.26,0),at(1,y,0)],0xc2baab);
+        post(.26/w,-.19,y,y+.42,.36,0xa59c8e);
+        for (const offset of [.15,.36]) post(offset/w,-.21,y,y+1.34,.045,0x633728);
+      }
+      if (!front) continue;
+      function tank(t,d,y,r,height,c) {
+        const rim = (i,z) => at(t+r*Math.cos(i*Math.PI/4)/w,z,d+r*Math.sin(i*Math.PI/4));
+        const lid = [];
+        for(let i=0;i<8;i++) {
+          lid.push(rim(i,y+height));
+          face([rim(i,y),rim(i,y+height),rim(i+1,y+height),rim(i+1,y)],c);
+        }
+        face(lid,0x17252c);
+      }
+      if (s.tank && w>5 && r.length===4) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
       const porch = !s.signs.length && wood && w > 3 && w < 20 && s.clearance > 1.6;
       const drop = floor-s.ground;
       if (drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .55)) {
@@ -102,8 +135,8 @@ export function makeBlock(styles, detail, sign) {
         for (let j=0;j<n;j++) {
           const y = -j*drop/n, d = (porch ? 1.4 : 0)+step*j;
           face([at(l,y,d),at(l,y,d+step),at(r,y,d+step),at(r,y,d)],0xe3d9c4);
-          face([at(l,y,d+step),at(l,v*h,d+step),at(r,v*h,d+step),at(r,y,d+step)],0xa39987);
-          for (const t of [l,r]) face([at(t,y,d),at(t,v*h,d),at(t,v*h,d+step),at(t,y,d+step)],0x918573);
+          face([at(l,y,d+step),at(l,base-floor,d+step),at(r,base-floor,d+step),at(r,y,d+step)],0xa39987);
+          for (const t of [l,r]) face([at(t,y,d),at(t,base-floor,d),at(t,base-floor,d+step),at(t,y,d+step)],0x918573);
         }
       }
       if (kind === 'hotel' && w > 3) {
@@ -122,15 +155,21 @@ export function makeBlock(styles, detail, sign) {
           }
         }
       }
-      if (s.signs.length) {
+      if (s.signs.length || s.notice) {
         const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
-        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.signs);
+        sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice);
       } else if (porch) {
         const panel = (a,b,y,t,d,c) => face([at(a,y,d),at(a,t,d),at(b,t,d),at(b,y,d)],c);
         face([at(.03,2.9,0),at(.03,2.56,1.45),at(.97,2.56,1.45),at(.97,2.9,0)],roof,5,[0,0,0,1,w,1,w,0]);
         panel(.03,.97,2.43,2.56,1.45,white);
         face([at(.04,.06,0),at(.04,.06,1.4),at(.96,.06,1.4),at(.96,.06,0)],0xbb875c);
         panel(.04,.96,v*h,.06,1.4,0x998475);
+        if (raised) {
+          for (const t of [.07,.36,.64,.93]) post(t,1.28,base-floor,-.13,.18,0x755542);
+          panel(.025,.975,2.4,2.51,1.48,0x637d88);
+          post(.115,1.36,.71,2.5,.13,0xa7bcc3);
+          tank(.115,1.08,.06,.32,.65,0x367589);
+        }
         for (const t of [.04,.96]) face([at(t,v*h,0),at(t,.06,0),at(t,.06,1.4),at(t,v*h,1.4)],0x998475);
         for (const x of [.07,.93]) {
           panel(x-.075/w,x+.075/w,.06,2.6,1.32,white);

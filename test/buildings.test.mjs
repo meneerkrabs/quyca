@@ -67,3 +67,18 @@ test('ook interne toppen en knikken van het hoogteraster liggen onder de vloer',
   const [s] = describeBuildings({ buildings:[{ id:0, ring, levels:1 }], places:[], height, STEP:32 });
   assert.ok(s.floor > 10);
 });
+
+test('Barrack: pilotes abiertos, placa con esperas y tienda sin reemplazar avisos', () => {
+  const world = { buildings: [1296,14167,6958].map(i => buildings[i]), places: [], height: () => 1 };
+  const styles = describeBuildings(world);
+  assert.deepEqual(styles, describeBuildings(world));
+  const [casa, placa, tienda] = styles;
+  assert.equal(casa.support, 'pilotes');
+  assert.equal(casa.roof, 'zinc');
+  assert.equal(placa.side, 'bloque');
+  assert.ok(placa.tank && placa.rebar);
+  assert.equal(tienda.opening, 'cortina');
+  const real = describeBuildings({...world, places:[{kind:'shop=books',name:'Libros',x:tienda.x,z:tienda.z}]});
+  assert.deepEqual(real[2].signs, ['Libros']);
+  assert.notEqual(real[2].opening, 'cortina');
+});

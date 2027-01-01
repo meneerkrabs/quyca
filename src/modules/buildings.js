@@ -34,8 +34,8 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
     await new Promise((resolve) => setTimeout(resolve, 0));
     start = performance.now();
   };
-  for (const [points, names] of signs) {
-    atlas.add(points, names);
+  for (const aviso of signs) {
+    atlas.add(...aviso);
     if (performance.now() - start > 4) await pause();
   }
   for (const b of blocks.values()) {

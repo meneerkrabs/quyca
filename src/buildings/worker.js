@@ -34,7 +34,7 @@ self.onmessage = ({ data: { files, low, test } }) => {
     return { attrs, index: g.index.array, sphere: g.boundingSphere };
   }
   for (const b of blocks.values()) {
-    b.near = geometry(makeBlock(b.items, true, (points, names) => signs.push([points, names])));
+    b.near = geometry(makeBlock(b.items, true, (...aviso) => signs.push(aviso)));
     b.far = geometry(makeBlock(b.items, false));
     delete b.items;
   }
