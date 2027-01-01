@@ -166,7 +166,7 @@ export function extremos(roads) {
   return enlaces;
 }
 // El índice retiene bytes y desplazamientos, no miles de anillos de objetos JS.
-export async function edificiosExtra(buffer, cantidad) {
+export async function edificiosExtra(buffer, cantidad, auditoria = false) {
   const { X0, Z0 } = cabecera(buffer),
     bytes = await seccion(buffer, 3),
     r = lector(bytes);
@@ -191,7 +191,7 @@ export async function edificiosExtra(buffer, cantidad) {
     inicio[i] = bytes.length - r.quedan;
     const puntos = r.puntos(largos[anillos[i]], 0, 0),
       [x, z] = puntos[0];
-    if (puntos.some(([a, b]) => a < -100 || b < -100 || a > ancho + 100 || b > alto + 100))
+    if (!auditoria && puntos.some(([a, b]) => a < -100 || b < -100 || a > ancho + 100 || b > alto + 100))
       throw Error('Edificio fuera de tesela');
     for (let j = anillos[i] + 1; j < anillos[i + 1]; j++) r.puntos(largos[j], 0, 0);
     const celda = (v) => Math.max(0, Math.min(17, Math.floor(v * 18)));
@@ -208,7 +208,7 @@ export async function edificiosExtra(buffer, cantidad) {
       };
       ids = ids.map(i => [i, distancia(i)]).sort((a,b) => a[1] - b[1]).map(a => a[0]);
     }
-    return ids.slice(0, 320).map((i) => ({
+    return (auditoria ? ids : ids.slice(0, 320)).map((i) => ({
       id: 1000000 + i,
       levels: 0,
       ring: lector(bytes.subarray(inicio[i])).puntos(largos[anillos[i]], X0, Z0),

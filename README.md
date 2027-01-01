@@ -57,6 +57,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 
 | Archivo | Fuente | Licencia |
 |---|---|---|
+| `data/estaciones.json` | © OpenStreetMap contributors, Google Open Buildings v3, derivado de Quyca lugares v1 y mapa 2026-12-30 | ODbL 1.0 |
 | `data/modellen/mensen.bin` | Quaternius vía Poly Pizza: [HMnuH5geEG](https://poly.pizza/m/HMnuH5geEG), [XqzeZGB7iU](https://poly.pizza/m/XqzeZGB7iU), [zMyPlQXBzq](https://poly.pizza/m/zMyPlQXBzq), [fjHyMd5Wxw](https://poly.pizza/m/fjHyMd5Wxw); adaptado con `scripts/data/mensen.mjs` | CC0 1.0 |
 | `data/san-andres/fauna.json` | iNaturalist contributors, iNaturalist (2026). [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x) y Navas-Camacho et al. (2022), [SIMAC, Invemar](https://doi.org/10.15472/geltab), vía GBIF.org, 2026-12-31. Resumen regional con `scripts/data/fauna.py`, sin fotos. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) y [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data/cabeceras.json` | DANE, DIVIPOLA, [cabeceras](https://www.datos.gov.co/d/xaxy-8nri) y [municipios](https://www.datos.gov.co/d/gdxc-w37w). [Selección, normalización y corrección de Medellín](docs/INICIO.md) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |

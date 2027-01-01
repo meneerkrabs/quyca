@@ -246,6 +246,8 @@ try {
   // (ctx.reserved), sin sombrillas ni palmas encima.
   ctx.pitchSpot = findSpot(ctx, { avoid: prepared.get(world) });
   ctx.reserved = ctx.pitchSpot ? [ctx.pitchSpot] : [];
+  const { reservasIsla } = await import('./combustible/red.js');
+  ctx.reserved.push(...reservasIsla());
   keepOut(world, ctx.reserved);
   const layout = streets(ctx, bytes);
   layout.catch(() => {});

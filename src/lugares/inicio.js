@@ -190,6 +190,16 @@ export function visitas(
           ? `$${estado.cash} · ${t('Energie', 'Energía')} ${Math.round(estado.energy)}%`
           : t('Betaling of opslag mislukt', 'No se pudo pagar o guardar'));
     });
+    if (l.formato==='gasolinera') {
+      boton(t('Koffie','Tinto')+' $1500',()=>{
+        if (performance.now()-cobro<450) return;
+        const ok=efectuar(estado,ctx.clock,clavePartida,localStorage,'Tinto',ctx.partida);
+        if (ok) cobro=performance.now();
+        texto.textContent=ok ? `Tinto · $${estado.cash}` : t('Betaling mislukt','No se pudo pagar');
+      });
+      boton(t('Banden oppompen','Inflar llantas'),()=>{texto.textContent=t('Banden op spanning','Llantas calibradas');});
+      boton(t('Toilet','Baño'),()=>{texto.textContent=t('Toilet bezocht','Usaste el baño');});
+    }
     boton(t('Naar buiten', 'Salir'), salir);
     boton(t('Menu', 'Menú'), () => ctx.lugares.menu());
     accion.focus();
@@ -266,8 +276,10 @@ export function visitas(
       }
     const candidatos = visibles(dentro, casas, p);
     for (const l of candidatos)
-      if (l.formato === 'gasolinera' && l.frente)
-        l.isla = isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+      if (l.formato === 'gasolinera') {
+        l.surtidorExterior = !!ctx.tanqueo;
+        l.isla = !l.surtidorExterior && !!l.frente && isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+      }
     const gente = ctx.vida?.peatones?.() ?? [];
     const lista = candidatos.filter((l) =>
       dibujados.some((o) => o.id === l.id && o.isla === l.isla && o.frente?.x === l.frente?.x && o.frente?.z === l.frente?.z) ||

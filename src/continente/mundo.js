@@ -1,5 +1,5 @@
 import { ancho, alto, extremos } from './datos.js';
-import { plataforma } from './vias.js';
+import { nivelFirme, plataforma } from './vias.js';
 import { makeSpace } from '../drive/space.js';
 export const N = 18,
   W = ancho / N,
@@ -78,7 +78,7 @@ export function mundo(spawn) {
     actualizar(p) {
       if (conductor!==p) anterior='';
       conductor=p;
-      nivel = Number.isFinite(p.y) ? p.y - (p.vehicle ? .13 : 0) : undefined;
+      nivel = nivelFirme(p.y, p.vehicle);
       const zona = [];
       for (const b of blocks.values())
         if (b.datos && Math.abs(b.x + W / 2 - p.x) < W / 2 + 200 && Math.abs(b.z + H / 2 - p.z) < H / 2 + 200)

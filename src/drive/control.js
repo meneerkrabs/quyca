@@ -169,7 +169,8 @@ export function controller(ctx) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const movimiento = step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
+    const entrada = rebound > 0 || p.fall > 0 ? {} : auto.controls();
+    const movimiento = step(p, ctx.motor?.mando(source,entrada) ?? entrada, { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));
@@ -204,6 +205,7 @@ export function controller(ctx) {
       }
     }
     if (p.busy) return;
+    ctx.motor?.avanzar(source,x,z,grade,surface,DT);
     p.y = height(p.x, p.z);
     if (p.mode !== 'voet' && -space.ground(p.x, p.z) > stall[p.vehicle]) drown();
   }
