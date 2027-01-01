@@ -4,14 +4,15 @@ export function destinos(indice) {
     ['bogota', 'Bogotá', -74.073, 4.596],
     ['medellin', 'Medellín', -75.568, 6.248],
     ['cali', 'Cali', -76.532, 3.451],
-    ['cartagena', 'Cartagena', -75.534, 10.423],
+    ['cartagena', 'Cartagena', -75.548, 10.421],
     ['salento', 'Salento', -75.571, 4.638],
-    ['tolima', 'Nevado del Tolima', -75.3297, 4.658],
+    ['tolima', 'Nevado del Tolima', -75.3297, 4.667274],
   ];
   return [
     ...ciudades.map(([id, nombre, lon, lat]) => ({
       id,
       nombre,
+      yaw: id === 'tolima' ? Math.PI : 0,
       x: (lon + 81.9) * 110585.9,
       z: (13.5 - lat) * 111195.1,
       f: indice.teselaEn(lon, lat),
@@ -25,7 +26,7 @@ export function destinos(indice) {
     })),
   ];
 }
-export function panel(ctx, lugares, indice, traer, estado) {
+export function panel(ctx, lugares, viajar, estado) {
   const { hud, t, player: p, world } = ctx;
   function crear(padre, tag, texto = '') {
     const el = document.createElement(tag);
@@ -124,11 +125,10 @@ export function panel(ctx, lugares, indice, traer, estado) {
         const control = (viaje = new AbortController());
         aviso.textContent = t('Laden…', 'Cargando…');
         try {
-          await traer(l.f, control.signal);
-          if (control.signal.aborted) return;
-          const u = new URL(location.href);
-          u.searchParams.set('lugar', l.id);
-          location.assign(u);
+          await viajar(l, control.signal);
+          aviso.textContent = '';
+          destino = null;
+          alternar();
         } catch {
           if (!control.signal.aborted)
             aviso.textContent = t('Reis mislukt. Je blijft hier.', 'No se pudo viajar. Sigues aquí.');

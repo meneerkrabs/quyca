@@ -24,7 +24,7 @@ function geometria(l) {
 const distancia = (p, x, z, w, h) =>
   Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
 export function carga(ctx, indice, traer) {
-  const { world, scene, player: p, gfx } = ctx,
+  const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const fachada = facade({ value: 0 });
@@ -108,6 +108,7 @@ export function carga(ctx, indice, traer) {
     }
   }
   function actualizar() {
+    const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
     const vista = 1250 * gfx.view,
       radio = Math.max(1500, vista + 250);
@@ -178,10 +179,12 @@ export function carga(ctx, indice, traer) {
     world.bytes = memoria;
     world.actualizar(p);
   }
-  async function inicio() {
+  async function inicio(signal) {
+    const p = ctx.player;
     const id = idEn(p.x, p.z);
     if (!indice.mapa.has(id)) throw Error('Sin cobertura');
     while (true) {
+      signal?.throwIfAborted();
       actualizar();
       const t = tiles.get(id);
       if (t?.error) throw Error(t.error);
@@ -193,5 +196,11 @@ export function carga(ctx, indice, traer) {
       await new Promise(requestAnimationFrame);
     }
   }
-  return { actualizar, inicio, salir };
+  function dispose() {
+    for (const t of tiles.values()) salir(t);
+    cola.length = 0;
+    material.dispose();
+    fachada.dispose();
+  }
+  return { actualizar, inicio, salir, dispose };
 }

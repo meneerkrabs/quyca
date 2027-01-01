@@ -37,7 +37,10 @@ export async function iniciar(q, status) {
     ? anterior
     : lugares.find((l) => l.id === id) || (id === 'continuar' ? lugares[0] : null);
   if (!lugar) throw Error(es ? 'Destino no disponible' : 'Bestemming niet beschikbaar');
-  const world = mundo({ x: lugar.x, z: lugar.z, yaw: lugar.yaw ?? 0 });
+  let activo = mundo({ x: lugar.x, z: lugar.z, yaw: lugar.yaw ?? 0 });
+  // El controlador conserva estas dos referencias incluso al cambiar de ciudad.
+  const espacio = new Proxy({}, { get: (_, k) => activo.space[k] });
+  const world = new Proxy({}, { get: (_, k) => (k === 'space' ? espacio : activo[k]) });
   const mobile = matchMedia('(pointer:coarse)').matches,
     pref = initial(q, mobile);
   const ctx = makeContext(world, {
@@ -70,19 +73,57 @@ export async function iniciar(q, status) {
   const mar = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshLambertMaterial({ color: 0x208fa2 }));
   mar.rotation.x = -Math.PI / 2;
   scene.add(mar);
-  const gestor = carga(ctx, indice, traer);
+  function posicion(w, vehiculo, ajustar) {
+    const pos = { ...w.spawn, vehicle: vehiculo };
+    const cerca = ajustar ? w.space.nearest(pos) : null;
+    if (cerca && Math.hypot(cerca.x - pos.x, cerca.z - pos.z) < 300) return cerca;
+    if (w.space.dry(pos)) return pos;
+    const segura = cerca ?? w.space.nearest(pos);
+    if (!segura) throw Error(t('Geen veilige weg', 'Sin vía segura'));
+    return segura;
+  }
+  let grupo = new T.Group();
+  scene.add(grupo);
+  let gestor = carga({ world: activo, scene: grupo, player: p, gfx: ctx.gfx, origen: ctx.origen }, indice, traer);
   await gestor.inicio();
-  if (!continuar && id !== 'tolima') {
-    const cerca = world.space.nearest(p);
-    if (cerca && Math.hypot(cerca.x - p.x, cerca.z - p.z) < 300) Object.assign(world.spawn, cerca);
-  }
-  if (!world.space.dry({ ...world.spawn, vehicle: p.vehicle })) {
-    const pos = world.space.nearest(p);
-    if (!pos) throw Error(t('Geen veilige weg', 'Sin vía segura'));
-    Object.assign(world.spawn, pos);
-  }
+  Object.assign(activo.spawn, posicion(activo, p.vehicle, !continuar && id !== 'tolima'));
   const drive = create(ctx);
-  const hud = panel(ctx, lugares, indice, traer, estado);
+  async function viajar(l, signal) {
+    const nuevo = mundo({ x: l.x, z: l.z, yaw: l.yaw ?? 0 });
+    const destino = {
+      world: nuevo,
+      scene: new T.Group(),
+      gfx: ctx.gfx,
+      player: { ...nuevo.spawn, speed: 0 },
+      origen: origen(l),
+    };
+    const siguiente = carga(destino, indice, traer);
+    let pos;
+    try {
+      await siguiente.inicio(signal);
+      signal.throwIfAborted();
+      pos = posicion(nuevo, estado.ride, l.id !== 'tolima');
+    } catch (error) {
+      siguiente.dispose();
+      throw error;
+    }
+    // Hasta aquí el viaje se puede cancelar sin tocar al jugador ni a su escena.
+    gestor.dispose();
+    scene.remove(grupo);
+    activo = nuevo;
+    gestor = siguiente;
+    grupo = destino.scene;
+    scene.add(grupo);
+    destino.player = p;
+    destino.origen = ctx.origen;
+    Object.assign(p, pos, { vehicle: estado.ride, mode: 'voertuig', speed: 0, steer: 0, fall: 0 });
+    ctx.bus.emit('vehicle', { vehicle: estado.ride });
+    gestor.actualizar();
+    const url = new URL(location.href);
+    url.searchParams.set('lugar', l.id);
+    history.replaceState(null, '', url);
+  }
+  const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
     if (world.listo(p.x, p.z))
       try {
@@ -103,7 +144,9 @@ export async function iniciar(q, status) {
     ctx,
     step,
     errors,
-    gestor,
+    get gestor() {
+      return gestor;
+    },
     get frames() {
       return frames;
     },

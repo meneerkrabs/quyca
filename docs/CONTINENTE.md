@@ -1,6 +1,6 @@
 # Colombia continental, versión preliminar
 
-`?lugar=bogota` arranca otra escena. No inicia red, tráfico, misiones, interiores, policía, bus ni mar de la isla. Comparte controles, cámara, modelos, materiales y la lectura del vehículo; guarda la posición aparte. Los viajes entre ciudades reinician la escena, el cruce de una frontera no.
+`?lugar=bogota` arranca otra escena. No inicia red, tráfico, misiones, interiores, policía, bus ni mar de la isla. Comparte controles, cámara, modelos, materiales y la lectura del vehículo; guarda la posición aparte. Los viajes preparan un grupo independiente y lo intercambian solo cuando hay un punto seguro; el cruce de una frontera es continuo.
 
 `?mapa=` selecciona el directorio del índice (por defecto `./data/teselas/`). El transporte de archivos sueltos se separa del lector QTS1. Índice fijo por sesión, caché acotada por SHA-256 y comprobación incluso al leer del disco. Cada tesela activa tiene un trabajador cancelable. Primero relieve y costa, luego vías y por último edificios, zonas y vegetación. Se piden bloques cercanos, no mallas nacionales. El hilo principal incorpora lotes por fotograma y libera geometrías y trabajadores con margen de salida.
 

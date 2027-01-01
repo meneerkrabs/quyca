@@ -25,8 +25,13 @@ try {
   console.log('Bogotá', ciudad, await memoria());
   await page.keyboard.press('m');
   assert.ok(await page.getByText('Medellín', { exact: true }).isDisabled());
+  await page.evaluate(() => (window.antesDelViaje = quyca.ctx));
   await page.getByText('Salento', { exact: true }).click();
   await page.waitForFunction(() => window.quyca?.ctx.world.tiles.has('-756_46') && quyca.frames > 25);
+  assert.ok(
+    await page.evaluate(() => window.antesDelViaje === quyca.ctx),
+    'Viajar sin reiniciar ni perder la partida',
+  );
   const comenzar = () =>
     page.evaluate(() => {
       const { ctx } = quyca;
