@@ -114,15 +114,19 @@ try {
       panel.querySelector('[data-valor="5000"]').click();
       // El sello del cuadro puede ser anterior al clic. No cortar a cero pesos.
       const contador=panel.querySelector('output'), inicioCobro=performance.now();
+      // El depósito guardado aún no descuenta el ralentí desde el último control.
+      // Despachar al menos $100 para superar ese consumo incluso en cuadros rápidos.
+      let pesos;
       do {
         await cuadro();
         if (performance.now()-inicioCobro>4000) return 'contador';
-      } while (panel.open && contador.textContent.startsWith('$0 '));
-      const pesos=Number(/^\$(\d+) /.exec(contador.textContent)?.[1]);
+        pesos=Number(/^\$(\d+) /.exec(contador.textContent)?.[1]);
+      } while (panel.open && pesos<100);
       if (panel.open) panel.querySelector('button:enabled').click();
       const fin=leer();
-      if (!(pesos>0 && pesos<=5000 && previo.cash-fin.cash===pesos &&
-          fin.tanques.golfkar>previo.tanques.golfkar)) return 'cobro';
+      if (!(pesos>=100 && pesos<=5000 && previo.cash-fin.cash===pesos &&
+          fin.tanques.golfkar>previo.tanques.golfkar))
+        return `cobro: ${pesos}, débito ${previo.cash-fin.cash}, litros ${fin.tanques.golfkar-previo.tanques.golfkar}`;
       const salida=mover(a,b);
       if (salida) return 'salida '+salida;
       await cuadro();
