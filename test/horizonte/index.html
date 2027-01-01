@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio solar · Bogotá</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102633;color:#fcf5e5;font:16px/1.4 system-ui,sans-serif}
+main{max-width:980px;margin:5vh auto;padding:0 20px}
+small,summary{color:#abd2ce}small{letter-spacing:.13em;font-weight:700}
+h1{font:normal clamp(30px,5vw,52px)/1.1 Georgia,serif;margin:8px 0}
+p{margin:10px 0}section,nav{display:flex;gap:14px;margin:18px 0}
+figure{margin:0;background:#1a3945;border-radius:16px;flex:1;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:3/1}
+figcaption,header{padding:10px 14px}header{font-weight:600;color:#ffdd98}
+button,select{font:inherit;font-weight:600;padding:9px 14px;min-height:44px;background:#ffda8b;color:#102633;border:none;border-radius:9px;cursor:pointer}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:3px}
+#posible,#otra{background:#b4deda}select{margin-left:8px}
+nav{align-items:center;flex-wrap:wrap}summary{cursor:pointer}
+[role=status]{color:#ffda8b;min-height:3em;font-weight:600}
+@media(max-width:680px){main{margin:0 auto;padding:15px}body{font-size:14px}section{flex-direction:column}nav,section{gap:8px;margin:10px 0}figcaption,header{padding:6px 12px}button,select{padding:8px}p{margin:6px 0}small{font-size:11px}canvas{max-height:150px}}
+</style>
+<main>
+<small>BOGOTÁ &nbsp; / &nbsp; LABORATORIO SOLAR &nbsp; / &nbsp; 2026</small>
+<h1>¿Cuadra la fecha?</h1>
+<p>Compara el primer destello sobre los cerros. Cambia de mes y comprueba la fecha de la etiqueta.</p>
+<section>
+<figure><header id="etiqueta"></header><canvas width="960" height="320" aria-label="Foto simulada"></canvas><figcaption id="foto"></figcaption></figure>
+<figure><header>Salida calculada</header><canvas width="960" height="320" aria-label="Posición calculada"></canvas><figcaption id="calculo"></figcaption></figure>
+</section>
+<label>Mes <select></select></label>
+<nav><button id="falsa">Descartar fecha</button><button id="posible">No se puede descartar</button><button id="otra">Otra foto</button></nav>
+<p role="status">Sin datos. No hay resultado disponible.</p>
+<details><summary>Cómo leer el horizonte y fuentes</summary>
+<p>Esquina nororiental de la Plaza de Bolívar, ojos a 1,70 m. Azimut desde el norte verdadero en sentido horario. Hora de Bogotá (UTC−5). La banda marca ±1° por dirección, margen supuesto para jugar. El destello es un símbolo, no el tamaño del Sol.</p>
+<p>Las fotos son ficticias. No hay observaciones de campo ni se evalúan hipótesis históricas. El modelo no comprueba la visibilidad desde la calle.</p><p id="fuente"></p></details>
+</main>
+<script type="module" src="./juego.mjs"></script>
+</html>
