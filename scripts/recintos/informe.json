@@ -1,0 +1,334 @@
+{
+  "esquema": 1,
+  "titulo": "Recintos y parques con tourism=zoo o tourism=aquarium en Colombia: agregado de OpenStreetMap",
+  "fuente": {
+    "bron": "OpenStreetMap, extracto local co.osm.pbf",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor": "© OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_replicacion": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "candidatos": "tourism=zoo o tourism=aquarium en node, way o relation"
+    },
+    "etiquetas_leidas": [
+      "tourism",
+      "zoo",
+      "aquarium"
+    ],
+    "etiquetas_estructura_relacion": [
+      "type"
+    ],
+    "reglas_papel": {
+      "roles": [
+        "recinto_explicito",
+        "parque_explicito",
+        "parque_por_contencion",
+        "parque_por_tamano",
+        "poligono_solapado",
+        "recinto_por_contencion",
+        "recinto_por_grupo",
+        "poligono_mediano",
+        "poligono_pequeno",
+        "punto_suelto",
+        "sin_geometria"
+      ],
+      "recinto_explicito": "subtipo explícito zoo= o aquarium= en: enclosure, aviary, reptile, butterfly",
+      "parque_explicito": "subtipo explícito zoo= o aquarium= en: wildlife_park, petting_zoo",
+      "parque_por_contencion": "polígono que contiene el punto representativo de otro candidato y no está dentro de otro polígono",
+      "parque_por_tamano": "polígono de 100000 m2 o más sin evidencia previa",
+      "poligono_solapado": "se contiene y está contenido a la vez; queda como indeterminado",
+      "recinto_por_contencion": "punto representativo dentro del polígono de otro candidato sin evidencia previa",
+      "recinto_por_grupo": "en un grupo de dos o más candidatos en el radio de análisis y sin polígono o con polígono menor de 10000 m2, sin evidencia previa",
+      "poligono_mediano": "polígono entre 10000 y 100000 m2 sin otra evidencia",
+      "poligono_pequeno": "polígono menor de 10000 m2 sin otra evidencia",
+      "punto_suelto": "sin polígono, con punto, sin grupo ni contención ni subtipo explícito",
+      "sin_geometria": "sin punto ni polígono utilizables",
+      "clases": {
+        "parque_candidato": "parque_explicito, parque_por_contencion o parque_por_tamano",
+        "recinto_candidato": "recinto_explicito, recinto_por_contencion o recinto_por_grupo",
+        "indeterminado": "poligono_solapado, poligono_mediano, poligono_pequeno o punto_suelto",
+        "sin_geometria": "sin geometría utilizable"
+      },
+      "precedencia": "sin_geometria, recinto_explicito, parque_explicito, parque_por_contencion o poligono_solapado, parque_por_tamano, recinto_por_contencion, recinto_por_grupo, poligono_mediano, poligono_pequeno, punto_suelto"
+    },
+    "grupos": {
+      "radios_m": [
+        100,
+        250,
+        500
+      ],
+      "radio_base_m": 250,
+      "regla": "componentes conexas de candidatos unidos por relación explícita, contención del punto representativo en el polígono de otro candidato o distancia entre puntos representativos dentro del radio indicado; la contención y la relación explícita no dependen del radio"
+    },
+    "contencion": "punto representativo de un candidato dentro de algún anillo exterior de otro candidato; los huecos interiores no se descuentan y el borde cuenta como dentro",
+    "area": "área plana local de los anillos exteriores; los huecos no se restan; bandas sin_poligono, menos_1000, 1000_a_10000, 10000_a_100000, 100000_o_mas; umbrales de sensibilidad en metros cuadrados: 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000",
+    "punto_representativo": "centroide de área de los anillos exteriores, calculado en coordenadas locales relativas al primer punto de cada anillo para no perder precisión con grados absolutos, para way y relation con polígono; coordenada para node; media de los puntos disponibles para una relación sin anillo cerrado",
+    "privacidad": "solo se leen tourism, zoo, aquarium y type en relaciones; no se leen ni escriben nombres, operador, direcciones, teléfonos, correos, sitios web, opening_hours, species, wikidata, identificadores de elementos, coordenadas individuales ni datos personales",
+    "no_inferencia": "no se deducen ni inventan especies, horarios de apertura, nombres de parques ni animales a partir de nombres o etiquetas; los subtipos y papeles son candidatos, no afirmaciones sobre el sitio",
+    "reproducibilidad": "la salida no incluye fecha de ejecución; con el mismo PBF y la misma versión de pyosmium el JSON es idéntico; el SHA256 se calcula por bloques y la fecha de replicación sale de la cabecera del PBF"
+  },
+  "conteos": {
+    "total": 104,
+    "por_tipo": {
+      "node": 35,
+      "way": 63,
+      "relation": 6
+    },
+    "por_turismo": {
+      "zoo": 77,
+      "aquarium": 27
+    },
+    "por_tipo_y_turismo": {
+      "zoo": {
+        "node": 11,
+        "way": 61,
+        "relation": 5
+      },
+      "aquarium": {
+        "node": 24,
+        "way": 2,
+        "relation": 1
+      }
+    },
+    "por_subtipo_zoo": {
+      "(sin subtipo)": 57,
+      "aviary": 2,
+      "butterfly": 1,
+      "enclosure": 4,
+      "petting_zoo": 4,
+      "reptile": 1,
+      "wildlife_park": 8
+    },
+    "por_subtipo_aquarium": {
+      "(sin subtipo)": 27
+    },
+    "por_clase_subtipo": {
+      "recinto": 8,
+      "parque": 12,
+      "otro": 0,
+      "sin_subtipo": 84
+    }
+  },
+  "geometria": {
+    "con_poligono": 68,
+    "sin_poligono_con_punto": 36,
+    "sin_geometria": 0,
+    "area_bandas": {
+      "sin_poligono": 36,
+      "menos_1000": 36,
+      "1000_a_10000": 12,
+      "10000_a_100000": 16,
+      "100000_o_mas": 4
+    },
+    "area_sensibilidad_m2": {
+      "500": 27,
+      "1000": 36,
+      "2000": 44,
+      "5000": 48,
+      "10000": 48,
+      "20000": 55,
+      "50000": 58,
+      "100000": 64,
+      "200000": 64,
+      "500000": 66,
+      "1000000": 67
+    }
+  },
+  "contencion": {
+    "pares_dirigidos": 8,
+    "elementos_dentro_de_otro": 8,
+    "elementos_que_contienen": 4,
+    "elementos_en_ambos": 0,
+    "pares_por_tipo": {
+      "way_node": 2,
+      "way_way": 6
+    }
+  },
+  "relaciones": {
+    "candidatas_osm": 6,
+    "por_type": {
+      "multipolygon": 5,
+      "site": 1
+    },
+    "relaciones_con_miembros_candidatos": 0,
+    "candidatos_miembro_de_relacion": 0,
+    "relaciones_que_agrupan_varios_candidatos": 0,
+    "candidatos_agrupados_por_relacion": 0
+  },
+  "grupos": {
+    "radio_base_m": 250,
+    "radios_m": [
+      100,
+      250,
+      500
+    ],
+    "por_radio": {
+      "100": {
+        "radio_m": 100,
+        "pares": 91,
+        "pares_por_proximidad": 88,
+        "pares_por_contencion": 8,
+        "pares_por_relacion_explicita": 0,
+        "grupos": 9,
+        "elementos_en_grupos": 46,
+        "exceso": 37,
+        "sitios_candidatos": 67,
+        "tamanos": {
+          "2": 3,
+          "3": 3,
+          "4": 1,
+          "8": 1,
+          "19": 1
+        }
+      },
+      "250": {
+        "radio_m": 250,
+        "pares": 252,
+        "pares_por_proximidad": 250,
+        "pares_por_contencion": 8,
+        "pares_por_relacion_explicita": 0,
+        "grupos": 11,
+        "elementos_en_grupos": 54,
+        "exceso": 43,
+        "sitios_candidatos": 61,
+        "tamanos": {
+          "2": 6,
+          "3": 2,
+          "4": 2,
+          "28": 1
+        }
+      },
+      "500": {
+        "radio_m": 500,
+        "pares": 417,
+        "pares_por_proximidad": 415,
+        "pares_por_contencion": 8,
+        "pares_por_relacion_explicita": 0,
+        "grupos": 12,
+        "elementos_en_grupos": 59,
+        "exceso": 47,
+        "sitios_candidatos": 57,
+        "tamanos": {
+          "2": 8,
+          "3": 2,
+          "4": 1,
+          "33": 1
+        }
+      }
+    },
+    "nota": "Componentes conexas de candidatos por relación explícita, contención del punto representativo o proximidad de puntos representativos dentro del radio. Los pares son no dirigidos y únicos; un par con contención mutua cuenta una vez. Es una lista de candidatos para revisión, no una confirmación de que sean el mismo sitio."
+  },
+  "papel": {
+    "roles": [
+      "recinto_explicito",
+      "parque_explicito",
+      "parque_por_contencion",
+      "parque_por_tamano",
+      "poligono_solapado",
+      "recinto_por_contencion",
+      "recinto_por_grupo",
+      "poligono_mediano",
+      "poligono_pequeno",
+      "punto_suelto",
+      "sin_geometria"
+    ],
+    "por_radio": {
+      "100": {
+        "recinto_explicito": 8,
+        "parque_explicito": 12,
+        "parque_por_contencion": 3,
+        "parque_por_tamano": 3,
+        "poligono_solapado": 0,
+        "recinto_por_contencion": 2,
+        "recinto_por_grupo": 33,
+        "poligono_mediano": 7,
+        "poligono_pequeno": 10,
+        "punto_suelto": 26,
+        "sin_geometria": 0
+      },
+      "250": {
+        "recinto_explicito": 8,
+        "parque_explicito": 12,
+        "parque_por_contencion": 3,
+        "parque_por_tamano": 3,
+        "poligono_solapado": 0,
+        "recinto_por_contencion": 2,
+        "recinto_por_grupo": 39,
+        "poligono_mediano": 7,
+        "poligono_pequeno": 7,
+        "punto_suelto": 23,
+        "sin_geometria": 0
+      },
+      "500": {
+        "recinto_explicito": 8,
+        "parque_explicito": 12,
+        "parque_por_contencion": 3,
+        "parque_por_tamano": 3,
+        "poligono_solapado": 0,
+        "recinto_por_contencion": 2,
+        "recinto_por_grupo": 44,
+        "poligono_mediano": 7,
+        "poligono_pequeno": 6,
+        "punto_suelto": 19,
+        "sin_geometria": 0
+      }
+    },
+    "clases_por_radio": {
+      "100": {
+        "parque_candidato": 18,
+        "recinto_candidato": 43,
+        "indeterminado": 43,
+        "sin_geometria": 0
+      },
+      "250": {
+        "parque_candidato": 18,
+        "recinto_candidato": 49,
+        "indeterminado": 37,
+        "sin_geometria": 0
+      },
+      "500": {
+        "parque_candidato": 18,
+        "recinto_candidato": 54,
+        "indeterminado": 32,
+        "sin_geometria": 0
+      }
+    },
+    "clases_por_turismo_base": {
+      "zoo": {
+        "parque_candidato": 18,
+        "recinto_candidato": 43,
+        "indeterminado": 16,
+        "sin_geometria": 0
+      },
+      "aquarium": {
+        "parque_candidato": 0,
+        "recinto_candidato": 6,
+        "indeterminado": 21,
+        "sin_geometria": 0
+      }
+    }
+  },
+  "limitaciones": [
+    "Los conteos corresponden al extracto local de Colombia y a su fecha de replicación. Otra fecha, otro extracto u otra consulta pueden dar cifras distintas; el issue cita conteos de Overpass del 1 de enero de 2027 y aquí no se ajusta ninguna cifra a esa referencia.",
+    "La separación entre parque y recinto es una clasificación de candidatos por etiquetas explícitas y geometría, no una revisión de campo. Un polígono grande puede ser un recinto grande y un polígono pequeño puede ser un sitio completo; las etiquetas zoo= o aquarium= también pueden estar ausentes o equivocadas.",
+    "Los grupos son componentes conexas por relación explícita, contención o proximidad de puntos representativos. Una cadena de elementos cercanos puede unir dos sitios distintos, y un mismo sitio con recintos muy separados puede quedar dividido. Los radios de 100, 250 y 500 m y los umbrales de área publicados son márgenes de sensibilidad, no límites reales.",
+    "La contención usa el punto representativo y los anillos exteriores. Un centroide de área puede caer fuera de un polígono cóncavo, los huecos interiores no se descuentan y un solapamiento parcial sin contención del punto representativo no se detecta.",
+    "Solo se cuentan elementos con tourism=zoo o tourism=aquarium. Recintos, senderos, edificios o acuarios sin esa etiqueta no entran en el total, y un objeto con ambas etiquetas se cuenta una vez con el valor de tourism.",
+    "Las relaciones explícitas solo agrupan cuando una relación enumera varios candidatos como miembros. Los multipolígono y site candidatos cuentan como un solo elemento y su geometría se reconstruye con sus vías miembro; en este extracto ninguna relación agrupa varios candidatos.",
+    "No se leen ni publican nombres, operadores, direcciones, teléfonos, correos, sitios web, horarios, species ni identificadores. Tampoco se publican coordenadas individuales ni pares concretos de candidatos, solo agregados nacionales.",
+    "No se inventan especies, horarios de apertura, nombres de parques ni animales. El análisis no confirma qué especies hay, si un lugar abre o si un grupo corresponde a un parque real; eso exige revisión y fuentes propias de cada sitio.",
+    "No se mezclan licencias. Los datos de © OpenStreetMap contributors se usan bajo ODbL 1.0 y se publican únicamente agregados; no se redistribuye una base de elementos ni se fusiona con otras fuentes.",
+    "No hay desglose por departamento ni municipio: el extracto no trae esa división utilizable en esta selección y el encargo pide solo agregados nacionales."
+  ]
+}
