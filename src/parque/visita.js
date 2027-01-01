@@ -1,4 +1,4 @@
-import { enRed } from '../bogota/acceso.js';
+import { conPlazo, enRed } from '../bogota/acceso.js';
 import { maqueta } from './modelos.js';
 import { centros, cerca, formas, inicio, paso } from './suelo.js';
 
@@ -61,7 +61,7 @@ export function preparar(ctx,plaza,puedeCable) {
       let ticket=++turno;
       cargando=true;aviso.textContent=t('Laden…','Cargando…');
       try {
-        const abrir=cable ? (await import('../cable/visita.js')).abrir : await plaza.preparar();
+        const abrir=cable ? (await conPlazo(import('../cable/visita.js'))).abrir : await plaza.preparar();
         if(ticket!==turno || !activo()) return;
         if(!disponible(cable)) throw Error('Destino no disponible');
         quitar();

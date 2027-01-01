@@ -8,6 +8,7 @@ for(const mobile of [false,true]) {
   try {
     const cdp=await page.context().newCDPSession(page);
     const boton=name=>page.getByRole('button',{name,exact:true});
+    const destinos=()=>mobile?boton('Destinos · F').tap():page.keyboard.press('f');
     const foto=async nombre=>{
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
       await page.screenshot({path:`dist/schermen/parque-${nombre}-${mobile?'movil':'pc'}.png`});
@@ -36,6 +37,14 @@ for(const mobile of [false,true]) {
     for(const [nombre,id] of [['Taj Mahal','taj'],['Castillo Medieval','castillo'],['Monorriel · maqueta','riel'],['Gran Mapa de Colombia','mapa']]) {
       await boton('Recorrer').click();await boton(nombre).click();
       if(id!=='mapa') await foto(id);
+      assert.ok(await page.evaluate(()=>{
+        const {plaza,input}=quyca.ctx;
+        const z=plaza.p.z;
+        input.throttle=1;
+        for(let i=0;i<4;i++) plaza.update(.05);
+        input.throttle=0;
+        return plaza.p.z<z-.7;
+      }),nombre);
     }
     if(mobile) {
       const {x,y}=await page.locator('.drive-gas').boundingBox();
@@ -44,7 +53,7 @@ for(const mobile of [false,true]) {
     await page.waitForFunction(()=>quyca.ctx.plaza.p.z<.55);
     if(mobile) await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     else await page.keyboard.up('w');
-    await page.keyboard.press('f');
+    await destinos();
     await page.locator('.parque dialog').waitFor();
     await foto('destinos');
     const cable=boton('Bogotá · TransMiCable'), plaza=boton('Bogotá · Plaza de Bolívar');
@@ -62,7 +71,43 @@ for(const mobile of [false,true]) {
     await page.evaluate(()=>quyca.ctx.bus.emit('vehicle',{vehicle:'voet'}));
     await abrir();
     const pie=await isla();
-    await boton('Destinos · F').click();
+    await destinos();
+    // Retener la descarga real del módulo durante dos intentos. El primero se
+    // cancela y el segundo vence sin esperar treinta segundos en el runner.
+    const retenida=Promise.withResolvers();
+    await page.route('**/*.js',route=>retenida.resolve(route),{times:1});
+    await cable.click();
+    await page.getByText('Cargando…',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.ok(await boton('Destinos · F').evaluate(b=>b===document.activeElement));
+    await destinos();
+    await cable.evaluate(async b=>{
+      const original=window.setTimeout;
+      let vencer,pendiente;
+      try {
+        window.setTimeout=(fn,ms,...args)=>{
+          if(ms===30000) vencer=fn;
+          return original(fn,ms,...args);
+        };
+        pendiente=b.onclick();
+      } finally {window.setTimeout=original;}
+      vencer();await pendiente;
+    });
+    assert.match(await page.locator('.parque dialog p').innerText(),/No se pudo/);
+    assert.ok(await cable.evaluate(b=>document.activeElement===b));
+    await foto('plazo');
+    await plaza.click();await page.locator('.plaza-hud').waitFor();
+    const ruta=await retenida.promise;
+    await ruta.continue();
+    assert.ok(await page.evaluate(async url=>{
+      const modulo=await import(url);
+      await new Promise(r=>requestAnimationFrame(()=>r()));
+      return typeof modulo.abrir==='function' && !quyca.ctx.cable && quyca.ctx.player.busy==='plaza' && document.activeElement.matches('.plaza-volver');
+    },ruta.request().url()));
+    assert.deepEqual(await isla(),pie);
+    await page.keyboard.press('Escape');
+    await abrir();await destinos();
+    const reintento=await isla();
     // Fallo real al montar el diálogo de destino, después de soltar la escena.
     await cable.evaluate(async b=>{
       const mostrar=HTMLDialogElement.prototype.showModal;
@@ -74,9 +119,9 @@ for(const mobile of [false,true]) {
     });
     assert.match(await page.locator('.parque dialog p').innerText(),/No se pudo/);
     assert.ok(await cable.evaluate(b=>document.activeElement===b));
-    assert.deepEqual(await isla(),pie);
+    assert.deepEqual(await isla(),reintento);
     await cable.click();await page.locator('dialog.cable').waitFor();
-    assert.deepEqual(await isla(),pie);
+    assert.deepEqual(await isla(),reintento);
     await page.keyboard.press('Escape');
     assert.ok(await page.evaluate(()=>!quyca.ctx.plaza && !quyca.ctx.cable && !quyca.ctx.player.busy && document.activeElement.matches('.game-menu')));
     assert.deepEqual([...errors,...await page.evaluate(()=>quyca.errors)],[]);

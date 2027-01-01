@@ -1,7 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { acceso } from '../src/bogota/acceso.js';
-import { inicio, paso, libre, altura, cerca, centros, postes } from '../src/parque/suelo.js';
+import { acceso, conPlazo } from '../src/bogota/acceso.js';
+import { inicio, paso, libre, altura, cerca, centros, postes, formas, dentro } from '../src/parque/suelo.js';
+
+test('el plazo descarta la respuesta tardía y permite otra elección',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const carga=Promise.withResolvers();
+  const entradas=[];
+  const viaje=conPlazo(carga.promise).then(abrir=>abrir());
+  t.mock.timers.tick(29999);
+  await Promise.resolve();
+  assert.deepEqual(entradas,[]);
+  t.mock.timers.tick(1);
+  await assert.rejects(viaje,/plazo/);
+  await conPlazo(Promise.resolve(()=>entradas.push('plaza'))).then(abrir=>abrir());
+  carga.resolve(()=>entradas.push('cable'));
+  await carga.promise;
+  assert.deepEqual(entradas,['plaza']);
+});
+
+test('los pasos diagonales se deslizan por los bordes sin atravesar el obstáculo',()=>{
+  for(const k of ['castillo','taj','lago']) {
+    const [x,sur]=formas[k].reduce((a,b)=>a[1]>b[1]?a:b);
+    const p={x:x-1,z:sur+.4};
+    assert.ok(libre(p.x,p.z),k);
+    let bloqueo=false;
+    for(let i=0;i<15;i++) {
+      const previo=p.z;
+      paso(p,{steer:.5,throttle:1},.05);
+      assert.ok(!dentro(p.x,p.z,formas[k]) && libre(p.x,p.z),k);
+      if(p.z===previo) bloqueo=true;
+    }
+    assert.ok(bloqueo && p.x>x-1,k);
+  }
+});
 
 test('la caminata cruza el relieve, alcanza Bogotá y respeta los obstáculos',()=>{
   const p=inicio();
