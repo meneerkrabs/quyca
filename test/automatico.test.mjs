@@ -164,3 +164,13 @@ test('el aviso de activación identifica el destino',()=>{
   assert.ok(drive.auto.start({...meta,name:'Hotel Bahía'}));
   assert.match(avisos.at(-1),/Hotel Bahía/);
 });
+test('el piloto no queda de frente durante la reincorporación',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  ctx.peers.set('parado',{x:40,z:2,mode:'voertuig',vehicle:'auto',speed:0,yaw:-Math.PI/2});
+  assert.ok(drive.auto.start(meta));
+  for(let i=0;i<400 && p.x<44.6;i++) avanzar(1);
+  assert.ok(p.z<0);
+  ctx.dynamic.set('frente',{x:p.x+4.8,z:-2,r:.9,end:1.1,vx:0,vz:0});
+  avanzar(260);
+  assert.ok(p.z>1,`${p.x},${p.z}`);
+});

@@ -189,6 +189,11 @@ export function traffic(ctx,rand,visible,seed) {
     for(const o of cars) {
       if(c===o || dist(c,o)>32**2) continue;
       brake(o,o.r,o.end);
+      // La fila conserva el hueco de quien aún podría volver en reversa.
+      if(o.pass && o.edge===e && c.s<o.s && (o.s<o.pass.back || o.pass.retreat)) {
+        const room=o.pass.start-c.s-o.r-o.end-c.r-c.end-2;
+        speed=Math.min(speed,Math.max(0,room*.85));
+      }
       // Voorrang voor bredere weg, daarna aankomst en stabiel volgnummer.
       if(e.b.degree>2 && left<14 && e.b===o.edge.b && e!==o.edge) {
         const d=o.edge.length-o.s;

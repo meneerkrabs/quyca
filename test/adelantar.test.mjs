@@ -197,3 +197,14 @@ test('el relevo durante el retroceso conserva el sentido y la versión del plan'
   b.paso(140); assert.ok(!b.c.pass && b.c.z===2);
   rows[0][8]=2; assert.ok(!valid(world));
 });
+test('un seguidor deja libre la salida de emergencia',()=>{
+  const {ctx,f,c,paso}=tramo(7,8,[[1,7,-800,200,300,0,157,0],[2,7,-7000,200,0,0,157,0]]);
+  const seguidor=f.cars[1];
+  for(let i=0;i<200 && !c.pass;i++) paso();
+  assert.ok(c.pass);
+  Object.assign(seguidor,{x:-21,s:79,speed:5});
+  for(let i=0;i<80 && c.x<0;i++) paso();
+  ctx.peers.set('frente',{x:6,z:-2,r:.9,end:1,vx:0,vz:0});
+  paso(200);
+  assert.ok(!c.pass && c.z===2 && seguidor.x<c.x-4,`${c.x},${c.z},${seguidor.x}`);
+});
