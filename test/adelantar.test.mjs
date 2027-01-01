@@ -116,3 +116,14 @@ test('si se despeja el carril contrario vuelve a intentarlo',()=>{
   paso(140);
   assert.ok(c.x>8 && c.z===2);
 });
+for(const caso of ['frente','peatón','otro adelantamiento']) test('cede y retrocede ante '+caso,()=>{
+  const {c,ctx,paso}=tramo();
+  for(let i=0;i<200 && c.x<-.5;i++) paso();
+  assert.ok(c.pass && c.z<0);
+  const o={x:5,z:-2,r:.8,end:1,vx:0,vz:0,pass:caso==='otro adelantamiento'?{}:null,id:0};
+  if(caso!=='peatón') ctx.peers.set('otro',o);
+  paso(160,caso==='peatón'?[o]:[]);
+  assert.ok(!c.pass && c.x<-4 && c.z===2);
+  ctx.peers.clear(); paso(240);
+  assert.ok(c.x>10 && c.z===2);
+});

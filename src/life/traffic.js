@@ -1,4 +1,4 @@
-import { clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
+import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
 import { access } from './access.js';
 import { graph, point } from './graph.js';
 
@@ -210,25 +210,40 @@ export function traffic(ctx,rand,visible,seed) {
         if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) c.pass=plan;
       }
     } else c.behind=null;
+    if(c.pass) {
+      const {rear,danger}=reconsider(ctx,e,c.s,c.r,c.end,c.pass,c,walkers);
+      if(c.pass.retreat) speed=rear?-1.65:0;
+      else if(c.pass.merge || danger && c.s>=c.pass.back) {
+        // La vuelta sigue aun cuando el tráfico de frente obliga a detenerse.
+        c.pass.merge=Math.min(c.pass.end,Math.max(c.s,c.pass.merge||0)+dt*3);
+      }
+    }
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+2.6*dt));
+    if(c.pass?.retreat && speed===0 && c.speed<0) c.speed=0;
     let edge=e, s=c.s+c.speed*dt, prev=c.prev, next=c.next;
+    if(c.pass?.retreat) s=Math.max(s,c.pass.start);
     while(s>=edge.length && next) {
       s-=edge.length; prev=edge; edge=next; next=route(edge,c.type===9);
     }
     if(!next) { c.speed=0; c.wait+=dt; c.vx=c.vz=0; return; }
     const p=point(edge,s,prev,next);
     if(c.pass) {
-      const side=lateral(c.pass,s);
+      const side=lateral(c.pass,Math.max(s,c.pass.merge||0));
       p.x+=side*edge.dz; p.z-=side*edge.dx;
     }
     const norm=Math.hypot(p.dx,p.dz)||1; p.dx/=norm; p.dz/=norm;
     const candidate=Object.assign(p,{kind:c.kind,r:c.r,end:c.end});
     const playerGap=1.1+c.r;
     const blocked=!riding(player) && dist(candidate,player)<playerGap**2 && dist(candidate,player)<dist(c,player);
-    if(blocked || cars.some(o=>o!==c && touches(candidate,o))) c.speed=0;
+    const closer=o=>o && o!==c && !o.air && !o.water && !o.small && !riding(o) &&
+      dist(candidate,o)<(c.r+c.end+(o.r??.65)+(o.end??0))**2 && dist(candidate,o)<dist(c,o);
+    const unsafe=c.pass && (walkers.some(closer) || [...ctx.peers.values(),ctx.drive?.parked].some(o=>
+      !sameObstacle(c.pass.obstacle,o) && closer(o)));
+    if(blocked || unsafe || cars.some(o=>o!==c && touches(candidate,o))) c.speed=0;
     else {
       Object.assign(c,p,{edge,s,next,prev});
-      if(c.pass && s>=c.pass.end) c.pass=null;
+      if(c.pass?.retreat && s<=c.pass.start) { c.pass=null; c.speed=0; }
+      if(c.pass && Math.max(s,c.pass.merge||0)>=c.pass.end) c.pass=null;
     }
     c.wait=c.speed<.15 && !c.dwell?c.wait+dt:0;
     c.vx=c.speed*c.dx; c.vz=c.speed*c.dz;

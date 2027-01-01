@@ -52,3 +52,25 @@ export function clear(ctx,e,s,r,end,plan,self,walkers=[]) {
   }
   return true;
 }
+// Prioridad del carril ocupado; entre dos desvíos cede el de mayor identificador.
+// Al sobrepasar el obstáculo conviene terminar la incorporación, no cruzarlo de nuevo.
+export function reconsider(ctx,e,s,r,end,plan,self,walkers=[]) {
+  const {dx,dz}=e;
+  const actors=[ctx.player,ctx.drive?.parked,...ctx.peers.values(),...ctx.dynamic.values(),...walkers];
+  let rear=true, danger=false;
+  for(const o of actors) {
+    if(!o || o===self || o.air || o.water || o.small || sameObstacle(o,plan.obstacle) && stationary(o)) continue;
+    const x=o.x-self.x,z=o.z-self.z,d=x*dx+z*dz,side=x*dz-z*dx;
+    const width=r+(o.r??1.1)+.25, margin=width+end+(o.end??1);
+    const vx=o.vx??-Math.sin(o.yaw||0)*(o.speed||0),vz=o.vz??-Math.cos(o.yaw||0)*(o.speed||0);
+    const v=vx*dx+vz*dz, drift=vx*dz-vz*dx;
+    const a=side+lateral(plan,s)-lateral(plan,s+d);
+    if(d<=0 && d>-margin-1.4 && Math.min(Math.abs(a),Math.abs(side))<width+.4) rear=false;
+    if(d<=0 || d+Math.min(0,v)*3>plan.end-s+margin || o.pass && self.id<o.id) continue;
+    const b=a+drift*1.5;
+    if(Math.abs(a)<width || a*b<=0 || Math.abs(b)<width ||
+      v<0 && Math.abs(side+lateral(plan,s)-plan.width)<width) danger=true;
+  }
+  if(danger && s<plan.back) plan.retreat=true;
+  return {rear,danger};
+}
