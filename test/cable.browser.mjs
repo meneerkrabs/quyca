@@ -18,7 +18,11 @@ for(const mobile of [false,true]) {
       }));
       await page.screenshot({path:`dist/schermen/cable-${escena}-${mobile?'movil':'pc'}.png`});
     };
-    await page.locator('.game-menu').click();
+    // Al arrancar con renderizado por software el primer clic puede tardar
+    // más de 8 s aun con el botón visible. Mantener el límite corto en la cabina.
+    const menu=page.locator('.game-menu');
+    await (mobile?menu.tap({timeout:30000}):menu.click({timeout:30000}));
+    await page.getByText(/TransMiCable: baja primero del vehículo/).waitFor({state:'visible'});
     assert.equal(await page.getByText('Bogotá · TransMiCable',{exact:true}).count(),0);
     await page.keyboard.press('Escape');
     const pos=await page.evaluate(()=>{
