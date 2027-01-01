@@ -3,29 +3,30 @@ import assert from 'node:assert/strict';
 import {fresh,restore} from '../src/game/state.js';
 import {operar,siguiente} from '../src/salitre/tiquete.js';
 import {grupo} from '../src/salitre/grupo.js';
+import {compromiso,verificar} from '../src/salitre/acta.js';
 
-test('no se anuncia la llegada si falla la escritura; se puede reintentar',()=>{
+test('no se anuncia la llegada si falla la escritura; se puede reintentar',async()=>{
   let disponible=false;
-  const g=grupo({net:{id:'ik'},peers:new Map()},'villa:960',198,()=>disponible);
+  const g=await grupo({net:{id:'ik'},peers:new Map()},'villa:960',198,()=>disponible);
   g.tick(1);g.votar();g.tick(.1);
   assert.ok(!g.fin&&g.fallo);
   disponible=true;g.reintentar();g.tick(.1);assert.ok(g.fin);
 });
 
-test('una pestaña suspendida no salta el trayecto colectivo',()=>{
+test('una pestaña suspendida no salta el trayecto colectivo',async()=>{
   const net={id:'a',hostId:'a',send(){}};
-  const g=grupo({net,peers:new Map([['b',{}]])},'villa:960',198);
+  const g=await grupo({net,peers:new Map([['b',{}]])},'villa:960',198);
   g.tick(300);
   assert.ok(g.pausa&&!g.fin);
 });
 
-test('no se salta por duplicado ni se hereda un voto al cambiar de anfitrión',()=>{
+test('no se salta por duplicado ni se hereda un voto al cambiar de anfitrión',async()=>{
   const cola=[];
-  const clientes=['a','b','c'].map(id=>{
+  const clientes=await Promise.all(['a','b','c'].map(async id=>{
     const net={id,hostId:'a',send:(type,data)=>cola.push({from:id,type,data:structuredClone(data)})};
     const peers=new Map(['a','b','c'].filter(x=>x!==id).map(x=>[x,{}]));
-    return {net,peers,g:grupo({net,peers},'salitre:600',192)};
-  });
+    return {net,peers,g:await grupo({net,peers},'salitre:600',192)};
+  }));
   function paso(){
     for(const c of clientes)c.g.tick(.5);
     for(const msg of cola.splice(0)) for(const c of clientes) if(c.net.id!==msg.from)c.g.recibir(msg);
@@ -42,7 +43,14 @@ test('no se salta por duplicado ni se hereda un voto al cambiar de anfitrión',(
   assert.equal(b.g.votos,0);
 });
 
-test('una compra, cambio sin recargo, llegada y regreso',()=>{
+test('una compra, cambio sin recargo, llegada y regreso',async()=>{
+  async function confirmar(s,ruta,motivo){
+    const recibo=crypto.randomUUID(),grupo=[await compromiso(recibo)];
+    const prueba={ruta,grupo,motivo,recibo};
+    assert.ok(operar(s,'confirmar',prueba));
+    assert.ok(!operar(s,'llegar'));
+    assert.ok(operar(s,'confirmar',{...prueba,acta:[recibo]}));
+  }
   const s=fresh(); s.cash=100000;
   assert.ok(operar(s,'comprar'));
   const id=s.pasaje.id;
@@ -60,7 +68,7 @@ test('una compra, cambio sin recargo, llegada y regreso',()=>{
   assert.throws(()=>restore({...v,ledger:[]}));
   assert.throws(()=>restore({...v,pasaje:{...v.pasaje,salida:691}}));
   assert.ok(!operar(v,'llegar'));
-  assert.ok(operar(v,'confirmar',{ruta:'salitre:690',grupo:[crypto.randomUUID()],motivo:'tiempo'}));
+  await confirmar(v,'salitre:690','tiempo');
   assert.ok(operar(v,'llegar'));
   assert.ok(!operar(v,'llegar'));
   assert.equal(v.terminal,'villa');
@@ -68,10 +76,19 @@ test('una compra, cambio sin recargo, llegada y regreso',()=>{
   assert.equal(v.pasaje.salida,960);
   assert.notEqual(v.pasaje.id,id);
   assert.ok(operar(v,'subir'));
-  assert.ok(operar(v,'confirmar',{ruta:'villa:960',grupo:[crypto.randomUUID()],motivo:'unanimidad'}));
+  await confirmar(v,'villa:960','unanimidad');
   assert.ok(operar(v,'llegar'));
   assert.equal(v.terminal,'salitre');
   assert.equal(v.cash,4000);
   assert.ok(!operar(v,'comprar'));
   assert.equal(siguiente('villa',1041),1710);
+});
+
+test('no se puede inventar el recibo ausente ni reutilizar el de otra salida',async()=>{
+  const acta=[crypto.randomUUID(),crypto.randomUUID()];
+  const prueba={grupo:await Promise.all(acta.map(compromiso)),recibo:acta[0]};
+  assert.ok(await verificar(prueba,acta));
+  assert.ok(!await verificar(prueba,[acta[0],crypto.randomUUID()]));
+  assert.ok(!await verificar(prueba,[acta[0],acta[0]]));
+  assert.ok(!await verificar(prueba,acta.slice().reverse()));
 });

@@ -1,3 +1,4 @@
+import {completa,esMarca,esRecibo} from './acta.js';
 import datos from '../../data/bogota/salitre.json' with {type:'json'};
 
 export const rutas=datos.rutas;
@@ -10,13 +11,15 @@ export function siguiente(origen,minuto) {
 export function pruebaValida(p,ruta){
   return p?.ruta===ruta&&['unanimidad','tiempo'].includes(p.motivo)&&Array.isArray(p.grupo)&&
     p.grupo.length>=1&&p.grupo.length<=20&&new Set(p.grupo).size===p.grupo.length&&
-    p.grupo.every(id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id));
+    p.grupo.every(esMarca)&&esRecibo(p.recibo)&&(p.acta===undefined||completa(p));
 }
 
-export function valido({terminal,minutoBus,pasaje:p,ledger}) {
+export function valido({terminal,minutoBus,pasaje:p,ledger,ultimaActa}) {
+  if(ultimaActa!==null&&(!pruebaValida(ultimaActa,ultimaActa?.ruta)||!ultimaActa.acta))return false;
   if(typeof terminal!=='string'||!Object.hasOwn(rutas,terminal) || minutoBus>1e12) return false;
   if(p===null) return true;
-  return typeof p.id==='string' && /^[a-f0-9-]{36}$/.test(p.id) && ledger.includes('pasaje:'+p.id) &&
-    (p.estado==='confirmado'?p.prueba?.tiquete===p.id&&pruebaValida(p.prueba,terminal+':'+p.salida):
-      ['sala','perdido','abordo'].includes(p.estado)) && p.salida===siguiente(terminal,minutoBus);
+  if(!esRecibo(p.id)||!ledger.includes('pasaje:'+p.id)||p.salida!==siguiente(terminal,minutoBus))return false;
+  if(p.prueba===undefined)return ['sala','perdido','abordo'].includes(p.estado);
+  return p.prueba?.tiquete===p.id&&pruebaValida(p.prueba,terminal+':'+p.salida)&&
+    p.estado===(p.prueba.acta?'confirmado':'abordo');
 }

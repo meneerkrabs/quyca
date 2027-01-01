@@ -1,5 +1,6 @@
 import {rutas,siguiente,operar} from './tiquete.js';
 import {grupo} from './grupo.js';
+import {verificar} from './acta.js';
 import {paisaje} from './paisaje.js';
 import {taller} from './taller.js';
 
@@ -27,11 +28,33 @@ export function abrir(ctx,volver,estado) {
   const q=s=>panel.querySelector(s), botones=q('nav'), dibujo=paisaje(q('canvas'));
   const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let anden=false,paso=-1,g,error='',clave='',ultimo=performance.now();
-  const desconectar=ctx.bus.on('net:msg',m=>g?.recibir(m));
   let actividad;
   function caminar(){
     actividad.cerrar();actividad=null;clave='';update();
   }
+  let consulta=0, preparando=false, revisando=false;
+  let buscarHasta=0, verificada=null;
+  const inicial=estado().pasaje;
+  if(inicial?.estado==='confirmado'){
+    verificar(inicial.prueba,inicial.prueba.acta).then(ok=>{
+      if(ok)verificada=inicial;
+      else error=t('Ongeldig aankomstbewijs','Acta de llegada no válida');
+    });
+  }
+  const pendiente=()=>!preparando&&(!g||g.pausa)&&estado().pasaje?.estado==='abordo'&&estado().pasaje.prueba;
+  const desconectar=ctx.bus.on('net:msg',async m=>{
+    if(m.type!=='salitre:acta')return g?.recibir(m);
+    const p=pendiente();
+    if(!p||revisando||!ctx.peers.has(m.from)||m.data?.marca!==p.grupo[0])return;
+    revisando=true;
+    try{
+      const {acta}=m.data;
+      if(await verificar(p,acta)&&panel.open&&pendiente()===p&&
+        inventory.change(s=>operar(s,'confirmar',{...p,acta}),'Llegada')){
+        g=null;verificada=estado().pasaje;
+      }
+    } finally {revisando=false;}
+  });
   function salir(){
     if(ctx.salitre?.salir!==salir)return;
     if(actividad)return caminar();
@@ -47,11 +70,19 @@ export function abrir(ctx,volver,estado) {
     if(a==='subir')reunir();
     if(a==='llegar')g=null;
   }
-  function reunir(){
+  async function reunir(){
+    if(preparando)return;
     const {terminal,pasaje}=estado();
-    g=grupo(ctx,terminal+':'+pasaje.salida,rutas[terminal].minutos,prueba=>
-      inventory.change(s=>s.pasaje?.id===pasaje.id&&operar(s,'confirmar',prueba),'Llegada'));
-    ultimo=performance.now();
+    preparando=true;
+    try{
+      const nuevo=await grupo(ctx,terminal+':'+pasaje.salida,rutas[terminal].minutos,prueba=>
+        inventory.change(s=>s.pasaje?.id===pasaje.id&&operar(s,'confirmar',prueba),'Llegada'));
+      if(!panel.open||estado().pasaje!==pasaje)return;
+      if(pasaje.prueba&&!inventory.change(s=>operar(s,'reiniciar'),'Pasaje')){
+        error=t('Opslaan mislukt','No se pudo guardar');return;
+      }
+      g=nuevo;ultimo=performance.now();consulta=0;buscarHasta=0;
+    }finally{preparando=false;}
   }
   function boton(label,fn){
     const b=document.createElement('button');b.textContent=label;
@@ -63,15 +94,21 @@ export function abrir(ctx,volver,estado) {
   }
   function update(dt=0){
     const now=performance.now();g?.tick((now-ultimo)/1000);ultimo=now;
+    const solicitud=pendiente();
+    if(solicitud&&now>=consulta&&ctx.peers.size){
+      if(!consulta)buscarHasta=now+3200;
+      consulta=now+1200;ctx.net.send('salitre:consulta',solicitud.grupo[0]);
+    }
     const {terminal,pasaje:p,minutoBus,cash}=estado();
     const r=rutas[terminal], destino=rutas[r.destino].nombre, salida=p?.salida??siguiente(terminal,minutoBus);
-    const llegada=g?.fin||(!g&&p?.estado==='confirmado');
+    const llegada=g?.fin||(!g&&p?.estado==='confirmado'&&verificada===p);
+    const buscando=!!solicitud&&now<buscarHasta;
     const vista=paso>=0?'pie':g||llegada?'viaje':anden?'anden':'sala';
     dibujo(vista,destino,terminal==='salitre',paso,quieto?0:g?.avance||0);
     if(actividad)return actividad.actualizar(dt);
     const minutos=llegada?r.minutos:Math.floor(g?.avance||0);
     const tramo=Math.min(4,Math.floor(minutos*5/r.minutos));
-    const actual=[vista,terminal,p?.estado,salida,paso,error,g?.pausa,g?.fin,g?.fallo,g?.puedePartir,g?.ids.length,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
+    const actual=[vista,terminal,p?.estado,salida,paso,error,buscando,g?.pausa,g?.fin,g?.fallo,g?.puedePartir,g?.ids.length,!!g?.avance,g?.votos,g?.vote,g?.listos,tramo].join('|');
     const resumen=g||llegada?`${hora(salida+minutos)} · ${minutos}/${r.minutos} min`:
       paso>=0?`${paso}/5`: `${t('Vertrek','Salida')} ${hora(salida)} · ≈ ${r.minutos} min · ${pesos(r.cop)} COP`;
     if(q('output').textContent!==resumen)q('output').textContent=resumen;
@@ -90,6 +127,8 @@ export function abrir(ctx,volver,estado) {
     } else if(llegada){
       frase=t('Aangekomen','Llegamos')+' · '+destino;
       boton(t('Uitstappen','Bajar'),()=>accion('llegar'));
+    } else if(buscando||(!g&&p?.estado==='confirmado')){
+      frase=t('Groepsbesluit controleren…','Comprobando la llegada del grupo…');
     } else if(g){
       if(g.pausa){
         frase=t('Groep gewijzigd. Rit gepauzeerd, ticket bewaard.','Grupo interrumpido. Viaje en pausa, tiquete guardado.');
@@ -128,7 +167,7 @@ export function abrir(ctx,volver,estado) {
     q('div').textContent=error||frase;
     boton(t('Terug naar het eiland','Volver a la isla'),salir);
     // Al votar, otro Enter no debe sacar al pasajero del bus.
-    const espera=g&&!g.fin&&!g.pausa&&!g.fallo&&(g.vote||(!g.avance&&!g.puedePartir));
+    const espera=buscando||(!g&&!llegada&&p?.estado==='confirmado')||(g&&!g.fin&&!g.pausa&&!g.fallo&&(g.vote||(!g.avance&&!g.puedePartir)));
     q('div').tabIndex=-1;
     const previo=[...botones.children].find(b=>b.textContent===foco);
     (previo||(espera?q('div'):botones.firstChild)).focus({preventScroll:true});

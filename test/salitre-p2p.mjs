@@ -21,7 +21,7 @@ async function unir(p,name){
 }
 async function abrir(p){await p.locator('.game-menu').click();await click(p,'Bogotá · Salitre');}
 async function partir(pages,host){
-  await esperar(pages,()=>quyca.ctx.salitre.viaje.ids.length===3&&quyca.ctx.salitre.viaje.listos===3);
+  await esperar(pages,()=>quyca.ctx.salitre.viaje?.ids.length===3&&quyca.ctx.salitre.viaje.listos===3);
   await click(host,'Partir');await esperar(pages,viaja);
 }
 async function caer(p){
@@ -35,7 +35,8 @@ async function recuperar(p,storageState){
   await nuevo.goto(p.url());await nuevo.waitForFunction(()=>window.quyca?.frames>2);
   return nuevo;
 }
-try {
+for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--recibo','--fin'])try {
+  runs.length=0;hash='';
   await mkdir('dist/schermen',{recursive:true});
   for(const name of ['Sol','Mar','Luna']){
     const run=await open({mobile:name==='Luna',query:'test&net=1&taal=es&kwaliteit=laag'+hash});
@@ -50,6 +51,72 @@ try {
     assert.equal(await saldo(p),36000);
   });
   await partir(pages,a);
+  if(modo==='--prueba'||modo==='--recibo'){
+    // Retener solo un campo de B a C. Los votos y demás mensajes siguen por WebRTC.
+    const recibo=modo==='--recibo';
+    await b.evaluate(({destino,campo})=>{
+      const {net,peers}=quyca.ctx, enviar=net.send;
+      net.send=(tipo,d)=>{
+        if(tipo!=='salitre:bus'||!d[campo])return enviar(tipo,d);
+        for(const id of peers.keys())net.direct(id,tipo,id===destino?{...d,[campo]:false}:d);
+      };
+    },{destino:await c.evaluate(()=>quyca.ctx.net.id),campo:recibo?'guardado':'prueba'});
+    await juntos(pages,p=>click(p,'Dormir'));
+    await esperar(pages,()=>quyca.ctx.salitre.viaje.votos===3);
+    await esperar([a,b],()=>!!JSON.parse(localStorage.getItem('quyca.test.game')).pasaje.prueba);
+    if(recibo){
+      await esperar([a,b],()=>!!JSON.parse(localStorage.getItem('quyca.test.game')).pasaje.prueba.acta);
+      await c.evaluate(()=>{
+        const {net}=quyca.ctx,enviar=net.send;
+        net.send=(t,d)=>t==='salitre:consulta'?false:enviar(t,d);
+      });
+    }
+    const leer=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('quyca.test.game')).pasaje);
+    const antes=await juntos(pages,leer);
+    assert.equal(!!antes[2].prueba,recibo);assert.ok(!antes[2].prueba?.acta);
+    console.log('Antes de la caída',antes.map(x=>x.estado));
+    await caer(a);
+    const vivos=[b,c];
+    await esperar(vivos,()=>quyca.ctx.peers.size===1&&(quyca.ctx.salitre.viaje.pausa||quyca.ctx.salitre.viaje.fin));
+    const finales=await juntos(vivos,p=>p.evaluate(()=>quyca.ctx.salitre.viaje.fin));
+    await juntos(vivos,async (p,i)=>{
+      await p.reload();await p.waitForFunction(()=>window.quyca?.frames>2);
+      await unir(p,i?'Luna':'Mar');
+    });
+    await esperar(vivos,()=>quyca.ctx.peers.size===1);
+    if(recibo)await b.evaluate(()=>{
+      const {net}=quyca.ctx, enviar=net.direct;
+      window.reenvios=0;
+      net.direct=(id,t,d)=>t==='salitre:acta'&&++window.reenvios===1?false:enviar(id,t,d);
+    });
+    await juntos(vivos,abrir);
+    await esperar(vivos,()=>document.querySelectorAll('.salitre button').length>=2);
+    const botones=await juntos(vivos,p=>p.locator('.salitre button').first().innerText());
+    console.log('Llegadas al caer y botones al recargar',finales,botones);
+    if(recibo){
+      assert.deepEqual(finales,[true,false]);
+      assert.deepEqual(botones,['Bajar','Bajar']);
+      assert.deepEqual((await leer(b)).prueba.acta,(await leer(c)).prueba.acta);
+      await click(b,'Bajar');await click(c,'Bajar');
+      assert.ok(await b.evaluate(()=>window.reenvios>=2));
+      for(const p of vivos){assert.equal(await saldo(p),36000);assert.equal(await leer(p),null);}
+      console.log('Acta recuperada tras perder el primer reenvío');
+      continue;
+    }
+    assert.deepEqual(finales,[false,false]);
+    assert.deepEqual(botones,['Retomar viaje','Retomar viaje']);
+    await juntos(vivos,async(p,i)=>{
+      assert.equal((await leer(p)).id,antes[i+1].id);assert.equal(await saldo(p),36000);
+      await p.screenshot({path:`dist/schermen/salitre-pendiente-${i}.png`});
+      await click(p,'Retomar viaje');
+    });
+    await esperar(vivos,()=>quyca.ctx.salitre.viaje?.listos===2&&!quyca.ctx.salitre.viaje.votos);
+    const guia=await b.evaluate(()=>quyca.ctx.net.host)?b:c;
+    await click(guia,'Partir');await esperar(vivos,viaja);
+    await juntos(vivos,p=>click(p,'Dormir'));await esperar(vivos,()=>quyca.ctx.salitre.viaje.fin);
+    await juntos(vivos,async p=>{await click(p,'Bajar');assert.equal(await saldo(p),36000);});
+    console.log('Nueva salida acordada por ambos sin segundo cobro');
+  } else {
   await juntos([a,b],p=>click(p,'Dormir'));
   await esperar(pages,()=>quyca.ctx.salitre.viaje.votos===2 && !quyca.ctx.salitre.viaje.fin);
   assert.ok(await b.evaluate(()=>document.activeElement.matches('.salitre footer div')));
@@ -106,4 +173,5 @@ try {
     assert.deepEqual(await p.evaluate(()=>quyca.errors),[]);
   });
   console.log('Fin parcial, caída, recarga y recuperación: tres llegadas sin segundo cobro');
+  }
 } finally {await Promise.all(runs.map(r=>r.close()));}

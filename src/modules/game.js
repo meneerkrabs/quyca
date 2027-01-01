@@ -1,3 +1,4 @@
+import {responder} from '../salitre/acta.js';
 import { mobility } from '../game/mobility.js';
 import { acceso } from '../bogota/acceso.js';
 import { servicio } from '../cable/linea.js';
@@ -12,6 +13,7 @@ export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
   const plaza = acceso(ctx);
   ctx.linea = servicio(ctx);
+  responder(ctx,()=>s);
   bus.on('net:msg',ctx.linea.recibir);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),

@@ -1,8 +1,14 @@
 // Cada pasajero anuncia su embarque con un identificador nuevo. La sala puede
 // contener otros buses y espectadores. Al partir se cierra la lista del viaje.
-export function grupo({net,peers},ruta,duracion,guardar) {
-  const yo=net.id, firmas=new Map([[yo,crypto.randomUUID()]]), vistos=new Map();
-  const listos=new Set([yo]), votos=new Set(), pruebas=new Set(), recibos=new Set();
+import {compromiso,esMarca,esRecibo} from './acta.js';
+
+export async function grupo({net,peers},ruta,duracion,guardar) {
+  // Solo se revela el recibo después de guardar. El manifiesto permite comprobar
+  // después los recibos reenviados, incluso si cambiaron las identidades de red.
+  const recibo=crypto.randomUUID(), marca=await compromiso(recibo);
+  const yo=net.id, firmas=new Map([[yo,marca]]), vistos=new Map();
+  const listos=new Set([yo]), votos=new Set(), pruebas=new Set(), recibos=new Map(), decisiones=new Set();
+  let provisional;
   let ids=[yo], host, pausa=false, fin=false, anunciado=false, fallo=false;
   let tiempo=0, envio=0, avance=0, reloj=0;
   const manifiesto=()=>ids.map(id=>firmas.get(id));
@@ -13,23 +19,24 @@ export function grupo({net,peers},ruta,duracion,guardar) {
     listos.clear();listos.add(yo);envio=0;
   }
   function parar(){
-    // Una confirmación local ya guardada sobrevive a la pérdida de fin.
-    if(recibos.has(yo)){fin=true;return;}
+    // El recibo provisional por sí solo nunca autoriza bajar.
+    if(decisiones.has(yo)){fin=true;return;}
     pausa=true;votos.clear();
   }
   function publicar(salir=false){
     if(yo==='ik')return;
     net.send('salitre:bus',{ruta,id:firmas.get(yo),grupo:manifiesto(),host:host||'',
-      voto:votos.has(yo),prueba:pruebas.has(yo),guardado:recibos.has(yo),avance,fin,salir});
+      voto:votos.has(yo),prueba:pruebas.has(yo),guardado:recibos.get(yo)||'',
+      decidido:decisiones.has(yo),avance,fin,salir});
   }
   const puedePartir=()=>!host&&!pausa&&guia()===yo&&listos.size===ids.length&&vigente();
   function partir(){
     if(!puedePartir())return false;
     host=yo;publicar();return true;
   }
-  function recibir({type,from,data:d}){
+  async function recibir({type,from,data:d}){
     if(type!=='salitre:bus'||pausa||fin||from===yo||!peers.has(from)||d?.ruta!==ruta||
-       typeof d.id!=='string'||!/^[-a-f0-9]{36}$/.test(d.id)||!Array.isArray(d.grupo)||d.grupo.length>20||
+       !esMarca(d.id)||!Array.isArray(d.grupo)||d.grupo.length>20||
        !Number.isFinite(d.avance)||d.avance<0||d.avance>duracion)return;
     if(host&&!firmas.has(from))return;
     if(d.salir){
@@ -55,11 +62,15 @@ export function grupo({net,peers},ruta,duracion,guardar) {
     if(!vigente())return parar();
     if(d.voto===true)votos.add(from);
     if(d.prueba===true)pruebas.add(from);
-    if(d.guardado===true)recibos.add(from);
     if(from===host){
       avance=Math.max(avance,Math.min(d.avance,reloj+1));
       if(d.fin===true)anunciado=true;
     }
+    if(esRecibo(d.guardado)&&!recibos.has(from)){
+      const valor=await compromiso(d.guardado);
+      if(valor===firmas.get(from)&&!pausa&&!fin)recibos.set(from,d.guardado);
+    }
+    if(d.decidido===true&&recibos.has(from))decisiones.add(from);
   }
   function tick(dt){
     if(pausa||fin)return;
@@ -80,12 +91,17 @@ export function grupo({net,peers},ruta,duracion,guardar) {
       const unanimidad=votos.size===ids.length;
       if(unanimidad||(reloj>=duracion&&avance>=duracion))pruebas.add(yo);
       if(pruebas.size===ids.length&&!recibos.has(yo)&&!fallo){
-        const prueba={ruta,grupo:manifiesto(),motivo:unanimidad?'unanimidad':'tiempo'};
-        if(guardar(prueba)){recibos.add(yo);envio=0;}
+        provisional={ruta,grupo:manifiesto(),motivo:unanimidad?'unanimidad':'tiempo',recibo};
+        if(guardar(provisional)){recibos.set(yo,recibo);envio=0;}
         else fallo=true;
       }
-      // El anfitrión solo emite fin cuando todos pueden recuperar la llegada.
-      fin=recibos.has(yo)&&(host===yo?recibos.size===ids.length:anunciado);
+      // El acta completa se replica en cada perfil. fin solo sincroniza la UI.
+      if(recibos.size===ids.length&&!decisiones.has(yo)&&!fallo){
+        if(guardar({...provisional,acta:ids.map(id=>recibos.get(id))})){
+          decisiones.add(yo);envio=0;
+        }else fallo=true;
+      }
+      fin=decisiones.has(yo)&&(host===yo?decisiones.size===ids.length:anunciado);
     }
     envio-=dt;
     if(envio<=0||fin){publicar();envio=.35;}
