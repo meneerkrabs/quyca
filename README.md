@@ -8,11 +8,15 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 ## Qué se puede hacer
 
+En San Andrés, busca **New Point Plaza** en el mapa y entra a pie. El pasillo no tiene escalones. Avanza hasta cada puesto, usa F o X para interactuar y E o Y para salir desde cualquier punto. También puedes tocar los botones. Los cinco locales, el acceso y la distribución son ficticios, no una guía del edificio ni un patrocinio. Nombre y ubicación de referencia: [vía 374898224](https://www.openstreetmap.org/way/374898224), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
+- En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). No llega a Monserrate.
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
-- Empezar un misterio que lleva a Bogotá.
+- Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
+- Jugar un partido de fútbol playa tres contra tres en la arena de Spratt Bight, con amigos si están conectados.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
 - Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. Los demás jugadores te ven dentro.
 - Jugar con otras personas mediante un enlace de invitación.
@@ -62,6 +66,7 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
 | `data/san-andres/hoogte.bin` | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | Condiciones de Copernicus |
+| `data/bogota/plaza.json` | [Recorte y remuestreo de alturas](docs/PLAZA.md) de Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado en el marco de COPERNICUS por la Unión Europea y la ESA | [Licencia, atribución y exención](docs/PLAZA.md#condiciones-del-relieve) |
 | `data/san-andres/rif.png` | © Allen Coral Atlas Partnership y Arizona State University | CC BY 4.0 |
 | `data/san-andres/diepte.bin` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |
 | `data/san-andres/diepte.json` | © OpenStreetMap contributors, © Allen Coral Atlas Partnership, ETOPO1 (NOAA) y GMTED2010/SRTM (USGS) vía AWS Terrain Tiles; profundidad adaptada para el juego, no es una carta de navegación | ODbL 1.0, CC BY 4.0, dominio público |

@@ -5,6 +5,7 @@ import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { language } from '../src/language.js';
 import { transform } from '../src/compact.js';
+import plaza from '../data/bogota/plaza.json' with { type: 'json' };
 const hash = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/p2p', { recursive: true });
@@ -80,6 +81,7 @@ for (const file of ['osm.json', 'hoogte.bin', 'gebouwen.json', 'style.css', 'eil
   else links.push(`<link rel="preload" as="fetch" crossorigin="anonymous" data-file="${file}" href="./${path}">`);
 }
 html = html
+  .replace('<!-- copdem -->', plaza.exencion)
   .replace('/* locale */', locale)
   // El arrecife sí bloquea la conducción. El modelo humano se pide al iniciar el vehículo.
   .replace('./data/modellen/mensen.bin', './data/san-andres/rif.png')
