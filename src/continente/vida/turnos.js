@@ -6,5 +6,5 @@ export function turno(c,o,entrada,ahora) {
 export function vigente(t,ahora,vias) {
   const {o}=t;
   return ahora<t.vence && !o.fuera && o.revision===t.revision && o.wait<1 &&
-    o.avance<=t.salida && (o.id===0 || vias.has(o.edge));
+    o.avance<=t.salida && vias.has(t.edge??o.edge);
 }

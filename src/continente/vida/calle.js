@@ -96,7 +96,7 @@ export function calle(ctx,semilla=715) {
           if(!salidas.has(o)) {
             const turno=solicitar(c,o,entrada,tiempo);
             if(!turno) return false;
-            salidas.set(o,turno); c.reservas.push(turno);
+            turno.edge=a.edge; salidas.set(o,turno); c.reservas.push(turno);
           }
           const turno=salidas.get(o);
           turno.salida=Math.max(turno.salida,a.d+1);
@@ -210,7 +210,7 @@ export function calle(ctx,semilla=715) {
           if(d>0 && (falta<1 || falta/Math.max(2,c.speed)<d/Math.abs(p.speed)-1.5)) continue;
           if(!vistos.has(c)) {
             c.turno=solicitar(c,conductor,q.d-2,tiempo);
-            vistos.add(c);
+            c.turno.edge=q.edge; vistos.add(c);
           } else c.turno.entrada=Math.min(c.turno.entrada,q.d-2);
         }
       }
