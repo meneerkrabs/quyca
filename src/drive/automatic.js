@@ -120,7 +120,7 @@ export function automatic(ctx,source) {
   function pasoPeatonal() {
     // Parar antes del margen que necesita el peatón para terminar de cruzar.
     for(const a of ctx.dynamic.values()) {
-      if(distance(a,p)>10) continue;
+      if(Math.abs(a.y-p.y)>2.8 || distance(a,p)>10) continue;
       if(!a.travesia && (!a.edge || a.turno || a.speed<.3)) continue;
       const x=a.x-p.x,z=a.z-p.z, u=-Math.sin(p.yaw),v=-Math.cos(p.yaw);
       const frente=x*u+z*v;
@@ -148,8 +148,18 @@ export function automatic(ctx,source) {
       break;
     }
   }
+  function sacarCapo() {
+    if(metros>0 || Math.abs(p.speed)>.1 || blocked>3) return;
+    const {radius,span}=profiles[p.vehicle], u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+    const x=p.x+u*DT,z=p.z+v*DT;
+    if(!ctx.drive.space.wall?.(p.x-u*(span+.12),p.z-v*(span+.12),radius) ||
+        ctx.drive.space.wall?.(x+u*span,z+v*span,radius) || ctx.drive.space.contact?.(p,x,z)) return;
+    return {dx:x-p.x,dz:z-p.z};
+  }
   function seguir() {
     if(!carril) return;
+    const salida=sacarCapo();
+    if(salida) { blocked+=DT; return salida; }
     if(retroceso!=null) {
       const d=Math.max(retroceso,metros-1.8*DT), atras=pose(carril,d);
       if(distance(p,atras)>.05 || ctx.drive.space.contact(p,atras.x,atras.z)) {
@@ -198,6 +208,7 @@ export function automatic(ctx,source) {
     braking=false;
     if(!edges) return hold?{handbrake:true}:input;
     if(carril) {
+      if(sacarCapo()) return {brake:1,steer:0};
       const error=pose(carril,metros).limite-p.speed;
       return {throttle:clamp(error,0,1),brake:clamp(-error,0,1)};
     }

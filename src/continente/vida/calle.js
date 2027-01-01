@@ -302,6 +302,7 @@ export function calle(ctx,semilla=715) {
     const jugador=!ctx.sinJugador && Math.abs(q.y-p.y)<2.8 && ocupa(q,p);
     if(jugador || otro || !world.listo(q.x,q.z)) {
       c.causa=jugador?'jugador':otro?.id??'borde'; c.speed=c.vx=c.vz=0;
+      if(otro?.kind==='mens' && !jugador && c.wait>.6) otro.bloqueado=c;
     } else {
       c.vx=(q.x-c.x)/dt; c.vz=(q.z-c.z)/dt;
       Object.assign(c,q); c.avance=d; c.speed=v;
