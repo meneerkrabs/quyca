@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, restore } from '../src/game/state.js';
+import { breakfast } from '../src/interiors/dialogue.js';
 import { dorm, book } from '../src/interiors/stay.js';
 import { score, nextSeed, settle, decide, recovery, duration } from '../src/interiors/dormitory.js';
 
@@ -52,7 +53,18 @@ test('Descanso atómico, desayuno pendiente, rectificación y segunda reserva', 
     }
     s.stay=null; book(s,dorm,clock,'dos');
     assert.ok(!settle(s,clock,run));
-    assert.ok(settle(s,clock,{...run,key:'dos',skip:true}));
-    assert.equal(s.energy,100);
+    const before=structuredClone(s);
+    for(const c of [clock,{day:3,hours:6}]) assert.ok(!settle(s,c,{...run,key:'dos',skip:true}));
+    assert.deepEqual(s,before);
+    s.stay=null;
+    const tomorrow={day:3,hours:22};
+    book(s,dorm,tomorrow,'tres');
+    assert.ok(settle(s,tomorrow,{key:'tres',seed:2,skip:true}));
+    assert.equal(s.energy,before.energy+(100-before.energy)*recovery({})/100);
+    assert.doesNotMatch(breakfast(reload(s).dorm,(_,es)=>es),/Pista entre/);
   }
+});
+test('Sin semilla anterior no se altera el sorteo',()=>{
+  assert.equal(nextSeed(0,{}),0);
+  assert.equal(nextSeed(0,null),0);
 });

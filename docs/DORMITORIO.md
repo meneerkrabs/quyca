@@ -4,11 +4,12 @@ Hostal y huéspedes adultos ficticios. El menú **Ruta · La Segunda Almohada** 
 
 ## Jugar
 
-- Pulsa F / X o toca la acción. En el panel usa arriba y abajo, la cruceta o el mando izquierdo y F / X para elegir. También funcionan Tab e Intro.
+- Pulsa F / X o toca la acción. En el panel usa arriba y abajo, la cruceta o el mando izquierdo y F / X para elegir. También funcionan Tab e Intro. **Volver**, Esc o B cierran el panel sin completar la noche ni elegir por ti. El foco vuelve a la acción original.
 - Hay cuatro literas con letras y niveles. La puerta suena detrás. Los subtítulos indican la fuente aunque se desactive el sonido. **Humor sexual** comienza desactivado; cambia solo la broma del tornillo. No se representa ninguna acción íntima. **Saltar** permite pasar al desayuno con descanso normal.
 - La función dura 34 segundos reales. Las horas de los subtítulos son narrativas. El descanso recupera una parte de la energía que falta. Los tapones y la almohada reducen el sonido y mejoran el descanso. Puedes pedir silencio, mover tu litera vacía, avisar a recepción, cambiar de cama, salir a la terraza o hacer ruido y aguantar el reclamo de Luz.
 - El desayuno se guarda junto con la energía y el punto de regreso. Si interrumpes la partida, vuelve a la cama o pide el desayuno pendiente en recepción. Contrasta el nombre que oíste entre las bolsas con la versión de Sol. Hablar en privado elimina el ronquido, el chiste cambia la cama de Dani y el chisme provoca la alarma. Puedes callar o pedir disculpas tras el chiste o el chisme. Cada reserva admite un descanso. Para otra noche devuelve la llave y vuelve a registrarte.
-- **Proponer las 07:00** es una acción independiente que reutiliza la votación de #109. Ni empezar, aceptar una invitación, terminar, saltar ni perder la conexión adelanta el reloj.
+- Solo hay un descanso por noche, aunque se cambie de llave. La siguiente noche empieza con el cambio de turno a las 11:00. Saltar no da energía extra ni revela la pista de las bolsas si no apareció. Con movimiento reducido no se enciende la luz de golpe.
+- **Pasar a las 07:00** solo se ofrece sin conexión multijugador. Ni empezar, aceptar una invitación, terminar, saltar ni perder la conexión adelanta el reloj.
 
 ## Sesión y privacidad
 
@@ -18,5 +19,6 @@ Se reproduce el programa del organizador; la siguiente variante personal se apli
 
 ## Verificación
 
+- `node test/dormitorio-p2p.mjs` tras compilar: tres clientes con señalización real, un tercero sin llave y revocación sin cerrar el transporte. Requiere red.
 - `node --test test/dormitorio*.test.mjs test/noche.test.mjs`: reloj manual, tres clientes en memoria, consentimiento, privacidad, relevo, caducidad, persistencia, procedencia espacial y filtros con contexto simulado.
 - `npm run build` y `node test/dormitorio.browser.mjs`: Chrome, Web Audio real, guardado fallido y reintento, recarga, siguiente reserva, presupuesto móvil y capturas `dist/schermen/dormitorio-{pc,movil}-{noche,terraza,desayuno}.png`.

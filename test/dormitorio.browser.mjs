@@ -7,6 +7,7 @@ await mkdir('dist/schermen',{recursive:true});
 for(const mobile of [false,true]) {
   const {page,close,errors}=await open({mobile});
   try {
+    await page.emulateMedia({reducedMotion:mobile?'reduce':'no-preference'});
     const cdp=await page.context().newCDPSession(page);
     const setup=()=>page.evaluate(()=>{
       const {ctx}=quyca;
@@ -64,6 +65,20 @@ for(const mobile of [false,true]) {
     const reservation=await saved();
     assert.equal(reservation.stay.hotel,dorm.id);
     await move('action',1); await walk();
+    await move('action',1);
+    await page.keyboard.press('Escape');
+    assert.ok(await panel.isHidden());
+    assert.ok(await page.evaluate(()=>document.activeElement.matches('.interiors-act') && !quyca.ctx.paused));
+    await move('action',1);
+    await page.evaluate(()=>{
+      const pads=navigator.getGamepads;
+      try {
+        navigator.getGamepads=()=>[{buttons:[{}, {pressed:true}]}];
+        quyca.modules.interiors.update(.01);
+      } finally { navigator.getGamepads=pads; }
+    });
+    assert.ok(await panel.isHidden());
+    assert.equal((await saved()).dorm,null);
     await page.evaluate(()=>{
       const original=crypto.getRandomValues;
       try {
@@ -83,17 +98,22 @@ for(const mobile of [false,true]) {
     await tap('terrace'); await shot('terraza'); await tap('terrace');
     for(const action of ['pillow','move','desk','quiet','swap','noisy']) await tap(action);
     assert.match(await panel.innerText(),/tratando de dormir/);
-    await tick(12000);
+    await tick(4000); await tick(4000);
+    assert.match(await panel.innerText(),/03:40/);
+    assert.equal(await page.evaluate(()=>quyca.ctx.interiors.visit.light.intensity),mobile?.48:2.5);
+    await tick(4000);
     assert.match(await panel.innerText(),mobile?/tornillo/:/somos ocho aquí/);
     assert.ok(await page.evaluate(()=>window.audio[0].sources.filter(n=>n.buffer?.getChannelData(0).some(v=>v>.01)).length>=5));
+    for(const ms of [4000,2000,2000]) await tick(ms);
     await page.evaluate(()=>{
       const write=Storage.prototype.setItem;
       try {
         Storage.prototype.setItem=()=>{throw Error('Cuota');};
-        window.now+=10000; quyca.modules.interiors.update(.01);
+        window.now+=2000; quyca.modules.interiors.update(.01);
       } finally {Storage.prototype.setItem=write;}
     });
     assert.match(await panel.innerText(),/No se pudo guardar/);
+    assert.ok(await page.locator('[data-dorm="close"]').isVisible());
     assert.ok(!(await saved()).dorm);
     await tap('retry');
     assert.equal(await page.evaluate(()=>window.audio[0].state),'closed');
@@ -110,16 +130,32 @@ for(const mobile of [false,true]) {
     };
     await resume(); await shot('desayuno');
     assert.match(await panel.innerText(),/dando golpes/);
+    assert.match(await panel.innerText(),/Pista entre las bolsas: Nico/);
+    await tap('close'); assert.equal((await saved()).dorm.choice,'');
+    await move('action',1);
     await tap(mobile?'talk':'gossip');
+    await page.evaluate(()=>quyca.ctx.peers.set('otro',{name:'Sol'}));
+    await tick(0); assert.equal(await page.locator('[data-dorm="morning"]').count(),0);
+    await page.evaluate(()=>quyca.ctx.peers.clear());
     if(!mobile) assert.match(await panel.innerText(),/alarma a las cinco/);
     await resume();
     assert.equal((await saved()).dorm.next,mobile?'strips':'alarm');
-    await tap('close'); await move('brake',5); await walk();
-    await move('enter',1); await move('action',1); await move('action',1);
+    await tap('close'); await move('brake',21);
+    assert.equal(await page.evaluate(()=>quyca.ctx.interiors.visit.privateRoom),false);
+    await walk(); await move('enter',1);
+    assert.equal((await saved()).stay,null);
+    assert.match(await page.locator('.interiors-act').innerText(),/Desayuno/);
+    await page.evaluate(()=>{quyca.ctx.clock.day++;}); await tick(0);
+    assert.match(await page.locator('.interiors-act').innerText(),/Registrarse/);
+    await move('action',1); await move('action',1);
+    assert.notEqual((await saved()).stay.id,reservation.stay.id);
     await walk(); await move('action',1);
     assert.match(await panel.innerText(),mobile?/sin ronquidos/:/venganza/);
-    await tap('skip');
-    assert.equal((await saved()).energy,100);
+    await tap('start'); await tap('close');
+    assert.equal((await saved()).dorm.next,mobile?'strips':'alarm');
+    await move('action',1); await tap('skip');
+    assert.ok((await saved()).energy<100 && (await saved()).energy>after.energy);
+    assert.doesNotMatch(await panel.innerText(),/Pista entre/);
     assert.deepEqual(await page.evaluate(()=>quyca.errors),[]);
     assert.deepEqual(errors,[]);
   } finally {await close();}

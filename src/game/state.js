@@ -83,11 +83,13 @@ export function restore(raw) {
       Number.isSafeInteger(until) && until > 0 && s.ledger.includes('reserva:'+id));
   }
   if (s.dorm !== null) {
-    const {key,seed,choice,next,noisy} = s.dorm;
+    const {key,seed,choice,next,noisy,night,clue} = s.dorm;
     check(typeof key === 'string' && key.length <= 64 && s.ledger.includes('reserva:'+key) &&
       Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff && typeof noisy === 'boolean' &&
       ['','talk','joke','quiet','gossip','sorry'].includes(choice) &&
-      ['','strips','alarm','move'].includes(next) && Object.keys(s.dorm).length === 5);
+      ['','strips','alarm','move'].includes(next) &&
+      (night===undefined && clue===undefined ? Object.keys(s.dorm).length===5 :
+        Number.isSafeInteger(night) && night>=0 && typeof clue==='boolean' && Object.keys(s.dorm).length===7));
   }
   if (s.job !== null) {
     const j = s.job;

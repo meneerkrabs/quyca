@@ -1,4 +1,5 @@
 import { bedroom } from '../interiors/bedroom.js';
+import { hasBreakfast } from '../interiors/dormitory.js';
 import { dorm, hotels, book, expired, validStay } from '../interiors/stay.js';
 import { lodging } from '../interiors/lodging.js';
 import { rest } from '../interiors/rest.js';
@@ -71,7 +72,7 @@ export function create(ctx) {
     show(shop,false);
   }
   function show(shop,privateRoom) {
-    bedroomUI.close();
+    bedroomUI.close(false);
     if (active) {
       dispose(active.scene);
       active.scene.clear();
@@ -98,7 +99,7 @@ export function create(ctx) {
     frame(0);
   }
   function exit() {
-    bedroomUI.close();
+    bedroomUI.close(false);
     if (active.privateRoom) {
       show(active.shop,false);
       release = true;
@@ -150,7 +151,8 @@ export function create(ctx) {
       }
       crowd.flush(dt);
     }
-    display(shop,basket);
+    // Mantener el botón de origen disponible para devolverle el foco al cerrar.
+    if (!bedroomUI.active) display(shop,basket);
   }
   function hasKey(shop) { return validStay(ctx.inventory.stay,shop,clock); }
   function deadline(day) { return t('Dag ','Día ')+day+' · 11:00'; }
@@ -192,9 +194,10 @@ export function create(ctx) {
     if (shop.lodging) {
       if (shop===dorm) {
         const d=ctx.inventory.dorm;
-        if (desk() && d && !d.choice) return {dorm:true,label:t('Ontbijt','Desayuno')};
+        const breakfast=hasBreakfast(d,ctx.inventory.stay,clock);
+        if (desk() && breakfast && (!hasKey(shop) || !d.choice)) return {dorm:true,label:t('Ontbijt','Desayuno')};
         if (active.privateRoom && z< -2 && Math.abs(x)<1.23)
-          return {dorm:true,label:d && (!d.choice || d.key===ctx.inventory.stay?.id) ? t('Ontbijt','Desayuno') : t('Slaapzaal','Dormitorio compartido')};
+          return {dorm:true,label:breakfast ? t('Ontbijt','Desayuno') : t('Slaapzaal','Dormitorio compartido')};
       }
       if (active.privateRoom && !active.rested && z< -2 && Math.abs(x)<1.23) return {sleep:true,label:ctx.peers.size ?
         t('Uitrusten en voorstellen de nacht over te slaan','Descansar y proponer pasar la noche') :
@@ -314,5 +317,6 @@ export function create(ctx) {
     return { ...place,x,z,name:shop.nombre,door:true };
   }
   return { update, resume, get resting(){return bedroomUI.active;}, returnPoint:id => id===dorm.id?dorm:hotels.find(h => h.id === id), sleep:night.sleep, near, enter, label, eat, destination, visiting:id => visitors.has(id),
+    closeBedroom:bedroomUI.close,
     get visit() { return ctx.test ? active : undefined; } };
 }

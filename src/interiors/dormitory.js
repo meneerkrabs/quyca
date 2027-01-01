@@ -30,7 +30,7 @@ export function score(seed,effect) {
 }
 
 export function nextSeed(seed,previous) {
-  if(!previous) return seed;
+  if(!Number.isInteger(previous?.seed)) return seed;
   const mix=n=>score(n,'').map(e=>e.kind).join();
   // Cambiar el bit alto desplaza el sorteo medio ciclo (multiplicadores impares).
   return mix(seed)===mix(previous.seed)?(seed^0x80000000)>>>0:seed;
@@ -40,13 +40,16 @@ export function recovery(r) {
   return 18 + (r.plugs?22:0) + (r.pillow?6:0) + (r.quiet?5:0) + (r.move?4:0) +
     (r.desk?6:0) + (r.swap?5:0) + (r.terrace?8:0) + (r.effect==='strips'?6:0) - (r.noisy?6:0);
 }
+// La madrugada pertenece a la misma noche hasta la entrega de llaves.
+const nightOf = c => c.day-Number(c.hours<11);
+export const hasBreakfast = (d,stay,c) => d && (!d.choice || d.key===stay?.id || d.night>=nightOf(c));
 export function settle(s,clock,r) {
-  if(!validStay(s.stay,dorm,clock) || s.stay.id!==r.key || s.dorm?.key===r.key ||
-     (s.dorm && !s.dorm.choice)) return false;
+  if(!validStay(s.stay,dorm,clock) || s.stay.id!==r.key || hasBreakfast(s.dorm,s.stay,clock)) return false;
   // Recuperar una fracción de lo que falta distingue la posada incluso con energía alta.
-  s.energy = r.skip ? 100 : s.energy+(100-s.energy)*recovery(r)/100;
+  s.energy += (100-s.energy)*recovery(r)/100;
   s.returnTo = dorm.id;
-  s.dorm = {key:r.key,seed:r.seed,noisy:!!r.noisy,choice:'',next:r.guest?s.dorm?.next || '':''};
+  s.dorm = {key:r.key,seed:r.seed,night:nightOf(clock),clue:!!r.clue,
+    noisy:!!r.noisy,choice:'',next:r.guest?s.dorm?.next || '':''};
   return true;
 }
 const consequences = {talk:'strips',joke:'move',quiet:'',gossip:'alarm',sorry:''};

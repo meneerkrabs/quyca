@@ -28,6 +28,7 @@ test('Dos admisiones, incorporación tardía y salida sin datos al tercero',()=>
   assert.equal(log.length,1);
   b.room.join('a');
   assert.equal(b.room.elapsed(),12.8);
+  assert.equal(b.room.due(),null,'No se repiten las bolsas al entrar tarde');
   const pending=room=>score(room.run.seed,room.run.effect).filter(e=>e.at>room.elapsed());
   assert.deepEqual(pending(a.room),pending(b.room));
   assert.ok(pending(b.room).every(e=>e.at>=16));
@@ -36,6 +37,8 @@ test('Dos admisiones, incorporación tardía y salida sin datos al tercero',()=>
   b.room.receive({...old,data:{...old.data,ms:33000}});
   b.room.receive({...old,from:'c',data:{...old.data,ms:33000,rev:20}});
   assert.equal(b.room.elapsed(),13.8);
+  tick(2500);
+  assert.equal(b.room.due()?.at,16);
   b.key=false; tick(10);
   assert.equal(a.room.guests.size,0);
   const n=log.length;
@@ -54,7 +57,7 @@ test('Pérdida del organizador antes y después de recibir la primera función',
     assert.ok(!b.room.host);
     if(!confirmed) b.room.start(12,'');
     assert.equal(b.room.run.seed,confirmed?45:12);
-    assert.equal(b.room.elapsed(),confirmed?5.2:0);
+    assert.equal(b.room.elapsed(),confirmed?3.2:0);
   }
 });
 test('Silencio, otra sala, mensajes viejos y visita sin llave',()=>{
@@ -70,4 +73,38 @@ test('Silencio, otra sala, mensajes viejos y visita sin llave',()=>{
   assert.ok(!b.room.host && a.room.closed);
   b.room.receive({...old,data:{...old.data,rev:2,seed:1,effect:'',ms:30}});
   assert.ok(!b.room.run);
+});
+
+test('Tres relojes: inicio futuro, salto de reloj, duplicados, orden inverso y caída',()=>{
+  const queue=[], clocks={a:300,b:87000,c:23000}, rooms={};
+  for(const id of Object.keys(clocks)) {
+    const peers=new Map(Object.keys(clocks).filter(k=>k!==id).map(k=>[k,{}]));
+    const net={id,direct(to,type,data){queue.push({from:id,to,type,data});}};
+    rooms[id]=shared({peers,net},()=>true,()=>clocks[id]);
+  }
+  const deliver=()=>{for(const m of queue.splice(0).reverse()) rooms[m.to].receive(m);};
+  const {a,b,c}=rooms;
+  for(const id of ['b','c']) a.invite(id);
+  deliver(); b.join('a'); c.join('a'); deliver(); deliver(); deliver();
+  a.start(2,'');
+  assert.ok(a.elapsed()<0);
+  clocks.b+=1100; clocks.c+=700; deliver();
+  assert.equal(b.due(),null);
+  const heard={a:[],b:[],c:[]};
+  function collect() {
+    for(const id of Object.keys(rooms)) {
+      const event=rooms[id].due();
+      if(event) heard[id].push(event.id);
+      assert.equal(rooms[id].due(),null);
+    }
+  }
+  for(let n=0;n<49;n++) {
+    for(const id in clocks) clocks[id]+=1000;
+    if(n===10) clocks.a+=1900;
+    if(n<15) { a.update(); if(n%2) { queue.push(...queue); deliver(); deliver(); } }
+    b.update(); c.update(); collect();
+  }
+  const ids=score(2,'').map(e=>e.id);
+  for(const events of Object.values(heard)) assert.deepEqual(events,ids);
+  assert.ok(!b.host && !c.host);
 });

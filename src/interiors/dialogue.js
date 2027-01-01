@@ -35,5 +35,5 @@ export function breakfast(d,t) {
       t('Luz roept: «Hier slaapt toch niemand!»','Luz reclama a gritos: «¡Aquí no duerme nadie!»'),
     t('De feestgangers slapen door en missen het ontbijt.','Los de la rumba siguen dormidos. Se perdieron el desayuno.'),
     t('Sol fluistert: «Die zakken? Dat was ','Sol susurra: «El de las bolsas fue ')+rumor+'».',
-    t('Gehoord bij de zakken: ','Pista entre las bolsas: ')+truth+'.',answer[d.choice]].filter(Boolean).join('\n');
+    d.clue && t('Gehoord bij de zakken: ','Pista entre las bolsas: ')+truth+'.',answer[d.choice]].filter(Boolean).join('\n');
 }

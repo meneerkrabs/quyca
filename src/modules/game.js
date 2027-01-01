@@ -918,7 +918,8 @@ export function create(ctx) {
         return;
       }
       if (e.repeat) return;
-      if (e.code === 'Escape') toggle();
+      if (e.code === 'Escape' && !screen && ctx.interiors?.resting) ctx.interiors.closeBedroom();
+      else if (e.code === 'Escape') toggle();
       else if (e.code === 'KeyM') screen ? close() : map();
       else if (e.code === 'KeyF' && !screen && !ctx.player.busy) action();
       else return;

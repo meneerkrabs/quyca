@@ -1,5 +1,5 @@
 import { dorm, validStay } from './stay.js';
-import { duration, score, nextSeed, settle, decide } from './dormitory.js';
+import { duration, hasBreakfast, nextSeed, settle, decide } from './dormitory.js';
 import { shared } from './shared.js';
 import { terrace } from './terrace.js';
 import { dispose } from './scene.js';
@@ -8,6 +8,8 @@ import { caption, breakfast } from './dialogue.js';
 
 export function bedroom(ctx,hud,propose) {
   const {t,bus,clock,peers}=ctx;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const solo=()=>ctx.net.id==='ik' && ctx.net.host && !peers.size && !ctx.net.direct;
   const panel=document.createElement('section'), title=document.createElement('strong');
   const story=document.createElement('div'), actions=document.createElement('div');
   const style=document.createElement('style');
@@ -40,7 +42,8 @@ export function bedroom(ctx,hud,propose) {
     r.set=mode?terrace(mode==='breakfast'):null;
     if(r.set) visit.scene.add(r.set);
   }
-  function close() {
+  function close(restoreFocus=true) {
+    if(!phase) return;
     silence();
     if(visit) {
       visit.light.intensity=1.65; visit.sky.intensity=1.95;
@@ -50,6 +53,7 @@ export function bedroom(ctx,hud,propose) {
     phase=''; last=''; panel.hidden=true; visit=null; r=null; held=0;
     story.textContent='';
     actions.replaceChildren();
+    if(restoreFocus) hud.querySelector('.interiors-act')?.focus({preventScroll:true});
   }
   function open(v) {
     if(phase) return;
@@ -57,9 +61,9 @@ export function bedroom(ctx,hud,propose) {
     visit=v;
     const {x,z,yaw,pitch}=v;
     r={key:stay?.id,pose:{x,z,yaw,pitch},seed:nextSeed(crypto.getRandomValues(new Uint32Array(1))[0],d),
-      effect:d?.next || '',subtitle:'',response:'',heard:new Set()};
+      effect:d?.next || '',subtitle:'',response:''};
     panel.hidden=false;
-    if(d && (!d.choice || d.key===stay?.id)) phase='breakfast';
+    if(hasBreakfast(d,stay,clock)) phase='breakfast';
     else { phase='ready'; link(); }
     update(false);
   }
@@ -81,7 +85,7 @@ export function bedroom(ctx,hud,propose) {
     if(!phase || ctx.paused || ctx.netOpen) return;
     r.error='';
     if(id==='close') return close();
-    if(id==='morning') { close(); propose(); return; }
+    if(id==='morning') { if(solo()) { close(); propose(); } return; }
     if(phase==='breakfast') {
       const key=ctx.inventory.dorm.key;
       if(!ctx.inventory.change(s=>decide(s,key,id),'Desayuno')) r.error=t('Opslaan mislukt','No se pudo guardar');
@@ -126,6 +130,9 @@ export function bedroom(ctx,hud,propose) {
   }
   function controls() {
     const pad=navigator.getGamepads?.()[0]?.buttons;
+    const back=!!pad?.[1]?.pressed;
+    if(back && !r.back) return close();
+    r.back=back;
     const dir=ctx.input.throttle>.5 || pad?.[12]?.pressed?-1:ctx.input.brake>.5 || pad?.[13]?.pressed?1:0;
     const list=[...actions.children], index=list.indexOf(document.activeElement);
     if(dir && dir!==held) list[(index+dir+list.length)%list.length]?.focus();
@@ -140,12 +147,10 @@ export function bedroom(ctx,hud,propose) {
     if(phase==='ready' && room.closed) link();
     if(room?.run && phase==='ready') {
       phase='playing'; Object.assign(r,room.run);
-      r.events=score(r.seed,r.effect);
     }
     const exit=['close',t('Terug','Volver')];
     if(phase==='playing') {
-      const time=room.elapsed();
-      if(time>=duration) {finish(false); return update(false);}
+      if(room.finished()) {finish(false); return update(false);}
       outside(r.terrace?'terrace':null);
       Object.assign(visit,{x:r.terrace?0:r.swap?1.35:r.move?-.65:0,z:r.terrace?.8:-.46,yaw:r.terrace?Math.PI:0,pitch:-.08});
       visit.camera.position.set(visit.x,1.58,visit.z);
@@ -153,21 +158,23 @@ export function bedroom(ctx,hud,propose) {
       visit.light.intensity=.48; visit.sky.intensity=.78;
       audio?.listen(visit.camera);
       audio?.adjust(r,ctx.inventory.audible && !ctx.paused && !ctx.netOpen);
-      for(const e of r.events) if(time>=e.at && !r.heard.has(e.id)) {
-        r.heard.add(e.id);
-        if(time-e.at>=1) continue;
+      const e=room.due();
+      if(e) {
+        if(e.kind==='bags' && !ctx.paused && !ctx.netOpen) r.clue=true;
+        if(e.kind==='keys') r.lightUntil=performance.now()+2000;
         r.subtitle=caption(e,t,humor,r.seed);
-        if(time-e.at<.5) audio?.play(e,visit.camera,humor);
+        audio?.play(e,visit.camera,humor);
       }
-      if(time>=20 && time<22 && r.events.some(e=>e.kind==='keys')) visit.light.intensity=2.5;
+      if(!reduced.matches && performance.now()<r.lightUntil) visit.light.intensity=2.5;
     }
     if(phase==='breakfast') {
       visit.light.intensity=1.65; visit.sky.intensity=1.95;
       outside('breakfast');
       Object.assign(visit,{x:0,z:.63,yaw:Math.PI,pitch:-.45});
-      const buttons=d.choice?[exit,['morning',t('07:00 voorstellen','Proponer las 07:00')]]:[
+      const buttons=d.choice?[exit]:[
         ['talk',t('Privé praten','Hablar en privado')],['joke',t('Grapje maken','Hacer un chiste')],
-        ['gossip',t('Roddelen','Contar el chisme')],['quiet',t('Zwijgen','Callar')]];
+        ['gossip',t('Roddelen','Contar el chisme')],['quiet',t('Zwijgen','Callar')],exit];
+      if(d.choice && solo()) buttons.push(['morning',t('Naar 07:00','Pasar a las 07:00')]);
       if(['gossip','joke'].includes(d.choice)) buttons.unshift(['sorry',t('Excuses aanbieden','Pedir disculpas')]);
       draw(t('Ontbijt','Desayuno')+' · La Segunda Almohada',breakfast(d,t),buttons);
     } else if(phase==='retry') {
@@ -181,7 +188,7 @@ export function bedroom(ctx,hud,propose) {
         ['terrace',r.terrace?t('Terug naar bed','Volver a la cama'):t('Naar terras','Salir a la terraza'),!!r.terrace],
         ['noisy',t('Lawaai maken','Hacer ruido'),!!r.noisy]];
       buttons.push(['humor',t('Seksuele humor','Humor sexual')+': '+(humor?t('aan','sí'):t('uit','no')),humor],['skip',t('Overslaan','Saltar')]);
-      if(ready) buttons.push(exit);
+      buttons.push(exit);
       if(ready && (room.host || room.invited.size || room.guests.size)) buttons.push(['cancel',t('Groep verlaten','Dejar el grupo')]);
       if(!room.host && !room.closed && !r.guest) for(const [id,p] of peers) {
         if(room.guests.has(id) || room.invited.has(id)) continue;
@@ -192,7 +199,7 @@ export function bedroom(ctx,hud,propose) {
       const status=room.host?t('Samen met ','Con ')+peers.get(room.host)?.name:room.guests.size?t('Gasten: ','Invitados: ')+room.guests.size:
         room.invited.size?t('Uitnodiging verstuurd','Invitación enviada'):r.guest?t('Lokaal verder','Continuación local'):'';
       const intro=t('Fictief hostel · Alleen volwassenen. Een privékamer is duurder, maar stil. Nodig iemand uit die dit menu open heeft.','Hostal ficticio · Solo adultos. La habitación privada cuesta más, pero es tranquila. Invita a quien tenga abierto este menú.');
-      draw(dorm.nombre+' · '+(ready?'C1':Math.ceil(duration-room.elapsed())+' s'),
+      draw(dorm.nombre+' · '+(ready?'C1':Math.max(0,Math.ceil(duration-room.elapsed()))+' s'),
         [ready?intro:r.subtitle || t('Stilte…','Silencio…'),effect,r.response,status].filter(Boolean).join('\n'),buttons);
     }
     if(input && !ctx.paused && !ctx.netOpen) controls();
