@@ -1,0 +1,170 @@
+{
+  "contenido_sha256": "3a5f6beedb0791d3fe1f87a7636d56014cfd0c00f2b28e836b0d3a6f8effc7d5",
+  "dimensiones": {
+    "alto": {
+      "agua_termal": {
+        "ausente": 36,
+        "formato_invalido": 0,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 0,
+        "valido_unidad_convertible": 0
+      },
+      "arroyo": {
+        "ausente": 65149,
+        "formato_invalido": 0,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 1,
+        "valido_unidad_convertible": 0
+      },
+      "cascada": {
+        "ausente": 743,
+        "formato_invalido": 0,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 41,
+        "valido_unidad_convertible": 0
+      },
+      "rio": {
+        "ausente": 15344,
+        "formato_invalido": 0,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 0,
+        "valido_unidad_convertible": 0
+      }
+    },
+    "ancho": {
+      "agua_termal": {
+        "ausente": 36,
+        "formato_invalido": 0,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 0,
+        "valido_unidad_convertible": 0
+      },
+      "arroyo": {
+        "ausente": 64036,
+        "formato_invalido": 3,
+        "no_positivo": 6,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 1105,
+        "valido_unidad_convertible": 0
+      },
+      "cascada": {
+        "ausente": 755,
+        "formato_invalido": 1,
+        "no_positivo": 0,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 28,
+        "valido_unidad_convertible": 0
+      },
+      "rio": {
+        "ausente": 13174,
+        "formato_invalido": 2,
+        "no_positivo": 2,
+        "unidad_no_reconocida": 0,
+        "vacio": 0,
+        "valido_metros": 2166,
+        "valido_unidad_convertible": 0
+      }
+    }
+  },
+  "disponibilidad": {
+    "agua_termal": {
+      "alto_ausente": 36,
+      "alto_valido_en_metros": 0,
+      "ancho_ausente": 36,
+      "ancho_valido_en_metros": 0
+    },
+    "arroyo": {
+      "alto_ausente": 65149,
+      "alto_valido_en_metros": 1,
+      "ancho_ausente": 64036,
+      "ancho_valido_en_metros": 1105
+    },
+    "cascada": {
+      "alto_ausente": 743,
+      "alto_valido_en_metros": 41,
+      "ancho_ausente": 755,
+      "ancho_valido_en_metros": 28
+    },
+    "rio": {
+      "alto_ausente": 15344,
+      "alto_valido_en_metros": 0,
+      "ancho_ausente": 13174,
+      "ancho_valido_en_metros": 2166
+    }
+  },
+  "duracion_segundos": 5.6,
+  "esquema": "quyca.cauces.v1",
+  "fecha_archivo": "2026-12-31T18:12:56Z",
+  "fecha_extraccion": "2027-01-01T17:16:06Z",
+  "fuente": {
+    "archivo": "co.osm.pbf",
+    "atribucion": "© OpenStreetMap contributors",
+    "atribucion_url": "https://www.openstreetmap.org/copyright",
+    "autor": "© OpenStreetMap contributors",
+    "bytes": 336672140,
+    "conjunto": "OpenStreetMap, extracto de Colombia de Geofabrik",
+    "fecha": "2026-12-30T21:21:26Z",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "nota": "Datos de OpenStreetMap bajo ODbL 1.0; la salida es un resumen agregado sin objetos individuales.",
+    "pyosmium_version": "4.4.0",
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "url": "https://download.geofabrik.de/south-america/colombia.html"
+  },
+  "limitaciones": [
+    "Solo se publican agregados nacionales; no se copian ni se publican nombres, identificadores, contactos, direcciones, coordenadas ni posiciones individuales.",
+    "Los cauces se cuentan como segmentos lineales: cada vía de río o arroyo suma uno, sin medir longitud ni unir tramos. Los nodos y relaciones de río y arroyo se excluyen y se cuentan como ignorados.",
+    "Las cascadas y las aguas termales se cuentan por elemento (nodo, vía o relación); un elemento con varias señales se asigna una sola vez según el orden río, arroyo, cascada y agua termal, y se cuenta en solapes.",
+    "La selección usa valores exactos de las etiquetas estándar de cauce, cascada y agua termal; variantes, valores combinados y otros tipos de cauce (canales, zanjas, drenajes) no se cuentan. Un valor libre en una etiqueta de selección, por ejemplo un nombre, no se copia a memoria.",
+    "El ancho y el alto solo se consideran disponibles cuando el valor es un número positivo con unidad reconocida o sin unidad, en cuyo caso se interpreta como metros. Los rangos, listas, ceros, negativos, decimales ambiguos y unidades desconocidas se cuentan como no válidos; el valor bruto nunca se publica.",
+    "No se evalúa el uso del agua, el caudal ni la capacidad de transporte fluvial; las cifras no describen el estado físico ni la calidad del agua.",
+    "OpenStreetMap está incompleto y puede tener etiquetas duplicadas, erróneas o desactualizadas; las cifras describen el archivo con el SHA indicado y no la realidad hidrológica.",
+    "No se usan otras fuentes ni se mezclan licencias; los datos de origen están bajo ODbL 1.0 y la salida es un resumen agregado."
+  ],
+  "metodo": "Recuento en streaming del PBF local con filtros C++ por clave y sin geometría. Se cuentan como segmentos las vías lineales de río y arroyo; las cascadas y las aguas termales se cuentan por elemento. A memoria solo pasan las señales de una lista fija de valores y los valores de ancho y alto de los elementos seleccionados; ninguna otra etiqueta se copia. Del ancho y del alto solo se publica la disponibilidad de un valor válido en metros y la validez de la unidad.",
+  "por_tipo": {
+    "agua_termal": {
+      "nodo": 24,
+      "relacion": 0,
+      "total": 36,
+      "via": 12
+    },
+    "arroyo": {
+      "cerrados": 0,
+      "segmentos": 65150
+    },
+    "cascada": {
+      "nodo": 772,
+      "relacion": 1,
+      "total": 784,
+      "via": 11
+    },
+    "rio": {
+      "cerrados": 2,
+      "segmentos": 15344
+    }
+  },
+  "titulo": "Cauces, cascadas y aguas termales de Colombia en OpenStreetMap",
+  "totales": {
+    "aguas_termales": 36,
+    "cascadas": 784,
+    "elementos": 81314,
+    "ignorados": 137,
+    "segmentos": 80494,
+    "segmentos_arroyo": 65150,
+    "segmentos_rio": 15344,
+    "solapes": 0
+  }
+}
