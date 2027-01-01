@@ -99,6 +99,16 @@ export function traffic(ctx,rand,visible,seed) {
   const edges=graph(ctx.world.roads,r=>/Circunvalar/i.test(r.name)), cars=[], {player,dynamic}=ctx;
   const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   let serial=0, origin, pool, ring, first=true, host=ctx.net.host, retry=0;
+  let hora=0, pulsado=false, ultimo=-10;
+  const zonas=new Map();
+  function pitar(c,motivo,toque) {
+    if(dist(c,player)>48**2) return;
+    const zona=Math.floor(c.x/80)+':'+Math.floor(c.z/80);
+    if(c!==player && (hora-ultimo<5 || hora-(zonas.get(zona)??-10)<9)) return;
+    if(c===player && hora-ultimo<.4) return;
+    ultimo=hora; zonas.set(zona,hora);
+    ctx.bus.emit('traffic:horn',{x:c.x,z:c.z,kind:c.kind??c.vehicle,motivo,toque});
+  }
   const add=c=>{
     c.driver=conductor(c.id,seed,ctx.trafficProfile);
     c.cruise=c.type===6?3.5+c.driver.phase*.32:c.driver.v;
@@ -294,7 +304,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(!sameObstacle(c.behind,obstacle)) { c.behind=obstacle; c.delay=0; }
       const wait=patience(c.kind)*c.driver.wait;
       if(c.delay<wait && c.delay+dt>=wait && (c.kind==='auto'||c.kind==='taxi') && dist(c,player)<35**2)
-        ctx.bus.emit('traffic:horn');
+        pitar(c,'obstáculo',c.driver.horn>.5?'largo':'corto');
       c.delay+=dt;
       if(c.delay>=wait && (c.retry=(c.retry||0)-dt)<=0) {
         c.retry=.35;
@@ -304,6 +314,13 @@ export function traffic(ctx,rand,visible,seed) {
         }
       }
     } else c.behind=null;
+    if(c.wait<2 && c.wait+dt>=2 && c.speed<.15 && !c.dwell && c.driver.horn>.45 && !obstacle)
+      pitar(c,'fila','largo');
+    if(c.pass?.movil && !c.aviso) { pitar(c,'adelantamiento',c.driver.horn>.5?'doble':'corto'); c.aviso=true; }
+    if(!c.pass) c.aviso=false;
+    if(c.cortesia>0) { speed=Math.min(speed,2); c.cortesia-=dt; }
+    const giro=e.dx*c.next.dz-e.dz*c.next.dx;
+    c.giro=c.driver.phase/6.28<c.driver.signal?(c.pass?1:left<12?-Math.sign(Math.abs(giro)>.3?giro:0):0):0;
     const previousMerge=c.pass?.merge;
     if(c.pass) {
       const {rear,danger}=reconsider(ctx,e,c.s,c.r,c.end,c.pass,c,walkers);
@@ -407,6 +424,13 @@ export function traffic(ctx,rand,visible,seed) {
     return true;
   }
   function update(dt,walkers) {
+    hora+=dt;
+    if(ctx.input.horn && !pulsado && player.mode==='voertuig' && !player.busy) {
+      pitar(player,'jugador','corto');
+      const vecino=cars.find(o=>dist(player,o)<18**2 && o.driver.gap>1 && !o.pass);
+      if(vecino) vecino.cortesia=1.6;
+    }
+    pulsado=ctx.input.horn;
     boarding.walk(dt);
     if(host!==ctx.net.host) {
       host=ctx.net.host;

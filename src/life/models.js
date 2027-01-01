@@ -45,7 +45,9 @@ export function models(ctx) {
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
       speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
       paint:kind==='bus'?0x09a992:shirts[c.id%4]});
-    if(c.dwell>0 && time%.8<.42) for(const s of sides) for(const d of sides)
+    if(c.cortesia>0 && time%.5<.25) for(const s of sides)
+      box(cream,s*c.r*.7,.65,c.end+c.r,.25,.13,.12);
+    if((c.dwell>0 || c.giro) && time%.8<.42) for(const s of sides) if(c.dwell || c.giro===s) for(const d of sides)
       box(gold,s*c.r*.83,.62,d*(c.end+c.r),.18,.12,.09);
     if(bike) {
       if(c.armHelmet) {

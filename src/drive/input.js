@@ -66,6 +66,7 @@ function touch({ hud, t, bus, player }, held, taps) {
   button(extra, 'enter', 'In/uit', 'Subir', 'KeyE');
   button(extra, 'camera', 'Zicht', 'Vista', 'KeyC');
   button(extra, 'reset', 'Weg', 'Vía', 'KeyR');
+  const horn = button(extra, 'horn', 'Toeter', 'Pito', 'KeyH');
   const shift = button(extra, 'shift', 'Ren', 'Corre', 'ShiftLeft');
   const hand = button(extra, 'hand', 'Slip', 'Mano', 'Space');
   return mode => {
@@ -80,6 +81,9 @@ function touch({ hud, t, bus, player }, held, taps) {
     pad.classList.toggle('drive-busy', !!player.busy);
     up.hidden = down.hidden = !water;
     hand.hidden = water || mode === 'voet' || mode === 'bus';
+    horn.hidden=water || mode==='bus';
+    const title=mode==='voet'?t('Hand','Seña'):t('Toeter','Pito');
+    if(horn.textContent!==title) horn.textContent=title;
     shift.hidden = mode !== 'voet';
     return steer;
   };
@@ -128,7 +132,7 @@ export function controls(ctx) {
       zoom += Math.log(before / spread());
       return;
     }
-    mx += (e.clientX - last.clientX) * .006;
+    mx += (e.clientX - last.clientX) * (ctx.player.mode==='voet' && e.pointerType==='touch'?.011:.006);
     my += (e.clientY - last.clientY) * .005;
     pointers.set(e.pointerId, e);
   });
