@@ -28,3 +28,12 @@ for(const kind of ['auto','taxi','bus']) test('cámara sobre el techo y transici
   }
   assert.ok(camera.position.z>6.6);
 });
+test('un bus transversal en una subida deja libre la cámara desde el primer cuadro',()=>{
+  const camera=new THREE.PerspectiveCamera(60,.47), dynamic=new Map();
+  const actualizar=follow({THREE,camera,player:{vehicle:'auto',x:0,y:0,z:0,yaw:0},input:{},dynamic},
+    {ground:()=>0,wall:()=>false});
+  actualizar(1/60);
+  dynamic.set(1,{kind:'bus',modelo:'camion',x:0,y:1.2,z:8,dx:1,dz:0,r:1.06,end:2.42});
+  actualizar(1/60);
+  assert.ok(camera.position.y>5 || camera.position.z<6);
+});
