@@ -1,4 +1,4 @@
-import { ancho, eje, largo, puestos } from './tramo.js';
+import { ancho, eje, largo, posicion, puestos } from './tramo.js';
 
 // Vista lateral: se despliega la distancia del eje, no la longitud en pantalla del mapa.
 export function paisaje(canvas,p,autos,abierta) {
@@ -47,11 +47,11 @@ export function paisaje(canvas,p,autos,abierta) {
   caja(0,base-23,W,8,'#e1d6be'); caja(0,base+29,W,H,'#23856f');
   for(let x=X(0)%68-68;x<W;x+=68) caja(x,base+13,36,3,blanco);
   for(const [i,a] of autos.entries()) {
-    const giro=a.via==='giro', vuelta=a.via==='regreso';
-    const y=base-134*(giro?a.m/ancho:vuelta?1-a.m/ancho:a.via==='paralela'?1:0);
-    const x=X(giro?0:vuelta?largo:a.m);
+    const {m,lateral}=posicion(a);
+    const y=base-134*lateral/ancho, x=X(m);
     if(x<-45 || x>W+45) continue;
-    c.save(); c.translate(x,y); c.scale(y===fondo?.75:1,y===fondo?.75:1);
+    const factor=1-.25*lateral/ancho;
+    c.save(); c.translate(x,y); c.scale(factor,factor);
     const color=[sol,'#ee6d4d',blanco][i%3];
     caja(-25,-15,50,13,color); caja(-16,-25,30,12,color); caja(-12,-23,10,8,tinta); caja(1,-23,10,8,tinta);
     for(const u of [-15,15]) punto(u,-3,6,tinta);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activa, festivo } from '../src/ciclovia/calendario.js';
-import { trafico, largo, pedalear, trabajo } from '../src/ciclovia/tramo.js';
+import { trafico, largo, pedalear, posicion, trabajo } from '../src/ciclovia/tramo.js';
 import { fresh, restore } from '../src/game/state.js';
 
 test('desvío, evacuación, espera antes del cruce y reapertura',()=>{
@@ -10,15 +10,23 @@ test('desvío, evacuación, espera antes del cruce y reapertura',()=>{
   const auto=red.autos[0];
   red.paso(3,false);
   assert.equal(auto.via,'septima');
-  const antes=auto.m;
+  const antes=structuredClone(red.autos);
   red.paso(0,true);
+  assert.deepEqual(red.autos,antes);
+  for(let i=0;i<100;i++) {
+    const previo=posicion(auto);
+    red.paso(.1,true);
+    const actual=posicion(auto);
+    assert.ok(actual.m>=previo.m && actual.lateral>=previo.lateral);
+    assert.ok(Math.abs(actual.m-previo.m+actual.lateral-previo.lateral-1)<1e-8);
+    if(i===59) assert.deepEqual(actual,{m:60,lateral:10});
+  }
   assert.equal(auto.via,'paralela');
-  assert.equal(auto.m,antes);
-  red.paso(1,true);
-  assert.ok(auto.m>antes);
   assert.ok(red.autos.every(a=>a.via!=='septima'));
   const sin=trafico(false), carro=sin.autos[0];
+  const dentro=sin.autos[1].m;
   sin.paso(20,true);
+  assert.equal(sin.autos[1].m,dentro+200);
   assert.equal(carro.via,'entrada');
   assert.ok(carro.m<0);
   sin.paso(2,false);
@@ -34,6 +42,13 @@ test('desvío, evacuación, espera antes del cruce y reapertura',()=>{
   assert.equal(desvio.autos[0].via,'salida');
   desvio.paso(6,false);
   assert.equal(desvio.autos[0].via,'septima');
+});
+
+test('el día local no permite cobrar dos veces en un día de la isla',()=>{
+  const s=fresh(), p={m:30,bici:false,v:0};
+  assert.ok(trabajo(s,p,{day:8,hours:9},1));
+  assert.ok(!trabajo(restore(structuredClone(s)),p,{day:1,hours:9},1));
+  assert.ok(trabajo(s,p,{day:8,hours:9},8));
 });
 
 test('montar, pedalear, frenar, desmontar y no duplicar pagos',()=>{

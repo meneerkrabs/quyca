@@ -3,8 +3,11 @@ import { cerca, largo, pedalear, puestos, trabajo, trafico } from './tramo.js';
 import { paisaje } from './paisaje.js';
 
 export function ciclovia(ctx,panel,volver) {
-  const {clock,input,inventory,t}=ctx;
-  const p={m:0,v:0,bici:false}, red=trafico();
+  const {input,inventory,t}=ctx;
+  // La isla sigue en pausa. Solo su día identifica los recibos persistentes.
+  const clock={...ctx.clock}, diaIsla=clock.day;
+  const p={m:0,v:0,bici:false}, red=trafico(true,activa(clock));
+  const habilitada=()=>activa(clock) && !red.evacuando;
   const dialog=document.createElement('dialog');
   dialog.className='ciclo';
   dialog.innerHTML=`<style>
@@ -46,26 +49,32 @@ export function ciclovia(ctx,panel,volver) {
   function indicar(s) { mensaje=s; restante=3; }
   function usar() {
     const q=cerca(p);
-    if(!dialog.open || !activa(clock) || p.bici || !q) return;
+    if(!dialog.open || !habilitada() || p.bici || !q) return;
     if(pendiente!==q) { pendiente=q; restante=0; return; }
     let repetido=false;
     const ok=inventory.change(s=>{
-      repetido=s.ledger.includes(`ciclovia:${clock.day}:${q.id}`);
-      return trabajo(s,p,clock);
+      repetido=s.ledger.includes(`ciclovia:${diaIsla}:${q.id}`);
+      return trabajo(s,p,clock,diaIsla);
     },'Ciclovía');
     if(ok || repetido) pendiente=null;
     indicar(ok ? `+$${q.precio} · ${t('Saldo','Saldo')} $${inventory.cash}` : repetido ?
       t('Vandaag al betaald','Ya cobraste hoy') : t('Opslaan mislukt','No se pudo guardar'));
   }
   puesto.onclick=()=>{usar(); actualizar(0,false);};
-  bici.onclick=()=>{if(dialog.open) {pedalear(p,{action:true},0,activa(clock)); actualizar(0,false);}};
+  bici.onclick=()=>{if(dialog.open) {pedalear(p,{action:true},0,habilitada()); actualizar(0,false);}};
   salir.onclick=()=>{if(dialog.open) volver();};
   dialog.oncancel=e=>e.preventDefault();
   function actualizar(dt,leer=true) {
     clock.hours+=dt*clock.rate/3600;
-    if(clock.hours>=24) {clock.hours-=24; clock.day++;}
-    const abierta=activa(clock);
-    red.paso(dt,abierta);
+    clock.day+=Math.floor(clock.hours/24);
+    clock.hours%=24;
+    const horario=activa(clock);
+    red.paso(dt,horario);
+    const abierta=horario && !red.evacuando;
+    if(!abierta && !avanza.disabled) {
+      soltar();
+      if([bici,freno,avanza,puesto].includes(document.activeElement)) salir.focus({preventScroll:true});
+    }
     if(leer) pedalear(p,{throttle:gas?1:input.throttle,brake:parar?1:input.brake,action:input.action},dt,abierta);
     const q=abierta && !p.bici && cerca(p);
     if(!q) pendiente=null;
@@ -84,14 +93,15 @@ export function ciclovia(ctx,panel,volver) {
     const proximo=puestos.find(a=>a.m>p.m+7);
     const guia=cerca(p) ? (p.bici ? t('Rem en stap af','Frena y bájate') : t('Kies een klus','Atiende el puesto')) :
       proximo ? `${proximo.id==='jugos'?'Jugos':'Taller'} · ${Math.round(proximo.m-p.m)} m` : 'Parque Nacional';
-    texto(aviso,!abierta?t('Gesloten · zondag en feestdagen 07:00 a 14:00','Cerrada · domingos y festivos de 07:00 a 14:00'):
+    texto(aviso,!horario?t('Gesloten · zondag en feestdagen 07:00 a 14:00','Cerrada · domingos y festivos de 07:00 a 14:00'):
+      !abierta?t('Wacht tot de weg vrij is','Espera a que se despeje la vía'):
       restante>0 ? mensaje : guia);
   }
   ctx.drive.resetInput();
   dialog.showModal();
   actualizar(0);
   (bici.disabled?salir:bici).focus();
-  return {actualizar,dibujar:()=>paisaje(canvas,p,red.autos,activa(clock)),quitar(){
+  return {actualizar,dibujar:()=>paisaje(canvas,p,red.autos,habilitada()),quitar(){
     removeEventListener('blur',soltar);
     dialog.close(); dialog.remove();
   }};

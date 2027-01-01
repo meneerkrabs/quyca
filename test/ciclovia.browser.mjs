@@ -79,17 +79,53 @@ for(const mobile of [false,true]) {
     await entrar(); await montar(); await ir(3.4); await clic('.ciclo-bici');
     await clic('.ciclo-trabajo'); await clic('.ciclo-trabajo');
     assert.equal(await saldo(),inicio+7000);
-    await page.evaluate(()=>{quyca.ctx.clock.hours=14; quyca.ctx.plaza.update(4)});
+    const isla=()=>page.evaluate(()=>({reloj:{...quyca.ctx.clock},hotel:quyca.ctx.inventory.stay}));
+    await page.evaluate(()=>{
+      const {inventory,clock}=quyca.ctx;
+      inventory.change(s=>{
+        s.ledger.push('reserva:prueba');
+        s.stay={id:'prueba',hotel:'n4589816831',unit:'A',until:clock.day,marked:true};
+        return true;
+      },'Reserva');
+    });
+    const antes=await isla();
+    assert.ok(antes.hotel && antes.reloj.hours<11 && antes.reloj.rate>0);
+    await page.locator('.ciclo-avanza').focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('.ciclo-trabajo:focus').count());
+    const horas=n=>page.evaluate(h=>quyca.ctx.plaza.update(h*3600/quyca.ctx.clock.rate),n);
+    await horas(5);
     await page.waitForFunction(()=>document.querySelector('.ciclo-bici').disabled);
-    // Al volver fuera de horario, el primer carro entra directamente a la Séptima.
-    await page.keyboard.press('e');
+    assert.ok(await page.locator('.ciclo-volver:focus').count());
+    await foto('cierre');
+    assert.deepEqual(await isla(),antes);
+    await page.keyboard.press('Enter');
     await page.waitForSelector('.ciclo',{state:'detached'});
     assert.ok(await page.evaluate(()=>document.activeElement.matches('.plaza-bici')));
+    assert.deepEqual(await isla(),antes);
+    await clic('.plaza-bici');
+    await horas(7*24);
+    assert.deepEqual(await isla(),antes);
+    await montar(); await ir(3.4); await clic('.ciclo-bici');
+    await clic('.ciclo-trabajo'); await clic('.ciclo-trabajo');
+    assert.equal(await saldo(),inicio+7000);
+    await page.locator('.ciclo small').evaluate(el=>{el.tabIndex=-1; el.focus();});
+    await horas(5);
+    assert.ok(await page.locator('.ciclo small:focus').count());
+    await page.keyboard.press('e');
+    await page.waitForSelector('.ciclo',{state:'detached'});
+    await page.evaluate(()=>Object.assign(quyca.ctx.clock,{day:9,hours:6.9}));
     await clic('.plaza-bici');
     await page.evaluate(()=>quyca.ctx.plaza.update(3.2));
     await page.waitForFunction(()=>document.querySelector('.ciclo output').textContent.includes('Cerrada'));
     await foto('cerrada');
-    await page.evaluate(()=>{Object.assign(quyca.ctx.clock,{day:9,hours:7});});
+    const aviso=await page.evaluate(()=>{
+      const estado=document.querySelector('.ciclo output');
+      for(let i=0;i<200 && estado.textContent.includes('Cerrada');i++) quyca.ctx.plaza.update(.1);
+      return estado.textContent;
+    });
+    assert.match(aviso,/despeje/);
+    await page.evaluate(()=>quyca.ctx.plaza.update(10));
     await page.waitForFunction(()=>!document.querySelector('.ciclo-bici').disabled);
     await montar();
     await page.evaluate(()=>{
