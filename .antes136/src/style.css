@@ -1,0 +1,447 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0c5689;
+  color: #fff;
+  font:
+    15px/1.35 system-ui,
+    sans-serif;
+}
+#wereld canvas {
+  display: block;
+  touch-action: none;
+}
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#hud button,
+#hud input,
+#hud select {
+  pointer-events: auto;
+}
+
+#bronnen {
+  position: fixed;
+  left: 50%;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  font-size: 11px;
+  text-align: center;
+}
+#bronnen summary {
+  display: inline-block;
+  list-style: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  opacity: 0.75;
+  text-decoration: underline;
+  text-shadow: 0 1px 2px #000a;
+}
+#bronnen summary::-webkit-details-marker {
+  display: none;
+}
+#bronnen ul {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 92vw);
+  max-height: 75vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px 14px;
+  list-style: none;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+  background: #052535f5;
+  border-radius: 14px;
+}
+#bronnen a {
+  color: #9ed9d2;
+}
+.game-ui {
+  --edge: max(12px, env(safe-area-inset-top));
+  font: 600 14px/1.4 system-ui;
+  color: #f5faf8;
+}
+.game-ui button {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border: 1px solid #ffffff30;
+  background: var(--ink);
+  padding: 9px 13px;
+  min-height: 42px;
+  border-radius: 14px;
+}
+.game-ui button:is(:hover, :focus-visible) {
+  background: #176253;
+  outline: 2px solid var(--mint);
+}
+.game-ui button:disabled {
+  opacity: 0.55;
+}
+.game-panel:not([hidden]) {
+  pointer-events: auto;
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: #0218229c;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+.game-panel article {
+  width: min(480px, 92vw);
+  background: var(--ink);
+  padding: 18px;
+  border-radius: 22px;
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 16px 60px #04162088;
+}
+.game-panel h2 {
+  font-size: 21px;
+  margin: 6px 0 16px;
+}
+.game-panel button {
+  margin: 3px;
+  max-width: 97%;
+}
+.game-panel button:first-child {
+  float: right;
+}
+.game-panel button:last-child:not(:first-child) {
+  color: var(--mint);
+}
+.game-panel p {
+  white-space: pre-line;
+  font-weight: 450;
+}
+.game-panel img,
+.game-panel canvas,
+.game-panel input {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  margin: 9px auto;
+}
+.game-panel input {
+  height: 38px;
+}
+.game-panel canvas.game-map {
+  width: auto;
+  max-height: 54dvh;
+  max-width: 100%;
+}
+
+:root {
+  --edge: max(12px, env(safe-area-inset-top));
+  --ink: #073442f5;
+  --mint: #83f4dc;
+  --sun: #ffce7a;
+  --shade: 0 1px 3px #001a28, 0 1px 6px #001a28, 0 1px 1px #001a28;
+  --left: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
+  --bottom: max(16px, env(safe-area-inset-bottom));
+}
+:focus-visible {
+  outline: 3px solid var(--sun) !important;
+  outline-offset: 2px;
+}
+.game-ui > div:not(.game-panel),
+.game-ui > button {
+  position: absolute;
+}
+.game-address,
+.game-right {
+  top: var(--edge);
+  text-shadow: var(--shade);
+}
+.game-address {
+  left: var(--left);
+  max-width: min(31vw, 340px);
+}
+.game-address strong,
+.game-address span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-address strong {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.game-address span {
+  font-size: 14px;
+}
+.game-right {
+  right: var(--right);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.game-tools,
+.game-controls {
+  display: flex;
+  gap: 6px;
+}
+.game-ui button:has(svg) {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 2px 8px #00243330;
+}
+.game-ui svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-stats {
+  width: fit-content;
+  margin: 12px 0 4px auto;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #073442b8;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+}
+.game-ui button.game-stop {
+  top: calc(var(--edge) + 152px);
+  right: var(--right);
+  background: #902f32;
+  border-color: #fff9;
+}
+@media (max-width: 600px) {
+  .game-ui button.game-stop { top: calc(var(--edge) + 274px); }
+}
+.game-speed {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.game-speed:not(:empty)::after {
+  content: ' km/h';
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.game-chart {
+  bottom: var(--bottom);
+  left: var(--left);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.game-ui .game-mini {
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  border: 3px solid #f9fff7;
+  box-shadow: 0 4px 16px #032b3b55;
+}
+.game-mini canvas {
+  display: block;
+  width: 154px;
+  height: 154px;
+}
+.game-controls {
+  flex-direction: column;
+}
+.game-controls button:has(svg) {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+}
+.game-controls svg {
+  width: 18px;
+  height: 18px;
+}
+.game-ui .game-task,
+.game-context,
+.game-toast {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(38vw, 420px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.game-ui .game-task {
+  top: var(--edge);
+  min-height: 36px;
+  border-radius: 24px;
+  border-left: 4px solid var(--sun);
+}
+.game-ui .game-context {
+  bottom: calc(var(--bottom) + 24px);
+  background: var(--sun);
+  color: #082e39;
+  border-radius: 25px;
+  padding-inline: 22px;
+}
+.game-toast:not(:has(output:empty)) {
+  display: flex;
+  align-items: center;
+  padding: 4px 5px 4px 16px;
+  gap: 8px;
+  background: var(--ink);
+  border-radius: 24px;
+  top: calc(var(--edge) + 50px);
+  z-index: 9;
+}
+.game-toast output {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.game-toast:has(output:empty),
+#water-menu,
+.game-wet :is(.game-task, .game-chart, .game-address, .game-stats),
+#hud:has(.water-book) .game-context {
+  display: none;
+}
+.game-toast button:has(svg) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+}
+.game-panel h2 {
+  color: var(--mint);
+}
+#hud .water-book {
+  z-index: 5;
+}
+#hud:has(.game-panel:not([hidden])) .game-toast:not(:has(output:empty)) {
+  top: auto;
+  bottom: var(--bottom);
+}
+#hud:has(.net-panel > div:not([hidden])) :is(.drive-pad, .game-stats, .game-speed) {
+  visibility: hidden;
+}
+#hud .game-task {
+  font-variant-numeric: tabular-nums;
+}
+#hud .game-panel article:focus {
+  outline: none;
+}
+#hud .game-wet .game-toast:not(:has(output:empty)) {
+  top: calc(var(--edge) + 90px);
+}
+@media (max-width: 600px) {
+  #hud .game-wet .game-toast:not(:has(output:empty)) {
+    top: calc(var(--edge) + 144px);
+  }
+}
+#hud:has(.water-book) .drive-pad,
+#hud:has(.game-panel:not([hidden])) .drive-pad {
+  visibility: hidden;
+}
+#hud .drive-enter,
+#hud .drive-action {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .game-ui {
+    font-size: 12px;
+  }
+  .game-panel {
+    font-size: 15px;
+  }
+  .game-chart {
+    top: calc(var(--edge) + 52px);
+    bottom: auto;
+    gap: 6px;
+  }
+  .game-mini canvas {
+    width: 86px;
+    height: 86px;
+  }
+  .game-controls {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .game-address {
+    max-width: min(50vw, calc(100vw - 196px));
+  }
+  .game-address strong {
+    font-size: 16px;
+  }
+  .game-address span {
+    font-size: 12px;
+  }
+  .game-ui .game-context {
+    bottom: calc(var(--bottom) + 168px);
+    max-width: 80vw;
+  }
+  #hud .water-actions:not(.water-book) {
+    bottom: calc(var(--bottom) + 166px);
+    max-width: 90vw;
+  }
+  #hud .water-meter {
+    top: calc(var(--edge) + 54px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+  }
+}
+@media (max-width: 600px) {
+  .game-ui .game-task {
+    top: calc(var(--edge) + 158px);
+    max-width: 90vw;
+  }
+  .game-toast:not(:has(output:empty)) {
+    top: calc(var(--edge) + 204px);
+    max-width: 90vw;
+    width: max-content;
+  }
+  .game-speed {
+    font-size: 30px;
+  }
+  .game-address strong {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  .game-ui .game-context {
+    bottom: calc(var(--bottom) + 22px);
+    max-width: 38vw;
+  }
+  #hud .water-pitch {
+    top: calc(var(--edge) + 56px);
+    bottom: auto;
+    right: var(--right);
+  }
+  #hud .water-pitch button {
+    padding-block: 5px;
+  }
+  #hud .game-wet .game-toast:not(:has(output:empty)) {
+    top: calc(var(--edge) + 72px);
+  }
+  #hud .water-actions:not(.water-book) {
+    bottom: calc(var(--bottom) + 20px);
+    max-width: 38vw;
+  }
+  #hud .water-meter {
+    top: var(--edge);
+    max-width: 48vw;
+  }
+}

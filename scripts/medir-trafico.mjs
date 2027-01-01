@@ -8,6 +8,7 @@ const osm = JSON.parse(data('osm.json'));
 const land = osm.land.map(pairs);
 const world = {
   roads: osm.wegen.map(r => ({ kind:r.k, width:r.w, name:r.n, line:pairs(r.p), oneway:r.o, bridge:r.b })),
+  crossings:JSON.parse(data('cruces.json')),
   land, height:makeHeight(new Int16Array(data('hoogte.bin'))), onLand:(x,z)=>land.some(r=>inside(x,z,r)),
   places:osm.plekken, areas:osm.vlakken.map(a=>({kind:a.k, ring:pairs(a.p)})),
 };
@@ -27,7 +28,7 @@ function overlapBox(a,b) {
 function medir(seed,quality='hoog',n=36000) {
   const ctx=makeContext(world,{quality}), life=create(ctx,seed), tiempos=[], v=[], h=[], l=[];
   let anteriores=new Set(), roces=0, paradas=0, espera=0, pitos=0;
-  const pasos={}, grupos={};
+  const pasos={}, grupos={}, cruces={};
   ctx.bus.on('traffic:horn',()=>pitos++);
   for(let i=0;i<n;i++) {
     const t=performance.now(); life.update(.05); tiempos.push(performance.now()-t);
@@ -36,7 +37,11 @@ function medir(seed,quality='hoog',n=36000) {
       const e=c.edge, lado=e.offset+(c.x-e.a.x)*e.dz-(c.z-e.a.z)*e.dx;
       if(c.speed<.15 && c.anterior>=.15) paradas++;
       c.anterior=c.speed;
-      if(e.b.degree>2 && e.length-c.s<14) espera=Math.max(espera,c.wait);
+      if(e.b.degree>2 && e.length-c.s<14) {
+        espera=Math.max(espera,c.wait);
+        const key=e.b.x+','+e.b.z;
+        cruces[key]=Math.max(cruces[key]||0,Math.round(c.wait*100)/100);
+      }
       let gap=Infinity;
       for(const o of coches) {
         if(c.id<o.id && overlapBox(c,o)) {
@@ -64,7 +69,7 @@ function medir(seed,quality='hoog',n=36000) {
   }
   const pct=a=>{a.sort((x,y)=>x-y);return [.1,.5,.9].map(p=>+a[Math.floor(a.length*p)]?.toFixed(3));};
   for(const g of Object.values(grupos)) { g.v=pct(g.v); g.h=pct(g.h); }
-  console.log(JSON.stringify({seed,quality,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos}));
+  console.log(JSON.stringify({seed,quality,ms:pct(tiempos),v:pct(v),h:pct(h),l:pct(l),paradas,pasos,pitos:pitos*1200/n,roces,espera,grupos,cruces}));
 }
 for(const seed of [715,136,120]) medir(seed);
 medir(715,'laag',6000);
