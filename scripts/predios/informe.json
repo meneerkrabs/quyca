@@ -1,0 +1,167 @@
+{
+  "esquema": 1,
+  "titulo": "Predios agrícolas de Colombia: agregado de OpenStreetMap",
+  "fuente": {
+    "bron": "OpenStreetMap, extracto de Geofabrik co.osm.pbf",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor": "© OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_replicacion": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "lugar_finca": "place=farm",
+      "patio_finca": "landuse=farmyard",
+      "cultivo": "landuse=farmland",
+      "huerto": "landuse=orchard",
+      "edificio_agricola": "building en {farm, barn, cowshed, stable, greenhouse, glasshouse, sty, poultry_house, agricultural}"
+    },
+    "etiquetas_leidas": [
+      "place",
+      "landuse",
+      "building"
+    ],
+    "valores_edificio_agricola": [
+      "farm",
+      "barn",
+      "cowshed",
+      "stable",
+      "greenhouse",
+      "glasshouse",
+      "sty",
+      "poultry_house",
+      "agricultural"
+    ],
+    "acceso_etiquetas": "get directo sobre las claves fijas place, landuse y building; sin iterar, listar ni copiar el resto de etiquetas del elemento",
+    "privacidad": "no se consultan las etiquetas name ni ref, direcciones, contactos, operadores ni coordenadas; solo se publican agregados",
+    "solapamiento": "cada elemento se cuenta en todos los conjuntos que cumple; los totales por conjunto no se suman entre sí; los elementos únicos, la distribución, los pares y las combinaciones exactas se informan aparte",
+    "geometria": "para las vías se comprueba en memoria si la lista de nodos cierra (al menos cuatro referencias y primera igual a la última); no se usan coordenadas",
+    "reproducibilidad": "la salida no incluye fecha de ejecución; con el mismo PBF el JSON es idéntico; el SHA256 se calcula por bloques y la fecha de replicación sale de la cabecera del PBF"
+  },
+  "conteos": {
+    "elementos_unicos": 31160,
+    "por_numero_de_conjuntos": {
+      "uno": 30941,
+      "dos": 219,
+      "tres": 0,
+      "cuatro": 0,
+      "cinco": 0
+    },
+    "conjuntos": {
+      "lugar_finca": {
+        "total": 2491,
+        "por_elemento": {
+          "node": 2408,
+          "way": 78,
+          "relation": 5
+        },
+        "way_cerrado": 78,
+        "way_abierto": 0
+      },
+      "patio_finca": {
+        "total": 2649,
+        "por_elemento": {
+          "node": 6,
+          "way": 2623,
+          "relation": 20
+        },
+        "way_cerrado": 2623,
+        "way_abierto": 0
+      },
+      "cultivo": {
+        "total": 14627,
+        "por_elemento": {
+          "node": 6,
+          "way": 14444,
+          "relation": 177
+        },
+        "way_cerrado": 14436,
+        "way_abierto": 8
+      },
+      "huerto": {
+        "total": 5613,
+        "por_elemento": {
+          "node": 116,
+          "way": 5218,
+          "relation": 279
+        },
+        "way_cerrado": 5216,
+        "way_abierto": 2
+      },
+      "edificio_agricola": {
+        "total": 5999,
+        "por_elemento": {
+          "node": 237,
+          "way": 5758,
+          "relation": 4
+        },
+        "way_cerrado": 5758,
+        "way_abierto": 0
+      }
+    },
+    "pares": {
+      "lugar_finca+patio_finca": 2,
+      "lugar_finca+cultivo": 1,
+      "lugar_finca+huerto": 0,
+      "lugar_finca+edificio_agricola": 100,
+      "patio_finca+cultivo": 0,
+      "patio_finca+huerto": 0,
+      "patio_finca+edificio_agricola": 0,
+      "cultivo+huerto": 0,
+      "cultivo+edificio_agricola": 0,
+      "huerto+edificio_agricola": 116
+    },
+    "combinaciones": [
+      {
+        "conjuntos": [
+          "lugar_finca",
+          "patio_finca"
+        ],
+        "total": 2
+      },
+      {
+        "conjuntos": [
+          "lugar_finca",
+          "cultivo"
+        ],
+        "total": 1
+      },
+      {
+        "conjuntos": [
+          "lugar_finca",
+          "edificio_agricola"
+        ],
+        "total": 100
+      },
+      {
+        "conjuntos": [
+          "huerto",
+          "edificio_agricola"
+        ],
+        "total": 116
+      }
+    ]
+  },
+  "limitaciones": [
+    "Los conteos corresponden al extracto local de Geofabrik para Colombia y a la fecha de replicación de la cabecera del PBF. Otra fecha, otro extracto u otra consulta pueden dar cifras distintas.",
+    "Los conteos son de elementos de OpenStreetMap sin deduplicar: una misma finca puede estar trazada como nodo, vía y relación, o repetida con geometrías distintas. No se hacen cruces espaciales ni se confirma que dos elementos representen el mismo predio.",
+    "La selección es literal: place=farm, landuse=farmyard, landuse=farmland, landuse=orchard y building con uno de los valores explícitos de edificio agrícola. Quedan fuera building=yes, warehouse, farm_auxiliary y cualquier otro valor, así como los valores compuestos con punto y coma. La lista de edificios es cerrada y no deduce sinónimos ni variantes de escritura.",
+    "Los totales por conjunto no se pueden sumar: un mismo elemento puede cumplir varios conjuntos a la vez. Se publican aparte los elementos únicos, la distribución por número de conjuntos, los cruces por pares y las combinaciones exactas.",
+    "Contar elementos etiquetados en OpenStreetMap no equivale a contar fincas, cultivos, edificios ni hectáreas reales. El informe no verifica propiedad, tenencia, producción, área, rendimiento, ganado, especie cultivada ni estado de actividad.",
+    "Los edificios seleccionados también pueden ser viviendas, por ejemplo con building=farm. La etiqueta no demuestra un uso productivo.",
+    "Solo se consultan place, landuse y building mediante get directo, sin iterar las etiquetas. Las referencias de los nodos extremos de cada vía se comparan solo en memoria para comprobar el cierre. No se guardan ni se publican identificadores ni coordenadas.",
+    "OpenStreetMap está incompleto y puede tener etiquetas erróneas, duplicadas, desactualizadas o ausentes. Las cifras describen el archivo con el SHA256 indicado y no la realidad agrícola del país.",
+    "No se consultan fuentes externas, cifras oficiales, registros cafeteros, ganaderos o catastrales ni listas de empresas. No se mezclan bases con otras licencias y no se redistribuye una base de elementos: solo se publican agregados admisibles bajo ODbL 1.0.",
+    "La salida no registra fecha de ejecución ni fecha de extracción manual. La única fecha es la de replicación de la cabecera del PBF. Con el mismo PBF y la misma versión de pyosmium el JSON es idéntico.",
+    "Datos de © OpenStreetMap contributors bajo ODbL 1.0. Se publican únicamente resultados agregados admisibles bajo esa licencia."
+  ]
+}
