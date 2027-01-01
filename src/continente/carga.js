@@ -1,3 +1,5 @@
+import { firme } from './arboleda.js';
+import { arbolado } from './arbolado.js';
 import { centro, parque } from './parque.js';
 import { vistaParque } from './parque-vista.js';
 import { profiles } from '../drive/physics.js';
@@ -7,13 +9,20 @@ import { facade } from '../buildings/material.js';
 import { ancho, alto, relieve } from './datos.js';
 import { W, H, N, clave, idEn, origen } from './mundo.js';
 
-function geometria(l) {
+export function geometria(l) {
   const g = new T.BufferGeometry();
   g.setIndex(new T.BufferAttribute(l.index, 1));
   g.setAttribute('position', new T.BufferAttribute(l.position, 3));
   g.setAttribute('color', new T.BufferAttribute(l.color, 3, true));
+  if (l.borde) g.setAttribute('borde', new T.BufferAttribute(l.borde, 1));
   if (l.normal) g.setAttribute('normal', new T.BufferAttribute(l.normal, 3, true));
-  else g.computeVertexNormals();
+  else {
+    // Igual que las fachadas: acumular en flotante y cuantizar una sola vez.
+    g.computeVertexNormals();
+    const n = g.attributes.normal.array, compacta = new Int8Array(n.length);
+    for (let i = 0; i < n.length; i++) compacta[i] = Math.round(n[i] * 127);
+    g.setAttribute('normal', new T.BufferAttribute(compacta, 3, true));
+  }
   if (l.uv) {
     g.setAttribute('uv', new T.Float16BufferAttribute(l.uv, 2));
     g.setAttribute('surface', new T.BufferAttribute(l.surface, 1));
@@ -33,14 +42,18 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  firme(material);
+  const vivero = arbolado();
   const fachada = facade({ value: 0 });
   let descargas = 0;
   const cola = [];
   function quitar(b) {
     for (const m of b.meshes) {
       scene.remove(m);
-      m.geometry.dispose();
+      if (m.isInstancedMesh) vivero.quitar(m);
+      else m.geometry.dispose();
     }
+    b.meshArboles = null;
     b.meshes = [];
     b.bytes = 0;
   }
@@ -151,16 +164,20 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         }
         b.ampliado = b.intentado = false;
       }
-      if(!d.ampliar)b.meshArboles=null;
+      if (d.arboles?.length) {
+        const m = vivero.bloque(d.arboles, b.x, b.z);
+        b.bytes += [...Object.values(m.geometry.attributes), m.geometry.index, m.instanceMatrix, m.instanceColor]
+          .reduce((n, a) => n + a.array.byteLength, 0);
+        b.meshArboles = m;
+        b.meshes.push(m);
+        scene.add(m);
+      }
+
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),
           mesh = new T.Mesh(g, l.uv ? fachada : material);
         b.bytes += [...Object.values(g.attributes), g.index].reduce((n, a) => n + a.array.byteLength, 0);
-        if(!d.ampliar&&l===d.lotes[1]&&b.datos?.trees?.length){
-          // Solo el índice de calle con árboles se vuelve a editar después de subir la malla.
-          g.index.onUpload(()=>{});b.meshArboles=mesh;
-        }
         b.meshes.push(mesh);
         scene.add(mesh);
       }
@@ -190,6 +207,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   }
   function actualizar(dt = 0) {
     ctx.dt = dt;
+    vivero.tiempo.value += dt;
     const p = ctx.player;
     Object.assign(ctx.origen, origen(p));
     const vista = 1250 * gfx.view,
@@ -251,6 +269,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
             blocks.set(key, b);
           }
           for (const m of b.meshes) {
+            if (m.isInstancedMesh) vivero.detalle(m, d, gfx.level === 'basico');
             m.position.set(x - ctx.origen.x, 0, z - ctx.origen.z);
             m.visible = distancia(p, x, z, W, H) < vista;
           }
@@ -343,6 +362,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     cola.length = 0;
     material.dispose();
     fachada.dispose();
+    vivero.dispose();
   }
   return { actualizar, inicio, completar, salir, dispose };
 }

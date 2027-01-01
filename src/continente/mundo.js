@@ -78,7 +78,7 @@ export function mundo(spawn) {
     actualizar(p) {
       if (conductor!==p) anterior='';
       conductor=p;
-      nivel = Number.isFinite(p.y) ? p.y : undefined;
+      nivel = Number.isFinite(p.y) ? p.y - (p.vehicle ? .13 : 0) : undefined;
       const zona = [];
       for (const b of blocks.values())
         if (b.datos && Math.abs(b.x + W / 2 - p.x) < W / 2 + 200 && Math.abs(b.z + H / 2 - p.z) < H / 2 + 200)
