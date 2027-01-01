@@ -5,6 +5,7 @@ import { drape } from '../roads/geometry.js';
 import { describeBuildings } from '../buildings/style.js';
 import { makeBlock, streetFronts } from '../buildings/block.js';
 import { inside } from '../world.js';
+import { rasante } from './vias.js';
 import { W, H, N } from './mundo.js';
 
 function lote() {
@@ -39,7 +40,7 @@ export function terreno(t, i, j, fino, areas = [], densidad) {
       b = v * t.dz;
     return [a, t.height(x + a, z + b), b];
   }
-  const paso = fino ? 1 : 2;
+  const paso = fino || t.plataforma ? 1 : 2;
   for (let u = 0; u < 20; u += paso)
     for (let v = 0; v < 20; v += paso) {
       const a = punto(u, v),
@@ -71,7 +72,31 @@ export function terreno(t, i, j, fino, areas = [], densidad) {
           if (/forest|wood|park|grass/.test(area.kind)) color = 0x548445;
           if (/water/.test(area.kind)) color = 0x4e939b;
         }
-      if (!fino && (u === 0 || u === 18 || v === 0 || v === 18)) {
+      if (t.plataforma) {
+        // Retícula fina solo donde hay una vía; el borde no depende del nivel.
+        const cerca = (u,v) => t.plataforma.cerca(x+u*t.dx,z+v*t.dz);
+        const ocupado = (u,v) => cerca(u,v)||cerca(u+1,v)||cerca(u,v+1)||cerca(u+1,v+1);
+        if (ocupado(u,v)) {
+          let fila=Array.from({length:9},(_,k)=>punto(u+k/8,v));
+          for(let l=1;l<=8;l++) {
+            const otra=Array.from({length:9},(_,k)=>punto(u+k/8,v+l/8));
+            for(let k=0;k<8;k++) cara([fila[k],otra[k],otra[k+1],fila[k+1]],color);
+            fila=otra;
+          }
+        } else {
+          const borde=[];
+          function lado(p,du,dv,fu,fv,vecino) {
+            borde.push(p);
+            if(vecino) for(let h=1;h<8;h++) borde.push(punto(u+du+fu*h/8,v+dv+fv*h/8));
+          }
+          lado(a,0,0,0,1,ocupado(u-1,v));
+          lado(b,0,1,1,0,ocupado(u,v+1));
+          lado(c,1,1,0,-1,ocupado(u+1,v));
+          lado(d,1,0,-1,0,ocupado(u,v-1));
+          const medio=punto(u+.5,v+.5);
+          borde.forEach((p,i)=>cara([medio,p,borde[(i+1)%borde.length]],color));
+        }
+      } else if (!fino && (u === 0 || u === 18 || v === 0 || v === 18)) {
         const borde = [a];
         if (!u) borde.push(punto(u, v + 1));
         borde.push(b);
@@ -145,7 +170,7 @@ export function dividir(t, v) {
           for (let h = 0; h <= 3; h++)
             marcar(prev[0] + ((fin[0] - prev[0]) * h) / 3, prev[1] + ((fin[1] - prev[1]) * h) / 3, 3);
         }
-        g.tramos.push([r, prev, fin]);
+        g.tramos.push([r, prev, fin, k-1]);
         visitados.add(g);
         prev = fin;
       }
@@ -173,7 +198,7 @@ export function dividir(t, v) {
 }
 export function calles(t, g, x, z) {
   const { cara, fin } = lote();
-  for (const [r, a, b] of g.tramos) {
+  for (const [r, a, b, tramo] of g.tramos) {
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
       l = Math.hypot(dx, dz);
@@ -181,7 +206,28 @@ export function calles(t, g, x, z) {
     const u = dx / l,
       v = dz / l;
     const tierra = /track|path/.test(r.kind) || /unpaved|gravel|ground|dirt/.test(r.surface);
+    function puntoVia(p, lado, y) {
+      const [ax,az]=r.line[tramo], [bx,bz]=r.line[tramo+1];
+      const f=Math.hypot(p[0]-ax,p[1]-az)/Math.hypot(bx-ax,bz-az);
+      // Inglete compartido también cuando un bloque corta la recta intermedia.
+      let nx=v, nz=-u;
+      const previo=f<1e-7, vecino=previo?r.line[tramo-1]:f>1-1e-7?r.line[tramo+2]:null;
+      if (vecino) {
+        const dx=previo?ax-vecino[0]:vecino[0]-bx, dz=previo?az-vecino[1]:vecino[1]-bz;
+        const largo=Math.hypot(dx,dz), denom=largo+u*dx+v*dz;
+        if (denom>0.2*largo) {
+          nx=(v*largo+dz)/denom;
+          nz=-(u*largo+dx)/denom;
+        }
+      }
+      return [p[0]+nx*lado-x,rasante(r,tramo,f,lado)+y,p[1]+nz*lado-z];
+    }
     function cinta(ancho, offset, c, y) {
+      if (r.cotas) {
+        cara([puntoVia(a,offset-ancho,y),puntoVia(b,offset-ancho,y),
+          puntoVia(b,offset+ancho,y),puntoVia(a,offset+ancho,y)],c);
+        return;
+      }
       const punto = (p, s, k) => [
         (p[0] + v * (offset + s) - k * u - t.X0) / t.dx,
         (p[1] - u * (offset + s) - k * v - t.Z0) / t.dz,
@@ -216,6 +262,29 @@ export function calles(t, g, x, z) {
       tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a,
       r.width < 3 ? 0.033 : 0.073,
     );
+    if (r.cotas && (r.bridge || r.tunnel)) {
+      for (const lado of [-1,1]) {
+        const d=lado*r.width/2, h=r.bridge?1:5.8;
+        cara([puntoVia(a,d,-.45),puntoVia(a,d,h),puntoVia(b,d,h),puntoVia(b,d,-.45)],0x9e9a8d);
+        if (r.bridge && lado===1 && tramo%3===0) {
+          const base=Math.min(-.5,t.height(...a)-puntoVia(a,0,0)[1]-.3);
+          cara([puntoVia(a,-1,base),puntoVia(a,1,base),puntoVia(a,1,0),puntoVia(a,-1,0)],0x878881);
+        }
+      }
+      if(r.tunnel) {
+        cinta(r.width/2,0,0x656361,5.8);
+        if (tramo%2===0) cinta(.19,0,0xffefbf,5.72);
+        for (const lado of [-1,1]) {
+          const d=lado*(r.width/2-.03);
+          cara([puntoVia(a,d,1),puntoVia(a,d,1.3),puntoVia(b,d,1.3),puntoVia(b,d,1)],0xf2be42);
+          if (tramo===0 || tramo===r.line.length-2) {
+            const p=tramo===0?a:b;
+            cara([puntoVia(p,d,-.4),puntoVia(p,d,6.6),puntoVia(p,d+lado,6.6),puntoVia(p,d+lado,-.4)],0x817d75);
+            cara([puntoVia(p,0,5.8),puntoVia(p,0,6.6),puntoVia(p,d,6.6),puntoVia(p,d,5.8)],0x817d75);
+          }
+        }
+      }
+    }
     if (r.width >= 5 && !tierra) {
       if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);

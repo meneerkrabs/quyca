@@ -68,6 +68,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     descargas++;
     try {
       const buffer = await traer(f, t.control.signal);
+      const perfil = traer.perfil && await traer.perfil(f,t.control.signal).catch(() => undefined);
       if (tiles.get(f.id) !== t) return;
       const worker = (t.worker = crear());
       worker.onerror = (e) => fallo(t, e.message);
@@ -84,6 +85,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         if (d.vias != null) t.vias = d.vias;
         if (d.listo) {
           t.listo = true;
+          t.perfil = d.perfil;
           t.edificios = d.edificios;
         }
         if (d.lotes) {
@@ -91,7 +93,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           cola.push([t, d]);
         }
       };
-      worker.postMessage({ buffer }, [buffer]);
+      worker.postMessage({ buffer, perfil, fuente: f.sha256 }, perfil ? [buffer,perfil] : [buffer]);
     } catch (e) {
       fallo(t, e.message);
     } finally {

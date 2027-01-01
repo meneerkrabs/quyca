@@ -1,4 +1,5 @@
 import { ancho, alto, extremos } from './datos.js';
+import { plataforma } from './vias.js';
 import { makeSpace } from '../drive/space.js';
 export const N = 18,
   W = ancho / N,
@@ -42,7 +43,8 @@ export function mundo(spawn) {
     blocks = new Map();
   const buscar = (x, z) => tiles.get(idEn(x, z))?.relieve;
   const listo = (x, z) => !!blocks.get(clave(x, z))?.datos;
-  let local,
+  const dem = (x,z) => buscar(x,z)?.height(x,z) ?? NaN;
+  let localAltura, nivel, local,
     anterior = '',
     aviso = 0;
   const world = {
@@ -53,7 +55,7 @@ export function mundo(spawn) {
     roads: [],
     buildings: [],
     areas: [],
-    height: (x, z) => buscar(x, z)?.height(x, z) ?? NaN,
+    height: (x, z) => localAltura ? localAltura(x,z,false,nivel) : dem(x,z),
     onLand: (x, z) => listo(x, z) && buscar(x, z)?.tierra(x, z),
     distancia: (x, z) => buscar(x, z)?.distancia(x, z),
     limitar(p, d) {
@@ -63,6 +65,7 @@ export function mundo(spawn) {
       return performance.now() < aviso;
     },
     actualizar(p) {
+      nivel = Number.isFinite(p.y) ? p.y : undefined;
       const zona = [];
       for (const b of blocks.values())
         if (b.datos && Math.abs(b.x + W / 2 - p.x) < W / 2 + 200 && Math.abs(b.z + H / 2 - p.z) < H / 2 + 200)
@@ -71,6 +74,7 @@ export function mundo(spawn) {
       if (local && firma === anterior) return;
       anterior = firma;
       world.roads = unicas(zona.flatMap((b) => b.datos.roads));
+      localAltura = plataforma(world.roads, dem);
       world.enlaces = extremos(world.roads);
       world.buildings = zona.flatMap((b) => b.datos.buildings);
       local = makeSpace(

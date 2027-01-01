@@ -70,3 +70,41 @@ export function rasante(r, tramo, fraccion, lateral) {
   const y=r.cotas[tramo];
   return y+(r.cotas[tramo+1]-y)*fraccion;
 }
+// Índice local en metros nacionales. Nunca elevar el suelo hasta un puente.
+export function plataforma(roads, dem) {
+  if (!roads.some(r => r.cotas)) return;
+  const celdas = new Map();
+  const celda = x => Math.floor(x/32);
+  for (const r of roads) if (r.cotas) for (let i=0;i+1<r.line.length;i++) {
+    const [x,z]=r.line[i], [a,b]=r.line[i+1], u=a-x, v=b-z, l=u*u+v*v;
+    if (!l) continue;
+    const tramo={r,i,x,z,u,v,l}, m=r.width/2+14;
+    for (let j=celda(Math.min(x,a)-m);j<=celda(Math.max(x,a)+m);j++)
+      for(let k=celda(Math.min(z,b)-m);k<=celda(Math.max(z,b)+m);k++) {
+        const clave=j*100000+k;
+        if(!celdas.has(clave)) celdas.set(clave,[]);
+        celdas.get(clave).push(tramo);
+      }
+  }
+  const vacio=[];
+  altura.cerca=(x,z)=>celdas.has(celda(x)*100000+celda(z));
+  function altura(X,Z,terreno=false,nivel) {
+    const base=dem(X,Z);
+    let mejor=Infinity, y=base;
+    for (const {r,i,x,z,u,v,l} of celdas.get(celda(X)*100000+celda(Z))??vacio) {
+      if (terreno && r.bridge) continue;
+      const f=Math.max(0,Math.min(1,((X-x)*u+(Z-z)*v)/l));
+      const d=Math.hypot(X-x-u*f,Z-z-v*f), margen=d-r.width/2;
+      if (margen>12 || ((r.bridge||r.tunnel) && !terreno && margen>0)) continue;
+      const h=rasante(r,i,f,d);
+      const coste=d+(margen>0 ? 20 : nivel!==undefined ? Math.min(12,Math.abs(h-nivel)) : 0);
+      if (coste>=mejor) continue;
+      mejor=coste;
+      const paso=Math.max(0,Math.min(1,(margen-3)/9));
+      const linea=terreno ? h-0.34 : h;
+      y=linea+(base-linea)*paso*paso*(3-2*paso);
+    }
+    return y;
+  }
+  return altura;
+}

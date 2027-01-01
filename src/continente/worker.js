@@ -2,6 +2,7 @@ import { caja, permitido } from './capas.js';
 import { edificiosExtra, relieve, suelo, vectores } from './datos.js';
 import { dividir, terreno, calles, casas } from './malla.js';
 import { N, W, H } from './mundo.js';
+import { aplicar, plataforma } from './vias.js';
 import { retiro } from './retiro.js';
 let t, bloques, adicionales;
 self.onmessage = async ({ data }) => {
@@ -17,8 +18,18 @@ self.onmessage = async ({ data }) => {
       t = relieve(dem);
       postMessage({ dem });
       const v = await vectores(data.buffer, o, (roads) => postMessage({ vias: roads.length }));
+      if (data.perfil) {
+        try {
+          aplicar(data.perfil,data.fuente,v.roads);
+        } catch { /* La tesela conserva todas sus vías originales. */ }
+        const altura = plataforma(v.roads,t.height);
+        if (altura) {
+          t.plataforma = altura;
+          t.height = (x,z) => altura(x,z,true);
+        }
+      }
       bloques = dividir(t, v);
-      postMessage({ listo: true, edificios: v.buildings.length });
+      postMessage({ listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
       return;
     }
     const { i, j, key, nivel } = data,
