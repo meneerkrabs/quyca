@@ -1,4 +1,4 @@
-import {valido} from '../salitre/horario.js';
+import {migrarPago,valido} from '../salitre/horario.js';
 export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
@@ -75,6 +75,7 @@ export function restore(raw) {
     Array.isArray(s.pasaje.prueba?.grupo)&&s.pasaje.prueba.grupo.every(id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id))){
     s.pasaje={id:s.pasaje.id,salida:s.pasaje.salida,estado:'abordo'};
   }
+  migrarPago(s);
   check(valido(s));
   check(
     s.photos &&
