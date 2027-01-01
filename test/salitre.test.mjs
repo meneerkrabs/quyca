@@ -84,6 +84,19 @@ test('una compra, cambio sin recargo, llegada y regreso',async()=>{
   assert.equal(siguiente('villa',1041),1710);
 });
 
+test('el recibo pendiente sobrevive a nuevos intentos y solo admite el acta de su salida',async()=>{
+  const s=fresh();assert.ok(operar(s,'comprar')&&operar(s,'subir'));
+  const recibo=crypto.randomUUID(), otro=crypto.randomUUID();
+  const prueba={ruta:'salitre:600',grupo:await Promise.all([recibo,otro].map(compromiso)),motivo:'unanimidad',recibo};
+  assert.ok(operar(s,'confirmar',prueba));
+  const v=restore(JSON.parse(JSON.stringify(s)));
+  assert.ok(!operar(v,'reiniciar'));
+  assert.ok(!operar(v,'confirmar',{...prueba,recibo:otro}));
+  assert.ok(!operar(v,'llegar')&&!operar(v,'comprar'));assert.deepEqual(v.pasaje,s.pasaje);
+  assert.ok(operar(v,'confirmar',{...prueba,acta:[recibo,otro]}));
+  assert.ok(operar(v,'llegar'));assert.equal(v.cash,36000);
+});
+
 test('no se puede inventar el recibo ausente ni reutilizar el de otra salida',async()=>{
   const acta=[crypto.randomUUID(),crypto.randomUUID()];
   const prueba={grupo:await Promise.all(acta.map(compromiso)),recibo:acta[0]};

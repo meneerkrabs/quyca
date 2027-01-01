@@ -14,10 +14,12 @@ export function operar(s,accion,prueba) {
     s.minutoBus=p.salida+1;
     s.pasaje={...p,estado:'sala',salida:siguiente(s.terminal,s.minutoBus)};
   } else if(accion==='subir' && p?.estado==='sala') s.pasaje={...p,estado:'abordo'};
-  else if(accion==='reiniciar'&&p?.estado==='abordo'){
-    s.pasaje={id:p.id,salida:p.salida,estado:'abordo'};
-  } else if(accion==='confirmar' && p?.estado==='abordo' && pruebaValida(prueba,s.terminal+':'+p.salida)) {
-    if(prueba.acta && (p.prueba?.recibo!==prueba.recibo||p.prueba.grupo.join()!==prueba.grupo.join()))return false;
+  else if(accion==='confirmar' && p?.estado==='abordo' && pruebaValida(prueba,s.terminal+':'+p.salida)) {
+    // Un recibo persistido solo se sustituye por el acta de ese mismo embarque.
+    if(p.prueba){
+      if(!prueba.acta||p.prueba.recibo!==prueba.recibo||p.prueba.grupo.join()!==prueba.grupo.join()||
+        p.prueba.motivo!==prueba.motivo)return false;
+    }else if(prueba.acta)return false;
     s.pasaje={...p,estado:prueba.acta?'confirmado':'abordo',prueba:{...prueba,tiquete:p.id}};
   } else if(accion==='llegar' && p?.estado==='confirmado') {
     s.ultimaActa=p.prueba;

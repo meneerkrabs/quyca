@@ -87,9 +87,49 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
     if(recibo)await b.evaluate(()=>{
       const {net}=quyca.ctx, enviar=net.direct;
       window.reenvios=0;
-      net.direct=(id,t,d)=>t==='salitre:acta'&&++window.reenvios===1?false:enviar(id,t,d);
+      net.direct=(id,t,d)=>{
+        if(t==='salitre:acta'){
+          window.reenvios++;
+          window.entregar=()=>enviar(id,t,d);return false;
+        }
+        return enviar(id,t,d);
+      };
     });
     await juntos(vivos,abrir);
+    if(recibo){
+      const buscar=()=>click(c,'Buscar de nuevo');
+      const pendiente=async()=>{
+        await c.getByRole('button',{name:'Buscar de nuevo',exact:true}).waitFor();
+        assert.deepEqual(await leer(c),antes[2]);assert.equal(await saldo(c),36000);
+        assert.ok(await c.evaluate(()=>!quyca.ctx.salitre.viaje));
+        assert.deepEqual(await c.locator('.salitre button').allInnerTexts(),['Buscar de nuevo','Volver a la isla']);
+      };
+      const detener=()=>c.evaluate(()=>{
+        const digest=crypto.subtle.digest.bind(crypto.subtle);
+        const barrera=new Promise(resolve=>window.soltar=resolve);
+        crypto.subtle.digest=async(...args)=>{window.verificando=true;await barrera;return digest(...args);};
+      });
+      await b.waitForFunction(()=>window.reenvios>=2);
+      await c.waitForTimeout(3500);await buscar();await pendiente();
+      await c.screenshot({path:'dist/schermen/salitre-buscar.png'});
+      await click(c,'Volver a la isla');await abrir(c);await pendiente();
+      for(const recargar of [true,false]){
+        await detener();await buscar();
+        await b.waitForFunction(()=>!!window.entregar);
+        await b.evaluate(()=>window.entregar());await c.waitForFunction(()=>window.verificando);
+        await buscar();await pendiente();
+        if(recargar){
+          await c.reload();await c.waitForFunction(()=>window.quyca?.frames>2);
+          await unir(c,'Luna');await esperar(vivos,()=>quyca.ctx.peers.size===1);
+          await b.evaluate(()=>window.entregar=null);
+          await abrir(c);await pendiente();
+        }else await c.evaluate(()=>window.soltar());
+      }
+      await c.getByRole('button',{name:'Bajar',exact:true}).waitFor();
+      await c.screenshot({path:'dist/schermen/salitre-acta.png'});
+      console.log('Tras buscar con el acta retrasada:',(await leer(c)).estado,await c.locator('.salitre button').allInnerTexts());
+      assert.deepEqual((await leer(c)).prueba?.acta,antes[1].prueba.acta);
+    }
     await esperar(vivos,()=>document.querySelectorAll('.salitre button').length>=2);
     const botones=await juntos(vivos,p=>p.locator('.salitre button').first().innerText());
     console.log('Llegadas al caer y botones al recargar',finales,botones);
@@ -104,18 +144,15 @@ for(const modo of process.argv.length>2?process.argv.slice(2):['--prueba','--rec
       continue;
     }
     assert.deepEqual(finales,[false,false]);
-    assert.deepEqual(botones,['Retomar viaje','Retomar viaje']);
+    assert.deepEqual(botones,['Buscar de nuevo','Retomar viaje']);
+    await click(b,'Buscar de nuevo');await b.waitForTimeout(3500);
     await juntos(vivos,async(p,i)=>{
       assert.equal((await leer(p)).id,antes[i+1].id);assert.equal(await saldo(p),36000);
       await p.screenshot({path:`dist/schermen/salitre-pendiente-${i}.png`});
-      await click(p,'Retomar viaje');
+      assert.deepEqual(await leer(p),antes[i+1]);
+      assert.ok(await p.evaluate(()=>!quyca.ctx.salitre.viaje));
     });
-    await esperar(vivos,()=>quyca.ctx.salitre.viaje?.listos===2&&!quyca.ctx.salitre.viaje.votos);
-    const guia=await b.evaluate(()=>quyca.ctx.net.host)?b:c;
-    await click(guia,'Partir');await esperar(vivos,viaja);
-    await juntos(vivos,p=>click(p,'Dormir'));await esperar(vivos,()=>quyca.ctx.salitre.viaje.fin);
-    await juntos(vivos,async p=>{await click(p,'Bajar');assert.equal(await saldo(p),36000);});
-    console.log('Nueva salida acordada por ambos sin segundo cobro');
+    console.log('Sin acta no se pierde el recibo ni se abre otra salida al buscar');
   } else {
   await juntos([a,b],p=>click(p,'Dormir'));
   await esperar(pages,()=>quyca.ctx.salitre.viaje.votos===2 && !quyca.ctx.salitre.viaje.fin);

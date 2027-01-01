@@ -10,7 +10,9 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 En el menú a pie, **Bogotá · Salitre** abre una simulación ilustrada. Compra el tiquete, busca el bus o deja pasar la salida y cámbiala sin costo. Un segundo representa un minuto del recorrido. El calendario independiente solo encadena días hábiles. El regreso requiere otro pasaje: reúne 96.000 COP para ambos trayectos. En Villa de Leyva puedes caminar por etapas hasta la Plaza Mayor. Ni la calle ni la carretera representan aún el trazado real.
 
-En red, esperen a que aparezcan los pasajeros de la misma salida antes de pulsar **Partir**. Solo cuentan quienes abordaron ese bus. Dormir exige unanimidad. Cada pasajero comprueba los votos directos o el tiempo completo. El recibo provisional no permite bajar: hace falta el acta con los recibos de todos. Al reconectar, el juego pide el acta de esa salida a los compañeros y verifica cada recibo. Se conserva la última acta incluso al bajar. Sin acta, vuelve a reunirte con el tiquete guardado y vota de nuevo.
+En red, esperen a que aparezcan los pasajeros de la misma salida antes de pulsar **Partir**. Solo cuentan quienes abordaron ese bus. Dormir exige unanimidad. Cada pasajero comprueba los votos directos o el tiempo completo. El recibo provisional no permite bajar: hace falta el acta con los recibos de todos. Al reconectar, el juego pide el acta de esa salida a los compañeros y verifica cada recibo. Se conserva la última acta incluso al bajar.
+
+Con un recibo pendiente, usa **Buscar de nuevo** o **Volver a la isla**. El tiquete se conserva sin otro cobro. Si nadie tiene el acta, la espera puede ser indefinida: el silencio no cancela el viaje. Solo puedes retomar el trayecto desde el inicio si aún no guardaste un recibo.
 
 - Recorrer la isla a pie, en carrito de golf, escúter, moto, carro o taxi.
 - En solitario, abrir el menú y elegir **Bogotá · Plaza de Bolívar** para [caminar por una maqueta con relieve real](docs/PLAZA.md). Desde allí, ir al pie de [Monserrate](docs/PLAZA.md#monserrate) y subir en teleférico, en funicular o a pie en una maqueta ilustrada.
