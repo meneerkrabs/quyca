@@ -43,10 +43,21 @@ import { leerIndice } from '../src/teselas.js';
 test('El índice adicional no puede mezclar versiones ni salir del directorio', () => {
   const base = leerIndice(JSON.parse(readFileSync('data/teselas/indice.json')));
   base.fecha = '2026-12-30';
+  base.suma = '0b585cd03763066b5f9d71607306dff0938d12ce62ccf0c5840e014ce0df24c9';
   const { ix, iz, bytes, sha256, id } = base.teselas[0];
-  const f = { ix, iz, bytes, sha256, edificios: 1, archivo: `W075/t${id}.tesela` };
-  const datos = { base: 'v' + base.fecha, teselas: [f] };
+  const f = { id, ix, iz, bytes, sha256, edificios: 1, archivo: `W075/t${id}.tesela` };
+  const datos = {
+    formato: 'QTS1',
+    version: 2,
+    rejilla: 0.1,
+    marco: base.marco,
+    capa: 'edificios/v1',
+    mapa: 'v' + base.fecha,
+    mapa_sha256: base.suma,
+    teselas: [f],
+  };
   assert.equal(indiceExtra(datos, base).mapa.get(id).edificios, 1);
-  assert.throws(() => indiceExtra({ ...datos, base: 'v2000-01-01' }, base));
+  assert.throws(() => indiceExtra({ ...datos, mapa: 'v2000-01-01' }, base));
+  assert.throws(() => indiceExtra({ ...datos, mapa_sha256: '0'.repeat(64) }, base));
   assert.throws(() => indiceExtra({ ...datos, teselas: [{ ...f, archivo: '../archivo' }] }, base));
 });

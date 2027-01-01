@@ -15,13 +15,15 @@ export async function limitado(res, max) {
   return n === max ? bytes.buffer : bytes.buffer.slice(0, n);
 }
 
+async function suma(b) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', b));
+  return Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('');
+}
 export async function validar(b, t) {
   if (b.byteLength !== t.bytes) throw Error('Longitud incorrecta');
   const { ix, iz } = cabecera(b);
   if (ix !== t.ix || iz !== t.iz) throw Error('Tesela distinta');
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', b));
-  if (Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('') !== t.sha256)
-    throw Error('SHA-256 incorrecto');
+  if ((await suma(b)) !== t.sha256) throw Error('SHA-256 incorrecto');
   return b;
 }
 
@@ -38,6 +40,7 @@ export function transporte(base, interpretar = leerIndice) {
     async function leer(res) {
       const b = await limitado(res, t?.bytes ?? 6000000);
       const valor = t ? await validar(b, t) : interpretar(JSON.parse(new TextDecoder().decode(b)));
+      if (!t) valor.suma = await suma(b);
       return { b, valor };
     }
     async function guardado() {

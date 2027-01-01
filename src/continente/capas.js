@@ -21,16 +21,30 @@ import { leerIndice } from '../teselas.js';
 import { transporte } from './red.js';
 // Adaptador aislado: no se acepta una colección sin referencia a la base.
 export function indiceExtra(json, base) {
-  if (!base.fecha || json.base !== 'v' + base.fecha || !Array.isArray(json.teselas))
+  if (
+    json.capa !== 'edificios/v1' ||
+    json.mapa !== 'v2026-12-30' ||
+    json.mapa !== 'v' + base.fecha ||
+    json.mapa_sha256 !== base.suma ||
+    base.suma !== '0b585cd03763066b5f9d71607306dff0938d12ce62ccf0c5840e014ce0df24c9' ||
+    !Array.isArray(json.teselas)
+  )
     throw Error('Mapa incompatible');
   const teselas = json.teselas.map((f) => {
     const id = `${f.ix}_${f.iz}`,
       t = base.mapa.get(id);
-    if (!t || !Number.isInteger(f.edificios) || f.edificios < 1 || f.edificios > 160000)
+    if (
+      !t ||
+      f.id !== id ||
+      f.archivo !== `W0${-Math.floor(f.ix / 10)}/t${id}.tesela` ||
+      !Number.isInteger(f.edificios) ||
+      f.edificios < 1 ||
+      f.edificios > 160000
+    )
       throw Error('Índice de edificios inválido');
     return { ...f, id, alturas_m: t.alturas_m };
   });
-  return leerIndice({ ...base, teselas });
+  return leerIndice({ ...json, teselas });
 }
 // Una cola por sesión, incluso durante un viaje entre dos escenas.
 export function fuentes(url, extra) {
