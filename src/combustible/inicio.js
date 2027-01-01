@@ -16,7 +16,8 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
   const barra=crear(ctx.hud,'div'); barra.id='tanque';
   crear(barra,'style',`
     #tanque,#islero{color:white;background:#092838ec;border:0;border-radius:14px;padding:8px 12px;font:600 14px system-ui;pointer-events:auto}
-    #tanque{position:absolute;left:12px;top:var(--acciones,118px);max-width:min(305px,75vw);font-size:12px}
+    #tanque{position:absolute;left:12px;top:var(--acciones,95px);max-width:min(305px,75vw);font-size:12px}
+    @media (pointer:coarse),(max-width:900px){#tanque{top:auto;bottom:185px}}
     #tanque button,#islero button{color:white;background:#0f6662;padding:10px;border:none;border-radius:10px;font:inherit;cursor:pointer;margin:3px}
     #tanque button:focus-visible,#islero :focus-visible{outline:3px solid #ffda75}
     #tanque meter{accent-color:#6ce5bc;width:64px;margin-right:8px}
@@ -95,14 +96,17 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
   }
   accion.onclick=abrir;
   addEventListener('keydown',e=>{
-    if (!dialogo.open) return;
+    if (!dialogo.open) {
+      if (e.code==='KeyG' && !e.repeat && !barra.hidden && !accion.hidden && e.target.tagName!=='INPUT') abrir();
+      return;
+    }
     e.stopImmediatePropagation();
     if (e.code==='Escape') { e.preventDefault(); cerrar(true); }
   },true);
   addEventListener('pagehide',()=>{if (dialogo.open) cerrar(false);});
   mando(pulso=>{
     if (!dialogo.open) {
-      if (!barra.hidden && !accion.hidden && pulso(3)) abrir();
+      if (!barra.hidden && !accion.hidden && pulso(13)) abrir();
       else if (!barra.hidden && !aviso.hidden && pulso(12)) ruta();
       return;
     }
@@ -125,6 +129,7 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
     if (barra.hidden) return;
     const f=fichas[p.vehicle], litros=estado().tanques[p.vehicle];
     nivel.value=litros/f.litros;
+    m.vacio=litros===0;
     lectura.textContent=`${litros.toFixed(2)} L · ≈${Math.floor(litros*90/f.consumo)} km ${error}`;
     aviso.hidden=litros>f.litros*.15;
     if (!aviso.hidden) {
@@ -132,8 +137,8 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
       aviso.textContent=`${litros?t('Reserve','Reserva'):t('Leeg','Vacío')} · ${l.nombre} ${'↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)+8)%8]} ${Math.round(d)} m`;
     }
     accion.hidden=Math.abs(p.speed)>.15 || (d>5 && litros>0);
-    accion.textContent=d<=5?t('Motor uit en tanken','Apagar y tanquear'):t('Pechhulp','Auxilio vial');
+    accion.textContent='G · '+(d<=5?t('Motor uit en tanken','Apagar y tanquear'):t('Pechhulp','Auxilio vial'));
     if (!isla && (persistir+=.2)>15) {persistir=0;guardar();}
   }
-  return ctx.tanqueo={actualizar,cerca,nombre,ruta};
+  return ctx.tanqueo={actualizar,cerca,nombre,ruta,get abierto(){return dialogo.open;}};
 }

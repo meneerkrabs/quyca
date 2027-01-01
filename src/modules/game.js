@@ -1042,6 +1042,7 @@ export function create(ctx) {
         if (e.code === 'KeyB') e.stopImmediatePropagation();
         return;
       }
+      if (ctx.tanqueo?.abierto) return;
       if (ctx.netOpen) {
         if (e.code === 'Escape') ctx.openNet();
         return;

@@ -20,7 +20,7 @@ export function motor(p, estado) {
         return;
       }
       const gasto=consumo(v,Math.hypot(p.x-x,p.z-z),p.speed,p.speed<0 ? -pendiente : pendiente,suelo,dt);
-      tanques[v]=Math.max(0,tanques[v]-gasto);
+      if (Number.isFinite(gasto)) tanques[v]=Math.max(0,tanques[v]-gasto);
     },
   };
   return m;

@@ -66,3 +66,8 @@ test('el pasajero no consume; vacío conserva freno y dirección', () => {
   assert.equal(m.mando(null,{brake:1}).brake,1);
   assert.equal(m.mando(null,entrada).steer,.5);
 });
+test('sin datos de rasante no se corrompe el tanque', () => {
+  const s=fresh(), p={vehicle:'auto',mode:'voertuig',x:0,z:0,speed:0};
+  motor(p,()=>s).avanzar(null,0,0,NaN,'asphalt',.01);
+  assert.ok(Number.isFinite(s.tanques.auto));
+});
