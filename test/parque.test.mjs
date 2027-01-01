@@ -153,3 +153,11 @@ test('Árboles de la orilla: ramas reales y follaje recortado en vez de sólidos
  for(const m of [ramas,copa]) assert.ok(m.instanceMatrix.array.every(Number.isFinite));
  v.dispose();
 });
+import { compactar, abrirBloque } from '../src/continente/compactar.js';
+test('El trabajador recupera segmentos partidos, edificios con patio y precisión nacional',()=>{
+ const r={line:[[863142.125,983120.1],[863146.9,983122.7],[863155,983129]]};
+ const b={roads:[r],tramos:[[r,r.line[0],r.line[1],0],[r,r.line[1],[863150,983125],1]],buildings:[{id:42,n:2,levels:3,ring:r.line,holes:[r.line.slice().reverse()]}]};
+ const esperado=structuredClone(b);compactar(b);
+ assert.ok(!b.tramos && !b.buildings);
+ assert.deepEqual(abrirBloque(b).tramos,esperado.tramos);assert.deepEqual(abrirBloque(b).buildings,esperado.buildings);
+});

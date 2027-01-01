@@ -1,3 +1,4 @@
+import { compactar, abrirBloque } from './compactar.js';
 import { caja, permitido } from './capas.js';
 import { edificiosExtra, relieve, suelo, vectores } from './datos.js';
 import { dividir, terreno, calles, casas } from './malla.js';
@@ -37,18 +38,19 @@ self.onmessage = async ({ data }) => {
         }
       }
       bloques = dividir(t, v);
+      bloques.forEach(compactar);
       postMessage({ listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
       return;
     }
     const { i, j, key, nivel } = data,
-      base = bloques[i + j * N],
+      base = nivel || data.ampliar ? abrirBloque(bloques[i+j*N]) : bloques[i+j*N],
       x = t.X0 + i * W,
       z = t.Z0 + j * H;
     const cerca =
       jardin &&
       Math.abs(x + W / 2 - jardin.d.origen[0]) < W / 2 + 900 &&
       Math.abs(z + H / 2 - jardin.d.origen[1]) < H / 2 + 960;
-    const g = cerca
+    const g = cerca && (nivel || data.ampliar)
       ? {
           ...base,
           tramos: base.tramos.filter(([r]) => !jardin.vias.has(String(r.id))),
