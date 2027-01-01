@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { vectores, suelo, relieve } from '../src/continente/datos.js';
+import { idEn } from '../src/continente/mundo.js';
 import { calle } from '../src/continente/vida/calle.js';
 import { controller } from '../src/drive/control.js';
 import { touches } from '../src/drive/cuerpo.js';
@@ -10,12 +11,19 @@ const sitios=[["Bogotá", 4.5981, -74.076], ["Medellín", 6.2504, -75.568], ["Ca
 const raiz=process.argv[2], origen={x:0,z:0};
 const {teselas}=JSON.parse(await readFile(join(raiz,'indice.json')));
 for (const [nombre,lat,lon] of sitios) {
-  const t=teselas.find(t=>t.ix===Math.floor(lon*10) && t.iz===Math.floor(lat*10));
-  const bytes=await readFile(join(raiz,t.archivo));
-  if (createHash('sha256').update(bytes).digest('hex')!==t.sha256) throw Error(t.archivo);
-  const b=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
-  const datos=await vectores(b,origen), {height}=relieve(await suelo(b,origen));
   const player={x:(lon+81.9)*110585.9,z:(13.5-lat)*111195.1,mode:'voertuig',vehicle:'auto',yaw:0,speed:0};
+  const ids=new Set(), alturas=new Map(), datos={roads:[],buildings:[]};
+  for (const x of [-500,500]) for (const z of [-500,500]) ids.add(idEn(player.x+x,player.z+z));
+  for (const id of ids) {
+    const t=teselas.find(t=>t.id===id);
+    const bytes=await readFile(join(raiz,t.archivo));
+    if (createHash('sha256').update(bytes).digest('hex')!==t.sha256) throw Error(t.archivo);
+    const b=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
+    const v=await vectores(b,origen);
+    datos.roads=datos.roads.concat(v.roads); datos.buildings=datos.buildings.concat(v.buildings);
+    alturas.set(id,relieve(await suelo(b,origen)));
+  }
+  const height=(x,z)=>alturas.get(idEn(x,z))?.height(x,z)??NaN;
   const d=([x,z])=>Math.hypot(x-player.x,z-player.z);
   if (nombre==='Llanos' || nombre==='La Línea') {
     const puntos=datos.roads.filter(r=>nombre==='Llanos'?r.kind==='track':['primary','trunk'].includes(r.kind)).flatMap(r=>r.line);
@@ -23,7 +31,7 @@ for (const [nombre,lat,lon] of sitios) {
     [player.x,player.z]=puntos.sort((a,b)=>d(a)-d(b))[0];
   }
   player.y=height(player.x,player.z);
-  const roads=datos.roads.filter(r=>r.line.some(q=>d(q)<350)), buildings=datos.buildings.filter(f=>d(f.ring[0])<350);
+  const roads=datos.roads.filter(r=>r.line.some(q=>d(q)<480)), buildings=datos.buildings.filter(f=>d(f.ring[0])<480);
   const centro={...player};
   const world={spawn:player,roads,buildings,areas:[],height,onLand:()=>true,listo:(x,z)=>Math.hypot(x-centro.x,z-centro.z)<470,blocks:new Map([[1,{datos:{roads}}]])};
   const dynamic=new Map(), ctx={world,dynamic,player,clock:{day:2,hours:12},bus:{on(){},emit(){}},peers:new Map(),
@@ -42,7 +50,7 @@ for (const [nombre,lat,lon] of sitios) {
   for(let i=0;i<N;i++) {
     const x=player.x,z=player.z;
     if (!drive.auto.active && i%20===0 && metas.length) {
-      const meta=metas[(objetivo++*37)%metas.length];
+      const meta=metas[objetivo++%metas.length];
       if (d([meta.x,meta.z])>45 && drive.auto.start(meta)) viajes++;
     }
     drive.update(.05);
