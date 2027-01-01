@@ -117,11 +117,8 @@ export function traffic(ctx,rand,visible,seed) {
     const options=e.b.out.filter(o=>!bus||o.ring);
     const ahead=options.filter(o=>o.b!==e.a);
     if(!ahead.length) return options[0];
-    const elegido=ahead.length===1 || rand()<.3?ahead[Math.floor(rand()*ahead.length)]:
-      ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
-    // No elegir un ramal sin salida si hay una ruta que continúa.
-    const salida=o=>o.b.out.some(n=>n.b!==o.a && (!bus || n.ring));
-    return salida(elegido)?elegido:ahead.find(salida)??elegido;
+    if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
+    return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
   }
   const riders=c=>c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
   function populate(dt) {
@@ -444,6 +441,12 @@ export function traffic(ctx,rand,visible,seed) {
     if(!edge) return false;
     Object.assign(c,{x:p.x,z:p.z,dx:p.dx,dz:p.dz,target:null,edge,s,prev:edge,next:route(edge,c.type===9),
       speed:Math.hypot(c.vx,c.vz)});
+    // La red no transmite el siguiente giro. Si el ramal sorteado no
+    // tiene salida, conservar la continuidad de la calle en el relevo.
+    if(c.next && !c.next.b.out.some(o=>o.b!==c.next.a)) {
+      const recta=edge.b.out.find(o=>o.road===edge.road && o.b!==edge.a && o.b.out.some(n=>n.b!==o.a));
+      if(recta) c.next=recta;
+    }
     if(c.type===9 && track && c.stopPos!=null) {
       const sign=track.project(c.x,c.z).dx*edge.dx+track.project(c.x,c.z).dz*edge.dz>=0?1:-1;
       c.stop=track.served[sign].find(o=>Math.abs(o.pos-c.stopPos)<.02);

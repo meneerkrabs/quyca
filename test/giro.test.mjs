@@ -100,3 +100,17 @@ test('el relevo no salta a la última muestra durante la interpolación',()=>{
   medir(c,dt,()=>b.f.update(dt,[]),4.5);
   assert.ok(c.pass && c.edge.dx===1 && Math.hypot(c.x-x,c.z-z)<.1);
 });
+
+import { cruzar } from '../src/life/cruces.js';
+test('un peatón encerrado entre dos carrocerías puede volver al andén antes de la mitad',()=>{
+  const a={x:0,z:2.25,phase:5,r:.34,home:{x:0,z:5,dx:1,dz:0,w:5},
+    travesia:{avance:2.75,meta:5,espera:0,ritmo:1.65}};
+  const jugador={x:0,z:0,mode:'voertuig'};
+  const fila=[-1,1].map(s=>({x:s*2.48,z:2.25,dx:1,dz:0,r:.88,end:1.13,speed:0}));
+  for(let i=0;i<300 && a.travesia;i++) {
+    const {x,z}=a;
+    cruzar(a,fila,.05,jugador);
+    assert.ok(Math.hypot(a.x-x,a.z-z)<.17);
+  }
+  assert.ok(a.z>4.9 && !a.travesia);
+});

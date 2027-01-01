@@ -59,6 +59,17 @@ export function cruzar(a,cars,dt,player) {
     a.dx=h.dx*s; a.dz=h.dz*s; a.vx=a.dx*1.65; a.vz=a.dz*1.65;
     a.x=x; a.z=z;
   }
+  // Encerrado antes de la mitad: volver por el camino libre sin atravesar
+  // al carro que se ha detenido para dejar pasar.
+  if(t.retrocede || t.quieto>9 && t.avance>0 && t.avance<w) {
+    t.retrocede=true;
+    const paso=Math.min(t.avance,dt*1.65),x=a.x-paso*dx,z=a.z-paso*dz;
+    if(ocupado(x,z)) return bordear();
+    a.dx=-dx; a.dz=-dz; a.vx=-dx*1.65; a.vz=-dz*1.65;
+    a.x=x; a.z=z; t.avance-=paso;
+    if(!t.avance) { a.travesia=null; a.wave=false; }
+    return;
+  }
   if(t.avance===t.meta) {
     t.espera+=dt; a.wave=t.espera>3;
     a.dx=h.dx; a.dz=h.dz;
