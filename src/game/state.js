@@ -2,7 +2,7 @@ export const price = 3143300,
   deposit = 6000000,
   helmetPrice = 120000;
 // Claves añadidas después de la versión 2: una partida anterior usa el valor por defecto.
-export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo'];
+export const added = ['helmet', 'wear', 'warnings', 'fines', 'rental', 'stay', 'returnTo', 'dorm'];
 export const rentals = { suv:18000, pickup:15000, 'golfkar-lang':9000, auto:12000 };
 export function fresh() {
   return {
@@ -14,6 +14,7 @@ export function fresh() {
     rental: '',
     home: false,
     stay: null,
+    dorm: null,
     returnTo: '',
     debt: 0,
     seconds: 0,
@@ -80,6 +81,15 @@ export function restore(raw) {
     const {id,hotel,unit,until} = s.stay;
     check([id,hotel,unit].every(v => typeof v === 'string' && v.length <= 64) &&
       Number.isSafeInteger(until) && until > 0 && s.ledger.includes('reserva:'+id));
+  }
+  if (s.dorm !== null) {
+    const {key,seed,choice,next,noisy,night,clue} = s.dorm;
+    check(typeof key === 'string' && key.length <= 64 && s.ledger.includes('reserva:'+key) &&
+      Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff && typeof noisy === 'boolean' &&
+      ['','talk','joke','quiet','gossip','sorry'].includes(choice) &&
+      ['','strips','alarm','move'].includes(next) &&
+      (night===undefined && clue===undefined ? Object.keys(s.dorm).length===5 :
+        Number.isSafeInteger(night) && night>=0 && typeof clue==='boolean' && Object.keys(s.dorm).length===7));
   }
   if (s.job !== null) {
     const j = s.job;
