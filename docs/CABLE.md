@@ -14,6 +14,6 @@ Antes de compilar, `node scripts/data/cable.mjs` permite reconstruir la copia ve
 
 ## Red
 
-`cable:bolivar:1` usa mensajes directos de la sala. El anfitrión arbitra las plazas y publica la lista y la fase. Una solicitud identifica al pasajero por el remitente y lleva un identificador de intento. Cada cabina tiene su propio identificador y secuencia. Sin confirmación no se cambia de andén. Al cambiar de anfitrión o vencer la espera se descarta la reserva y se vuelve al último andén confirmado, sin reanudar automáticamente. Los clientes no reconstruyen el viaje por votación.
+`cable:bolivar:2` usa mensajes directos de la sala. Subir solicita una oferta, sin bloquear cupos. Solo si el viajero sigue esperando y confirma esa oferta, el anfitrión vuelve a comprobar la disponibilidad y publica la lista y la fase. Una cancelación invalida la oferta. Cada intento, oferta y cabina tiene su propio identificador. Se descartan secuencias antiguas. Sin confirmación no se cambia de andén. Al cambiar de anfitrión o vencer la espera se vuelve al último andén confirmado, sin reanudar automáticamente.
 
 Pruebas: `npm test`, `node test/cable.browser.mjs` y `node test/cable-p2p.mjs` (requiere señalización externa).

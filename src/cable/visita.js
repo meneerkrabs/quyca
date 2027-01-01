@@ -31,6 +31,7 @@ export function abrir(ctx,volver) {
   }
   function boton(label,fn) {
     const b=document.createElement('button'); b.textContent=label;
+    b.accion=fn;
     b.onclick=()=>{fn(); if(panel.open) update(0);}; botones.append(b);
   }
   function update(dt) {
@@ -40,6 +41,7 @@ export function abrir(ctx,volver) {
     barra.hidden=!v?.ms; barra.value=v?.ms||0;
     const nueva=[a,v?.cab,v?.ids.join(),!!v?.ms,l.pendiente,l.aviso,paseo,barrio,frase].join('|');
     if(clave===nueva) return;
+    const accion=botones.contains(document.activeElement) && document.activeElement.accion;
     clave=nueva; botones.replaceChildren();
     titulo.textContent=v ? nombres[a]+' → '+nombres[v.b] : paseo ? nombres[a] : 'Portal Tunal';
     if(!paseo) {
@@ -66,7 +68,9 @@ export function abrir(ctx,volver) {
       for(const b of [a+1,a-1]) if(nombres[b]) boton(t('Instappen','Subir')+' · '+nombres[b],()=>l.subir(b));
     }
     if(!v && !barrio) boton(t('Terug naar het eiland','Volver a la isla'),salir);
-    (botones.firstChild||panel).focus({preventScroll:true});
+    // Al cambiar la lista de pasajeros, Enter debe conservar su significado.
+    const anterior=[...botones.children].find(b=>b.accion===accion);
+    (anterior||botones.firstChild||panel).focus({preventScroll:true});
   }
   panel.oncancel=e=>{e.preventDefault();salir();};
   document.body.append(panel);
