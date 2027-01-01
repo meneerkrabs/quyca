@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="prueba-museos">
+  <node id="1" lat="4.6000" lon="-74.0800">
+    <tag k="tourism" v="museum"/>
+    <tag k="name" v="Museo Ficticio Alfa"/>
+    <tag k="museum" v="history"/>
+    <tag k="addr:street" v="Calle Falsa 1"/>
+    <tag k="website" v="https://example.invalid/alfa"/>
+    <tag k="opening_hours" v="Mo-Fr 09:00-17:00"/>
+    <tag k="wheelchair" v="yes"/>
+    <tag k="wikidata" v="Q1"/>
+    <tag k="operator" v="Fundacion Ficticia"/>
+    <tag k="fee" v="yes"/>
+  </node>
+  <node id="2" lat="4.6100" lon="-74.0900">
+    <tag k="amenity" v="museum"/>
+  </node>
+  <node id="10" lat="4.6200" lon="-74.1000"/>
+  <node id="11" lat="4.6210" lon="-74.1000"/>
+  <node id="12" lat="4.6210" lon="-74.1010"/>
+  <node id="20" lat="4.6300" lon="-74.1100">
+    <tag k="tourism" v="hotel"/>
+    <tag k="name" v="Hotel Ficticio"/>
+  </node>
+  <way id="3">
+    <nd ref="10"/>
+    <nd ref="11"/>
+    <nd ref="12"/>
+    <nd ref="10"/>
+    <tag k="tourism" v="museum"/>
+    <tag k="name" v="Museo Ficticio Beta"/>
+    <tag k="opening_hours" v="Tu-Su 10:00-18:00"/>
+  </way>
+  <relation id="4">
+    <member type="node" ref="1" role=""/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="tourism" v="museum"/>
+    <tag k="name" v="Museo Ficticio Beta"/>
+    <tag k="addr:city" v="Ciudad Prueba"/>
+    <tag k="fee" v="no"/>
+  </relation>
+</osm>
