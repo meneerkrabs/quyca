@@ -58,15 +58,22 @@ export function ambiente(datos, f) {
     oro = '#ffc455',
     verde = '#338376';
   box(0, -0.08, -d / 2, w, 0.15, d, oscuro);
-  const local = comercios.includes(f);
+  const local = comercios.includes(f) || ['museo', 'cadena'].includes(f);
   if (local) {
-    const piso = ['ropa', 'muebles', 'peluquería'].includes(f)
-      ? '#c89165'
-      : ['fruver', 'carnicería'].includes(f)
-        ? '#d3dbcb'
-        : '#8d9392';
+    const piso =
+      f === 'museo'
+        ? '#ad805a'
+        : f === 'cadena'
+          ? '#c6b898'
+          : ['ropa', 'muebles', 'peluquería'].includes(f)
+            ? '#c89165'
+            : ['fruver', 'carnicería'].includes(f)
+              ? '#d3dbcb'
+              : '#8d9392';
     box(0, 0, -d / 2, w, 0.028, d, piso);
-    for (let i = 1; i < 14; i++) box((i / 14 - 0.5) * w, 0.015, -d / 2, 0.012, 0.004, d, '#776a58');
+    if (f === 'cadena')
+      for (let lado of [-1, 1]) box(lado * w * 0.37, 0.016, -d / 2, 0.09, 0.005, d, '#986c54');
+    else for (let i = 1; i < 14; i++) box((i / 14 - 0.5) * w, 0.015, -d / 2, 0.012, 0.004, d, '#776a58');
   }
   const baldosa = [0.46, 0.87, 1.24][a];
   for (let x = 0; !local && x < w; x += baldosa)
@@ -141,7 +148,7 @@ export function ambiente(datos, f) {
     box(x, 0.54, -3.36, w * 0.38, 1.08, 0.78, hospital ? verde : madera);
     box(x, 1.12, -3.36, w * 0.4, 0.12, 0.87, blanco);
     box(x, 1.45, -3.34, 0.69, 0.52, 0.13, oscuro);
-    sign(hotel ? 'RECEPCIÓN' : 'ADMISIONES', x, 0.63, -2.95, 2, 0.45, color);
+    sign(hotel ? 'RECEPCIÓN' : 'ADMISIONES', x, 0.82, -2.95, hotel ? 1.12 : 0.78, hotel ? 0.24 : 0.17, color);
     box(x, 1.49, -5.2, w * 0.44, 2.98, 0.12, hotel ? madera : verde);
     if (hotel)
       for (let i = 0; i < 7; i++)
@@ -162,7 +169,7 @@ export function ambiente(datos, f) {
     box(x, 0.57, -3.46, w * 0.6, 1.14, 0.74, farmacia ? verde : gas ? oscuro : madera);
     box(x, 1.15, -3.46, w * 0.62, 0.11, 0.84, blanco);
     box(x - 0.52, 1.36, -3.43, 0.59, 0.38, 0.48, oscuro);
-    sign(farmacia ? 'FARMACIA' : gas ? 'SERVICIO' : 'CAJA', x, 0.74, -3.06, 1.85, 0.42, color);
+    sign(farmacia ? 'FARMACIA' : gas ? 'SERVICIO' : 'CAJA', x, 0.89, -3.06, 0.63, 0.14, color);
     for (let i = 0; i < 5; i++) {
       const y = 0.29 + i * 0.435;
       box(0, y, -d + 0.51, w - 0.4, 0.065, 0.81, madera);

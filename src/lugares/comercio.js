@@ -163,7 +163,18 @@ export function surtido(f, w, d, { box, round, sign }, color) {
     }
     for (let j = 0; j < 3; j++) estante(0, z, w - 0.61, 0.15 + j * 0.84);
     for (const lado of [-1, 1])
-      for (let i = 0; i < 3; i++) muestra(f, box, round, lado * 1.96, 0.93 * i, -2.34, 1.02, color, i);
+      for (let i = 0; i < (llantas ? 2 : 3); i++)
+        muestra(
+          f,
+          box,
+          round,
+          lado * (llantas ? w / 2 - 0.64 : 1.96),
+          (llantas ? 0.69 : 0.93) * i,
+          llantas ? -3.68 : -2.34,
+          llantas ? 0.73 : 1.02,
+          color,
+          i,
+        );
     return;
   }
   box(-0.8, 0.54, -3.7, w * 0.52, 1.08, 0.7, color);
