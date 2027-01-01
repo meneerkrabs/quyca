@@ -1,3 +1,4 @@
+import datos from '../data/estaciones.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { serve } from '../scripts/serve.mjs';
@@ -76,4 +77,32 @@ try {
   const ayuda=await leer();
   assert.equal(ayuda.tanques.golfkar,.25);
   assert.equal(ayuda.cash,0);
+  // Las cuatro bahías locales tienen otra proyección y otro suelo en la playa.
+  for (const fila of datos.isla) {
+    const resultado=await page.evaluate(async ([id,,,,x,z,dx,dz,,a,b])=>{
+      const {ctx}=quyca,{player:p,drive:{space}}=ctx;
+      Object.assign(p,{x:a,z:b,y:space.ground(a,b)+.13,yaw:Math.atan2(-dx,-dz),
+        vehicle:'golfkar',mode:'voertuig',speed:0});
+      const via=p.y;
+      if (space.move(p,x-a,z-b)) return 'entrada';
+      await new Promise(r=>setTimeout(r,2050));
+      await new Promise(requestAnimationFrame);
+      if (ctx.tanqueo.cerca().id!==id || Math.hypot(p.x-x,p.z-z)>.25) return 'parada';
+      if (!(Math.abs(p.y-via)<.35 && Math.abs(p.y-space.ground(p.x,p.z))<.16)) return 'cota';
+      const c=ctx.camera.position;
+      if (!(c.y>space.ground(c.x,c.z))) return 'cámara';
+      if (!document.querySelector('#tanque button:last-child').checkVisibility()) return 'botón';
+      const gl=ctx.renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+      const rgba=new Uint8Array(w*h*4);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+      let claros=0;
+      for (let i=0;i<rgba.length;i+=4) if (Math.max(rgba[i],rgba[i+1],rgba[i+2])>24) claros++;
+      if (claros<w*h*.1) return 'negro';
+      if (space.move(p,a-p.x,b-p.z)) return 'salida';
+      await new Promise(requestAnimationFrame);
+      return Math.hypot(p.x-a,p.z-b)<.25 && Math.abs(p.y-via)<.2 ? 'ok' : 'regreso';
+    },fila);
+    assert.equal(resultado,'ok',fila[0]+': '+resultado);
+  }
+
 } finally { await browser.close(); servidor.close(); }
