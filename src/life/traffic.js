@@ -154,6 +154,11 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const e=c.edge, left=e.length-c.s;
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
+    if(c.type===6) {
+      c.duda=(c.duda??(10+c.driver.phase))-dt;
+      if(c.duda<0) speed=.85;
+      if(c.duda< -1.25) c.duda=17+c.driver.phase*2;
+    }
     if(c.type>=8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input.horn) {
       const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
       if(d>0 && d<24 && lado>1.5 && lado<5) {

@@ -56,3 +56,9 @@ function pasajero(tipo) {
 }
 test('un taxi recoge a quien levanta la mano',()=>pasajero(8));
 test('el bus también atiende la mano',()=>pasajero(9));
+test('el carrito duda y vuelve a acelerar',()=>{
+  const {c,paso}=calle([fila(20,6,-100,4)]);
+  let duda=false;
+  for(let i=0;i<800;i++) { paso(); if(c.speed<1.5) duda=true; }
+  assert.ok(duda && c.speed>2);
+});
