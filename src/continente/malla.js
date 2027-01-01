@@ -351,7 +351,7 @@ export function casas(t, g, x, z, detalle) {
     grupos.get(zona).push(s);
   }
   const partes = Array.from(grupos, ([zona, lista]) => {
-    const geo = makeBlock(lista, detalle, () => {}, height);
+    const geo = makeBlock(lista, detalle, () => {}, height, false);
     pintar(geo.attributes, zona);
     return geo;
   });

@@ -44,7 +44,12 @@ self.onmessage = async ({ data }) => {
           ? silueta(v.buildings, t.height, centro.x, centro.z, 2551.5)
           : undefined;
       bloques = dividir(t, v);
-      bloques.forEach(compactar);
+      bloques.forEach((b) => compactar(b, t.X0, t.Z0));
+      // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
+      for (const r of v.roads) {
+        r.inicio = undefined;
+        r.fin = undefined;
+      }
       postMessage({ ciudad, listo: true, perfil: !!t.plataforma, edificios: v.buildings.length });
       return;
     }
@@ -109,7 +114,7 @@ self.onmessage = async ({ data }) => {
         .filter(Boolean)
         .map((a) => a.buffer),
     );
-    const arboles = nivel && g.trees.length ? plantar(mapa, g, x, z) : null;
+    const arboles = nivel && g.trees.length ? plantar(mapa, g, x, z, datos && (datos.visibles = [])) : null;
     if (arboles) transfer.push(arboles.buffer);
     postMessage({ key, nivel, lotes, datos, arboles }, transfer);
   } catch (e) {

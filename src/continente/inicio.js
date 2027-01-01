@@ -1,7 +1,10 @@
+import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
 import { punto } from '../inicio/buscar.js';
 import { recordar } from '../inicio/panel.js';
 import * as T from 'three';
+import { visitas } from '../lugares/inicio.js';
+import { raizLugares } from '../lugares/publicado.js';
 import { initial } from '../gfx.js';
 import { renderer } from '../gfx/depth.js';
 import { monitor } from '../gfx/monitor.js';
@@ -30,11 +33,14 @@ export async function iniciar(q, status) {
   if (vias) traer.perfil = perfiles(vias.url, indice, vias.firma);
   const lugares = destinos(indice),
     id = q.get('lugar');
+  const disco = partida(key, (nl, castellano) => es ? castellano : nl);
   let estado = fresh(),
     anterior;
   try {
+    estado = restore(JSON.parse(disco.inicial));
+  } catch {}
+  try {
     anterior = JSON.parse(localStorage.getItem(key + '.continente'));
-    estado = restore(JSON.parse(localStorage.getItem(key)));
   } catch {}
   const continuar =
     id === 'continuar' &&
@@ -59,11 +65,19 @@ export async function iniciar(q, status) {
     test,
   });
   const { player: p, camera, scene, t } = ctx;
+  ctx.partida = disco;
   let minuto = -1;
   function horaLocal() {
     const ahora = Math.floor(Date.now() / 60000);
     if (ahora === minuto) return;
     minuto = ahora;
+    if (estado.amanecer) {
+      const { minuto: inicio, dia } = estado.amanecer;
+      const minutos = 7 * 60 + Math.max(0, ahora - inicio);
+      ctx.clock.day = (dia + Math.floor(minutos / 1440)) % 7;
+      ctx.clock.hours = (minutos % 1440) / 60;
+      return;
+    }
     const fecha = new Date(ahora * 60000 - 5 * 3600000);
     ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
     ctx.clock.hours =
@@ -169,10 +183,14 @@ export async function iniciar(q, status) {
     llegada(ctx,l.id);
     const url = new URL(location.href);
     url.searchParams.set('lugar', l.id);
+    url.searchParams.delete('sitio');
     history.replaceState(null, '', url);
   }
+  const urlLugares = raizLugares(q);
+  if (urlLugares) ctx.lugares = visitas(ctx, urlLugares, estado);
   const acciones = actividades(ctx, estado);
   const guardar = () => {
+    if (!disco.vigente()) return false;
     const pos = p.bote?.regreso ?? p;
     if (world.listo(pos.x, pos.z))
       try {
@@ -181,7 +199,8 @@ export async function iniciar(q, status) {
       } catch { return false; }
     return false;
   };
-  const hud = panel(ctx, lugares, viajar, estado, guardar);
+  const hud = panel(ctx, lugares, viajar, estado, guardar,
+    coord && q.get('sitio') ? { x: lugar.x, z: lugar.z, nombre: q.get('sitio').slice(0, 80) } : undefined);
   addEventListener('pagehide', guardar);
   let frames = 0,
     last = performance.now();
@@ -190,6 +209,7 @@ export async function iniciar(q, status) {
     horaLocal();
     gestor.actualizar(ctx.paused ? 0 : dt);
     if (!ctx.paused) drive.update(dt);
+    ctx.lugares?.actualizar();
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);

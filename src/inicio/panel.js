@@ -31,7 +31,7 @@ export function mando(accion) {
   leer();
 }
 let activo;
-export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,continuar,guardar,soloPosicion=false,riesgo,fuentes=[]}={}) {
+export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,continuar,guardar,soloPosicion=false,riesgo,fuentes}={}) {
   if (activo) return;
   const {t}=ctx, key=ctx.test?'quyca.test.game':'quyca.game';
   const pausa=ctx.paused;
@@ -84,10 +84,11 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     }
     const url=new URL(location.href), q=url.searchParams;
     url.hash='';
-    for (const k of ['plek','stand','kijk','lugar','regreso','visita','plaza','grupo','wereld','sleutel','inicio','evento']) q.delete(k);
+    for (const k of ['plek','stand','kijk','lugar','regreso','visita','plaza','grupo','wereld','sleutel','inicio','evento','sitio']) q.delete(k);
     if (!l) q.set('regreso','1');
     else if (l.id==='88001') q.set('visita','1');
     else q.set('lugar',/^\d{5}$/.test(l.id)?`${l.lat},${l.lon}`:l.id);
+    if (l?.sitio) q.set('sitio',l.sitio.slice(0,80));
     if (l) try {sessionStorage.setItem(key+'.destino',JSON.stringify([url.href,l.id]));} catch {}
     location.assign(url);
   }
@@ -140,7 +141,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
       function mostrar(filas,recientes=false) {
         lista.replaceChildren();
         estado.textContent=recientes ? (filas.length?t('Recent','Recientes'):'') : filas.length ? t('Resultaten','Resultados') : t('Geen resultaat. Probeer een andere naam.','Sin resultados. Prueba otro nombre.');
-        for (const l of filas.slice(0,8)) {
+        for (const l of filas.slice(0,12)) {
           const destino=fuente.destino(l);
           if (!fuente.enMapa(l)) estado.textContent=t('Buiten de kaart. Dichtstbijzijnde plek:','Sin cobertura. Lugar más cercano:');
           const b=boton(destino.nombre,()=>confirmar(destino),lista);
@@ -151,8 +152,26 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
       input.oninput=async()=>{
         const n=++turno, q=input.value.trim();
         if (!q) return mostrar(fuente.recientes(leer('.recientes')),true);
-        const filas=await fuente.buscar(q);
-        if (turno===n) mostrar(filas);
+        const filas=fuente.buscar(q);
+        mostrar(filas.slice(0,8));
+        if (!fuente.haySitios(q)) return;
+        if (!filas.length) estado.textContent=t('Zoeken…','Buscando…');
+        await new Promise(r=>setTimeout(r,350));
+        if (turno!==n || !panel.open) return;
+        try {
+          const sitios=await fuente.sitios(q);
+          if (turno!==n || token!==revision || !panel.open) return;
+          if (sitios.length || !filas.length) {
+            // No quitar el foco a quien ya recorre la lista con teclado o control.
+            const i=[...lista.children].indexOf(document.activeElement);
+            mostrar([...filas.slice(0,sitios.length?4:8),...sitios]);
+            if (i>=0) lista.children[Math.min(i,lista.children.length-1)]?.focus();
+          }
+        } catch {
+          if (turno===n && token===revision) estado.textContent=filas.length
+            ? t('Alleen plaatsen. Winkels en musea laden niet.','Solo municipios. No cargaron tiendas ni museos.')
+            : t('Zoeken mislukt. Probeer opnieuw.','No se pudo buscar. Intenta de nuevo.');
+        }
       };
       input.oninput();
     } catch {

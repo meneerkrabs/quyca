@@ -2,9 +2,9 @@ import * as T from 'three';
 import { region } from './region.js';
 
 // En el trabajador: no desplazar ni modificar los obstáculos del mapa.
-export function plantar(t, g, x, z) {
+export function plantar(t, g, x, z, visibles) {
   const puntos = [];
-  for (const a of g.trees) {
+  for (const [i, a] of g.trees.entries()) {
     const via = t.plataforma?.via(a.x, a.z);
     if (via?.width >= 3 && !via.bridge && !via.tunnel) continue;
     if (!t.plataforma && g.tramos.some(([r, [u,v], [b,c]]) => {
@@ -13,6 +13,7 @@ export function plantar(t, g, x, z) {
       const f = Math.max(0, Math.min(1, (X*dx+Z*dz)/(dx*dx+dz*dz || 1)));
       return Math.hypot(X-dx*f, Z-dz*f) < r.width/2+a.r;
     })) continue;
+    visibles?.push(i);
     puntos.push(a.x-x, t.height(a.x, a.z), a.z-z);
   }
   return new Float32Array(puntos);

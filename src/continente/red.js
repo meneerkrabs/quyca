@@ -1,7 +1,8 @@
 import { leerIndice, cabecera } from '../teselas.js';
 
 export async function limitado(res, max) {
-  if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max) {
+  // La cabecera mide el transporte, que puede venir comprimido. El límite exacto se aplica al leer.
+  if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max * 1.01 + 1024) {
     await res.body?.cancel();
     throw Error(`HTTP ${res.status}`);
   }

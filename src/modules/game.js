@@ -1,3 +1,4 @@
+import { partida } from '../game/partida.js';
 import { elegir } from '../inicio/panel.js';
 import { celular } from '../game/celular.js';
 import { mobility } from '../game/mobility.js';
@@ -81,24 +82,24 @@ export function create(ctx) {
   bus.on('notify', (e) => notify(e.text));
   // Borrar la llave no requiere espacio libre, incluso si ya no cabe la partida.
   const roomKey = stay => key+'.stay.'+stay.id;
+  const disco = partida(key, t);
   function save() {
     s.hours = clock.hours;
     s.day = clock.day;
     try {
-      localStorage.setItem(key, JSON.stringify(s));
-      return true;
+      return disco.guardar(JSON.stringify(s));
     } catch {
       notify(t('Opslaan mislukt', 'No se pudo guardar'));
     }
   }
   try {
-    const raw = localStorage.getItem(key);
+    const raw = disco.inicial;
     if (raw) s = restore(JSON.parse(raw));
     if (s.stay?.marked && !localStorage.getItem(roomKey(s.stay))) s.stay = null;
     if (s.stay && !s.stay.marked) {
       localStorage.setItem(roomKey(s.stay),'1');
       s.stay.marked = true;
-      localStorage.setItem(key,JSON.stringify(s));
+      disco.guardar(JSON.stringify(s));
     }
   } catch {
     notify(t('Ongeldig spelbestand', 'Partida no válida'));
@@ -146,6 +147,7 @@ export function create(ctx) {
     has: id => s.ledger.includes(id),
     get audible() { return audio.enabled; },
     expireStay() {
+      if (!disco.vigente()) return false;
       const stay = s.stay;
       s.stay = null;
       try { localStorage.removeItem(roomKey(stay)); } catch { /* Intentar guardar sin la reserva. */ }
@@ -154,6 +156,7 @@ export function create(ctx) {
     get items() { return s.found; },
     get cash() { return s.cash; },
     change(apply, reason) {
+      if (!disco.vigente()) return false;
       const previous = s;
       const next = { ...s, ledger: s.ledger.slice(), found: s.found.slice() };
       if (!apply(next)) return false;
@@ -831,8 +834,9 @@ export function create(ctx) {
     file(t('Spel vervangen uit bestand', 'Reemplazar partida desde archivo'), '.json', async (f) => {
       if (f.size > 3000000) throw Error();
       const data = restore(JSON.parse(await f.text()));
+      if (!disco.vigente()) return;
       if (data.stay) localStorage.setItem(roomKey(data.stay),'1');
-      localStorage.setItem(key, JSON.stringify(data));
+      if (!disco.guardar(JSON.stringify(data))) return;
       s = data;
       clock.hours = s.hours;
       clock.day = s.day;

@@ -196,3 +196,13 @@ test('Una respuesta lejana atrasada no puede retirar el suelo ya ocupado', async
   assert.ok(world.listo(player.x, player.z));
   gestor.dispose();
 });
+
+test('un archivo comprimido otra vez por el servidor no se rechaza por su tamaño de transporte', async () => {
+  // Pages vuelve a comprimir los .bin: content-length supera en unos bytes al archivo real.
+  const b = new Uint8Array(1024).fill(7);
+  const res = new Response(b, { headers: { 'content-length': '1261' } });
+  assert.equal((await limitado(res, 1024)).byteLength, 1024);
+  // Lo recibido sigue limitado al tamaño exacto, diga lo que diga la cabecera.
+  await assert.rejects(limitado(new Response(new Uint8Array(1025), { headers: { 'content-length': '1000' } }), 1024), /grande/);
+  await assert.rejects(limitado(new Response(b, { headers: { 'content-length': '900000' } }), 1024), /HTTP/);
+});

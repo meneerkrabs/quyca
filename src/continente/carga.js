@@ -53,6 +53,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       if (m.isInstancedMesh) vivero.quitar(m);
       else m.geometry.dispose();
     }
+    b.meshArboles = null;
     b.meshes = [];
     b.bytes = 0;
   }
@@ -157,15 +158,21 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         b.nivel = d.nivel;
         b.pedido = false;
         b.datos = d.datos;
+        for(const r of b.datos?.roads??[]){
+          const clave=([x,z])=>`${r.id}:${Math.round(x*10)}:${Math.round(z*10)}`;
+          r.inicio??=clave(r.line[0]);r.fin??=clave(r.line.at(-1));
+        }
         b.ampliado = b.intentado = false;
       }
       if (d.arboles?.length) {
         const m = vivero.bloque(d.arboles, b.x, b.z);
         b.bytes += [...Object.values(m.geometry.attributes), m.geometry.index, m.instanceMatrix, m.instanceColor]
           .reduce((n, a) => n + a.array.byteLength, 0);
+        b.meshArboles = m;
         b.meshes.push(m);
         scene.add(m);
       }
+
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),

@@ -1,4 +1,5 @@
 import { buscar, catalogo, cercano, cubierto, punto } from './buscar.js';
+import { raizLugares, FIRMA_LUGARES } from '../lugares/publicado.js';
 
 // Adaptador de #178: el proveedor consulta su índice local; no recibe una URL.
 export function sitios(consultar) {
@@ -8,12 +9,19 @@ export function sitios(consultar) {
       return filas.filter(l=>!l.restringido && Number.isFinite(l.x) && Number.isFinite(l.z))
         .map(({nombre,municipio,x,z})=>{
           const lat=13.5-z/111195.1, lon=x/110585.9-81.9;
-          return {nombre,departamento:municipio,lon,lat,id:`${lat.toFixed(6)},${lon.toFixed(6)}`};
+          return {sitio:nombre,nombre,departamento:municipio?.replace(/ Distrito Capital - Municipio$/,''),lon,lat,id:`${lat.toFixed(6)},${lon.toFixed(6)}`};
         });
     },
   };
 }
-export async function cargar(fuentes=[]) {
+let publicada;
+function nacional() {
+  const raiz=raizLugares(new URLSearchParams(location.search));
+  if (!raiz) return [];
+  publicada ??= import('../lugares/carga.js').then(({fuente})=>fuente(raiz,FIRMA_LUGARES));
+  return [sitios(async texto=>(await publicada).consultar(texto))];
+}
+export async function cargar(fuentes=nacional()) {
   const [datos,mascara] = await Promise.all([
     fetch('./data/cabeceras.json').then(r=>r.json()),
     fetch('./data/cobertura.bin').then(r=>r.arrayBuffer()),
@@ -24,10 +32,10 @@ export async function cargar(fuentes=[]) {
   const disponibles=lista.filter(cubre);
   const isla=lista.find(l=>l.id==='88001');
   return {
-    async buscar(q) {
-      const otros=await Promise.all(fuentes.map(f=>f.buscar(q).catch(()=>[])));
-      return [...buscar(lista,q),...otros.flat()].sort((a,b)=>Number(b===isla)-Number(a===isla));
-    },
+    buscar:q=>buscar(lista,q).sort((a,b)=>Number(b===isla)-Number(a===isla)),
+    // La descarga del índice nacional no debe retrasar los municipios. Falla: lanza el error.
+    haySitios:q=>fuentes.length>0 && q.length>=3 && !punto(q),
+    async sitios(q) {return (await Promise.all(fuentes.map(f=>f.buscar(q)))).flat();},
     enMapa:cubre,
     destino(l) {
       if (l.lon>-81.77 && l.lon< -81.67 && l.lat>12.47 && l.lat<12.61 && l!==isla) return isla;
