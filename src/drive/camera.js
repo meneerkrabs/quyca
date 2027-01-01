@@ -19,8 +19,8 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
       if (a <= 1 || front > reach || side >= 1.4) continue;
       const weight = clamp(1.4-side,0,1)*clamp((reach-front)/1.6,0,1);
       const bus = o.kind === 'bus';
-      most = Math.max(most, weight*(o.end ? (bus ? .46 : .24) : rise[o.kind]));
-      if (o.end) cut = Math.max(cut, weight*(reach-Math.max(bus ? 5.25 : 4.75,front-.3)));
+      most = Math.max(most, weight*(o.end ? (bus ? .73 : .24) : rise[o.kind]));
+      if (o.end) cut = Math.max(cut, weight*(reach-Math.max(bus ? 5 : 4.75,front-.3)));
     }
     return {most,cut};
   }
@@ -64,7 +64,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     // Ver weg kijkt de camera over de daken heen, dus dan tellen muren niet mee.
     const high = clamp((zoom - .35) / 1.1, 0, 1);
     const {most,cut} = blocked(x,z,u,v,reach);
-    const blend = distance ? 1-Math.exp(-dt*5) : 1;
+    const blend = distance ? 1-Math.exp(-dt*(most<lift ? 3 : 5)) : 1;
     lift += (most*(1-high)-lift)*blend;
     shorten += (Math.max(0,cut)*(1-high)-shorten)*blend;
     const angle = Math.min(1.3, .285 + pitch + lift + .62 * high);

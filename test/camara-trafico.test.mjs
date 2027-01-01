@@ -14,6 +14,11 @@ for(const kind of ['auto','taxi','bus']) test('cámara sobre el techo y transici
     const {y,z}=camera.position;
     const front=o.z-o.end-o.r;
     assert.ok(z<front || z<5.2 && y>(bus?4.2:3.25),`${o.z}: ${y},${z}`);
+    if(bus && o.z===6) {
+      camera.updateMatrixWorld();
+      const roof=new THREE.Vector3(0,3.25,front).project(camera);
+      assert.ok(roof.y<-1 || z<front,`techo ${roof.y}`);
+    }
     if(!bus) assert.ok(Math.atan2(y-1,z)<.57);
   }
   for(let i=0;i<180;i++) {
