@@ -208,3 +208,13 @@ test('un seguidor deja libre la salida de emergencia',()=>{
   paso(200);
   assert.ok(!c.pass && c.z===2 && seguidor.x<c.x-4,`${c.x},${c.z},${seguidor.x}`);
 });
+test('la abscisa del bus admite el kilómetro 26 de la Circunvalar',async()=>{
+  const {valid}=await import('../src/net/protocol.js');
+  const a=tramo(7,8,[[1,7,-800,200,300,0,157,0],[2,9,2000,200,0,0,157,0]]);
+  a.paso(); Object.assign(a.f.cars[1],{stop:{pos:26000},dwell:4});
+  const rows=a.f.snapshot();
+  const world=['w',[9,1,1],[0,0,0,0,0,false,0,false],rows];
+  assert.ok(valid(world));
+  rows[1][11]=Number.MAX_SAFE_INTEGER;
+  assert.ok(!valid(world));
+});
