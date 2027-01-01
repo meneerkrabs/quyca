@@ -37,6 +37,28 @@ export function streetFronts(styles, roads, height) {
       }
     }
   }
+  // Separar la reserva vial de la elección de fachada. También cuentan las
+  // vías estrechas y el eje original que consulta la simulación.
+  const reserva = new Map();
+  function reservar(a,b,radius) {
+    const n = Math.max(1,Math.ceil(length(a,b)/10));
+    let last;
+    for (let i=0;i<=n;i++) {
+      const k = key(...mix(a,b,i/n));
+      if (k===last) continue;
+      if (!reserva.has(k)) reserva.set(k,[]);
+      reserva.get(k).push({a,b,radius});
+      last = k;
+    }
+  }
+  for (const {line,width,kind} of roads) {
+    for (let i=1;i<line.length;i++) reservar(line[i-1],line[i],width/2+1.1);
+    const rows = sections(line,fixed,kind==='runway');
+    for (let i=1;i<rows.length;i++) {
+      const a = rows[i-1], b = rows[i];
+      reservar(a.p,b.p,width/2*Math.max(1,Math.hypot(a.nx,a.nz),Math.hypot(b.nx,b.nz))+1.1);
+    }
+  }
   for (const s of styles) {
     let street, best = Infinity;
     const k = key(s.x,s.z);
@@ -79,8 +101,31 @@ export function streetFronts(styles, roads, height) {
         delete s.notice;
         s.opening = 'reja';
       }
-      s.ground = height(...mid);
+      const puerta = s.puerta ? s.puerta.slice(0,2) : mid;
+      reservar(puerta,puerta,s.puerta ? 3.6 : 1.45);
     }
+  }
+  if (!height) return;
+  for (const s of styles) {
+    if (!s.yard || s.clearance<=1.5) continue;
+    const a = s.outline[s.front], b = s.outline[(s.front+1)%s.outline.length], w = length(a,b);
+    if (w<=6 || w>=16) continue;
+    const d = Math.min(3.6,s.clearance)-.09;
+    const p = t => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w,a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
+    const gate = p(.5), k = key(...gate);
+    const fences = [[p(.03),p(.5-1/w)],[p(.5+1/w),p(.97)]];
+    // Muestreo conservador: sumar medio intervalo a cada radio.
+    function libre([l,r]) {
+      const n = Math.ceil(length(l,r)/.5);
+      for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+        for (const {a,b,radius} of reserva.get(k+i*1000+j) || []) {
+          if (distance2(...gate,a,b)>(radius+9)**2) continue;
+          for (let h=0;h<=n;h++) if (distance2(...mix(l,r,h/n),a,b)<(radius+.25)**2) return false;
+        }
+      }
+      return true;
+    }
+    if (fences.every(libre)) s.fences = fences;
   }
 }
 
@@ -114,7 +159,13 @@ export function makeBlock(styles, detail, sign, height) {
     const roof = s.roof==='zinc' ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
     const raised = detail && s.support === 'pilotes';
     const bottom = raised ? floor-.14 : base;
-    if (raised) face(r.map(a => point(a,bottom)),0x654334);
+    for (const [a,b] of s.fences || []) {
+      const y = height(...a), z = height(...b);
+      const tramo = (lo,hi,c,type=0) => face([point(a,y+lo),point(a,y+hi),point(b,z+hi),point(b,z+lo)],
+        c,type,[0,0,0,1,8,1,8,0]);
+      tramo(-.4,.27,wall);
+      if (detail) tramo(.27,1.08,0x324747,8);
+    }
     for (let i=0;i<r.length;i++) {
       const a = r[i], b = r[(i+1)%r.length], w = length(a,b);
       if (!w) continue;
@@ -151,7 +202,8 @@ export function makeBlock(styles, detail, sign, height) {
         face([at(t-q,y,d),at(t-q,z,d),at(t+q,z,d),at(t+q,y,d)],c);
         face([at(t,y,d-e),at(t,z,d-e),at(t,z,d+e),at(t,y,d+e)],c);
       }
-      if (raised) for (let j=0;j<Math.ceil(w/4);j++) post(.03+.94*j/Math.ceil(w/4),-.11,base-floor,-.12,.21,0x775642);
+      if (raised) face([point(a,base),point(a,bottom),point(b,bottom),point(b,base)],0x392c25);
+      if (raised) for (let j=0;j<Math.ceil(w/4);j++) post(.03+.94*j/Math.ceil(w/4),.01,base-floor,-.12,.21,0x775642);
       if (s.rebar && w>3) {
         const y = levels*h;
         face([at(0,y,0),at(0,y+.26,0),at(1,y+.26,0),at(1,y,0)],0xc2baab);
@@ -170,17 +222,6 @@ export function makeBlock(styles, detail, sign, height) {
       }
       if (s.tank && w>5 && r.length===4 && s.area/w>3) tank(.72,-1.5,levels*h,.73,1.34,0x254559);
       const porch = !s.signs.length && wood && w > 3.8 && w < 20 && s.clearance > 2.05;
-      const drop = floor-s.ground;
-      if (!s.entrance && drop > .32 && w > 2 && !shed && s.clearance > (porch ? 2 : .36)) {
-        const n = Math.min(9,Math.ceil(drop/.21)), step = Math.min(.3,(s.clearance-(porch ? 1.45 : .1))/n);
-        const l = .5-.82/w, r = .5+.82/w;
-        for (let j=0;j<n;j++) {
-          const y = -j*drop/n, d = (porch ? 1.4 : 0)+step*j;
-          face([at(l,y,d),at(l,y,d+step),at(r,y,d+step),at(r,y,d)],0xe3d9c4);
-          face([at(l,y,d+step),at(l,base-floor,d+step),at(r,base-floor,d+step),at(r,y,d+step)],0xa39987);
-          for (const t of [l,r]) face([at(t,y,d),at(t,base-floor,d),at(t,base-floor,d+step),at(t,y,d+step)],0x918573);
-        }
-      }
       const panel = (a,b,y,t,d,c) => face([at(a,y,d),at(a,t,d),at(b,t,d),at(b,y,d)],c);
       if (height && !s.signs.length && !shed && w>3 && s.clearance>.45) {
         const depth = Math.min(3.8,s.clearance), half = (s.notice ? 1.45 : 1)/w;
@@ -192,18 +233,6 @@ export function makeBlock(styles, detail, sign, height) {
         drape([suelo(.5-half,0),suelo(.5-half,depth),suelo(.5+half,depth),suelo(.5+half,0)],32,poly => {
           face(poly.map(p=>point(p,height(...p)+.047)),s.notice ? 0xcfad87 : 0xc6b99f);
         });
-        if (s.yard && depth>1.5 && w>6 && w<16) {
-          const d = depth-.09;
-          for (const [l,r] of [[.03,.5-half],[.5+half,.97]]) {
-            const y = height(...suelo((l+r)/2,d))-floor;
-            panel(l,r,y-.4,y+.27,d,wall);
-            panel(l,r,y+1,y+1.08,d,0x324747);
-            for (let j=0;j<=8;j++) {
-              const t = l+(r-l)*j/8;
-              panel(t-.026/w,t+.026/w,y+.27,y+1,d,0x324747);
-            }
-          }
-        }
       }
       if (!s.notice && s.clearance>.32 && w>4) {
         if (s.detail==='contador') {
@@ -255,8 +284,7 @@ export function makeBlock(styles, detail, sign, height) {
           face([at(x,.06,1.24),at(x,2.6,1.24),at(x,2.6,1.4),at(x,.06,1.4)],white);
         }
         for (const [l,r] of [[.07,.37],[.63,.93]]) {
-          panel(l,r,.88,.98,1.32,white);
-          for (let t=l+.055;t<r;t+=.065) panel(t,t+.05/w,.06,.88,1.32,white);
+          face([at(l,.06,1.32),at(l,.98,1.32),at(r,.98,1.32),at(r,.06,1.32)],white,8,[0,0,0,1,5,1,5,0]);
         }
       }
     }

@@ -14,9 +14,9 @@ function geometry({ attrs, index, sphere }) {
   return g;
 }
 
-export async function create({ world, scene, player, quality, gfx, clock, test }, upload) {
+export async function create({ world, drive, scene, player, quality, gfx, clock, test }, upload) {
   const worker = new Worker(document.querySelector('meta[name=bouw]').content, { type: 'module' });
-  const { blocks, heights, styles, signs } = await new Promise((resolve, reject) => {
+  const { fences, blocks, heights, styles, signs } = await new Promise((resolve, reject) => {
     worker.onmessage = (e) => resolve(e.data);
     worker.onerror = (e) => reject(Error(e.message));
     worker.postMessage({ files: packet(world, true), low: quality === 'laag', test });
@@ -46,6 +46,7 @@ export async function create({ world, scene, player, quality, gfx, clock, test }
     meshes.push(b.far);
     if (performance.now() - start > 4) await pause();
   }
+  drive.space.addFences(fences);
   scene.add(...meshes, atlas.mesh());
   // Un único encargo en vuelo. Cada cuadro elige de nuevo el barrio más
   // próximo, incluso si el jugador acaba de saltar al otro lado de la isla.

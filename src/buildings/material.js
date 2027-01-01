@@ -23,7 +23,12 @@ export function facade(night) {
       float patron = mod(floor(code/8.),4.);
       float cerca = 1.-smoothstep(26.,55.,length(vViewPosition));
       vec2 pixel = fwidth(bay.xy);
-      if (baseType == 5.) {
+      if (code==8.) {
+        // Un paño por tramo. Reducir la altura aparente a distancia y
+        // conservar el zócalo, idéntico en los dos niveles de detalle.
+        float visible = 1.-smoothstep(55.,76.,length(vViewPosition));
+        if (v>=visible || (v<visible*.9 && raya(u,.067,pixel.x)*cerca<.42)) discard;
+      } else if (baseType == 5.) {
         float lamina = floor(u*1.12);
         float tono = fract(sin(lamina*71.+3.)*241.);
         float oxido = smoothstep(.68,.94,tono)*smoothstep(.55,.98,1.-v+.09*sin(31.*u)+.07*sin(54.*u));

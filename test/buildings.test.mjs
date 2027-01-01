@@ -148,3 +148,30 @@ test('Las seis entradas conservan su orientación y un solo aviso, el de interio
     makeBlock([s],true,()=>assert.fail(name),world.height);
   }
 });
+
+import { makeSpace } from '../src/drive/space.js';
+test('La reja detiene al peatón, no el portón ni la calzada', () => {
+  const ring = [[-5,8],[5,8],[5,15],[-5,15]];
+  const world = {buildings:[{id:14167,levels:1,ring}],places:[],height:()=>0,
+    areas:[],onLand:()=>true,roads:[{width:6,line:[[-15,0],[15,0]]}]};
+  const styles = describeBuildings(world);
+  streetFronts(styles,world.roads,world.height);
+  const space = makeSpace(world,[]);
+  assert.equal(styles[0].fences?.length,2);
+  space.addFences(styles[0].fences.map(ring=>({id:14167,ring})));
+  for (const x of [-3,0,3]) {
+    const p = {x,z:2,yaw:0,vehicle:'voet'};
+    assert.ok(!space.wall(x,3,1));
+    space.move(p,0,5);
+    assert.ok(x ? p.z<4.4 : p.z>6.9);
+  }
+});
+test('La base elevada está cerrada y no hay escalones suspendidos en el acceso', () => {
+  const height = () => 0;
+  const [s] = describeBuildings({buildings:[{id:1296,levels:1,ring:[[0,0],[9,0],[9,8],[0,8]]}],places:[],height});
+  streetFronts([s],[],height);
+  const {position:p} = makeBlock([s],true,null,height).attributes;
+  assert.equal(s.support,'pilotes');
+  assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>p.getY(i)<0 && p.getX(i)===0 && p.getZ(i)===0));
+  for(let i=0;i<p.count;i++) if(p.getZ(i)<-1.5) assert.ok(p.getY(i)<.11);
+});

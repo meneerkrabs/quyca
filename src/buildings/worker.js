@@ -36,10 +36,12 @@ self.onmessage = ({ data: { files, low, test } }) => {
   const barrios = new Map();
   for (const [key,b] of blocks) {
     barrios.set(key,b.items);
-    b.far = geometry(makeBlock(b.items, false, (...aviso) => signs.push(aviso)), buffers);
+    b.far = geometry(makeBlock(b.items, false, (...aviso) => signs.push(aviso), world.height), buffers);
     delete b.items;
   }
-  self.postMessage({ blocks, heights, signs, styles: test ? styles : [] }, buffers);
+  const fences = [];
+  for (const s of styles) for (const ring of s.fences || []) fences.push({id:s.id,ring});
+  self.postMessage({ fences, blocks, heights, signs, styles: test ? styles : [] }, buffers);
   atender(barrios, world.height, geometry);
 };
 
