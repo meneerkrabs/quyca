@@ -1,3 +1,4 @@
+import { comercios } from './comercio.js';
 import { materiales } from './materiales.js';
 import * as T from 'three';
 import { workshop } from '../interiors/scene.js';
@@ -57,8 +58,18 @@ export function ambiente(datos, f) {
     oro = '#ffc455',
     verde = '#338376';
   box(0, -0.08, -d / 2, w, 0.15, d, oscuro);
+  const local = comercios.includes(f);
+  if (local) {
+    const piso = ['ropa', 'muebles', 'peluquería'].includes(f)
+      ? '#c89165'
+      : ['fruver', 'carnicería'].includes(f)
+        ? '#d3dbcb'
+        : '#8d9392';
+    box(0, 0, -d / 2, w, 0.028, d, piso);
+    for (let i = 1; i < 14; i++) box((i / 14 - 0.5) * w, 0.015, -d / 2, 0.012, 0.004, d, '#776a58');
+  }
   const baldosa = [0.46, 0.87, 1.24][a];
-  for (let x = 0; x < w; x += baldosa)
+  for (let x = 0; !local && x < w; x += baldosa)
     for (let z = 0; z < d; z += hotel ? 2 : baldosa) {
       const dx = Math.min(w - x, baldosa),
         dz = Math.min(d - z, hotel ? 2 : baldosa);
@@ -98,7 +109,7 @@ export function ambiente(datos, f) {
               0.28,
               ['#c0444c', '#3c8bbd', '#edac3a', '#448972'][(a + b) % 4],
             );
-      } else if (!tienda && !farmacia) {
+      } else if (!local && !tienda && !farmacia) {
         box(lateral - s * 0.08, 1.87, -j, 0.12, 1.58, 1.52, oscuro);
         box(lateral - s * 0.15, 1.87, -j, 0.04, 1.42, 1.36, '#94cece');
         for (let k = -2; k <= 2; k++)

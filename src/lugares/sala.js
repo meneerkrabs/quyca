@@ -207,18 +207,20 @@ export function sala(l) {
         [-w * 0.17, -4.27],
         [0.68, -6.3],
       ]
-    : comercios.includes(f) || ['tienda', 'farmacia', 'gasolinera'].includes(f)
-      ? [[-0.18, -4.24]]
-      : ['templo', 'estadio'].includes(f)
-        ? []
-        : ['museo', 'escuela'].includes(f)
-          ? [[-0.92, -d + 2.12]]
-          : comidas.includes(f)
-            ? [
-                [-0.54, -d + 1.86],
-                [1.53, -d * 0.4],
-              ]
-            : [[0.83, -3.65]];
+    : comercios.includes(f)
+      ? [[['repuestos', 'ferretería'].includes(f) ? -0.87 : 0.62, -3.57]]
+      : ['tienda', 'farmacia', 'gasolinera'].includes(f)
+        ? [[-0.18, -4.24]]
+        : ['templo', 'estadio'].includes(f)
+          ? []
+          : ['museo', 'escuela'].includes(f)
+            ? [[-0.92, -d + 2.12]]
+            : comidas.includes(f)
+              ? [
+                  [-0.54, -d + 1.86],
+                  [1.53, -d * 0.4],
+                ]
+              : [[0.83, -3.65]];
   root.userData.personal = { id: l.id, puestos };
   return finish();
 }

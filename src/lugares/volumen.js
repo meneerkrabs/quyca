@@ -87,14 +87,21 @@ export function detalles(l, w) {
       caja(0, 3.72 + i * 0.1, 0.13, puerta * Math.sqrt(1 - (i * i) / 64), 0.105, 0.08, '#764225');
   }
   if (bomba) {
-    const profundidad = l.isla ? 3.35 : 0.56;
+    const profundidad = l.isla ? 3.3 : 0.56;
+    const ancho = l.isla ? Math.min(w, 5.2) : w;
     const y = l.isla ? 3.87 : 2.33;
-    caja(0, y, profundidad * 0.5, w, 0.26, profundidad, base);
-    caja(0, y - 0.12, profundidad, w, 0.075, 0.09, sol);
+    caja(0, y, l.isla ? 2.26 : 0.28, ancho, 0.31, l.isla ? 2.08 : profundidad, base);
+    caja(0, y - 0.12, profundidad, ancho, 0.075, 0.09, sol);
     for (const lado of [-1, 1]) {
-      const x = w * 0.32 * lado,
+      const x = ancho * 0.32 * lado,
         z = l.isla ? 2.48 : 0.31;
-      caja(x, y / 2, z, 0.17, y, 0.17, claro);
+      if (l.isla) {
+        caja(x, 0.1, z, 0.94, 0.2, 1.64, claro);
+        caja(x, 3.63, z, 1.16, 0.09, 0.45, claro);
+        caja(x - 0.34, 0.98, z, 0.06, 1.29, 0.18, oscuro);
+        caja(x, 1.09, z + 0.19, 0.34, 0.05, 0.04, sol);
+      }
+      caja(x, y / 2, z - 0.11, 0.22, y, 0.22, claro);
       caja(x, 0.8, z, 0.64, 1.58, 0.33, base);
       caja(x, 1.24, z + 0.17, 0.52, 0.34, 0.03, claro);
       caja(x, 0.57, z + 0.17, 0.31, 0.58, 0.03, oscuro);

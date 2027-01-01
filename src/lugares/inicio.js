@@ -4,7 +4,7 @@ import { efectuar } from './compra.js';
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
-import { rotulo, fachadas, visibles } from './fachadas.js';
+import { rotulo, fachadas, visibles, despejar } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export const URL_LUGARES = '';
@@ -230,6 +230,7 @@ export function visitas(
       ctx.origen.z,
       ...lista.map((l) => l.id + (l.frente ? ':' + l.frente.x + ':' + l.frente.z : '')).sort(),
     ].join(':');
+    despejar(world.blocks.values(), lista);
     if (nueva !== clave) {
       if (malla) dispose(malla);
       malla = null;

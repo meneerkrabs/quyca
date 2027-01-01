@@ -155,3 +155,30 @@ test('La tesela densa solo abre las celdas que rodean la puerta', () => {
   assert.equal(ver(5100, 100)[0].nombre, l.nombre);
   assert.equal(ver(4900, 100)[0].puerta[0], 5000);
 });
+import { despejar, isla } from '../src/lugares/fachadas.js';
+import { surtido } from '../src/lugares/comercio.js';
+test('Siete montajes de comercio sin letrero de categoría', () => {
+  const estilos = new Set();
+  for (const f of ['ropa', 'ferretería', 'muebles', 'repuestos', 'fruver', 'peluquería', 'carnicería']) {
+    const cajas = [];
+    const add = (...a) => cajas.push(a);
+    surtido(f, 7, 9, { box: add, round: add, sign: () => assert.fail() }, '#abc');
+    estilos.add(JSON.stringify(cajas));
+  }
+  assert.equal(estilos.size, 7);
+});
+test('Respeta calzada y despeja copa, tronco y rótulo', () => {
+  const frente = { x: 0, z: 0, yaw: 0, ancho: 6 };
+  const t = { x: 0, z: 2 },
+    m = { geometry: { index: { array: new Uint16Array(75).fill(1) } } };
+  const bloques = [{ datos: { trees: [t] }, meshArboles: m }];
+  despejar(bloques, [{ frente }]);
+  assert.ok(t.oculto);
+  assert.equal(m.geometry.index.array[0], 0);
+  despejar(bloques, []);
+  assert.equal(m.geometry.index.array[0], 1);
+  const espacio = { at: () => null, free: () => true, ground: () => 0 };
+  assert.ok(isla(frente, espacio, 0));
+  espacio.at = (x, z) => z > 2;
+  assert.ok(!isla(frente, espacio, 0));
+});

@@ -120,6 +120,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
   // Los van muren, zodat de camera niet op elke palm inzoomt.
   function stem(x, z, r) {
     for (const t of stems.at(x, z)) {
+      if(t.oculto)continue;
       const dx = x - t.x, dz = z - t.z;
       if (dx * dx + dz * dz < (r + t.r) ** 2) return { kind: 'tree', id: 'tree', dx, dz };
     }

@@ -118,16 +118,49 @@ export function texto(g, nombre, fuente, a, b) {
   g.font = 'bold ' + tam + 'px ' + fuente;
   partes.forEach((linea, j) => g.fillText(linea, a + 292, b + (partes.length === 1 ? 29 : 15 + j * 26), 399));
 }
+// Los últimos 75 índices por árbol corresponden a cinco lados con dos cuadriláteros y un triángulo.
+export function despejar(bloques, lista) {
+  for (const b of bloques) {
+    const arboles = b.datos?.trees,
+      indice = b.meshArboles?.geometry.index;
+    if (!arboles?.length || !indice) continue;
+    let cambio = false;
+    arboles.forEach((t, i) => {
+      const oculto = lista.some(({ frente: c }) => {
+        if (!c) return false;
+        const x = t.x - c.x,
+          z = t.z - c.z,
+          u = Math.cos(c.yaw),
+          v = Math.sin(c.yaw),
+          d = x * v + z * u;
+        return d >= -2 && d <= 8 && Math.abs(x * u - z * v) < Math.max(2.3, c.ancho / 2) + 2.17;
+      });
+      if (oculto === !!t.oculto) return;
+      const k = indice.array.length - (arboles.length - i) * 75;
+      if (oculto) {
+        t.indices = indice.array.slice(k, k + 75);
+        indice.array.fill(0, k, k + 75);
+      } else {
+        indice.array.set(t.indices, k);
+        delete t.indices;
+      }
+      t.oculto = oculto;
+      cambio = true;
+    });
+    if (cambio) indice.needsUpdate = true;
+  }
+}
 export function isla({ x, z, yaw, ancho }, espacio, h) {
-  if (ancho < 4) return false;
+  if (ancho < 3.6) return false;
+  ancho = Math.min(ancho, 5.2);
   for (let a = -ancho / 2 - 0.4; a < ancho / 2 + 0.5; a += 0.3)
-    for (let d = 0.62; d < 3.95; d += 0.25) {
+    for (let d = 0.38; d < 3.45; d += 0.25) {
       const X = x + a * Math.cos(yaw) + d * Math.sin(yaw),
         Z = z - a * Math.sin(yaw) + d * Math.cos(yaw);
       if (
         espacio.at(X, Z) ||
         !espacio.free({ x: X, z: Z, yaw, vehicle: 'voet' }) ||
-        Math.abs(espacio.ground(X, Z) - h) > 0.19
+        Math.abs(espacio.ground(X, Z) - h) > 0.38
       )
         return false;
     }
@@ -192,7 +225,11 @@ export function fachadas(ctx, lista) {
       if (l.formato === 'gasolinera') l.isla = isla(cara, world.space, h);
       edificios.push({ l, h });
       const y = l.formato === 'templo' ? 4.57 : l.isla ? 3.68 : 2.86;
-      plano(ancho, y, 0.76, l.isla ? 2.27 : -0.45, 1, 1, 511, 63);
+      if (['templo', 'museo'].includes(l.formato) && ancho < 4.5) {
+        const desplazamiento = ancho / 2 + 0.63;
+        plano(0.095, 0, 2.62, -0.35, 1, 1, 6, 6, desplazamiento);
+        plano(3.52, 2.38, 0.86, -0.32, 1, 1, 511, 63, desplazamiento);
+      } else plano(ancho, y, 0.76, l.isla ? 2.19 : -0.45, 1, 1, 511, 63);
       const mensaje = {
         hospital: 'URGENCIAS',
         gasolinera: 'CORRIENTE  $ 14.900',

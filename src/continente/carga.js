@@ -147,11 +147,13 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         b.datos = d.datos;
         b.ampliado = b.intentado = false;
       }
+      if(!d.ampliar)b.meshArboles=null;
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),
           mesh = new T.Mesh(g, l.uv ? fachada : material);
         b.bytes += [...Object.values(g.attributes), g.index].reduce((n, a) => n + a.array.byteLength, 0);
+        if(!d.ampliar&&l===d.lotes[1])b.meshArboles=mesh;
         b.meshes.push(mesh);
         scene.add(mesh);
       }
