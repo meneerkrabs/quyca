@@ -10,7 +10,31 @@ La mezcla de conductores, velocidades, distancias, frenadas, tiempos de espera, 
 
 Antes de crear `life`, se pueden definir los pesos en `ctx.trafficProfile` (claves de `src/life/conductores.js`), el selector de ruta `world.busRoad(road)` y `ctx.localTraffic=true` para simular sin anfitrión ni intercambiar vehículos o reservas. En el modo compartido, usar la misma semilla y perfil en cada extremo. El carácter se recalcula por identificador, sin consultar el aspecto. Se conservan las filas de 7, 8 y 22 enteros; las antiguas no transmiten un plan completo. La posición conserva el desplazamiento lateral y el plan largo permite identificar el carrito en marcha al cambiar de anfitrión. Los destellos y pitos son locales.
 
-## Medición
+## Cómo gira la flota
+
+La dirección del tramo (`edge.dx`, `edge.dz`) sirve para ordenar la fila y medir huecos. La de la carrocería (`dx`, `dz`) sirve para dibujar, chocar y transmitir la pose. Al doblar, el conductor mira un punto más adelante. Al adelantar sigue la tangente de dos transiciones cúbicas, separadas por un tramo paralelo. Para desplazar el centro `w` metros con radio mínimo `R`, se reservan al menos `√(6wR)` metros longitudinales: el máximo de la segunda derivada de `3t²−2t³` es 6. Si ya no queda esa distancia se puede recuperar espacio en reversa, siempre que esté libre. Si se bloquea el regreso, hay que esperar: antes la prueba exigía completar la incorporación sin avanzar.
+
+Radios del centro, en metros, elegidos para el juego: scooter 1,9; moto 2,2; carrito 3; auto y taxi 4,5; bus 7. El giro de cada paso se limita tanto por distancia dividida por radio como por 1,25 rad/s. En reposo la posición y el rumbo no cambian. `test/giro.test.mjs` compara cada cuerda del **centro** con el rumbo final a 20, 30 y 60 Hz, también en reversa. Se admiten 0,04 rad (2,29°): medio giro del paso más largo son 1,79°, más el margen de integración y redondeo. No es una simulación de suspensión ni de adherencia de cada llanta.
+
+Se conserva el formato de 7, 8 o 22 enteros. El ángulo sigue en centésimas de radián, ahora con el rumbo real. El receptor interpola por el arco corto y, en el relevo, comprueba la abscisa, el ancho y la separación del plan contra la vía. Si faltan muestras y la corrección supera 1,5 m, se resincroniza con la última pose recibida. Un cliente antiguo no conoce el nuevo modelo de giro; puede leer la pose pero, si pasa a ser anfitrión, vuelve a su propia física.
+
+Las cajas se proyectan sobre los ejes de ambas carrocerías. Para los muros se cubre la caja con discos solapados y se muestrea el plan cada 25 cm, además de comprobar cada paso. Las ruedas delanteras usan la articulación de la instancia existente. La moto se inclina como máximo 0,14 rad. Las comprobaciones discretas no garantizan que un tercero que aparezca dentro del vehículo no lo atraviese.
+
+### Comprobación del giro
+
+Antes (`97570a4`) / ahora. `node scripts/medir-trafico.mjs` con cámara fija y hasta 40 vehículos; `node scripts/medir-cruces.mjs` para la espera de una persona a pie. Los roces son entre vehículos de la flota. El último contador suma los adelantamientos de motos y scooters, sin distinguir el lado.
+
+| Semilla | Roces | Máx. parado en cruce (s) | A pie p50 (s) | A pie máx. (s) | Velocidad p50 (m/s) | Pasos de motos |
+|---|---|---|---|---|---|---|
+| 715 | 0 / 0 | 20,3 / 13,9 | 10,425 / 11,7 | 24,05 / 27,55 | 7 / 2,41 | 767 / 231 |
+| 136 | 0 / 0 | 26,05 / 20 | 9,8 / 9,475 | 24,05 / 31,2 | 7 / 3,466 | 768 / 309 |
+| 120 | 0 / 0 | 20 / 20 | 10,575 / 13,975 | 24,85 / 31,3 | 6,64 / 0,615 | 769 / 196 |
+
+`node scripts/medir-trafico.mjs --coste`: con 40 vehículos, `life.update` pasa de 0,382 a 0,750 ms de mediana y de 0,486 a 1,164 ms en p90 (5553 / 5634 pasos de flota completa). Son tiempos locales, sensibles a la carga. `node test/recorridos.browser.mjs`: 40 llegadas de 40. En los casos de `test/giro.test.mjs` la deriva máxima medida del centro fue de 1,96°.
+
+**Límite pendiente:** el máximo de la tabla solo cuenta los últimos 14 m antes de una intersección y la simulación retira vehículos fuera de cámara tras 20 s de espera. No mide todos los atascos. La velocidad mediana y los pasos de motos bajaron. En calles sin salida se observaron filas que no podían dar media vuelta con el radio disponible. El relevo prefiere seguir por la misma calle antes que entrar en un ramal cerrado, pero no hay giro en tres tiempos para toda la flota. Un peatón encerrado antes de llegar a la mitad puede volver al andén si el camino está libre.
+
+## Medición original de #136
 
 `node scripts/medir-trafico.mjs` y `node scripts/medir-cruces.mjs` imprimen JSON por semilla. Para la base se usó `src/` de `de77481` con los mismos dos scripts y los mismos datos. Son ensayos de simulación, no conteos de calle. Son 36 000 pasos de 50 ms por fila con cámara fija mirando la intersección inicial y el jugador detenido en ella. El coste mide `life.update`, incluida la preparación de instancias, no el dibujo de la GPU. Las reposiciones hacen que el número de vehículos varíe entre pasos.
 
