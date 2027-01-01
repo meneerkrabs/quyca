@@ -2,7 +2,7 @@
 
 ## Juego
 
-Después de `npm ci`, `npm run guard` revisa todos los archivos de Git, así que primero hay que añadirlos al índice. Máximo 5 MB por archivo, sin rutas de equipos locales, patrones de claves conocidos ni fuentes excluidas. Es una red de seguridad, no una prueba de procedencia. Cada archivo de `data/` lleva su propia fila en la tabla del README con ruta exacta, fuente y licencia. Los JSON también necesitan los campos `bron` y `licentie` con contenido.
+Después de `npm ci`, `npm run guard` revisa todos los archivos de Git, así que primero hay que añadirlos al índice. Máximo 5 MB por archivo, sin rutas de equipos locales, patrones de claves conocidos ni fuentes excluidas. Es una red de seguridad, no una prueba de procedencia. La señal de `gfx` es informativa: no bloquea la integración ni demuestra que las colisiones sean idénticas. La prueba de conducción de `test/kwaliteit.test.mjs` sí falla si cambia el choque de referencia. Cada archivo de `data/` lleva su propia fila en la tabla del README con ruta exacta, fuente y licencia. Los JSON también necesitan los campos `bron` y `licentie` con contenido.
 
 `npm test` primero compila `dist`. Las pruebas abren las dos páginas HTML bajo `/quyca/`, revisan sus enlaces y cargan el mundo. `npm run test:smoke` abre ambos perfiles en el Chrome local. Un servidor que no ofrece archivos en ningún otro lugar deja ver los enlaces a la raíz del dominio. Las capturas quedan en `dist/schermen` hasta la siguiente compilación.
 

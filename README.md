@@ -43,7 +43,7 @@ npm run test:smoke  # requiere Google Chrome
 npm run test:p2p    # requiere Google Chrome e internet
 ```
 
-Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcción del mapa](docs/CI.md) y [teselas de Colombia](docs/TESELAS.md).
+Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcción del mapa](docs/CI.md), [teselas de Colombia](docs/TESELAS.md) y [pruebas en teléfonos reales](docs/PRUEBAS-TELEFONO.md).
 
 ## Reglas de este repositorio
 

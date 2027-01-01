@@ -155,6 +155,12 @@ El script de compilación no modifica los datos de origen y codifica las líneas
 
 `?plek=12.58420,-81.69440&kijk=90&stand=voet` usa latitud, longitud, rumbo y medio de transporte. El juego lleva los inicios inseguros a la vía libre más cercana. Compartir un lugar crea una URL nueva sin fragmento. Una invitación usa solo la sala del fragmento, nunca los parámetros de ubicación. El documento 404 traduce `/san-andres/lat,lon`, con o sin `/quyca/` delante.
 
+## Calidad y terreno
+
+La calidad (`ctx.gfx`, ver `src/gfx/README.md`) solo cambia el dibujo. `npm run guard` solo avisa si encuentra `gfx` fuera de la lista de dibujo. Puede señalar comentarios o pasar por alto alias. `test/kwaliteit.test.mjs` compara el instante del choque frontal, el obstáculo, la posición y la velocidad al frenar en distintos niveles. No cubre todas las reglas del juego. El perfil del equipo (`ctx.quality`) sí fija cuánto se simula (por ejemplo, 15 o 40 vehículos), pero no cambia con el nivel.
+
+El terreno por bloques (`src/nature/land.js`, bloques de 768 m con detalle fino y grueso, histéresis de 1000 a 1200 m y solo los bloques que ve la cámara) se midió en los tres puntos de `test/land.browser.mjs`, con el perfil móvil `medio`, en el mismo Mac y con la misma cámara: antes (27c324e, una sola malla) 101.806 triángulos en los tres puntos con 1 llamada; después 1.943, 2.571 y 41.027 triángulos (1,9 %, 2,5 % y 40 %) con 1, 2 y 9 llamadas. La altura para conducir y caminar no cambia: la prueba compara 12.000 pares de `makeBed` y `ground`. Falta medirlo en teléfonos reales (`docs/PRUEBAS-TELEFONO.md`).
+
 ## Presupuesto
 
 Móvil (`quality: 'laag'`): máximo 120 draw calls, 600.000 triángulos y 250 MB de memoria. No reconstruyas nada en cada frame y usa instancing.
