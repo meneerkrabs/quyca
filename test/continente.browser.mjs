@@ -12,6 +12,104 @@ try {
   assert.ok(info.altura > 2500 && !info.host);
   assert.ok(info.calls <= 120 && info.triangles <= 600000);
   console.log(info);
+
+  await page.waitForFunction(() => quyca.frames > 55);
+  const cdp = await page.context().newCDPSession(page);
+  async function memoria() {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return page.evaluate(() => performance.memory.usedJSHeapSize);
+  }
+  const ciudad = await page.evaluate(() => ({ ...quyca.info, n: quyca.ctx.world.tiles.get('-741_45').edificios }));
+  assert.equal(ciudad.n, 41329);
+  assert.ok(ciudad.calls <= 120 && ciudad.triangles <= 600000);
+  console.log('Bogotá', ciudad, await memoria());
+  await page.keyboard.press('m');
+  assert.ok(await page.getByText('Medellín', { exact: true }).isDisabled());
+  await page.getByText('Salento', { exact: true }).click();
+  await page.waitForFunction(() => window.quyca?.ctx.world.tiles.has('-756_46') && quyca.frames > 25);
+  const comenzar = () =>
+    page.evaluate(() => {
+      const { ctx } = quyca;
+      ctx.paused = true;
+      Object.assign(ctx.player, {
+        x: 707729.8,
+        z: 982491,
+        yaw: Math.atan2(-1, -0.64),
+        vehicle: 'motor',
+        speed: 0,
+      });
+    });
+  await comenzar();
+  await page.waitForFunction(
+    () => quyca.ctx.world.listo(707729.8, 982491) && quyca.ctx.world.listo(707760, 982510),
+  );
+  await page.evaluate(() => {
+    const { ctx } = quyca;
+    if (!ctx.world.enlaces.has('738273284:7077498:9825038')) throw Error('Enlace ausente');
+    ctx.paused = false;
+  });
+  await page.keyboard.down('w');
+  const tiempos = await page.evaluate(async () => {
+    const a = [];
+    let t = performance.now();
+    for (let i = 0; i < 100; i++) {
+      await new Promise(requestAnimationFrame);
+      const fin = performance.now();
+      a.push(fin - t);
+      t = fin;
+    }
+    a.sort((a, b) => a - b);
+    return { p50: a[49], p95: a[94], max: a[99] };
+  });
+  console.log('Pausas (ms)', tiempos);
+  await comenzar();
+  const memoriaMB = [];
+  let cruces = 0;
+  for (let tramo = 0; tramo < 3; tramo++) {
+    const datos = await page.evaluate(() => {
+      const { ctx, step } = quyca,
+        { player: p, world: w } = ctx;
+      let cruces = 0,
+        salto = 0;
+      ctx.paused = false;
+      for (let k = 0; k < 6000; k++) {
+        if (p.x > 707784) p.yaw = Math.atan2(1, 0.64);
+        if (p.x < 707715) p.yaw = Math.atan2(-1, -0.64);
+        const x = p.x,
+          y = w.height(p.x, p.z);
+        step(0.1);
+        if (!Number.isFinite(p.y) || !w.listo(p.x, p.z)) throw Error('Suelo ausente');
+        if (x < 707749.76 !== p.x < 707749.76) {
+          cruces++;
+          salto = Math.max(salto, Math.abs(y - p.y));
+          if (!ctx.drive.space.at(p.x, p.z)) throw Error('Vía ausente');
+        }
+      }
+      ctx.paused = true;
+      return { cruces, salto, x: p.x, z: p.z, bytes: w.bytes };
+    });
+    console.log(datos);
+    cruces += datos.cruces;
+    assert.ok(datos.salto < 1.5);
+    memoriaMB.push((await memoria()) / 1e6);
+  }
+  await page.keyboard.up('w');
+  console.log({ cruces, memoriaMB });
+  assert.ok(cruces > 30);
+  assert.ok(Math.max(...memoriaMB) < 250 && memoriaMB.at(-1) - memoriaMB[0] < 15);
+  await page.evaluate(() => Object.assign(quyca.ctx.player, { x: 699908, z: 985427, speed: 0 }));
+  await page.waitForFunction(() => quyca.ctx.world.tiles.size === 1 && quyca.ctx.world.listo(699908, 985427));
+  await page.goto(page.url().split('?')[0] + '?test');
+  await page.waitForFunction(() => window.quyca?.frames > 3);
+  assert.deepEqual(
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .filter((e) => /teselas\/|\.tesela|indice\.json/.test(e.name))
+        .map((e) => e.name),
+    ),
+    [],
+  );
   assert.deepEqual(errors, []);
 } finally {
   await close();
