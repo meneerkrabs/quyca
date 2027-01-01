@@ -1182,7 +1182,8 @@ export function create(ctx) {
       }
     }
     if ((checkpoint += dt) > 10) {
-      save();
+      // No caducar una partida activa por el reloj o la energía de una pestaña oculta.
+      if (!document.hidden) save();
       checkpoint = 0;
     }
 
