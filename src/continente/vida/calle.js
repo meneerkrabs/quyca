@@ -104,6 +104,8 @@ export function calle(ctx) {
       if (!corredor(e,tipos[modelo]===9)) continue;
       const c=crear(e,s,tipos[modelo],modelo);
       if (!c) continue;
+      // El giro mezcla las normales: verificar la pose efectiva antes del primer paso.
+      if (!permitido(p,c,world.listo,inicio)) { quitar(cars.length-1); continue; }
       c.y=piso(c);
       if (modelo==='bici') c.cruise=4.2;
     }

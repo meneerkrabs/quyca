@@ -34,6 +34,9 @@ test('puente y túnel sobre un mismo punto no dan acceso a la calle', () => {
 test('no nace cerca ni entra en terreno pendiente de cargar', () => {
   const p = {x:0,z:0}, listo = x => x < 120;
   assert.ok(!permitido(p,{x:79,z:0},listo,false));
+  // Margen para la normal de la esquina y el primer paso antes de dibujar.
+  assert.ok(!permitido(p,{x:80.1,z:0},listo,false));
+  assert.ok(permitido(p,{x:90,z:0},listo,false));
   assert.ok(permitido(p,{x:79,z:0},listo,true));
   assert.ok(!permitido(p,{x:121,z:0},listo,true));
 });

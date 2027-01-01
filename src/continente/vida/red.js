@@ -2,7 +2,7 @@
 // exterior. Conservar la identidad de cada arco hasta retirar la última copia.
 const transitables = new Set('trunk primary secondary tertiary residential unclassified living_street service track'.split(' '));
 export const distancia2 = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
-export const permitido = (p,q,listo,inicio) => (inicio || distancia2(p,q)>=80**2) && listo(q.x,q.z);
+export const permitido = (p,q,listo,inicio) => (inicio || distancia2(p,q)>=81**2) && listo(q.x,q.z);
 export function altura(e,s) {
   return e.y0 + (e.y1-e.y0)*Math.max(0,Math.min(1,s/e.length));
 }
