@@ -472,10 +472,44 @@ button[data-domi]:focus,
 .inicio .resultados {max-height:min(32dvh,264px);scroll-snap-type:y proximity;overflow:auto;padding:0 5px}
 .inicio .resultados button {scroll-snap-align:start;padding:8px 12px;font-size:16px}
 .inicio canvas {display:block;cursor:crosshair;width:min(100%,290px,29dvh);margin:auto}
-.cordillera {margin:0 -4px 6px;mask-image:linear-gradient(90deg,transparent,#000 14% 86%,transparent)}
-.inicio:has(small) button::after {content:'';width:8px;height:8px;border:solid #ffdc93;border-width:2px 2px 0 0;transform:rotate(45deg)}
-.inicio:has(small) button {position:relative;padding-right:34px}
-.inicio:has(small) button::after {position:absolute;right:16px;top:calc(50% - 5px)}
+/* El texto siempre tiene un respaldo oscuro, incluso sobre arena blanca. */
+.inicio.portada[open] {
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start;
+  width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;
+  padding:5vw 6vw;isolation:isolate;background:#092f3c;
+}
+.portada .paisaje,.paisaje img,.paisaje video,.paisaje::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.portada .paisaje {z-index:-1}
+.paisaje video {opacity:0;transition:opacity .9s}
+.paisaje video.visible {opacity:1}
+.paisaje::after {content:'';background:linear-gradient(90deg,#021a27d9 0%,#021a27b8 30%,transparent 66%);pointer-events:none}
+.inicio.portada h1 {font-size:clamp(64px,8vw,128px);line-height:1.06;margin:0;letter-spacing:-.055em}
+.inicio.portada small {margin:8px 0 clamp(24px,6vh,70px) 5px;color:#ffe2a6;font-weight:700;letter-spacing:.48em}
+.inicio.portada>button {position:relative;width:min(340px,100%);margin:6px 0;padding:18px 42px 18px 20px;background:#083340f5}
+.inicio.portada>button:first-of-type {background:#ffe2a6;color:#092f3c}
+.portada>button span {color:#174653}
+.portada>button::after {content:'';position:absolute;right:20px;top:calc(50% - 5px);width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.portada .pie {position:absolute;bottom:5vw;right:5vw;z-index:1;display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.portada .pie button,.portada .pie a {background:#021a27df;color:white;width:auto;margin:0;font-size:14px;border-radius:24px}
+.portada .pie .pausa {width:48px;text-align:center;padding:0;font-size:18px}
+.portada .pie [hidden] {display:none}
+.portada .pie a {position:absolute;right:0;top:calc(100% + 8px);font-size:12px;padding:4px 10px;white-space:nowrap}
+.portada :focus-visible {outline:3px solid white;outline-offset:2px;box-shadow:0 0 0 7px #021a27}
+@media (orientation:portrait),(max-width:640px) {
+  .inicio.portada[open] {padding:24px 6vw max(30px,env(safe-area-inset-bottom))}
+  .portada .pie {top:max(20px,env(safe-area-inset-top));bottom:auto;right:6vw}
+  .paisaje::after {background:linear-gradient(0deg,#021a27ed 0 28%,#021a27bc 45%,transparent 70%)}
+  .inicio.portada small {margin-bottom:18px}
+  .inicio.portada>button {width:100%}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .inicio.portada[open] {padding:18px 5vw}
+  .inicio.portada h1 {font-size:56px}
+  .inicio.portada small {margin-bottom:12px}
+  .inicio.portada>button {width:min(340px,50vw);padding-block:12px}
+  .portada .pie {bottom:42px;top:auto;right:4vw}
+  .paisaje::after {background:linear-gradient(90deg,#021a27da 0 32%,transparent 77%)}
+}
 .inicio:not(:has(small))::backdrop {background:#021923bc;backdrop-filter:blur(5px)}
 .inicio:has(input)::backdrop {background:radial-gradient(ellipse at 75% 20%,#17555b,#052735 80%)}
 .co-bar button,.game-panel button {min-width:44px;min-height:44px}

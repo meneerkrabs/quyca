@@ -20,7 +20,7 @@ const p=await b.newPage({viewport:prueba?{width:800,height:450}:{width:1280,heig
 const temporal=mkdtempSync(join(tmpdir(),'tomas-'));
 mkdirSync(salida,{recursive:true});
 function codificar(...args){
-  const res=spawnSync(process.env.FFMPEG||'/opt/homebrew/bin/ffmpeg',['-loglevel','error','-y',...args]);
+  const res=spawnSync(process.env.FFMPEG||'ffmpeg',['-loglevel','error','-y',...args]);
   if(res.status!==0) throw res.error||Error(res.stderr.toString());
 }
 try {
