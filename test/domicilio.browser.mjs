@@ -45,9 +45,25 @@ for(const mobile of [false,true]) {
       bus.emit('teleport',{x:x+2*Math.sin(yaw),z:z+2*Math.cos(yaw),yaw});
       const id=crypto.randomUUID();
       window.signal=phase=>bus.emit('net:msg',{from:'mar',type:'domi1',data:{id,phase}});
-      signal('offer');
+      // Igual que el cliente real, renovar el mismo pedido hasta la aceptación.
+      window.sent=0;
+      function offer(){
+        if(quyca.ctx.inventory.delivery) return clearInterval(window.renew);
+        window.sent++;signal('offer');
+      }
+      offer();window.renew=setInterval(offer,650);
     },restaurant.puerta);
-    await action('accept');await page.evaluate(()=>signal('ready'));
+    try {
+      const accept=page.locator('[data-domi=accept]');
+      await accept.waitFor();
+      // Superar la vigencia de una oferta aislada, sin alargar el plazo del clic.
+      const original=await accept.elementHandle();
+      await page.waitForTimeout(5500);
+      assert.ok(await original.evaluate(b=>b.isConnected && window.sent>1));
+      await action('accept');
+      assert.equal(await page.evaluate(()=>quyca.ctx.inventory.delivery?.phase),'accepted');
+    } finally {await page.evaluate(()=>{clearInterval(window.renew);delete window.renew;});}
+    await page.evaluate(()=>{signal('ready');});
     await page.locator('[data-domi=pick]').waitFor();
     const press=key=>mobile?page.evaluate(i=>{
       pad[i].pressed=true;quyca.modules.game.update(0);
@@ -64,6 +80,27 @@ for(const mobile of [false,true]) {
     await page.screenshot({path:`dist/schermen/domi-ruta-${size.width}.png`});
     await press('Enter');
     assert.equal(await page.evaluate(()=>quyca.modules.game.target().name),'Puesto Nube');
+    if(!mobile) {
+      const brake=async()=>{
+        await page.keyboard.down('Space');
+        await page.waitForFunction(()=>quyca.ctx.input.handbrake);
+        await page.keyboard.up('Space');
+        await page.waitForFunction(()=>!quyca.ctx.input.handbrake);
+        assert.equal(await page.locator('.game-panel').isVisible(),false);
+      };
+      await page.evaluate(()=>quyca.ctx.bus.emit('vehicle',{vehicle:'golfkar'}));
+      await brake();
+      for(let i=0;i<3;i++) await page.keyboard.press('Tab');
+      assert.ok(await page.locator('.game-menu').evaluate(b=>b===document.activeElement));
+      await page.keyboard.press('Enter');
+      const phone=page.getByText('Celular · Domi Azul',{exact:true});
+      const focused=()=>phone.evaluate(b=>b===document.activeElement);
+      for(let i=0;i<12 && !await focused();i++) await page.keyboard.press('Tab');
+      assert.ok(await focused());
+      await page.keyboard.press('Enter');await page.locator('[data-domi=route]').waitFor();
+      await page.keyboard.press('Escape');await brake();
+      await page.screenshot({path:'dist/schermen/domi-freno.png'});
+    }
     assert.deepEqual(errors,[]);
   } finally {await close();}
 }

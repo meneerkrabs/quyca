@@ -875,7 +875,16 @@ export function create(ctx) {
   }
 
   const rides = mobility(ctx, {show, close, button, text, money, go, shop, state:()=>s, destinations:[airport, shop, stall, ...spots]});
-  const phone = celular(ctx,{stall,show,button,text,money,go,notify,visible:title=>screen===title});
+  function showPhone(title) {
+    show(title);
+    // Al volver a conducir, espacio frena en vez de pulsar de nuevo el botón del HUD.
+    // El panel de juego no añade una parada al tabulador; sus botones siguen accesibles.
+    if (returnFocus?.matches('button') && u.root.contains(returnFocus)) {
+      u.root.tabIndex=-1;
+      returnFocus=u.root;
+    }
+  }
+  const phone = celular(ctx,{stall,show:showPhone,button,text,money,go,notify,visible:title=>screen===title});
   const hotelJob = () => s.job && target() === hotel && ctx.interiors?.near()?.id === hotel.id;
   // Teclado, mando y botón táctil consultan la misma prioridad.
   function interaction() {

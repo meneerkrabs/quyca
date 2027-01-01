@@ -21,6 +21,16 @@ function pair() {
   function arrive(){order();assert.ok(y.api.pick());sync();sync();assert.equal(x.api.cancel(),false);assert.equal(y.api.arrive(),false);point.x=300;assert.ok(y.api.arrive());sync();}
   return {a,b,x,y,sync,order,arrive};
 }
+test('una oferta sin renovar vence aunque el cliente siga conectado',()=>{
+  const {x,y,b,sync}=pair();
+  assert.ok(x.api.order('mar'));sync();
+  const offer=y.api.offers.get('sol');assert.ok(offer);
+  x.ctx.send=()=>{};
+  for(let i=0;i<4;i++) sync();
+  assert.equal(y.api.offers.get('sol'),offer);
+  sync();assert.ok(y.ctx.peers.has('sol'));assert.equal(y.api.offers.size,0);
+  assert.equal(y.api.accept(offer),false);assert.equal(b.delivery,null);
+});
 test('reserva, anulación y oferta retrasada',()=>{
   const {a,b,x,y,sync,order}=pair();
   a.cash=0;assert.equal(x.api.order('mar'),false);a.cash=85000;
