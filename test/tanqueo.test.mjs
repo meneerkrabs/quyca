@@ -37,3 +37,19 @@ test('saldo justo, reintento y fallo de disco', () => {
   s.cash = 90000;
   assert.equal(cobrar(() => true),false);
 });
+import { ubicar } from '../src/combustible/ubicacion.js';
+test('parada fuera de vía y sin invadir zonas', () => {
+  const mundo = { roads:[{kind:'primary',width:8,line:[[-50,0],[50,0]]}],
+    buildings:[], areas:[], onLand:(x,z) => z > -2 };
+  const p = ubicar({x:0,z:8},mundo);
+  assert.ok(p.z > 5 && p.grande);
+  mundo.areas.push({kind:'landuse=military',ring:[[-80,-1],[80,-1],[80,40],[-80,40]]});
+  assert.equal(ubicar({x:0,z:8},mundo),null);
+});
+import { precio } from '../src/combustible/precios.js';
+test('precio por ciudad sin extender subsidios de frontera', () => {
+  assert.equal(precio('Pasto',510000,1367000).corriente,14219);
+  assert.ok(precio('Otro',510000,1367000).corriente>17000);
+  assert.equal(precio('San Andrés',0,0).estimado,true);
+  assert.equal(precio('Bogotá Distrito Capital - Municipio',0,0).acpm,11944);
+});
