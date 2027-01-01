@@ -91,7 +91,12 @@ export function anden(ctx,lista,azar) {
         const {dx,dz,end,r}=vehiculo;
         const u=x-p.x,v=z-p.z,t=Math.max(-end,Math.min(end,u*dx+v*dz));
         const d=(u-t*dx)**2+(v-t*dz)**2;
-        if(d<(r+a.r+.04)**2 && (d<(r+a.r)**2 || distancia2(q,p)<=distancia2(a,p))) return true;
+        if(d<(r+a.r+.04)**2) {
+          const ox=a.x-p.x,oz=a.z-p.z,h=Math.max(-end,Math.min(end,ox*dx+oz*dz));
+          // Si el conductor acaba de girar, dejar aumentar la distancia a la
+          // carrocería, no necesariamente al centro del vehículo.
+          if(d<=(ox-h*dx)**2+(oz-h*dz)**2+1e-12) return true;
+        }
       }
     }
     for(const o of lista) if(o!==a && distancia2(q,o)<.71**2) return true;
@@ -132,15 +137,16 @@ export function anden(ctx,lista,azar) {
   }
   // Una esquina cerrada por el jugador puede dejar menos de medio metro
   // de recorrido. Buscar un tramo libre completo, sin saltar al destino.
-  function salir(a,cars) {
+  function salir(a,cars,dt) {
     const {e}=a;
     for(let i=0;i<24;i++) {
       const angulo=Math.PI/12*(i%2?-(i+1)/2:i/2);
       const u=Math.cos(angulo),v=Math.sin(angulo)*Math.sign(a.w);
       const dx=u*e.dx-v*e.dz,dz=u*e.dz+v*e.dx;
+      const paso=Math.max(.025,Math.min(.125,a.ritmo*dt));
       let t=0;
-      for(;t<1.25;t+=.125) {
-        const x=a.x+(t+.125)*dx,z=a.z+(t+.125)*dz;
+      for(;t<1.25;t+=paso) {
+        const x=a.x+(t+paso)*dx,z=a.z+(t+paso)*dz;
         if(!libre(x,z) || ocupado(a,x,z,cars)) break;
       }
       if(t<1.25 || !libre(a.x,a.z)) continue;
@@ -173,7 +179,7 @@ export function anden(ctx,lista,azar) {
       a.vx=a.vz=0;
       if(distancia2(a,a.ancla)>.8**2) { a.ancla.x=a.x; a.ancla.z=a.z; a.quieto=0; }
       else a.quieto+=dt;
-      if(a.quieto>10 && !a.destino && !a.desvio && a.pausa<=0) salir(a,cars);
+      if(a.quieto>10 && !a.destino && !a.desvio && a.pausa<=dt) salir(a,cars,dt);
       if(a.desvio) {
         const b=a.desvio,t=Math.min(b.t,dt*a.ritmo),x=a.x+t*b.dx,z=a.z+t*b.dz;
         if(libre(x,z) && !ocupado(a,x,z,cars)) {

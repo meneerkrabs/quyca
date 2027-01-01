@@ -167,3 +167,13 @@ test('si se cierra el andén por ambos lados, cruza hasta otra salida transitabl
   }
   assert.ok(a.z < -3);
 });
+test('la salida comprueba también el primer paso corto tras una pausa',()=>{
+  const ctx=contexto(), lista=[];
+  const e={a:{x:0,z:0},length:20,dx:1,dz:0,road:{width:6}};
+  const paso=anden(ctx,lista,()=>.5);
+  paso(.05,[e],1,true,[]);
+  const [a]=lista, {x,z}=a;
+  ctx.drive.space.at=(u,v)=>Math.abs(v-z)<.04 && Math.abs(u-x)>.02 && Math.abs(u-x)<.11?e.road:null;
+  for(let i=0;i<600;i++) paso(.05,[e],1,false,[]);
+  assert.ok(Math.hypot(a.x-x,a.z-z)>.5);
+});
