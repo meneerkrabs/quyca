@@ -2,6 +2,7 @@ import { invitation } from '../game/plek.js';
 import { connect } from '../net/room.js';
 import { goodName, invite } from '../net/protocol.js';
 import { view } from '../net/view.js';
+import { arrivals } from '../net/enlace.js';
 
 export function create(ctx) {
   if (ctx.test && new URLSearchParams(location.search).get('net') !== '1') return {};
@@ -33,6 +34,7 @@ export function create(ctx) {
     }
   };
   panel.onkeydown = panel.onkeyup = e => e.stopPropagation();
+  const updateArrivals = arrivals(ctx,panel,add);
   const form = add(panel,'div');
   add(form,'p','Spelers kunnen elkaars IP-adres zien. Deel de link alleen met bekenden.', 'Los jugadores pueden ver sus direcciones IP. Comparte el enlace solo con conocidos.');
   function input(parent,nl,es,type='text') {
@@ -102,6 +104,7 @@ export function create(ctx) {
     get session() { return ctx.test ? session : undefined; },
     ...(ctx.test ? { draw } : {}),
     update() {
+      updateArrivals();
       if (!session) return;
       session.update(); draw();
       if (performance.now() < refresh) return;

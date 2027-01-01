@@ -1,4 +1,5 @@
 import { readPose } from './pose.js';
+import { validLink } from './enlace.js';
 
 export function invite(hash) {
   if (/^#wereld=[a-f0-9-]{36}&sleutel=[a-f0-9-]{36}$/.test(hash)) return hash;
@@ -90,7 +91,9 @@ export function valid(a) {
       ['voet','voertuig','baile','bus','buszit'].includes(a[4]) &&
       (a[4] === 'baile' ? z === 'voet' : true) && (z === 'bus') === (a[4] === 'bus' || a[4] === 'buszit') &&
       goodName(a[5]) && Number.isSafeInteger(a[6]) && a[6] > 0;
-    case 'm': return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
+    case 'm':
+      if (typeof x === 'string' && x.startsWith('tunal:')) return a.length === 3 && validLink(x,y);
+      return a.length === 3 && typeof x === 'string' && /^[a-z][\w:.-]{0,39}$/i.test(x) &&
       bounded(y) && JSON.stringify(a).length <= 2048;
     case 'w': return a.length === 4 && validClock(x) && range(x[0],0,24) && Number.isInteger(x[1]) &&
       range(x[1],0,1e7) && range(x[2],0,86400) && tuple(y,8) && range(y[0],0,1) && range(y[1],0,1) &&
