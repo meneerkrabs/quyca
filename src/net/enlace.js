@@ -1,4 +1,4 @@
-// Una sola lectura de prueba por autorización. Tiempos Unix en milisegundos.
+// Una sola lectura de prueba por autorización. Tiempos Unix del anfitrión en ms.
 const route = [1, 'Portal Tunal', 'P1', 'Centro'];
 export const sample = now => [...route, now + 240000, now];
 
@@ -7,6 +7,25 @@ export function validArrival(data) {
   const [, , , , arrival, source] = data;
   return Number.isSafeInteger(source) && source > 0 && Number.isSafeInteger(arrival) &&
     arrival > source && arrival-source <= 1800000;
+}
+
+// La generación pertenece al canal, no a la lectura. Cada extremo aporta un nonce.
+const token = () => crypto.randomUUID().slice(0,8);
+export function validLink(type,data) {
+  if (/^tunal:ping:[a-f0-9]{8}$/.test(type)) return data === null;
+  if (!/^tunal:(time|offer|show|yes|clear|end):[a-f0-9]{16}$/.test(type)) return false;
+  const action = type.split(':')[1];
+  if (action === 'time') return Number.isSafeInteger(data) && data > 0 && data < 1e15;
+  return action === 'clear' || action === 'end' ? data === null : validArrival(data);
+}
+
+// El sello se tomó entre el envío y la recepción del eco. Para generar usamos
+// la cota inferior (nunca futura); para mostrar, la superior (nunca rejuvenece).
+export function reference(stamp, sent, received) {
+  return {
+    source: tick => stamp + Math.floor(tick-received),
+    now: tick => stamp + Math.ceil(tick-sent),
+  };
 }
 
 export function board() {
@@ -40,23 +59,28 @@ export function arrivals(ctx, panel, add) {
   line.style.fontSize = '18px';
   const offer = add(box,'button','Proef versturen','Enviar muestra de prueba');
   const note = add(box,'div'), choices = add(box,'div');
-  const active = board(), pending = new Map();
-  let host, sender, offered = false, number = 0, last = 0, tick = performance.now();
-  // No retroceder si se ajusta el reloj del equipo.
-  function time() {
-    const stamp = performance.now();
-    last = Math.max(Date.now(), last + stamp - tick); tick = stamp;
-    return Math.floor(last);
-  }
+  const pending = new Map(), channels = new Map();
+  let active = board(), host, sender, offered, accepted, number = 0;
+  let request, generation, clock, sent = -Infinity;
+  const tick = () => performance.now();
+  const origin = Date.now() - tick();
+  const time = () => clock ? clock.now(tick()) : Math.floor(origin + tick());
   function drop(id) {
-    pending.get(id)?.button.remove(); pending.delete(id);
+    const button = pending.get(id)?.button;
+    if (button && document.activeElement === button) title.focus();
+    button?.remove(); pending.delete(id);
   }
   function render() {
     const now = time(), row = active.read(now);
     const guest = net.id !== 'ik' && peers.has(host) && !net.host;
+    if (!guest && document.activeElement === offer) title.focus();
     offer.hidden = !guest;
-    note.textContent = guest ? (offered ? t('Proef verzonden','Muestra enviada') : t('De host kiest de zender','El anfitrión elige al emisor')) :
-      net.host && peers.size ? t('Kies één proef per keer','Elige un emisor por muestra') : '';
+    offer.disabled = !clock;
+    if (offered && (now-offered >= 90000 || (accepted && !row))) offered = null;
+    if (!guest) note.textContent = net.host && peers.size ? t('Kies één proef per keer','Elige un emisor por muestra') : '';
+    else if (!clock) note.textContent = t('Klok afstemmen…','Sincronizando reloj…');
+    else if (!offered) note.textContent = t('De host kiest de zender','El anfitrión elige al emisor');
+    else note.textContent = accepted ? t('Proef geaccepteerd','Muestra aceptada') : t('Proef verzonden, in afwachting','Muestra enviada, pendiente de aceptación');
     badge.textContent = row ? 'PRUEBA · DATOS SINTÉTICOS' : 'SIMULACIÓN · SIN ENLACE';
     badge.style.color = row ? '#77f4cf' : '#ffd584';
     const minutes = row?.minutes ?? 5 - Math.floor(now/60000)%5;
@@ -69,25 +93,46 @@ export function arrivals(ctx, panel, add) {
     }
   }
   function reset() {
-    host = net.hostId; sender = null; offered = false;
-    active.clear(time()); pending.clear(); choices.replaceChildren(); render();
+    // Si solo este extremo detectó el corte, el otro también debe renegociar.
+    for (const [id,key] of channels) net.direct?.(id,`tunal:end:${key}`,null);
+    for (const id of pending.keys()) drop(id);
+    channels.clear(); active = board(); host = net.hostId;
+    sender = offered = accepted = request = generation = clock = null;
+    sent = -Infinity;
+    render();
+  }
+  function publish(action,data) {
+    for (const [id,key] of channels) {
+      const kind = action === 'show' && id === sender ? 'yes' : action;
+      net.direct(id,`tunal:${kind}:${key}`,data);
+    }
   }
   function lost(id) {
-    drop(id);
+    if (channels.has(id)) net.direct?.(id,`tunal:end:${channels.get(id)}`,null);
+    drop(id); channels.delete(id);
     if (sender === id) {
       active.clear(time()); sender = null;
-      if (net.host) net.send('tunal:clear',null);
+      if (net.host) publish('clear',null);
     }
     render();
   }
   offer.onclick = () => {
-    if (!net.host && peers.has(host)) offered = net.direct(host,'tunal:offer',sample(Date.now()));
+    if (!clock || net.host || !peers.has(host)) return;
+    const source = clock.source(tick());
+    if (net.direct(host,`tunal:offer:${generation}`,sample(source))) {
+      offered = source; accepted = false;
+    }
     render();
   };
   bus.on('net:msg', ({from,type,data}) => {
-    if (!type.startsWith('tunal:') || !peers.has(from)) return;
-    const now = time();
-    if (net.host && type === 'tunal:offer') {
+    if (!type.startsWith('tunal:') || !peers.has(from) || !validLink(type,data)) return;
+    const [,kind,key] = type.split(':'), now = time();
+    if (net.host && kind === 'ping') {
+      const next = key + token();
+      lost(from);
+      channels.set(from,next);
+      net.direct(from,`tunal:time:${next}`,now);
+    } else if (net.host && kind === 'offer' && channels.get(from) === key) {
       const b = pending.get(from)?.board ?? board();
       if (!b.receive(data,now) || data[5] <= active.cutoff) return;
       drop(from);
@@ -98,13 +143,20 @@ export function arrivals(ctx, panel, add) {
         drop(from);
         if (active.receive(data,time())) {
           sender = from;
-          net.send('tunal:show',data);
+          publish('show',data);
         }
         render();
       };
     } else if (!net.host && from === host) {
-      if (type === 'tunal:show') active.receive(data,now);
-      if (type === 'tunal:clear' && data === null) active.clear(now);
+      if (kind === 'time' && !clock && request && key.startsWith(request)) {
+        clock = reference(data,sent,tick()); generation = key;
+      } else if (key !== generation) return;
+      else if (kind === 'end') return reset();
+      else if (kind === 'clear') { active.clear(now); offered = null; }
+      else if ((kind === 'show' || kind === 'yes') && active.receive(data,now)) {
+        if (kind === 'yes' && data[5] === offered) accepted = true;
+        else if (offered <= data[5]) offered = null;
+      }
     } else return;
     render();
   });
@@ -115,8 +167,12 @@ export function arrivals(ctx, panel, add) {
   render();
   let next = 0;
   return () => {
-    if (performance.now() < next) return;
-    next = performance.now()+100;
+    if (tick() < next) return;
+    next = tick()+100;
+    if (box.open && !net.host && !clock && peers.has(host) && tick()-sent >= 3000) {
+      request = token(); sent = tick();
+      net.direct(host,`tunal:ping:${request}`,null);
+    }
     if (box.open || pending.size) render();
   };
 }

@@ -21,20 +21,25 @@ for (const mobile of [false,true]) {
     await shot('solo');
     await page.evaluate(() => {
       const {net,peers,bus} = quyca.ctx;
-      window.startTime = Date.now();
-      Date.now = () => startTime;
+      const stamp = Date.now(), real = performance.now.bind(performance);
+      window.delta = 0;
+      performance.now = () => real()+delta;
+      net.direct = (from,type) => {
+        window.key = type.split(':')[2]+'abcd1234';
+        bus.emit('net:msg',{from,type:`tunal:time:${key}`,data:stamp});
+      };
       Object.assign(net,{id:'b',hostId:'a',host:false});
       peers.set('a',{}); peers.set('c',{});
       bus.emit('net:leader','a');
-      startTime += 80000;
-      window.show = (from,delay) => bus.emit('net:msg',{from,type:'tunal:show',data:[1,'Portal Tunal','P1','Centro',startTime+180000,startTime-delay]});
-      show('c',2000);
+      window.show = (from,delay) => bus.emit('net:msg',{from,type:`tunal:show:${key}`,data:[1,'Portal Tunal','P1','Centro',stamp+180000,stamp-delay]});
     });
+    await page.waitForFunction(()=>window.key);
+    await page.evaluate(()=>show('c',2000));
     assert.match(await box.innerText(),/SIMULACIÓN/);
     await page.evaluate(() => { show('a',42000); show('a',70000); });
     assert.match(await box.innerText(),/Antigüedad: 42 s/);
     await shot('prueba');
-    await page.evaluate(() => { startTime += 48000; });
+    await page.evaluate(() => { delta += 48000; });
     await box.getByText(/SIMULACIÓN/).waitFor();
     await page.evaluate(() => {
       show('a',1000);

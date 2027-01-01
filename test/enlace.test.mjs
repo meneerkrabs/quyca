@@ -1,17 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { board, sample } from '../src/net/enlace.js';
+import { board, sample, reference } from '../src/net/enlace.js';
 import { valid } from '../src/net/protocol.js';
 
 const t = 1800000000000;
 test('Tunal: el canal no acepta extensiones ni texto libre', () => {
-  for (const type of ['tunal:offer','tunal:show']) {
+  for (const type of ['tunal:offer:0123456789abcdef','tunal:show:0123456789abcdef','tunal:yes:0123456789abcdef']) {
     assert.ok(valid(['m',type,sample(t)]));
     assert.ok(!valid(['m',type,[...sample(t),'extra']]));
     assert.ok(!valid(['m',type,sample(t).with(3,'otra')]));
   }
   assert.ok(!valid(['m','tunal:clear',1]));
   assert.ok(!valid(['m','tunal:other',null]));
+  assert.ok(!valid(['m','tunal:offer',sample(t)]));
+  assert.ok(!valid(['m','tunal:time:0123456789abcdef','123']));
+  assert.ok(valid(['m','tunal:ping:01234567',null]));
+});
+test('Tunal: desfase y latencia asimétrica sin descontar el tiempo de espera', () => {
+  for (const offset of [-3000,3000]) {
+    const ref = reference(t,5000+offset,5100+offset);
+    const a = sample(ref.source(5200+offset));
+    const host = board(), guest = board();
+    assert.ok(host.receive(a,t+200));
+    assert.ok(guest.receive(a,ref.now(47200+offset)));
+    assert.equal(guest.read(ref.now(47200+offset)).age,42);
+    assert.equal(guest.read(ref.now(95200+offset)),null);
+  }
 });
 test('Tunal: solo seis campos, fuente original y vencimiento estricto', () => {
   const b = board(), a = sample(t);

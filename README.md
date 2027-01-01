@@ -29,7 +29,9 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 
 En **Jugar juntos > Portal Tunal · Llegadas** se puede consultar la simulación sin conectarse. En una sala, un invitado pulsa **Enviar muestra de prueba**. El anfitrión elige un emisor numerado para esa única entrega. El panel muestra la antigüedad desde la generación, no desde la recepción. Al perder al emisor o al anfitrión, o al cumplir 90 segundos, vuelve a la simulación. El nuevo anfitrión necesita una oferta nueva.
 
-La línea P1 hacia Centro es ficticia. Solo se transmite la versión, la parada, la línea, el sentido, la llegada prevista y la hora de origen (ambas en milisegundos Unix). Se requieren relojes sincronizados. No hay datos en vivo de buses o aviones, horarios oficiales, conexión a servicios externos de transporte ni cambios en el tráfico del juego. Falta verificar cobertura y permiso de redistribución antes de incorporar datos reales.
+La línea P1 hacia Centro es ficticia. La lectura solo contiene la versión, la parada, la línea, el sentido, la llegada prevista y la hora de origen (ambas en milisegundos Unix). El canal negocia una generación temporal por conexión y usa el reloj del anfitrión. La edad incluye la espera y puede sobreestimarse por la latencia. Enviar una muestra no implica su aceptación: el emisor recibe la confirmación al ser elegido.
+
+No hay datos en vivo de buses o aviones, horarios oficiales, conexión a servicios externos de transporte ni cambios en el tráfico del juego. Falta verificar cobertura y permiso de redistribución antes de incorporar datos reales.
 
 ## Idioma
 
