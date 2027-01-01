@@ -1,4 +1,5 @@
-import { shops } from '../interiors/rules.js';
+import { shops, restaurant } from '../interiors/rules.js';
+import { plaza } from '../interiors/plaza.js';
 import { hotels } from '../interiors/stay.js';
 import { inside } from '../world.js';
 
@@ -106,13 +107,19 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     }
     if (!nearest) continue;
     nearest.signs.push(p.name);
-    const local = shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
+    const local = p.id===plaza.id ? plaza : shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
     if (local) {
       nearest.entrance = p.id;
       nearest.puerta = local.puerta;
     }
     if (nearest.kind !== 'shed' && p.kind === 'tourism=hotel') { nearest.kind = 'hotel'; nearest.rise = 0; }
     if (nearest.kind !== 'shed' && p.kind === 'amenity=place_of_worship') nearest.kind = 'church';
+  }
+  if (restaurant) {
+    const [x,z]=restaurant.puerta;
+    const local=styles.find(s=>!s.entrance && Math.hypot(s.x-x,s.z-z)<10 &&
+      s.outline.some((a,i)=>distance2(x,z,a,s.outline[(i+1)%s.outline.length])<.001));
+    if (local) { local.entrance=restaurant.id; local.puerta=restaurant.puerta; }
   }
   for (const s of styles) finishes(s,region);
   // Resolver los avisos antes de dividir el mapa en lotes. El orden de llegada no influye.

@@ -14,6 +14,8 @@ import * as drive from './modules/drive.js';
 import * as life from './modules/life.js';
 import * as police from './modules/police.js';
 import { locate } from './game/plek.js';
+import { prepared, keepOut } from './plantas.js';
+import { findSpot } from './futbol/spot.js';
 import * as game from './modules/game.js';
 import * as interiors from './modules/interiors.js';
 
@@ -131,8 +133,18 @@ try {
   ctx.scene.background = new THREE.Color(0x90d2ef);
   let ready = false,
     interactive = false,
+    pitch = null,
     ballroom = null;
   let coach = null;
+  // La cancha de fútbol playa se carga cuando el jugador se acerca a Spratt Bight.
+  const loadFutbol = () =>
+    (pitch ??= import('./modules/futbol.js')
+      .then((m) => start('futbol', m))
+      .then((m) => (ctx.futbol = m))
+      .catch((e) => {
+        pitch = null;
+        throw e;
+      }));
   // El local de baile se carga cuando el jugador se acerca a Spratt Bight.
   const loadDance = () =>
     (ballroom ??= import('./modules/baile.js')
@@ -145,6 +157,12 @@ try {
   let last = performance.now(),
     frames = 0;
   const step = (dt) => {
+    // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
+    const visita = ctx.vuelo || ctx.plaza;
+    if (visita) {
+      modules.drive.readInput(dt);
+      return visita.update(dt);
+    }
     // Alleen spelen mag stilstaan; met anderen loopt de wereld door.
     const paused = ctx.paused && !ctx.peers.size;
     ctx.clock.hours += (dt * ctx.clock.rate) / 3600;
@@ -153,7 +171,7 @@ try {
       ctx.clock.day++;
     }
     for (const [name, m] of running)
-      if (!paused || !['drive', 'life', 'water', 'police', 'bus'].includes(name))
+      if (!paused || !['drive', 'life', 'water', 'police', 'bus', 'futbol'].includes(name))
         try {
           m?.update?.(dt);
         } catch (e) {
@@ -193,14 +211,18 @@ try {
     if (test && !ready) return;
     const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
     last = t;
-      if (!test || !q.has('manual')) {
+    if (!test || !q.has('manual')) {
       busNear(t);
+      if (ctx.pitchSpot && !pitch && t - (loadFutbol.at ?? 0) > 1500) {
+        loadFutbol.at = t;
+        if (Math.hypot(ctx.player.x - ctx.pitchSpot.x, ctx.player.z - ctx.pitchSpot.z) < 320) loadFutbol().catch(() => {});
+      }
       if (!ballroom && t - (loadDance.at ?? 0) > 1500) {
         loadDance.at = t;
         if (Math.hypot(ctx.player.x - 2149, ctx.player.z + 5206) < 260) loadDance().catch(() => {});
       }
       step(dt);
-      }
+    }
     if (ready) render(t);
     else ctx.draw();
     if (!interactive) {
@@ -213,6 +235,12 @@ try {
   await nextFrame();
   progress('Gebouwen', 'Edificios');
   const bytes = await plants;
+  await preparePlants(world, bytes);
+  // La cancha de fútbol playa se busca antes de colocar accesorios y calles: su zona queda reservada
+  // (ctx.reserved), sin sombrillas ni palmas encima.
+  ctx.pitchSpot = findSpot(ctx, { avoid: prepared.get(world) });
+  ctx.reserved = ctx.pitchSpot ? [ctx.pitchSpot] : [];
+  keepOut(world, ctx.reserved);
   const layout = streets(ctx, bytes);
   layout.catch(() => {});
   let noHouses = false;
@@ -221,7 +249,6 @@ try {
     errors.push(e.message);
     console.error(e);
   });
-  await preparePlants(world, bytes);
   const labels = {
     nature: ['Natuur', 'Naturaleza'],
     props: ['Straten', 'Calles'],
@@ -283,6 +310,7 @@ try {
     await loadSea();
     await loadNet();
     await loadBus();
+    if (ctx.pitchSpot) await loadFutbol();
     await loadDance();
   }
   await nextFrame();
