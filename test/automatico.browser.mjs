@@ -14,6 +14,12 @@ for(const mobile of [false,true]) {
     const map=page.locator('.game-map');
     await map.waitFor({timeout:5000});
     assert.equal(await page.locator('.game-automatic').count(),1);
+    const pilot=page.locator('.game-automatic');
+    if(mobile) assert.doesNotMatch(await pilot.innerText(),/· P/);
+    else {
+      await page.keyboard.press('ArrowRight');
+      assert.match(await pilot.innerText(),/Kaartpunt|Punto/);
+    }
     const rect=await map.boundingBox();
     // Un punto en la Circunvalar.
     const [x,z]=await page.evaluate(()=>quyca.ctx.world.roads.find(r=>r.name?.includes('Circunvalar')).line[40]);
@@ -23,6 +29,7 @@ for(const mobile of [false,true]) {
     await page.waitForFunction(()=>quyca.ctx.drive.auto.active,null,{timeout:3000});
     const stop=page.locator('.game-stop');
     await stop.waitFor();
+    if(mobile) assert.doesNotMatch(await stop.innerText(),/· P/);
     await page.screenshot({path:`dist/schermen/automatico-${nombre}.png`});
     assert.deepEqual(await stop.evaluate(el=>{
       const a=el.getBoundingClientRect();
@@ -51,6 +58,11 @@ for(const mobile of [false,true]) {
       await page.waitForFunction(()=>!quyca.ctx.drive.auto.active);
       await page.evaluate(()=>{pad.axes[0]=0; pad.buttons[15]={value:0,pressed:false};});
       await page.keyboard.press('m');
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      const before=await pilot.innerText();
+      await page.evaluate(()=>pad.buttons[15]={pressed:true,value:1});
+      await page.waitForFunction(label=>document.querySelector('.game-automatic')?.innerText!==label,before,{timeout:3000});
+      await page.evaluate(()=>pad.buttons[15]={pressed:false,value:0});
       await page.locator('.game-automatic').focus();
       await page.evaluate(()=>pad.buttons[0]={pressed:true,value:1});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))));
@@ -60,6 +72,11 @@ for(const mobile of [false,true]) {
       await page.keyboard.press('m');
       await page.keyboard.press('p');
       assert.ok(await active());
+    }
+    if(!mobile) {
+      await page.keyboard.press('m');
+      await page.getByRole('button',{name:/Volg werk|Seguir trabajo/}).click();
+      assert.ok(!await active());
     }
     assert.deepEqual(errors,[]);
   } finally {await close();}

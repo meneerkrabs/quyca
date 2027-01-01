@@ -366,6 +366,7 @@ export function create(ctx) {
   }
   function go(v) {
     focus = v;
+    if(auto?.active && distance(auto.destination,target())>.1) auto.park();
     close();
   }
   function button(label, fn) {
@@ -644,12 +645,17 @@ export function create(ctx) {
     input.focus();
   }
   const auto=ctx.drive.auto;
+  const shortcut=()=>matchMedia('(pointer: coarse)').matches?'':' · P';
+  let bound;
   const halt=element(u.root,'button','',()=>auto.park());
   halt.className='game-stop';
   halt.hidden=true;
   function pilot(point) {
     if(auto.active) return auto.park();
-    if(auto.start(point??target()) && point) go(point);
+    if(auto.start(point??target())) {
+      bound=auto.destination;
+      if(point) go(point);
+    }
   }
   function map() {
     show(t('Kaart · San Andrés', 'Mapa · San Andrés'));
@@ -665,10 +671,18 @@ export function create(ctx) {
     const center = { x: 400, z: 0 };
     const paint = () => draw(c, selected === p ? target() : selected, true, layer, scale, center);
     paint();
-    if(auto.allowed()) button(auto.active?t('Stop','Parar'):t('Automatisch rijden','Conducción automática')+' · P',()=>{
+    const start=auto.allowed() && button('',()=>{
       close();
       pilot(selected===p?null:selected);
-    }).className='game-automatic';
+    });
+    const label=()=>{
+      if(!start) return;
+      start.className='game-automatic';
+      const v=auto.destination || (selected===p?target():selected);
+      start.textContent=(auto.active?t('Stop','Parar'):t('Automatisch rijden','Conducción automática'))+
+        ' · '+(v.name||t('Werk','Trabajo'))+shortcut();
+    };
+    label();
     const pick = button(shareLabel(), () => share(selected));
     c.style.cursor = 'crosshair';
     const offset = (e) => {
@@ -691,17 +705,24 @@ export function create(ctx) {
     );
     c.onclick = (e) => {
       const d = offset(e);
+      select(center.x+d.x/scale,center.z+d.z/scale);
+    };
+    c.nudge=(dx,dz)=>{
+      const v=selected===p?(focus||p):selected;
+      select(v.x+dx*45/scale,v.z+dz*45/scale);
+    };
+    function select(x,z) {
       selected = {
-        x: center.x + d.x / scale,
-        z: center.z + d.z / scale,
+        x,z,
         yaw: 0,
         mode: 'voet',
-        name: t('Kaartpunt', 'Punto'),
+        name: t('Kaartpunt', 'Punto')+` (${Math.round(x)}, ${Math.round(z)})`,
       };
       paint();
+      label();
       pick.title = spotURL(selected);
       route.hidden = false;
-    };
+    }
     const route = button(t('Naar kaartpunt', 'Ir al punto'), () => go(selected));
     route.hidden = true;
     button(t('Volg werk', 'Seguir trabajo'), () => go(null));
@@ -918,7 +939,11 @@ export function create(ctx) {
       }
       if (screen && e.code.startsWith('Arrow')) {
         e.stopImmediatePropagation();
-        if (['ArrowUp', 'ArrowDown'].includes(e.code)) {
+        const map=panel.querySelector('.game-map');
+        if(map && !e.shiftKey) {
+          e.preventDefault();
+          map.nudge(+(e.code==='ArrowRight')-+(e.code==='ArrowLeft'),+(e.code==='ArrowDown')-+(e.code==='ArrowUp'));
+        } else if (['ArrowUp', 'ArrowDown'].includes(e.code)) {
           e.preventDefault();
           move(e.code === 'ArrowUp' ? -1 : 1);
         }
@@ -938,7 +963,7 @@ export function create(ctx) {
   let held = [], confirmPilot;
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
-    const edge = (i) => buttons[i]?.pressed && !held[i];
+    const edge = (i) => !!buttons[i]?.pressed && !held[i];
     // A también es el freno de mano: confirmar el piloto al soltar, no al pulsar.
     if (confirmPilot && !buttons[0]?.pressed) {
       if (screen && document.activeElement===confirmPilot) confirmPilot.click();
@@ -947,7 +972,9 @@ export function create(ctx) {
     if (edge(9)) toggle();
     else if (edge(8)) screen ? close() : map();
     else if (screen) {
-      if (edge(1)) close();
+      const map=panel.querySelector('.game-map');
+      if(map && (edge(14)||edge(15)||edge(4)||edge(5))) map.nudge(+edge(15)-+edge(14),+edge(5)-+edge(4));
+      else if (edge(1)) close();
       else if (edge(12) || edge(13)) move(edge(12) ? -1 : 1);
       else if (edge(0) && document.activeElement.matches('.game-automatic')) confirmPilot=document.activeElement;
       else if (edge(0) && document.activeElement.tagName === 'BUTTON' && panel.contains(document.activeElement))
@@ -963,9 +990,10 @@ export function create(ctx) {
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   function update(dt) {
+    if(bound && bound===auto.destination && distance(bound,target())>.1) auto.park();
     halt.hidden=!auto.active || !!screen;
     if(!halt.hidden) {
-      const label=t('Stop · P','Parar · P');
+      const label=t('Stop','Parar')+shortcut();
       if(halt.textContent!==label) halt.textContent=label;
     }
     rides.update();
