@@ -60,7 +60,7 @@ export function automatic(ctx,source) {
       if(free(q)) { endpoint=q; last.length=length-d+1; break; }
     }
   }
-  function start(goal) {
+  function start(goal,alternativa=false) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
     if(ctx.world.blocks) {
@@ -69,13 +69,14 @@ export function automatic(ctx,source) {
       const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
       destination=goal && {...goal};
       if(goal && distance(p,goal)<5 && free(p)) { park(); notify(arrival()); return true; }
-      const ruta=goal && plan(p,goal,{r,end,radio:wheelbase*1.15,cruise:10});
+      const ruta=goal && plan(p,goal,{r,end,radio:wheelbase*1.15,cruise:10},alternativa?q=>free({...q,vehicle:p.vehicle,yaw:Math.atan2(-q.dx,-q.dz)}):null);
       if(!ruta) { stop(t('Geen route','Sin ruta')); return false; }
       const {x,z,dx,dz}=ruta.at(-1);
       endpoint={x,z,yaw:Math.atan2(-dx,-dz),vehicle:p.vehicle};
       if(!free(endpoint)) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
       edges=carril=ruta; metros=blocked=0;
-      notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
+      if(distance(endpoint,goal)>5.5) notify(t('Geen route tot het doel. Naar het dichtstbijzijnde bereikbare punt','Sin ruta hasta la meta. Al punto accesible más cercano'));
+      else notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
       return true;
     }
     if (!plan || calles!==ctx.world.roads) {
@@ -261,6 +262,9 @@ export function automatic(ctx,source) {
     return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
   }
   // No situar una parada de la flota sobre la salida del automático.
+  function previsto(d) {
+    if(carril && metros+d<=carril.at(-1).d) return pose(carril,metros+d);
+  }
   function necesita(q) {
     if(!carril) return false;
     for(let d=metros;d<Math.min(metros+400,carril.at(-1).d);d+=3) {
@@ -270,5 +274,5 @@ export function automatic(ctx,source) {
     return false;
   }
   function park() { stop(); hold=true; }
-  return {start,stop,park,cancel,controls,seguir,necesita,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
+  return {start,stop,park,cancel,controls,seguir,necesita,previsto,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
 }

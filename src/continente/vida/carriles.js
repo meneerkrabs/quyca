@@ -1,7 +1,7 @@
 import { altura, distancia2, redLocal } from './red.js';
 import { muro, ocupa } from '../../drive/cuerpo.js';
 
-const corte=e=>Math.min(6,e.length*.47);
+const corte=e=>Math.min(8,e.length*.47);
 const proyectar=(e,q)=>(q.x-e.a.x)*e.dx+(q.z-e.a.z)*e.dz;
 function eje(e,s) {
   const w=e.road.width<4.6?0:e.offset;
@@ -41,8 +41,11 @@ export function tramo(ctx,c,e,o,desde,hasta) {
   }
   const n=Math.max(1,Math.ceil((hasta-desde)/.9));
   for(let i=0;i<=n;i++) if(!agregar(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,e.dx,e.dz)) return;
-  if(o) {
-    const f=eje(o,Math.min(corte(e),corte(o))), l=Math.sqrt(distancia2(b,f)), h=l*.39;
+  if(!o) return puntos;
+  const recta=puntos.length, base=d;
+  for(const factor of [.39,.335,.48]) {
+    puntos.length=recta; d=base;
+    const f=eje(o,Math.min(e.length-hasta,corte(o))), l=Math.sqrt(distancia2(b,f)), h=l*factor;
     const h1=Math.min(h,(e.length-hasta)*.76),h2=Math.min(h,corte(o)*.76);
     const ux=e.dx*h1,uz=e.dz*h1,vx=o.dx*h2,vz=o.dz*h2;
     const wx=f.x-b.x-ux-vx,wz=f.z-b.z-uz-vz;
@@ -53,10 +56,10 @@ export function tramo(ctx,c,e,o,desde,hasta) {
       const m=Math.hypot(x,z);
       const cruz=x*(u*(wz-uz)+t*(vz-wz))-z*(u*(wx-ux)+t*(vx-wx));
       if(m<.001 || !agregar(b.x+3*t*u*ux+t*t*(3-2*t)*(f.x-b.x)-3*t*t*u*vx,
-        b.z+3*t*u*uz+t*t*(3-2*t)*(f.z-b.z)-3*t*t*u*vz,x/m,z/m,1.5*m**3/Math.abs(cruz))) return;
+        b.z+3*t*u*uz+t*t*(3-2*t)*(f.z-b.z)-3*t*t*u*vz,x/m,z/m,1.5*m**3/Math.abs(cruz))) break;
+      if(i===pasos) return puntos;
     }
   }
-  return puntos;
 }
 
 export function ejes(ruta,d,c) {
@@ -143,7 +146,8 @@ export function planificador(ctx) {
   // Memorizar longitudes, no miles de poses. El último enlace se verifica
   // otra vez al materializar la ruta para no retener terreno descargado.
   let longitudes=new WeakMap(), casas, vehiculo;
-  return (p,meta,c)=>{
+  return (p,meta,c,alternativa)=>{
+    let mejor=Infinity, cercana;
     if(casas!==ctx.world.buildings || vehiculo!==p.vehicle) {
       casas=ctx.world.buildings; vehiculo=p.vehicle; longitudes=new WeakMap();
     }
@@ -158,43 +162,50 @@ export function planificador(ctx) {
       const d=Math.sqrt(distancia2(eje(e,inicio),p));
       if(d<Math.min(5,e.road.width/2+1)) ofrecer(e,inicio,d);
     }
+    function armar(actual,final) {
+      const partes=[final], ruta=[];
+      for(let a=actual;a.previo;a=a.previo) {
+        const b=a.previo, parte=tramo(ctx,c,b.e,a.e,b.inicio,b.e.length-a.inicio);
+        if(!parte) return;
+        partes.push(parte);
+      }
+      for(const parte of partes.reverse()) {
+        const base=ruta.at(-1)?.d??0;
+        for(const q of parte) if(!ruta.length || q.d>0) { q.d+=base; ruta.push(q); }
+      }
+      if(ruta.length>1) return ruta;
+    }
     while(abiertos.size) {
       let actual;
       for(const a of abiertos.values()) if(!actual || a.f<actual.f) actual=a;
       const {e,inicio,g}=actual;
       abiertos.delete(e);
       const fin=Math.max(inicio,Math.min(e.length,proyectar(e,meta)));
-      if(distancia2(eje(e,fin),meta)<5.5**2) {
+      const error=distancia2(eje(e,fin),meta);
+      if(error<5.5**2 || alternativa && error<mejor) {
         const final=tramo(ctx,c,e,null,inicio,fin);
-        if(final) {
-          const partes=[final], ruta=[];
-          for(let a=actual;a.previo;a=a.previo) {
-            const b=a.previo, parte=tramo(ctx,c,b.e,a.e,b.inicio,b.e.length-a.inicio);
-            if(!parte) return;
-            partes.push(parte);
-          }
-          for(const parte of partes.reverse()) {
-            const base=ruta.at(-1)?.d??0;
-            for(const q of parte) if(!ruta.length || q.d>0) { q.d+=base; ruta.push(q); }
-          }
-          if(ruta.length>1) return ruta;
+        if(final && (actual.previo || final.length>1)) {
+          if(error<5.5**2) return armar(actual,final);
+          if(alternativa?.(final.at(-1))) { mejor=error; cercana={actual,final}; }
         }
       }
       for(const o of e.b.out) {
         if(o.b===e.a) continue;
-        const h=Math.min(corte(e),corte(o));
+        let h=Math.min(corte(e),corte(o));
         if(g+e.length-inicio-h>=(coste.get(o)??Infinity)) continue;
         let salidas=longitudes.get(e);
         if(!salidas) longitudes.set(e,salidas=[]);
         let enlace=salidas.find(q=>q.o===o && q.inicio===inicio);
         if(!enlace) {
-          const l=tramo(ctx,c,e,o,inicio,e.length-h)?.at(-1).d;
-          enlace={o,inicio,l};
+          let l=tramo(ctx,c,e,o,inicio,e.length-h)?.at(-1).d;
+          if(!l && h>6) { h=6; l=tramo(ctx,c,e,o,inicio,e.length-h)?.at(-1).d; }
+          enlace={o,inicio,l,h};
           if(actual.previo) salidas.push(enlace);
         }
-        if(enlace.l) ofrecer(o,h,g+enlace.l,actual);
+        if(enlace.l) ofrecer(o,enlace.h,g+enlace.l,actual);
       }
     }
+    if(cercana) return armar(cercana.actual,cercana.final);
   };
 }
 
