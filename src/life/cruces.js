@@ -46,6 +46,19 @@ export function cruzar(a,cars,dt,player) {
   const dx=h.dz*sign,dz=-h.dx*sign;
   const ritmo=a.phase>4 || t.espera>6?3.2:1.65;
   a.vx=a.vz=0;
+  const ocupado=(x,z)=>player?.mode==='voertuig' && (x-player.x)**2+(z-player.z)**2<5 ||
+    cars.some(o=>Math.abs((x-o.x)*o.dx+(z-o.z)*o.dz)<o.end+o.r+.45 &&
+      Math.abs((x-o.x)*o.dz-(z-o.z)*o.dx)<o.r+.42);
+  // Si el camino queda ocupado, buscar el extremo libre sin saltar el vehículo.
+  function bordear() {
+    t.quieto=(t.quieto||0)+dt;
+    if(t.quieto<1) return;
+    const s=t.sentido??=a.phase>3?1:-1;
+    const x=a.x+h.dx*s*dt*1.65,z=a.z+h.dz*s*dt*1.65;
+    if(ocupado(x,z)) { t.sentido=-s; return; }
+    a.dx=h.dx*s; a.dz=h.dz*s; a.vx=a.dx*1.65; a.vz=a.dz*1.65;
+    a.x=x; a.z=z;
+  }
   if(t.avance===t.meta) {
     t.espera+=dt; a.wave=t.espera>3;
     a.dx=h.dx; a.dz=h.dz;
@@ -56,19 +69,20 @@ export function cruzar(a,cars,dt,player) {
       return lado>-.5 && lado<w+.5 && d> -o.end-o.r && d<o.end+o.r+.7+Math.max(0,o.speed)*(w/ritmo+.45);
     };
     if(cars.some(peligro)) {
+      if(t.espera>8 && t.avance) bordear();
       if(t.espera>18 && !t.avance) { a.travesia=null; a.wave=false; }
       return;
     }
     t.meta+=w; a.wave=false; t.ritmo=ritmo;
   }
   const paso=Math.min(t.meta-t.avance,dt*t.ritmo),x=a.x+paso*dx,z=a.z+paso*dz;
-  if(player && player.mode==='voertuig' && (x-player.x)**2+(z-player.z)**2<5) return;
-  if(cars.some(o=>Math.abs((x-o.x)*o.dx+(z-o.z)*o.dz)<o.end+o.r+.45 &&
-      Math.abs((x-o.x)*o.dz-(z-o.z)*o.dx)<o.r+.42)) return;
+  if(ocupado(x,z)) return bordear();
+  t.quieto=0;
   a.dx=dx; a.dz=dz; a.vx=dx*t.ritmo; a.vz=dz*t.ritmo;
   t.avance+=paso; a.x=x; a.z=z;
   if(t.avance===2*w) {
-    a.x=h.x+dx*2*w; a.z=h.z+dz*2*w;
+    const desvio=(a.x-h.x)*h.dx+(a.z-h.z)*h.dz;
+    a.x=h.x+dx*2*w+h.dx*desvio; a.z=h.z+dz*2*w+h.dz*desvio;
     a.home={...h,x:a.x,z:a.z,w:-h.w}; a.travesia=null;
   }
 }

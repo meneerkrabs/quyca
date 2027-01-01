@@ -116,3 +116,13 @@ test('un peatón espera antes de la primera calzada y comprueba la segunda',asyn
   for(let i=0;i<80 && a.z> -4.75;i++) paso();
   assert.equal(a.z,-4.75);
 });
+test('un peatón bordea el carro estacionado sin quedarse en la calzada',async()=>{
+  const {cruzar}=await import('../src/life/cruces.js');
+  const a={x:0,z:4,home:{x:0,z:4,w:4,dx:1,dz:0},phase:5,r:.34};
+  const p={mode:'voertuig',x:0,z:0};
+  for(let i=0;i<600 && a.z> -4;i++) {
+    cruzar(a,[],.05,p);
+    assert.ok(Math.hypot(a.x,a.z)>=2.2);
+  }
+  assert.equal(a.z,-4);
+});
