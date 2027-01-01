@@ -223,3 +223,35 @@ test('un préstamo vencido durante una caída termina al levantarse',t=>{
   assert.equal(drive.source,null);
   assert.equal(player.mode,'voet');
 });
+import { makeContext } from '../src/context.js';
+
+test('Sin permiso ni salida, el controlador inmoviliza la moto aunque se mantenga el acelerador', t => {
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const ctx=makeContext({buildings:[],areas:[],height:()=>1,onLand:()=>true,
+    roads:[{kind:'trunk',width:6,line:[[0,10],[0,8],[0,6],[0,4]]}]});
+  const drive=ctx.drive=controller(ctx), p=ctx.player, buttons={};
+  ctx.setLang('es');
+  ctx.bus.emit('vehicle',{vehicle:'voet'});
+  ctx.peers.set('B',{...p,mode:'voertuig',vehicle:'scooter',name:'Luz'});
+  let token;
+  ctx.net.send=(type,d)=>{if(type==='ride:request')token=d.token;return true;};
+  const ride=sharing(ctx,{show(){},close(){},button(k,f){buttons[k]=f;return {classList:{add(){}}};}});
+  ride.menu(); buttons['Pedir prestado · Luz']();
+  ctx.bus.emit('net:msg',{from:'B',type:'ride:accept',data:{to:ctx.net.id,kind:'loan',vehicle:'scooter',token}});
+  assert.equal(drive.source,'loan');
+  ctx.input.throttle=1;
+  drive.update(.05);
+  assert.ok(p.speed>0);
+  const {x,z}=p, dry=drive.space.dry;
+  drive.space.dry=()=>false;
+  drive.space.nearest=()=>null;
+  p.fall=.06; now=4000;
+  drive.update(.05); ride.update();
+  for (let i=0;i<10;i++) { drive.update(.05); ride.update(); }
+  assert.equal(drive.source,'loan');
+  assert.deepEqual([p.speed,p.x,p.z],[0,x,z]);
+  drive.space.dry=dry; ride.update();
+  assert.equal(p.mode,'voet');
+  assert.equal(drive.source,null);
+});

@@ -141,8 +141,8 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       if (d > WADE || (d && ground(a, b) < -1.2)) return { kind: 'sea', id: 'sea' };
     }
     for (const [id, other] of dynamic) {
-      // Una lagartija se aparta: no frena ni tumba a nadie.
-      if (other === ignore || other.small) continue;
+      // Una lagartija se aparta; las aves vuelan por encima y los peces nadan por debajo.
+      if (other === ignore || other.small || other.air || other.water) continue;
       const ox = x - other.x, oz = z - other.z;
       const t = clamp(ox * u + oz * v, -span, span);
       const dx = ox - u * t, dz = oz - v * t;
@@ -151,7 +151,7 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       // Een voorbijganger kan zelf in de speler stappen. Wegbewegen blijft mogelijk.
       const ax = p.x - other.x, az = p.z - other.z, h = clamp(ax * u + az * v, -span, span);
       if (d2 > (ax - u * h) ** 2 + (az - v * h) ** 2 + 1e-12) continue;
-      return { kind: other.kind, id, dx, dz };
+      return { kind: other.kind, id, dx, dz, vx: other.vx, vz: other.vz };
     }
   }
   // Zichtbare grond; voorbij de kustlijn loopt die af naar de zeebodem.

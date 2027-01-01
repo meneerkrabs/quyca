@@ -69,7 +69,7 @@ Taxi: a pie, pedir uno en el menú o elegir Viajar junto a un taxi detenido. `ga
 
 Taller Brisa: el menú indica el camino hasta el punto de alquiler. A pie se contrata o se recoge el modelo; al bajar queda disponible otra vez en el taller hasta devolverlo allí. `rental` (cadena vacía en partidas anteriores) y el pago se guardan juntos sin modificar `ride`. Los valores son propuestas de equilibrio del juego.
 
-En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. `ride:alive` confirma la entrada y se renueva cada segundo con respuesta del dueño. El viajero espera hasta 4 s y el dueño hasta 7 s; las poses normales no prolongan el permiso. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
+En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajero. `game/sharing.js` vincula `ride:request`, `ride:accept` y `ride:end` al par, modelo, modalidad y número de solicitud. El dueño acepta expresamente y durante el préstamo no puede volver a subir al original. Al bajar o perder al par se libera el acuerdo. `ride:alive` confirma la entrada y se renueva cada segundo con respuesta del dueño. El viajero espera hasta 4 s y el dueño hasta 7 s; las poses normales no prolongan el permiso. El controlador consulta `ctx.loanValid()` antes de simular: si vence el permiso, inmoviliza el vehículo hasta que termine la caída y haya una salida libre. La pose `buszit` representa al pasajero remoto sin dibujar otra carrocería. El anfitrión del tráfico no interviene.
 
 ## Interiores
 
@@ -78,6 +78,16 @@ En el menú, a pie junto al conductor parado, pedir prestado o viajar de pasajer
 Al entrar a pie, `drive` sigue leyendo controles y deja al jugador público en la puerta. `interiors` dibuja una sola sala, con cámara en primera persona y colisiones independientes de la calidad. Al salir libera sus mallas y texturas, descarta la canasta y pide un `teleport` a la acera, incluso después del cierre. F o X toma o paga; E o Y devuelve el último producto o consume uno comprado. También hay botones y se puede consumir desde la bitácora.
 
 `ctx.inventory.change` confirma en un solo guardado el saldo, el recibo único de `pay` y los productos en `found`. La red no interviene. El mensaje opcional `interior` usa `net:msg` con `[id, x, z, yaw]` locales o `null` al salir. Se descartan posiciones imposibles y visitas caducadas. Los clientes antiguos siguen viendo la posición exterior. `node test/interiors-p2p.mjs` comprueba dos jugadores con señalización real.
+
+### Noche compartida
+
+El anfitrión consulta a los presentes durante 30 segundos. La solicitud lleva un identificador que el anfitrión devuelve en la consulta. Solo se vota automáticamente si coinciden la solicitud, el anfitrión y el amanecer. Una salida deja de contar; una incorporación reinicia la consulta. El reloj `w` incluye para pares con `night:version` 1 la última decisión `{id,day,hours:7}`. Los clientes anteriores reciben la terna habitual. Si el sucesor perdió `commit`, un testigo rechaza el reloj anterior al amanecer y devuelve la decisión. El sucesor solo la recupera si votó sí en esa consulta y el testigo participó. El objetivo es absoluto: repetirlo no suma otro día. Si nadie conectado recibió la decisión no se puede reconstruir por unanimidad supuesta.
+
+La reserva local tiene una llave por identificador en `localStorage`. Las partidas anteriores con reserva reciben su llave al cargarse. A las 11:00 se retira primero la llave y se descarta la reserva en memoria, incluso si no queda cuota para actualizar la partida. Al cargar, una reserva marcada sin llave no da acceso. La entrega voluntaria sigue siendo transaccional.
+
+### Alojamientos de Bogotá
+
+`data/bogota/hoteles.json` es una capa separada del IDT, no visible en el juego. El filtrado de duplicados y la exclusión de casos concretos no garantizan que se hayan eliminado todos los nombres personales. Antes de mostrar esta capa en el juego se debe revisar la totalidad de los registros, incluidos sus nombres.
 
 ## Hud
 

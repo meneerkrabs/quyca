@@ -4,6 +4,9 @@ import { distance } from './map.js';
 export function sharing(ctx, {button,close,show}) {
   const {net,bus,peers,player:p,drive,t} = ctx;
   let pending, active, leaving, serial = crypto.getRandomValues(new Uint32Array(1))[0];
+  // El controlador puede actualizarse antes de que se procese el vencimiento.
+  ctx.loanValid = () => active?.kind === 'loan' && !active.owner && peers.has(active.to) &&
+    performance.now() < active.until;
   const near = o => o && distance(p,o) < 6 && Math.abs(o.speed) < 1 && Math.abs(p.speed) < 1 && !p.busy;
   const label = kind => kind === 'loan' ? t('Lenen','Pedir prestado') : t('Meerijden','Viajar de pasajero');
   function menu() {
