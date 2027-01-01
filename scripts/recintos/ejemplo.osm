@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="recintos-ejemplo">
+  <node id="1001" lat="4.606" lon="-74.106">
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="enclosure"/>
+    <tag k="name" v="Zoo Falso"/>
+  </node>
+  <node id="1003" lat="4.605" lon="-74.105">
+    <tag k="tourism" v="zoo"/>
+  </node>
+  <node id="1004" lat="4.2" lon="-74.2">
+    <tag k="tourism" v="aquarium"/>
+  </node>
+  <node id="1005" lat="4.2" lon="-74.1999">
+    <tag k="tourism" v="aquarium"/>
+  </node>
+  <node id="1006" lat="4.5" lon="-73.5">
+    <tag k="tourism" v="zoo"/>
+    <tag k="phone" v="3001234567"/>
+  </node>
+  <node id="1009" lat="3.0" lon="-72.0">
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="petting_zoo"/>
+  </node>
+  <node id="1013" lat="1.0" lon="-69.0">
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="mixto_raro"/>
+  </node>
+  <node id="1018" lat="1.0" lon="-66.0">
+    <tag k="tourism" v="zoo"/>
+  </node>
+  <node id="1019" lat="4.595" lon="-74.105">
+    <tag k="tourism" v="aquarium"/>
+  </node>
+  <node id="1099" lat="0.8" lon="-68.5">
+    <tag k="name" v="Nodo Ficticio"/>
+    <tag k="email" v="falso@example.invalid"/>
+  </node>
+  <node id="5000" lat="4.59" lon="-74.11"/>
+  <node id="5001" lat="4.59" lon="-74.08999999999999"/>
+  <node id="5002" lat="4.609999999999999" lon="-74.08999999999999"/>
+  <node id="5003" lat="4.609999999999999" lon="-74.11"/>
+  <node id="5004" lat="4.60475" lon="-74.10525"/>
+  <node id="5005" lat="4.60475" lon="-74.10475000000001"/>
+  <node id="5006" lat="4.605250000000001" lon="-74.10475000000001"/>
+  <node id="5007" lat="4.605250000000001" lon="-74.10525"/>
+  <node id="5008" lat="4.39975" lon="-72.90025"/>
+  <node id="5009" lat="4.39975" lon="-72.89975000000001"/>
+  <node id="5010" lat="4.400250000000001" lon="-72.89975000000001"/>
+  <node id="5011" lat="4.400250000000001" lon="-72.90025"/>
+  <node id="5012" lat="3.99" lon="-73.01"/>
+  <node id="5013" lat="3.99" lon="-72.99"/>
+  <node id="5014" lat="4.01" lon="-72.99"/>
+  <node id="5015" lat="4.01" lon="-73.01"/>
+  <node id="5016" lat="1.99975" lon="-71.00025"/>
+  <node id="5017" lat="1.99975" lon="-70.99975"/>
+  <node id="5018" lat="2.00025" lon="-70.99975"/>
+  <node id="5019" lat="2.00025" lon="-71.00025"/>
+  <node id="5020" lat="1.49875" lon="-70.20125"/>
+  <node id="5021" lat="1.49875" lon="-70.19875"/>
+  <node id="5022" lat="1.50125" lon="-70.19875"/>
+  <node id="5023" lat="1.50125" lon="-70.20125"/>
+  <node id="5024" lat="1.1997499999999999" lon="-69.50025"/>
+  <node id="5025" lat="1.1997499999999999" lon="-69.49975"/>
+  <node id="5026" lat="1.20025" lon="-69.49975"/>
+  <node id="5027" lat="1.20025" lon="-69.50025"/>
+  <node id="5028" lat="0.99975" lon="-68.00025"/>
+  <node id="5029" lat="0.99975" lon="-67.99975"/>
+  <node id="5030" lat="1.00025" lon="-67.99975"/>
+  <node id="5031" lat="1.00025" lon="-68.00025"/>
+  <node id="5032" lat="0.99975" lon="-67.99875"/>
+  <node id="5033" lat="0.99975" lon="-67.99825000000001"/>
+  <node id="5034" lat="1.00025" lon="-67.99825000000001"/>
+  <node id="5035" lat="1.00025" lon="-67.99875"/>
+  <node id="5036" lat="0.99975" lon="-67.99725"/>
+  <node id="5037" lat="0.99975" lon="-67.99675"/>
+  <node id="5038" lat="1.00025" lon="-67.99675"/>
+  <node id="5039" lat="1.00025" lon="-67.99725"/>
+  <way id="2000">
+    <nd ref="5000"/>
+    <nd ref="5001"/>
+    <nd ref="5002"/>
+    <nd ref="5003"/>
+    <nd ref="5000"/>
+    <tag k="tourism" v="zoo"/>
+    <tag k="name" v="Parque Ficticio"/>
+    <tag k="phone" v="3001234567"/>
+    <tag k="email" v="falso@example.invalid"/>
+    <tag k="website" v="https://example.invalid"/>
+    <tag k="opening_hours" v="24/7"/>
+    <tag k="species:wikidata" v="Q1"/>
+  </way>
+  <way id="2002">
+    <nd ref="5004"/>
+    <nd ref="5005"/>
+    <nd ref="5006"/>
+    <nd ref="5007"/>
+    <nd ref="5004"/>
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="aviary"/>
+  </way>
+  <way id="2007">
+    <nd ref="5008"/>
+    <nd ref="5009"/>
+    <nd ref="5010"/>
+    <nd ref="5011"/>
+    <nd ref="5008"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2008">
+    <nd ref="5012"/>
+    <nd ref="5013"/>
+    <nd ref="5014"/>
+    <nd ref="5015"/>
+    <nd ref="5012"/>
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="wildlife_park"/>
+  </way>
+  <way id="2010">
+    <nd ref="5016"/>
+    <nd ref="5017"/>
+    <nd ref="5018"/>
+    <nd ref="5019"/>
+    <nd ref="5016"/>
+    <tag k="tourism" v="zoo"/>
+    <tag k="zoo" v="reptile"/>
+  </way>
+  <way id="2011">
+    <nd ref="5020"/>
+    <nd ref="5021"/>
+    <nd ref="5022"/>
+    <nd ref="5023"/>
+    <nd ref="5020"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2012">
+    <nd ref="5024"/>
+    <nd ref="5025"/>
+    <nd ref="5026"/>
+    <nd ref="5027"/>
+    <nd ref="5024"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2015">
+    <nd ref="5028"/>
+    <nd ref="5029"/>
+    <nd ref="5030"/>
+    <nd ref="5031"/>
+    <nd ref="5028"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2016">
+    <nd ref="5032"/>
+    <nd ref="5033"/>
+    <nd ref="5034"/>
+    <nd ref="5035"/>
+    <nd ref="5032"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2017">
+    <nd ref="5036"/>
+    <nd ref="5037"/>
+    <nd ref="5038"/>
+    <nd ref="5039"/>
+    <nd ref="5036"/>
+    <tag k="tourism" v="zoo"/>
+  </way>
+  <way id="2020">
+    <tag k="tourism" v="zoo"/>
+    <tag k="name" v="Vía Vacía Ficticia"/>
+  </way>
+  <relation id="300">
+    <member type="node" ref="1006" role=""/>
+    <member type="way" ref="2007" role=""/>
+    <tag k="type" v="site"/>
+    <tag k="name" v="Agrupación Ficticia"/>
+  </relation>
+  <relation id="301">
+    <member type="node" ref="1099" role=""/>
+    <tag k="type" v="site"/>
+    <tag k="tourism" v="aquarium"/>
+    <tag k="name" v="Acuario Ficticio"/>
+  </relation>
+</osm>
