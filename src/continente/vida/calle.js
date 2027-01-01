@@ -117,8 +117,13 @@ export function calle(ctx,semilla=715) {
     reloj=.12;
     const {autos}=demanda(ctx);
     for(let j=0;j<(inicio?autos*9:2) && cars.length<autos;j++) {
-      const cerca=inicio && autos>6 && j<3 && frente(muestra,p,20+j*16);
-      const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)], s=cerca?.s??azar()*e.length;
+      // Al abrir, muestrear también el sentido que se acerca por detrás.
+      const cerca=inicio && autos>6 && j<4 && frente(muestra,p,j===3?-46:20+j*16);
+      let e=cerca?.e??muestra[Math.floor(azar()*muestra.length)], s=cerca?.s??azar()*e.length;
+      if(cerca && j===3 && (p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz<s) {
+        const otro=e.b.out.find(o=>o.b===e.a);
+        if(otro) { e=otro; s=e.length-s; }
+      }
       if(!red.vias.has(e) || e.road.kind==='service' && azar()<.8) continue;
       const q=point(e,s), d=distancia2(q,p);
       if(d<11**2 || d>(inicio && j<autos*3?80:240)**2 || !permitido(p,q,world.listo,inicio) ||
@@ -130,7 +135,7 @@ export function calle(ctx,semilla=715) {
       c.ruta=itinerario(ctx,c,e,s);
       if(!c.ruta || !reservar(c)) continue;
       Object.assign(c,pose(c.ruta,0));
-      if(!permitido(p,c,world.listo,inicio) || !inicio && aLaVista(ctx.camera,c) || peatones.some(a=>ocupa(c,a))) continue;
+      if(!permitido(p,c,world.listo,inicio) || !inicio && aLaVista(ctx.camera,c) || peatones.some(a=>distancia2(c,a)<(c.end+c.r+2)**2)) continue;
       c.id=++serie; if(type===1) c.helmet=azar()<.5;
       registrar(c,true); cars.push(c); dynamic.set('life:v'+c.id,c);
     }

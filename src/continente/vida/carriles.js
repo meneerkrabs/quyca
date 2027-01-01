@@ -1,5 +1,5 @@
 import { altura, distancia2 } from './red.js';
-import { muro } from '../../drive/cuerpo.js';
+import { muro, ocupa } from '../../drive/cuerpo.js';
 
 const corte=e=>Math.min(6,e.length*.47);
 const proyectar=(e,q)=>(q.x-e.a.x)*e.dx+(q.z-e.a.z)*e.dz;
@@ -54,6 +54,37 @@ export function tramo(ctx,c,e,o,desde,hasta) {
   return puntos;
 }
 
+// Reservar el desvío completo, incluso si el obstáculo ocupa varios arcos.
+function rodear(ctx,c,ruta) {
+  const p=ctx.player;
+  if(ctx.sinJugador || Math.abs(p.speed)>.4) return ruta;
+  const toca=q=>Math.abs(q.y-p.y)<2.8 && ocupa(q,p);
+  const i=ruta.findIndex(toca);
+  if(i<0) return ruta;
+  const j=ruta.findLastIndex(toca), entrada=ruta[i].d-1,salida=ruta[j].d+1;
+  for(const lado of [-1,1]) for(let w=.5;w<=4.5;w+=.25) {
+    const desvio=[];
+    for(const a of ruta) {
+      const t=Math.max(0,1-Math.max(0,entrada-a.d,a.d-salida)/12);
+      const h=lado*w*t*t*(3-2*t),x=a.x-h*a.dz,z=a.z+h*a.dx;
+      if(margen(a.edge,x,z)<c.r) break;
+      const q={...a,x,z};
+      if(t) {
+        const giro=lado*w*6*t*(1-t)*Math.sign(entrada-a.d)/12;
+        const l=Math.hypot(1,giro);
+        q.dx=(a.dx-giro*a.dz)/l; q.dz=(a.dz+giro*a.dx)/l;
+        if(toca(q) || !ctx.world.listo(x,z) || muro(q,ctx.drive.space.wall,.08)) break;
+        if(!Number.isFinite(a.edge.y0)) q.y=ctx.world.height(x,z);
+        q.limite=Math.min(5,q.limite);
+      }
+      const b=desvio.at(-1);
+      if(b) q.d=b.d+Math.sqrt(distancia2(q,b));
+      desvio.push(q);
+    }
+    if(desvio.length===ruta.length) return desvio;
+  }
+}
+
 export function itinerario(ctx,c,inicial,s) {
   const p=ctx.player, vistos=new Set(), ruta=[];
   let presupuesto=90;
@@ -86,7 +117,7 @@ export function itinerario(ctx,c,inicial,s) {
     const a=ruta[i],b=ruta[i+1],l=b.d-a.d;
     a.limite=Math.min(a.limite,Math.sqrt(b.limite**2+7*l),c.cruise/(1+Math.abs(b.y-a.y)/l));
   }
-  return ruta;
+  return rodear(ctx,c,ruta);
 }
 
 export function pose(ruta,d) {
