@@ -89,6 +89,7 @@ export function mundo(spawn) {
       world.roads = unicas(zona.flatMap((b) => b.datos.roads));
       localAltura = plataforma(world.roads, dem, conductor);
       world.enlaces = extremos(world.roads);
+      world.areas = zona.flatMap(b => b.datos.areas ?? []);
       world.buildings = zona.flatMap((b) => b.datos.buildings);
       local = makeSpace(
         world,

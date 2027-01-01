@@ -1,3 +1,4 @@
+import { recordar } from './inicio/panel.js';
 import { initial, storageKey } from './gfx.js';
 import { renderer } from './gfx/depth.js';
 import { monitor } from './gfx/monitor.js';
@@ -164,6 +165,7 @@ try {
     // Visita local: no avanza la isla ni se mueve el vehículo aparcado.
     const visita = ctx.vuelo || ctx.plaza;
     if (visita) {
+      if (document.querySelector('dialog.inicio[open]')) return;
       modules.drive.readInput(dt);
       return visita.update(dt);
     }
@@ -324,6 +326,7 @@ try {
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);
   progress('Klaar', 'Listo');
+  recordar(test?'quyca.test.game':'quyca.game');
   ready = true;
   last = performance.now();
   status.remove();
@@ -358,6 +361,7 @@ try {
     boton(es ? 'Reintentar' : 'Opnieuw proberen', () => location.reload());
     boton(es ? 'Volver a San Andrés' : 'Terug naar San Andrés', () => {
       destino.searchParams.delete('lugar');
+      destino.searchParams.set('regreso','1');
       location.assign(destino);
     });
   }

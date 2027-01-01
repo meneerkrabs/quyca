@@ -36,6 +36,7 @@ try {
     await r.continue();
   });
   await page.goto(server.url, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button',{name:'Historia',exact:true}).click();
   await page.waitForSelector('#laden img');
   assert.equal(await page.locator('html').getAttribute('lang'), 'es');
   assert.equal(await page.locator('#laden span').innerText(), 'Cargando la isla…');

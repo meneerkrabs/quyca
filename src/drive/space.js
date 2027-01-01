@@ -58,7 +58,7 @@ function project(x, z, [a, b], [c, d]) {
   return { dx, dz, d2: dx * dx + dz * dz };
 }
 
-function roads(world) {
+function roads(world, aPie = false) {
   const lines = grid(), sand = grid(), segments = [];
   for (const road of world.roads) {
     for (let i = 1; i < road.line.length; i++) {
@@ -67,7 +67,7 @@ function roads(world) {
       if (!length) continue;
       const seg = { a, b, length, road, yaw: Math.atan2(a[0] - b[0], a[1] - b[1]) };
       lines.add(seg, [a, b], road.width / 2);
-      if (!['footway', 'path', 'pedestrian', 'steps'].includes(road.kind)) segments.push(seg);
+      if (aPie || !['footway', 'path', 'pedestrian', 'steps'].includes(road.kind)) segments.push(seg);
     }
   }
   for (const a of world.areas) if (/^natural=(beach|sand)$/.test(a.kind)) sand.add(a.ring, a.ring, 0);
@@ -196,9 +196,12 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
     }
     return first;
   }
-  function nearest(p, start = false) {
+  function nearest(p, start = false, aceptar) {
     const candidates = [];
-    for (const s of route.segments) {
+    const tramos = p.vehicle === 'voet' && aceptar
+      ? roads({roads:world.roads.filter(r => /footway|pedestrian|path/.test(r.kind)), areas:[]}, true).segments
+      : route.segments;
+    for (const s of tramos) {
       const { a, b, road, length, yaw } = s;
       if (start && (!road.name?.includes('Circunvalar') || length < 60)) continue;
       const q = project(p.x, p.z, a, b);
@@ -208,12 +211,12 @@ export function makeSpace(world, dynamic, trunks = [], bed) {
       // Vermijd scheve startbeelden door hoogteverschil dwars over de rijbaan.
       const slope = start ? Math.hypot(world.height(x + 1, z) - world.height(x, z),
         world.height(x, z + 1) - world.height(x, z)) : 0;
-      candidates.push({ x, z, yaw, score: start ? slope * 950 - length : q.d2 });
+      candidates.push({ x, z, yaw, road, score: start ? slope * 950 - length : q.d2 });
     }
     candidates.sort((a, b) => a.score - b.score);
-    for (const { x, z, yaw } of candidates) {
+    for (const { x, z, yaw, road } of candidates) {
       const pose = { x, z, yaw, vehicle: p.vehicle };
-      if (!dry(pose)) continue;
+      if ((aceptar && !aceptar(pose, road)) || !dry(pose)) continue;
       if (start && move(pose, -35 * Math.sin(yaw), -35 * Math.cos(yaw))) continue;
       return { x, z, yaw };
     }

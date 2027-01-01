@@ -1,5 +1,9 @@
+import { posicionSegura } from './llegar.js';
+import { punto } from '../inicio/buscar.js';
+import { recordar } from '../inicio/panel.js';
 import * as T from 'three';
-import { visitas, URL_LUGARES } from '../lugares/inicio.js';
+import { visitas } from '../lugares/inicio.js';
+import { raizLugares } from '../lugares/publicado.js';
 import { initial } from '../gfx.js';
 import { renderer } from '../gfx/depth.js';
 import { monitor } from '../gfx/monitor.js';
@@ -39,7 +43,8 @@ export async function iniciar(q, status) {
     anterior &&
     Number.isFinite(anterior.yaw) &&
     indice.mapa.has(idEn(anterior.x, anterior.z));
-  const lugar = continuar
+  const coord=punto(id);
+  const lugar = coord ? {x:(coord.lon+81.9)*110585.9,z:(13.5-coord.lat)*111195.1} : continuar
     ? anterior
     : lugares.find((l) => l.id === id) || (id === 'continuar' ? lugares[0] : null);
   if (!lugar) throw Error(es ? 'Destino no disponible' : 'Bestemming niet beschikbaar');
@@ -92,11 +97,7 @@ export async function iniciar(q, status) {
   mar.rotation.x = -Math.PI / 2;
   scene.add(mar);
   function posicion(w, vehiculo, ajustar) {
-    const pos = { ...w.spawn, vehicle: vehiculo };
-    const cerca = ajustar ? w.space.nearest(pos) : null;
-    if (cerca && Math.hypot(cerca.x - pos.x, cerca.z - pos.z) < 300) return cerca;
-    if (w.space.dry(pos)) return pos;
-    const segura = cerca ?? w.space.nearest(pos);
+    const segura=posicionSegura(w,vehiculo,ajustar);
     if (!segura) throw Error(t('Geen veilige weg', 'Sin vía segura'));
     return segura;
   }
@@ -117,7 +118,12 @@ export async function iniciar(q, status) {
     indice,
     traer,
   );
-  await gestor.inicio();
+  try {
+    await gestor.inicio(AbortSignal.timeout(30000));
+  } catch (error) {
+    gestor.dispose();
+    throw error;
+  }
   Object.assign(
     activo.spawn,
     posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
@@ -159,24 +165,29 @@ export async function iniciar(q, status) {
     scene.add(grupo);
     destino.player = p;
     destino.origen = ctx.origen;
-    Object.assign(p, pos, { vehicle: estado.ride, mode: 'voertuig', speed: 0, steer: 0, fall: 0 });
-    ctx.bus.emit('vehicle', { vehicle: estado.ride });
+    Object.assign(p, pos, { vehicle: pos.vehicle ?? estado.ride, mode: pos.mode ?? 'voertuig', speed: 0, steer: 0, fall: 0 });
+    if (p.mode !== 'voet') ctx.bus.emit('vehicle', { vehicle: estado.ride });
     gestor.actualizar();
     llegada(ctx,l.id);
     const url = new URL(location.href);
     url.searchParams.set('lugar', l.id);
+    url.searchParams.delete('sitio');
     history.replaceState(null, '', url);
   }
-  const urlLugares = q.get('lugares') ?? URL_LUGARES;
+  const urlLugares = raizLugares(q);
   if (urlLugares) ctx.lugares = visitas(ctx, urlLugares, estado);
   const acciones = actividades(ctx, estado);
-  const hud = panel(ctx, lugares, viajar, estado);
   const guardar = () => {
-    if (!p.bote && world.listo(p.x, p.z))
+    const pos = p.bote?.regreso ?? p;
+    if (world.listo(pos.x, pos.z))
       try {
-        localStorage.setItem(key + '.continente', JSON.stringify({ x: p.x, z: p.z, yaw: p.yaw, y: p.y }));
-      } catch {}
+        localStorage.setItem(key + '.continente', JSON.stringify({ x: pos.x, z: pos.z, yaw: pos.yaw, y: pos.y }));
+        return true;
+      } catch { return false; }
+    return false;
   };
+  const hud = panel(ctx, lugares, viajar, estado, guardar,
+    coord && q.get('sitio') ? { x: lugar.x, z: lugar.z, nombre: q.get('sitio').slice(0, 80) } : undefined);
   addEventListener('pagehide', guardar);
   let frames = 0,
     last = performance.now();
@@ -192,6 +203,7 @@ export async function iniciar(q, status) {
     acciones(dt);
     hud();
   }
+  recordar(key);
   status.remove();
   window.quyca = {
     ctx,

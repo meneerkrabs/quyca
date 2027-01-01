@@ -2,17 +2,19 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Quyca: San Andrés</title>
+<title>Quyca · Colombia</title>
 <meta name="theme-color" content="#073442">
 <meta name="bouw" content="./bouw.js">
 <link rel="icon" href="./ico.svg">
 <link rel="manifest" href="./app.webmanifest">
 <!-- preload -->
 <link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href="./data/modellen/mensen.bin">
+</template>
 <style>
 body{margin:0;background:#073442;color:white;font:16px system-ui}
 #bronnen{position:fixed;bottom:0}
 #laden{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#073442;gap:14px;z-index:40}
+#laden img:not([src]),#laden[hidden]{display:none}
 #laden img{width:min(90vw,480px);height:min(48vw,215px,45vh);object-fit:cover;object-position:bottom;border-radius:28px}
 #laden strong{font-size:24px}progress{accent-color:#83f4dc}
 #laden.klein{inset:calc(env(safe-area-inset-top) + 68px) auto auto 50%;transform:translateX(-50%);background:#073442db;border-radius:16px;padding:7px 14px;font-size:12px;pointer-events:none;gap:2px}
@@ -22,12 +24,13 @@ body{margin:0;background:#073442;color:white;font:16px system-ui}
 <link rel="stylesheet" href="./style.css" media="print" onload="this.media='all'">
 <div id="wereld"></div>
 <div id="hud"></div>
-<section id="laden" role="status"><img fetchpriority="high" src="./eiland.webp" alt=""><strong>Quyca · San Andrés</strong><span>Cargando la isla…</span><progress max="12" value="0"></progress></section>
+<section hidden id="laden" role="status"><img fetchpriority="high" data-src="./eiland.webp" alt=""><strong>Quyca · San Andrés</strong><span>Cargando la isla…</span><progress max="12" value="0"></progress></section>
 <details id="bronnen">
 <summary>Fuentes</summary>
 <ul>
 <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL)</li>
 <li><a href="https://sites.research.google/gr/open-buildings/" target="_blank" rel="noopener">Google Open Buildings</a> (CC BY 4.0)</li>
+<li>DANE, <a href="https://www.datos.gov.co/d/xaxy-8nri" target="_blank" rel="noopener">DIVIPOLA: cabeceras</a> y <a href="https://www.datos.gov.co/d/gdxc-w37w" target="_blank" rel="noopener">municipios</a> (selección y normalización, CC BY-SA 4.0)</li>
 <li>IGAC (CC BY-SA 4.0)</li>
 <li><a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf" target="_blank" rel="noopener">Copernicus GLO-30</a>. Relieve de San Andrés (data/san-andres/hoogte.bin) y de las teselas (data/teselas), sin aval oficial: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.</li>
 <li>Recorte de Bogotá (data/bogota/plaza.json), sujeto al mismo aviso. <!-- copdem --></li>

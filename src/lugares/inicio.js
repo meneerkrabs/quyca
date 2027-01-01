@@ -4,16 +4,15 @@ import { efectuar } from './compra.js';
 import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
+import { FIRMA_LUGARES } from './publicado.js';
 import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
 import { sala, acciones } from './sala.js';
-
-export const URL_LUGARES = '';
 
 export function visitas(
   ctx,
   url,
   estado,
-  firma = '6b93580ecf179f2c1b0a40f321f544aec4bde947177089291baaad5b44bae6bb',
+  firma = FIRMA_LUGARES,
 ) {
   const capa = fuente(url, firma),
     { player: p, world, camera, scene, t } = ctx;

@@ -1,6 +1,6 @@
 # Lugares de Colombia, candidato local
 
-La escena continental acepta `?lugar=bogota&lugares=URL` con la raíz de `lugares/v1/`. La URL admite un servidor local. Sin el parámetro se usa `URL_LUGARES`, inicialmente vacío. Con la constante vacía no se pide la capa. El parque Simón Bolívar conserva sus propias actividades y omite las fachadas nacionales dentro del perímetro. La firma de este candidato está fijada en `src/lugares/inicio.js`. No hay publicación ni activación por defecto. Datos derivados © OpenStreetMap contributors y Google Open Buildings v3, ODbL 1.0. Fuente: 30 de diciembre de 2026. No se afirma que ningún lugar esté abierto, en servicio hoy o sea seguro.
+La escena continental acepta `?lugar=bogota&lugares=URL` con la raíz de `lugares/v1/`. La URL admite un servidor local. Sin el parámetro se usa `URL_LUGARES` de `src/lugares/publicado.js`, la versión v1 publicada en Pages. Con `?test` no se pide la capa salvo que la dirección la indique. El parque Simón Bolívar conserva sus propias actividades y omite las fachadas nacionales dentro del perímetro. La firma está fijada en `src/lugares/publicado.js`. Datos derivados © OpenStreetMap contributors y Google Open Buildings v3, ODbL 1.0. Fuente: 30 de diciembre de 2026. No se afirma que ningún lugar esté abierto, en servicio hoy o sea seguro.
 
 En la vista del país, **Lugares de Colombia** busca por nombre, formato, red, etiqueta o municipio. Elegir un resultado marca un destino y muestra la distancia; no calcula un itinerario. `E` para bajar del vehículo, `F` o botón para entrar junto a una puerta y `Esc` o **Salir** para volver. Caminar con WASD, girar con flechas o usar los controles táctiles. Los muebles producen obstáculos con las mismas matrices de la escena. El campo es una escena de visita, no una simulación de fútbol.
 
@@ -41,7 +41,7 @@ La prueba de memoria exige ≤205 MB para el parque, ≤215 MB para los otros ce
 Para la galería, ejecutar primero `node estaciones.mjs "$JUEGO" "$T"` en el repositorio de datos y pasar `ESTACIONES="$T/estaciones.json"` junto con `GALERIA=1`. La comprobación nacional usa relieve, vías y huellas de referencia. No asigna un surtidor donde no hay un volumen; la decisión se vuelve a comprobar en tiempo de juego con las colisiones y pendientes cargadas. El total por variante es una estimación geométrica, no un inventario de instalaciones reales.
 ## Usar la búsqueda como fuente sin iniciar la escena
 
-El punto de entrada de la interfaz es `fuente(url, firma).consultar(texto)`, de `src/lugares/carga.js`. Instanciar una fuente por componente y reutilizarla. La URL es la raíz versionada, no la del archivo. Usar la misma firma SHA-256 que `visitas` en `src/lugares/inicio.js`. Si la URL está vacía, omitir esta fuente. No hace falta crear una escena, llamar a `ver` ni abrir una tesela.
+El punto de entrada de la interfaz es `fuente(url, firma).consultar(texto)`, de `src/lugares/carga.js`. Instanciar una fuente por componente y reutilizarla. La URL es la raíz versionada, no la del archivo. Usar `FIRMA_LUGARES` de `src/lugares/publicado.js`. Si la URL está vacía, omitir esta fuente. No hace falta crear una escena, llamar a `ver` ni abrir una tesela.
 
 ```js
 import { fuente } from '../lugares/carga.js';

@@ -1,3 +1,4 @@
+import { elegir } from '../inicio/panel.js';
 import { celular } from '../game/celular.js';
 import { mobility } from '../game/mobility.js';
 import { acceso } from '../bogota/acceso.js';
@@ -131,7 +132,7 @@ export function create(ctx) {
         'No puedes empezar allí. Estás en la vía más cercana.',
       ),
     );
-  addEventListener('pagehide', save);
+  addEventListener('pagehide', guardarSalida);
   bus.on('interiors:morning',save);
   bus.on('interiors:dorm',()=>{ if (focus?.id==='segunda-almohada') focus=null; });
   bus.on('interiors:mesa',()=>{ if (focus?.id==='olla-azul') focus=null; });
@@ -852,8 +853,28 @@ export function create(ctx) {
         button(name, () => window.open(site, '_blank', 'noopener,noreferrer'));
     }
   }
+  const visita = new URLSearchParams(location.search).has('visita');
+  function guardarSalida() {
+    if (!save()) return false;
+    if (!visita) try {
+      localStorage.setItem(key + '.isla', JSON.stringify({ x:p.x, z:p.z, yaw:p.yaw }));
+    } catch { return false; }
+    return true;
+  }
+  function riesgo() {
+    const avisos=[];
+    if (s.job || s.delivery) avisos.push(t('je klus blijft bewaard','se guarda tu trabajo'));
+    if (ctx.vuelo || s.vuelo==='asiento') avisos.push(t('je kunt de vlucht hervatten','puedes reanudar el vuelo'));
+    if (ctx.peers.size || ctx.net.enSala?.() || location.hash) avisos.push(t('je verlaat de groep','sales del grupo'));
+    if ((p.busy && !ctx.vuelo) || ctx.drive.source || crabTime) avisos.push(t('de activiteit stopt','termina la actividad'));
+    return avisos.length ? t('Bij vertrek: ','Al salir: ')+avisos.join(', ')+'.' : '';
+  }
+  ctx.menuViaje=()=>elegir(ctx,{guardar:guardarSalida,riesgo,continuar:()=>{}});
   function menu() {
     show(t('Pauze', 'Pausa'));
+    button(t('Verdergaan met het verhaal','Continuar la historia'), visita
+      ? () => elegir(ctx,{historiaDirecta:true,guardar:guardarSalida,riesgo}) : story).classList.add('viaje');
+    button(t('Naar een locatie','Ir a un lugar'),()=>elegir(ctx,{busqueda:true,guardar:guardarSalida,riesgo})).classList.add('viaje');
     text(
       t('San Andrés · dag ', 'San Andrés · día ') +
         clock.day +
@@ -874,13 +895,6 @@ export function create(ctx) {
       work();
     });
     rides.menu();
-    if (!ctx.peers.size && !p.busy) button(t('Reizen door Colombia (voorlopige versie)', 'Viajar por Colombia (versión preliminar)'), () => {
-      if (ctx.peers.size || p.busy || !save()) return;
-      const url = new URL(location.href);
-      url.searchParams.set('lugar', 'continuar');
-      try { localStorage.setItem(key + '.isla', JSON.stringify({ x:p.x, z:p.z, yaw:p.yaw })); } catch {}
-      location.assign(url);
-    });
     if (!p.busy) button(t('Telefoon · ', 'Celular · ')+phone.label,phone.menu);
     button(t('Kaart', 'Mapa') + ' · M', map);
     if (plaza.disponible()) {
@@ -1068,6 +1082,10 @@ export function create(ctx) {
   );
   let held = [], confirmPilot;
   function pad() {
+    if (document.querySelector('dialog.inicio[open]')) {
+      held=Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b=>b.pressed);
+      return;
+    }
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => !!buttons[i]?.pressed && !held[i];
     if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) {
