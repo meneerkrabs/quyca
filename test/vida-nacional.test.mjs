@@ -89,3 +89,15 @@ test('hay peatones en el borde, caminan sin saltos y no se reponen junto al juga
   vida.limpiar();
   assert.equal(ctx.dynamic.size,0);
 });
+import { mundo } from '../src/continente/mundo.js';
+test('contactos del continente solo a nivel del jugador',()=>{
+  const p={x:0,z:0,y:0,mode:'voet',vehicle:'voet',yaw:0,speed:0}, world=mundo(p);
+  const o={x:.75,z:0,y:0,kind:'mens',r:.32};
+  world.dynamic=new Map([['vida:p1',o]]);
+  world.blocks.set(0,{key:0,x:0,z:0,datos:{roads:[],trees:[],buildings:[]}});
+  world.onLand=()=>true;
+  world.actualizar(p);
+  assert.equal(world.space.move(p,.4,0)?.kind,'mens');
+  o.y=8;p.x=0;
+  assert.ok(!world.space.move(p,.4,0));
+});

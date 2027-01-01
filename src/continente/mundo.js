@@ -93,7 +93,10 @@ export function mundo(spawn) {
       world.buildings = zona.flatMap((b) => b.datos.buildings);
       local = makeSpace(
         world,
-        [],
+        { *[Symbol.iterator]() {
+          for (const par of world.dynamic ?? [])
+            if (!(Math.abs(par[1].y-conductor.y)>2.8)) yield par;
+        } },
         zona.flatMap((b) => b.datos.trees),
       );
       if (localAltura) {
