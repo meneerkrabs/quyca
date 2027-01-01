@@ -45,7 +45,10 @@ export function anden(ctx,lista,azar) {
         mejor=peso; a.destino=l;
       }
     }
-    if (a.destino) { a.accion='entrar'; return; }
+    if (a.destino) {
+      a.regreso={x:a.x,z:a.z};
+      a.accion='entrar'; return;
+    }
     if (u<.12 && libre(a.x+2*a.w*a.e.dz,a.z-2*a.w*a.e.dx)) {
       a.home={x:a.x,z:a.z,w:a.w,dx:a.e.dx,dz:a.e.dz}; a.accion='cruzar';
     } else if (u<.33) {
@@ -76,18 +79,35 @@ export function anden(ctx,lista,azar) {
       } else {
         let dx=e.dx*a.signo,dz=e.dz*a.signo;
         if (a.destino) {
-          const f=a.destino.frente, d=Math.sqrt(distancia2(a,f));
-          if (d<.22 || !afluencia(a.destino.formato,ctx.clock)) {
-            a.pausa=3; a.destino=null; a.accion='esperar'; continue;
+          const f=a.destino.frente;
+          const meta=a.accion==='volver'?a.regreso:a.accion==='umbral'?a.interior:f;
+          const d=Math.sqrt(distancia2(a,meta));
+          if (a.accion==='entrar' && !afluencia(a.destino.formato,ctx.clock)) {
+            a.accion='volver'; continue;
           }
-          dx=(f.x-a.x)/d; dz=(f.z-a.z)/d;
+          if (d<.09) {
+            // El frente está 1,2 m por fuera del muro. Solo se atraviesa por
+            // el eje de la puerta, conservando la instancia detrás de la fachada.
+            if (a.accion==='entrar') {
+              a.accion='umbral';
+              a.interior={x:f.x-1.85*Math.sin(f.yaw),z:f.z-1.85*Math.cos(f.yaw)};
+            } else if (a.accion==='umbral') {
+              a.accion='salir'; a.pausa=4+azar()*10;
+            } else if (a.accion==='salir') a.accion='volver';
+            else { a.accion='andar'; a.destino=null; a.decidir=16; }
+            continue;
+          }
+          dx=(meta.x-a.x)/d; dz=(meta.z-a.z)/d;
         } else if (a.s<.45 && a.signo<0 || a.s>e.length-.45 && a.signo>0) {
           a.signo*=-1; a.pausa=.6; continue;
         }
         const x=a.x+dx*a.ritmo*dt,z=a.z+dz*a.ritmo*dt;
-        if (!libre(x,z) || distancia2({x,z},p)<1 || lista.some(o=>o!==a && distancia2({x,z},o)<.49) ||
+        const puerta=a.accion==='umbral' || a.accion==='salir';
+        if (!(puerta?world.listo(x,z):libre(x,z)) || distancia2({x,z},p)<1 || lista.some(o=>o!==a && distancia2({x,z},o)<.49) ||
             cars.some(c=>distancia2(c,{x,z})<(c.end+c.r+.4)**2 && Math.abs((x-c.x)*c.dz-(z-c.z)*c.dx)<c.r+.4)) {
-          a.signo*=-1; a.pausa=.7; a.destino=null; continue;
+          a.pausa=.7;
+          if (!puerta) { a.signo*=-1; a.destino=null; a.accion='andar'; }
+          continue;
         }
         Object.assign(a,{x,z,dx,dz,vx:dx*a.ritmo,vz:dz*a.ritmo});
       }

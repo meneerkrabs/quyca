@@ -131,3 +131,25 @@ test('la admisión no sigue llenando la misma fila quieta',()=>{
   for(let i=0;i<1800;i++) vida.actualizar(.05);
   assert.ok(vida.cars.filter(a=>a.x<0 && a.wait>5).length<=4);
 });
+import { anden } from '../src/continente/vida/anden.js';
+test('una visita cruza el umbral abierto y vuelve por la puerta sin desaparecer',()=>{
+  const ctx=contexto(), lista=[];
+  const frente={x:5,z:5,yaw:Math.PI};
+  ctx.lugares={calle:()=>[{id:'tienda',formato:'comercio',frente}]};
+  ctx.player.x=-20;
+  ctx.drive.space.wall=(_,z)=>z>=6.2;
+  const paso=anden(ctx,lista,()=>.5);
+  const e={a:{x:0,z:0},length:10,dx:1,dz:0,road:{width:6}};
+  paso(.05,[e],1,true,[]);
+  const [a]=lista;
+  let dentro=false,volvio=false;
+  for(let i=0;i<500;i++) {
+    const z=a.z;
+    paso(.05,[e],1,false,[]);
+    assert.ok(Math.abs(a.z-z)<.09);
+    assert.equal(lista[0],a);
+    if(a.z>6.5) dentro=true;
+    if(dentro && a.z<5.2) volvio=true;
+  }
+  assert.ok(volvio);
+});
