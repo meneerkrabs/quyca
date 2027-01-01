@@ -1,3 +1,4 @@
+import { tanqueo } from '../combustible/inicio.js';
 import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
 import { punto } from '../inicio/buscar.js';
@@ -199,6 +200,11 @@ export async function iniciar(q, status) {
       } catch { return false; }
     return false;
   };
+  const guardarTanque=()=>{
+    try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
+  };
+  const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
+  addEventListener('pagehide',guardarTanque);
   const hud = panel(ctx, lugares, viajar, estado, guardar,
     coord && q.get('sitio') ? { x: lugar.x, z: lugar.z, nombre: q.get('sitio').slice(0, 80) } : undefined);
   addEventListener('pagehide', guardar);
@@ -209,6 +215,7 @@ export async function iniciar(q, status) {
     horaLocal();
     gestor.actualizar(ctx.paused ? 0 : dt);
     if (!ctx.paused) drive.update(dt);
+    combustible.actualizar(dt);
     ctx.lugares?.actualizar();
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);

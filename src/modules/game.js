@@ -1,3 +1,4 @@
+import { tanqueo } from '../combustible/inicio.js';
 import { partida } from '../game/partida.js';
 import { elegir } from '../inicio/panel.js';
 import { celular } from '../game/celular.js';
@@ -712,6 +713,10 @@ export function create(ctx) {
   }
   function map() {
     show(t('Kaart · San Andrés', 'Mapa · San Andrés'));
+    const filtro=element(panel,'input');
+    filtro.placeholder=t('Zoek · gasolina','Buscar · gasolina');
+    const bomba=button(combustible.nombre,combustible.ruta);
+    filtro.oninput=()=>{bomba.hidden=!!filtro.value && !/gasolina|gasolinera|benzine/i.test(filtro.value);};
     const c = element(panel, 'canvas');
     c.className = 'game-map';
     c.width = 600;
@@ -901,6 +906,7 @@ export function create(ctx) {
     rides.menu();
     if (!p.busy) button(t('Telefoon · ', 'Celular · ')+phone.label,phone.menu);
     button(t('Kaart', 'Mapa') + ' · M', map);
+    button(combustible.nombre,combustible.ruta);
     if (plaza.disponible()) {
       const entrada = button('Bogotá · Plaza de Bolívar', async () => {
         entrada.disabled = true;
@@ -1130,7 +1136,9 @@ export function create(ctx) {
     u.stats.textContent = money(s.cash) + ' · ' + two(clock.hours) + ':' + two((clock.hours % 1) * 60) +
       (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
   }
+  const combustible=tanqueo(ctx,()=>s,save,go,true);
   function update(dt) {
+    combustible.actualizar(dt);
     phone.update();
     if (focus?.delivery && !s.delivery) focus=null;
     if(bound && bound===auto.destination && distance(bound,target())>.1) auto.park();

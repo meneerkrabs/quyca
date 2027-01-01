@@ -1,3 +1,4 @@
+import { aviso } from '../combustible/red.js';
 import { materiales } from './materiales.js';
 import * as T from 'three';
 import { volumen, semilla } from './volumen.js';
@@ -234,7 +235,7 @@ export function fachadas(ctx, lista) {
       } else plano(ancho, y, 0.76, l.isla ? 2.19 : -0.45, 1, 1, 511, 63);
       const mensaje = {
         hospital: 'URGENCIAS',
-        gasolinera: 'CORRIENTE  $ 14.900',
+        gasolinera: l.formato==='gasolinera' ? aviso(l.id) : '',
         supermercado: 'CARGUE',
         hipermercado: 'CARGUE',
         escuela: 'PATIO',
