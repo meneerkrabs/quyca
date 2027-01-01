@@ -37,3 +37,31 @@ test('no nace cerca ni entra en terreno pendiente de cargar', () => {
   assert.ok(permitido(p,{x:79,z:0},listo,true));
   assert.ok(!permitido(p,{x:121,z:0},listo,true));
 });
+import { calle, demanda, mezcla } from '../src/continente/vida/calle.js';
+function contexto() {
+  const eje=via(3,Array.from({length:41},(_,i)=>[i*15-300,0]),1);
+  return { world:{blocks:new Map([[1,bloque(eje)]]),listo:x=>x<135,roads:[eje],height:()=>10,buildings:Array(200)},
+    quality:'laag',clock:{day:2,hours:12},bus:{on(){},emit(){}},dynamic:new Map(),peers:new Map(),
+    player:{x:0,y:10,z:10,mode:'voet'},drive:{space:{wall:()=>false}} };
+}
+test('la flota respeta el borde cargado, no da media vuelta y libera sus contactos',()=>{
+  const ctx=contexto(), vida=calle(ctx);
+  vida.iniciar();
+  assert.ok(vida.cars.length);
+  for(let i=0;i<400;i++) {
+    vida.actualizar(.05);
+    assert.ok(vida.cars.every(c=>c.x<135 && c.dx>0 && Number.isFinite(c.y)));
+  }
+  vida.limpiar();
+  assert.equal(ctx.dynamic.size,0);
+});
+test('la madrugada rural no tiene demanda de hora pico y la mezcla es regional',()=>{
+  const ctx=contexto();
+  const dia=demanda(ctx);
+  ctx.clock.hours=2; ctx.world.buildings=[];
+  assert.ok(demanda(ctx).autos<dia.autos && demanda(ctx).gente<dia.gente);
+  const clases=new Set();
+  for(const lat of [4.637,10.42,6.25]) for(const kind of ['primary','residential','track'])
+    for(let i=0;i<100;i++) clases.add(mezcla({kind,width:8},{x:6.33*110585.9,z:(13.5-lat)*111195.1},i/100,12));
+  for(const k of ['auto','motor','taxi','bus','camion','bici','motocarro','chiva','willys']) assert.ok(clases.has(k),k);
+});

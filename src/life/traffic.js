@@ -89,10 +89,10 @@ export function stopAhead(l,c) {
   return best;
 }
 
-export function traffic(ctx,rand,visible,seed) {
-  const edges=graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
+export function traffic(ctx,rand,visible,seed,barrio) {
+  const edges=barrio?[]:graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
   ramales(edges);
-  const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
+  const limit=ctx.quality==='laag'?15:40, track=barrio?null:line(ctx.world);
   const local=!!ctx.localTraffic, simular=()=>local || ctx.net.host;
   let serial=0, origin, pool, ring, first=true, host=simular(), retry=0;
   let hora=0, pulsado=false, ultimo=-10;
@@ -102,6 +102,7 @@ export function traffic(ctx,rand,visible,seed) {
     const zona=Math.floor(c.x/80)+':'+Math.floor(c.z/80);
     if(c!==player && (hora-ultimo<5 || hora-(zonas.get(zona)??-10)<9)) return;
     if(c===player && hora-ultimo<.4) return;
+    if(barrio && zonas.size>32) zonas.clear();
     ultimo=hora; zonas.set(zona,hora);
     ctx.bus.emit('traffic:horn',{x:c.x,z:c.z,kind:c.kind??c.vehicle,motivo,toque});
   }
@@ -120,12 +121,22 @@ export function traffic(ctx,rand,visible,seed) {
     const salidas=options.filter(o=>o.b!==e.a);
     const libres=salidas.filter(o=>o.ramal===e.ramal || admitir(o,bus,cars));
     const ahead=libres.length?libres:salidas;
-    if(!ahead.length) return options[0];
+    if(!ahead.length) return barrio?barrio.final(e,options[0]):options[0];
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
   }
   const riders=c=>c.type===9 && [...ctx.peers.values()].some(o=>o.mode==='bus'&&dist(o,c)<14**2);
+  function incorporar(edge,s,tipo,modelo) {
+    const next=route(edge,tipo===9);
+    if(!next || next===edge) return;
+    const c=vehicle(++serial,tipo);
+    if(tipo<6) dress(c,seed,ctx.helmetRate);
+    Object.assign(c,point(edge,s,edge,next),{dx:edge.dx,dz:edge.dz,edge,s,next,prev:edge,speed:3,modelo});
+    add(c);
+    return c;
+  }
   function populate(dt) {
+    if(barrio) return barrio.poblar(dt,cars,incorporar,remove);
     if(!origin || dist(origin,player)>60**2) {
       first=!origin || dist(origin,player)>450**2;
       origin={x:player.x,z:player.z}; retry=0;
@@ -161,12 +172,14 @@ export function traffic(ctx,rand,visible,seed) {
       c.fall=Math.max(0,c.fall-dt); c.speed=c.vx=c.vz=0; return;
     }
     const e=c.edge, left=e.length-c.s;
+    if(barrio && (c.next===e || !barrio.vigente(c.next))) c.next=route(e,c.type===9)??e;
     const final=fondo(c), espacio=reserva(c);
     if(c.cambio>0) { c.cambio-=dt; c.speed=c.vx=c.vz=0; return; }
     if(c.retorno || final && left<=espacio && !c.pass && !c.dwell) return retornar(c,dt,ctx,cars,walkers,route);
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
     const curva=e.dx*c.next.dx+e.dz*c.next.dz;
     if(final) speed=Math.min(speed,Math.sqrt(4+9*Math.max(0,left-espacio)));
+    if(barrio) speed=Math.min(speed,barrio.limite(c,left));
     if(curva<.8) speed=Math.min(speed,Math.sqrt(9+10*Math.max(0,left-6)));
     if(c.type===6) {
       c.duda=(c.duda??(10+c.driver.phase))-dt;
@@ -450,7 +463,7 @@ export function traffic(ctx,rand,visible,seed) {
     let unsafe=muro(candidate,ctx.drive?.space?.wall);
     for(const o of ctx.peers.values()) if(riesgo(o)) unsafe=true;
     const choque=o=>o!==c && touches(candidate,o);
-    if(fuera || peligro || blocked || unsafe || cars.some(choque)) {
+    if(fuera || peligro || blocked || unsafe || cars.some(choque) || barrio && !barrio.paso(c,p,edge,s)) {
       c.speed=0;
     }
     else {
