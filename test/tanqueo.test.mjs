@@ -40,7 +40,7 @@ test('saldo justo, reintento y fallo de disco', () => {
 import { ubicar } from '../src/combustible/ubicacion.js';
 test('parada fuera de vía y sin invadir zonas', () => {
   const mundo = { roads:[{kind:'primary',width:8,line:[[-50,0],[50,0]]}],
-    buildings:[], areas:[], onLand:(x,z) => z > -2 };
+    buildings:[], areas:[], ground:()=>0, onLand:(x,z) => z > -2 };
   const p = ubicar({x:0,z:8},mundo);
   assert.ok(p.z > 5 && p.grande);
   mundo.areas.push({kind:'landuse=military',ring:[[-80,-1],[80,-1],[80,40],[-80,40]]});

@@ -13,10 +13,17 @@ function construir(l) {
     g.dispose();
   }
   const verde=0x087f77, blanco=0xfff4da, negro=0x162938;
+  // La losa comparte la cota física del vehículo. El zócalo cubre el hueco
+  // que puede dejar la triangulación del terreno al lado de la rasante.
+  const hormigon=0x89877c;
   if (l.grande) {
+    caja(0,-1.55,0,6.7,3.1,6.7,hormigon);
     caja(0,4,0,6.6,.38,6.6,verde);
     caja(0,3.75,0,6.5,.14,6.5,blanco);
     for (const x of [-2.7,2.7]) caja(x,1.9,2.65,.25,3.8,.25,blanco);
+  } else {
+    caja(0,-1.55,0,3.5,3.1,2.35,hormigon);
+    caja(0,-1.55,1.98,2.7,3.1,2.12,hormigon);
   }
   caja(0,.09,2.5,1.9,.2,.88,0xfdb93f);
   caja(0,.92,2.5,.85,1.64,.54,blanco);
@@ -34,7 +41,8 @@ function construir(l) {
   g.setAttribute('position',new T.Float32BufferAttribute(puntos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colores,3));
   const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));
-  m.rotation.y=Math.atan2(l.dx,l.dz);
+  // En el borde angosto el surtidor queda al costado, no cuesta abajo.
+  m.rotation.y=Math.atan2(l.dx,l.dz)+(l.grande ? 0 : Math.PI/2);
   const c=document.createElement('canvas'); c.width=512; c.height=144;
   const a=c.getContext('2d'); a.fillStyle='#112932'; a.fillRect(0,0,512,144);
   a.font='bold 36px sans-serif'; a.fillStyle='#ffcc55';
