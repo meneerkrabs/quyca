@@ -28,3 +28,24 @@ Cada muestra usa 36.000 pasos de 50 ms, martes a mediodía, con el controlador a
 En el inicio móvil de Bogotá a las 12, nivel medio, se midieron dos series de cien fotogramas. Se cronometró además un paso manual de 33 ms simulados entre fotogramas. En `060c0fb` (carga a un minuto 18,72), p50/p90/p99 del paso en ms: 0,2/0,3/0,3 y 0,2/0,2/0,3. Con la calle (`882e49c`, carga 24,20): 0,6/0,8/1,3 y 0,7/0,9/1,1. El intervalo entre fotogramas pasó de 16,7/16,8/16,9 en ambas series a 16,6/17,3/17,9 y 16,7/17,3/17,6. No es una comparación a carga constante.
 
 En la misma posición, 36.000 pasos manuales de 100 ms con un fotograma real cada 60 pasos. Tras recolección de basura, página más trabajadores y bytes declarados por los lotes del mundo: 55,06 MB al abrir, 57,30 MB a los diez minutos simulados y 57,88 MB al terminar (máximo muestreado 58,13 MB). No es memoria residente de Chrome ni una hora de reloj. El paso más lento de esta serie fue de 17 ms: no se ha probado la ausencia de tirones.
+
+## Resultado local de los recorridos (#242)
+
+Revisión de ejecución `882e49c`, datos de 2026-12-30. El ensayo **no cumple** el requisito de circulación continua. El automático puede volver a pedir destino sin conseguir avanzar. El máximo no es una media; hay filas que permanecen detenidas casi todo el ensayo. El radio de protección no se redujo para ocultar esos casos.
+
+| Zona | km del jugador | p50 m/s | Inmóvil máx. s | Pares solapados | Fuera | Altas/bajas <80 m | Pasos de motos y bicis |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Bogotá | 1.51 | 0.00 | 1609.00 | 0 | 0 | 0 | 7 |
+| Medellín | 0.12 | 7.00 | 18.00 | 0 | 0 | 0 | 57 |
+| Cali | 0.55 | 7.00 | 1750.45 | 0 | 0 | 0 | 31 |
+| Barranquilla | 3.35 | 4.28 | 1250.75 | 0 | 0 | 0 | 48 |
+| Cartagena | 0.54 | 0.00 | 1764.95 | 0 | 0 | 0 | 52 |
+| Bucaramanga | 0.05 | 7.00 | 1797.60 | 0 | 0 | 0 | 28 |
+| Pasto | 8.92 | 7.00 | 18.00 | 0 | 0 | 0 | 25 |
+| Leticia | 8.16 | 5.50 | 515.05 | 0 | 0 | 0 | 57 |
+| Salento | 0.72 | 4.20 | 18.00 | 0 | 0 | 0 | 2 |
+| Villa de Leyva | 3.40 | 7.00 | 738.15 | 0 | 0 | 0 | 3 |
+| La Línea | 0.30 | 7.70 | 1724.05 | 0 | 0 | 0 | 3 |
+| Llanos | 1.93 | 0.00 | 1480.10 | 0 | 0 | 0 | 0 |
+
+La ausencia de solapamientos en la tabla se refiere solo a las cajas de la flota, no a peatones, jugador ni fachadas. El contador de aparición no detecta recortes de la cámara. No se puede afirmar paridad de velocidad y adelantamientos con la isla. La muestra local de Bogotá y la de la vía rural no garantizan tráfico visible desde cualquier cámara. En una captura de Cartagena un vehículo tapó momentáneamente la cámara y en la vía de montaña sin rasantes las ruedas no siempre parecen apoyadas. Las series de imágenes son demasiado cortas para asegurar que no haya deslizamiento de los pies.
