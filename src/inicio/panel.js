@@ -1,3 +1,4 @@
+import { opcionesReporte } from './reportes.js';
 import { paisaje } from './paisaje.js';
 
 // El diálogo se instala antes de los controles del mundo, también al entrar por enlace.
@@ -124,8 +125,14 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     }
     boton(t('Naar een locatie','Ir a un lugar'),buscar);
     if (ctx.tanqueo) boton(ctx.tanqueo.nombre,()=>{cerrar(); ctx.tanqueo.ruta();});
+    boton(t('Probleem melden','Reportar un problema'), reportar);
     historia.focus();
     if (inicio) liberar=paisaje(panel,t,confirmar);
+  }
+  function reportar() {
+    pagina(t('Probleem melden','Reportar un problema'), portada);
+    opcionesReporte(t, (mensaje) => crear('p', mensaje), boton);
+    panel.querySelector('.volver').focus();
   }
   async function buscar() {
     pagina(t('Naar een locatie','Ir a un lugar'),busqueda?cerrar:portada);

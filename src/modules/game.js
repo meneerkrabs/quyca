@@ -1,4 +1,5 @@
 import { tanqueo } from '../combustible/inicio.js';
+import { opcionesReporte } from '../inicio/reportes.js';
 import { partida } from '../game/partida.js';
 import { elegir } from '../inicio/panel.js';
 import { celular } from '../game/celular.js';
@@ -907,6 +908,11 @@ export function create(ctx) {
     if (!p.busy) button(t('Telefoon · ', 'Celular · ')+phone.label,phone.menu);
     button(t('Kaart', 'Mapa') + ' · M', map);
     button(combustible.nombre,combustible.ruta);
+    button(t('Probleem melden', 'Reportar un problema'), () => {
+      show(t('Probleem melden', 'Reportar un problema'));
+      opcionesReporte(t, text, button);
+      button(t('Terug', 'Volver'), menu);
+    });
     if (plaza.disponible()) {
       const entrada = button('Bogotá · Plaza de Bolívar', async () => {
         entrada.disabled = true;
