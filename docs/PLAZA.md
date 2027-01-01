@@ -6,6 +6,16 @@ Si cierras el menú durante la carga, se cancela la entrada. No se puede visitar
 
 Camina recto hasta el puesto de empanadas, gira a la izquierda para ver balcones y tejas y cruza al noreste para encontrar a los vecinos. El vendedor y una vecina saludan por proximidad, con gestos y subtítulos, sin grabaciones. Cinco peatones rodean el monumento. Hay colisión con el pedestal, el carrito y la pareja. Los transeúntes no bloquean al jugador.
 
+## Vuelo desde San Andrés
+
+En el primer trabajo de taxi, recoge a Lina y llévala a salidas. Habla con ella, alinea los picos de sonido y guarda el expediente SJ-17. Elige Bogotá y pulsa **Abordar vuelo a Bogotá**. Si ya tienes el tiquete, abre **Menú > La cinta de equipaje** y vuelve a ADZ. No se cobra otro pasaje ni se repite el acertijo. La visita directa sigue disponible sin resolver la misión.
+
+Viajas como pasajero en el asiento 12A. El ala, las pistas, la isla y los cerros son ilustraciones propias, no una ruta simulada. La carga de la plaza comienza entre nubes. Si tarda, el avión da vueltas de seis segundos hasta poder descender. **Saltar** (F o X del mando) adelanta la fase, pero no evita la carga ni el guardado. Usa **Reintentar** si algo falla o **Volver a San Andrés** (Esc, E o Y) para cancelar. Se respeta la preferencia del dispositivo de reducir el movimiento. Tras aterrizar se pasa directamente a la maqueta, sin aeropuerto transitable.
+
+El campo opcional `vuelo` de la partida v2 guarda el asiento o la llegada sin cambiar `story` de 4. Al recargar en vuelo, elige **Reanudar vuelo** en la misión para volver a la ventanilla entre las nubes. El tiquete se conserva. Tras compilar, `node test/vuelo.browser.mjs` recorre la misión, retrasa la carga, prueba errores y guarda imágenes en los dos perfiles.
+
+Si pasan 30 segundos sin que esté lista la plaza, puedes reintentar la carga o volver. El resultado del intento vencido se descarta. Si no se puede guardar la cancelación, sigues en el asiento: libera espacio y pulsa **Reintentar** para confirmar el regreso. Al abordar, reanudar el vuelo o entrar directamente a la plaza, el vehículo se estaciona y se cancela la conducción automática. Para volver a conducir, suelta los controles y vuelve a pulsarlos.
+
 ## Lo medido y lo inventado
 
 - El relieve procede exclusivamente de la sección de alturas de la muestra QTS1 `-741_45` del PR #95. Centro de referencia: 4,5981° N, 74,0721° O. Se pasa de grados a metros nacionales antes de llamar a `altura`, sin descontar el origen de la tesela. En el eje central, de 20 m al oeste a 15 m al este, las cotas del modelo pasan de 2622,07 a 2625,29 m. No es una medición de la pendiente del pavimento. GLO-30 es un modelo de superficie de unos 30 m que puede incluir techos y vegetación.

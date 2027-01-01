@@ -76,7 +76,7 @@ for (const mobile of [false, true]) {
       click('Comparar');
       click('Guardar');
       click('Bogotá');
-      check(document.body.innerText.includes('Continuará'));
+      check(document.body.innerText.includes('Abordar vuelo a Bogotá'));
       click('×');
       travel();
       click('Escúter');
