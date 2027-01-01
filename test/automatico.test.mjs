@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeContext } from '../src/context.js';
+import { controller } from '../src/drive/control.js';
+
+function recta() {
+  const ctx=makeContext({roads:[{kind:'trunk',name:'Circunvalar',width:8,line:[[-100,0],[0,0],[120,0],[200,0]]}],
+    height:()=>0,onLand:()=>true,buildings:[],areas:[]});
+  const drive=ctx.drive=controller(ctx);
+  const meta={x:100,z:0};
+  ctx.bus.emit('teleport',{x:0,z:2,yaw:-Math.PI/2});
+  const avanzar=n=>{for(let i=0;i<n;i++) drive.update(.05);};
+  return {ctx,drive,meta,avanzar,p:ctx.player};
+}
+test('llega por la derecha sin cambiar la cámara ni las entradas',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  ctx.input.lookX=1;
+  assert.ok(drive.auto.start(meta));
+  avanzar(40);
+  assert.ok(p.x>2 && p.x<12 && drive.auto.active);
+  assert.equal(ctx.input.throttle,0);
+  avanzar(420);
+  assert.ok(!drive.auto.active && p.speed===0 && p.x>94 && p.z>1);
+});
+test('el control manual siempre tiene prioridad',()=>{
+  for(const key of ['steer','throttle','brake','handbrake']) {
+    const {ctx,drive,meta,avanzar}=recta();
+    assert.ok(drive.auto.start(meta));
+    ctx.input[key]=1;
+    avanzar(1);
+    assert.ok(!drive.auto.active);
+  }
+});
+test('no conduce sin ruta ni como pasajero, a pie, en bus o caído',()=>{
+  const {p,drive,meta}=recta();
+  assert.ok(!drive.auto.start({x:2000,z:3000}));
+  for(const [k,v] of Object.entries({mode:'voet',busy:'bus',passenger:true,fall:1,vehicle:'taxi'})) {
+    const old=p[k]; p[k]=v;
+    assert.ok(!drive.auto.start(meta)); p[k]=old;
+  }
+});
+test('espera ante un peatón y avisa del bloqueo',()=>{
+  const {ctx,p,drive,meta,avanzar}=recta();
+  ctx.dynamic.set('persona',{kind:'persona',x:30,z:2,r:.4,vx:0,vz:0});
+  const avisos=[];
+  ctx.bus.on('notify',e=>avisos.push(e.text));
+  assert.ok(drive.auto.start(meta)); avanzar(700);
+  assert.ok(!drive.auto.active && p.x<29 && p.speed===0 && avisos.length===2);
+});

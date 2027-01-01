@@ -1,3 +1,4 @@
+import { automatic } from './automatic.js';
 import { step, DT, clamp, profiles } from './physics.js';
 import { makeSpace } from './space.js';
 
@@ -23,6 +24,8 @@ export function controller(ctx) {
   place(space.nearest(p, true));
   // El vehículo propio sigue estacionado mientras se usa uno temporal.
   let source = null, route;
+  const auto=automatic(ctx,()=>source);
+  for(const event of ['exit','teleport','vehicle']) bus.on(event,()=>auto.stop());
   function start(kind, {x,z,yaw,vehicle}, pay) {
     if (source || p.busy || p.mode !== 'voet' || !Object.hasOwn(profiles,vehicle) || vehicle === 'voet') return false;
     // Última condición síncrona: no hay operaciones que puedan rechazar el viaje después del cobro.
@@ -146,7 +149,7 @@ export function controller(ctx) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const { dx, dz } = step(p, rebound > 0 || p.fall > 0 ? {} : input, { grade, surface, wet: weather.wet });
+    const { dx, dz } = step(p, rebound > 0 || p.fall > 0 ? {} : auto.controls(), { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));
@@ -183,6 +186,7 @@ export function controller(ctx) {
     if (p.mode !== 'voet' && -space.ground(p.x, p.z) > stall[p.vehicle]) drown();
   }
   function update(dt) {
+    auto.cancel();
     tow(dt);
     if (p.fall > 0 && (p.fall -= dt) <= 0) {
       p.fall = 0;
@@ -240,5 +244,5 @@ export function controller(ctx) {
       bus.emit('notify', { kind: 'info', text: touch ? t('Zit je vast? Tik op Weg', '¿Atascado? Toca Vía') : t('Zit je vast? Druk op R', '¿Atascado? Pulsa R') });
     }
   }
-  return { update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
+  return { auto, update, toggle, space, start, taxi, get source() { return source; }, get parked() { return parked; } };
 }

@@ -1,0 +1,114 @@
+import { network, distance } from '../game/map.js';
+import { clear, lateral, maneuver, patience, stationary } from '../life/pass.js';
+import { clamp, profiles, DT } from './physics.js';
+
+// Seguimiento por distancia de arco. Conserva las rectas completas para comprobar la visibilidad.
+function lanes(path) {
+  const edges=[];
+  let s=0;
+  for(let i=1;i<path.length;i++) {
+    const a=path[i-1], b=path[i], road=a.road, length=distance(a,b);
+    const dx=(b.x-a.x)/length, dz=(b.z-a.z)/length;
+    const prev=edges.at(-1);
+    if(prev && !a.crossing && road===prev.road && prev.dx*dx+prev.dz*dz>.9999999) {
+      prev.length+=length; prev.b=b;
+    } else {
+      a.degree=a.crossing?3:2;
+      const offset=road.oneway && road.oneway!=='no'?0:road.width/4;
+      edges.push({a,b,road,s,dx,dz,offset,length});
+    }
+    s+=length;
+  }
+  return edges;
+}
+export function automatic(ctx,source) {
+  const {player:p,input,t,bus}=ctx;
+  let plan,edges,index,remaining,blocked,pass,waiting,delay,retry;
+  const allowed=()=>p.mode==='voertuig' && !p.busy && !p.passenger && !p.fall &&
+    p.vehicle!=='taxi' && profiles[p.vehicle]?.wheelbase>0 && source()!=='guest' &&
+    source()!=='taxi' && (source()!=='loan'||ctx.loanValid?.());
+  const notify=text=>bus.emit('notify',{kind:'info',text});
+  function stop(message) {
+    edges=pass=waiting=null;
+    if(message) notify(message);
+  }
+  function start(goal) {
+    if(!allowed()) return false;
+    plan??=network(ctx.world.roads);
+    const path=goal?plan(p,goal,true):[];
+    if(path.length<2 || distance(path[0],p)>16 || distance(path.at(-1),goal)>100) {
+      stop(t('Geen route','Sin ruta')); return false;
+    }
+    edges=lanes(path);
+    index=blocked=delay=retry=0;
+    pass=waiting=null;
+    remaining=Infinity;
+    notify(t('Automatisch rijden','Conducción automática'));
+    return true;
+  }
+  function cancel() {
+    if(edges && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
+  }
+  function controls() {
+    if(!edges) return input;
+    const {radius:r,span:end,wheelbase}=profiles[p.vehicle];
+    let e=edges[index];
+    const along=o=>(p.x-o.a.x)*o.dx+(p.z-o.a.z)*o.dz;
+    while(index+1<edges.length && (along(e)>=e.length ||
+      (e.length-along(e)<3 && along(edges[index+1])>0))) e=edges[++index];
+    const s=along(e), last=edges.at(-1), left=last.s+last.length-e.s-s;
+    if(left<remaining-.8) { remaining=left; blocked=0; }
+    else blocked+=DT;
+    if((left<1.4 || blocked>17) && Math.abs(p.speed)<.01) {
+      stop(blocked>17?t('Route geblokkeerd','Ruta bloqueada'):t('Aangekomen','Llegaste'));
+      return {handbrake:true};
+    }
+    let speed=blocked>17?0:Math.min(10,Math.sqrt(Math.max(0,7*(left-1))));
+    const look=clamp(3.1+p.speed*.42,3,7);
+    let aim=e;
+    for(let j=index+1;j<edges.length;j++) {
+      const next=edges[j], d=next.s-e.s-s;
+      if(d>24) break;
+      const prev=edges[j-1], bend=1-prev.dx*next.dx-prev.dz*next.dz;
+      if(next.a.crossing || bend>.006) speed=Math.min(speed,Math.sqrt(Math.max(0,d-3)*6+
+        Math.min(next.a.crossing?25:100,6/Math.max(.05,bend))));
+      if(d<look) aim=next;
+    }
+    const dx=-Math.sin(p.yaw), dz=-Math.cos(p.yaw);
+    let obstacle,nearest=Infinity;
+    if(pass && (e!==pass.edge || s>=pass.end)) pass=null;
+    function avoid(o) {
+      if(!o || o.air || o.small || o.water || o===p || (pass?.obstacle===o && stationary(o))) return;
+      const x=o.x-p.x,z=o.z-p.z, gap=x*dx+z*dz;
+      if(gap<0 || gap>30) return;
+      const side=x*dz-z*dx, vx=o.vx||0,vz=o.vz||0;
+      const drift=(vx*dz-vz*dx)*clamp(gap/(p.speed+1),0,1.4);
+      const width=o.r??1.1;
+      if(side*(side+drift)>0 && Math.min(Math.abs(side),Math.abs(side+drift))>r+width+.22) return;
+      const stopped=stationary(o), margin=width+r+end+(o.end??1)+(stopped?6:1);
+      const flow=Math.max(0,vx*dx+vz*dz);
+      speed=Math.min(speed,Math.max(0,Math.min(flow+(gap-margin)*.85,Math.sqrt(flow*flow+Math.max(0,7*(gap-margin))))));
+      if(stopped && gap<nearest) { obstacle=o; nearest=gap; }
+    }
+    for(const o of ctx.dynamic.values()) avoid(o);
+    for(const o of ctx.peers.values()) avoid(o);
+    avoid(ctx.drive?.parked);
+    if(waiting!==obstacle) { waiting=obstacle; delay=0; }
+    if(!pass && obstacle && p.speed<1 && (delay+=DT)>patience(p.vehicle) && (retry-=DT)<=0) {
+      retry=.4;
+      const candidate=maneuver(e,s,r,end,obstacle);
+      if(clear(ctx,e,s,r,end,candidate,p)) pass={...candidate,edge:e};
+    }
+    if(pass) speed=Math.min(speed,4);
+    const u=e.s+s+look-aim.s;
+    const offset=aim.offset-(pass?lateral(pass,u):0);
+    const x=aim.a.x+u*aim.dx-offset*aim.dz-p.x,z=aim.a.z+u*aim.dz+offset*aim.dx-p.z;
+    const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
+    const limit=Math.min(.58,Math.atan(10*(1-.32*ctx.weather.wet)*wheelbase/(1+p.speed**2)));
+    const steer=clamp(Math.atan(2*wheelbase*Math.sin(clamp(angle,-1.57,1.57))/Math.hypot(x,z))/limit,-1,1);
+    if(Math.abs(angle)>.55) speed=Math.min(speed,3);
+    const error=speed-p.speed;
+    return {steer,throttle:clamp(error*1.6,0,1),brake:clamp(-error,0,1),handbrake:speed<.08};
+  }
+  return {start,stop,cancel,controls,allowed,get active(){return !!edges;}};
+}

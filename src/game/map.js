@@ -15,8 +15,8 @@ export function network(roads) {
         n = Math.ceil(distance(a, { x, z }) / 22);
       for (let i = 1; i <= n; i++) {
         const b = i === n ? point(x, z) : point(start.x + ((x - start.x) * i) / n, start.z + ((z - start.z) * i) / n);
-        if (road.oneway !== -1) b.incoming.push(a);
-        if (!road.oneway || road.oneway === -1) a.incoming.push(b);
+        if (road.oneway !== -1) b.incoming.push({node:a,road});
+        if (!road.oneway || road.oneway === -1 || road.oneway === 'no') a.incoming.push({node:b,road});
         a = b;
       }
     }
@@ -34,7 +34,7 @@ export function network(roads) {
     return best;
   }
   let end;
-  return (from, to) => {
+  return (from, to, lanes=false) => {
     const dest = nearest(to);
     if (!dest) return [];
     if (dest !== end) {
@@ -49,10 +49,11 @@ export function network(roads) {
         let u;
         for (const n of open) if (!u || n.cost < u.cost) u = n;
         open.delete(u);
-        for (const v of u.incoming) {
+        for (const {node:v,road} of u.incoming) {
           const cost = u.cost + distance(u, v);
           if (cost < v.cost) {
             v.next = u;
+            v.road = road;
             v.cost = cost;
             open.add(v);
           }
@@ -60,7 +61,8 @@ export function network(roads) {
       }
     }
     const result = [];
-    for (let n = nearest(from); n && isFinite(n.cost); n = n.next) result.push({ x: n.x, z: n.z });
+    for (let n = nearest(from); n && isFinite(n.cost); n = n.next) result.push(lanes
+      ? {x:n.x,z:n.z,road:n.road,crossing:n.incoming.length>2} : { x: n.x, z: n.z });
     return result;
   };
 }
