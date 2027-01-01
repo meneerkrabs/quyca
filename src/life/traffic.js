@@ -1,4 +1,4 @@
-import { fondo, reserva, retornar } from './retorno.js';
+import { admitir, fondo, ramales, reserva, retornar } from './retorno.js';
 import { touches, ocupa, muro } from '../drive/cuerpo.js';
 import { conducir, desvio } from './giro.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from './pass.js';
@@ -91,6 +91,7 @@ export function stopAhead(l,c) {
 
 export function traffic(ctx,rand,visible,seed) {
   const edges=graph(ctx.world.roads,ctx.world.busRoad??circuitoPrincipal), cars=[], {player,dynamic}=ctx;
+  ramales(edges);
   const limit=ctx.quality==='laag'?15:40, track=line(ctx.world);
   const local=!!ctx.localTraffic, simular=()=>local || ctx.net.host;
   let serial=0, origin, pool, ring, first=true, host=simular(), retry=0;
@@ -116,7 +117,9 @@ export function traffic(ctx,rand,visible,seed) {
   });
   function route(e,bus) {
     const options=e.b.out.filter(o=>!bus||o.ring);
-    const ahead=options.filter(o=>o.b!==e.a);
+    const salidas=options.filter(o=>o.b!==e.a);
+    const libres=salidas.filter(o=>o.ramal===e.ramal || admitir(o,bus,cars));
+    const ahead=libres.length?libres:salidas;
     if(!ahead.length) return options[0];
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
@@ -143,7 +146,7 @@ export function traffic(ctx,rand,visible,seed) {
       const list=bus?ring:pool;
       const edge=list[Math.floor(rand()**2*list.length)], s=rand()*edge.length;
       const next=route(edge,bus);
-      if(!next) continue;
+      if(!next || !admitir(edge,bus,cars) || edge.ramal?.ultimo===edge && edge.length-s<12 || edge.a.degree===1 && s<5) continue;
       const p=point(edge,s,edge,next);
       if(dist(p,player)<10**2 || dist(p,player)>370**2 || (!first && visible(p)) || cars.some(c=>dist(c,p)<9**2)) continue;
       if(bus && cars.some(o=>o.type===9 && dist(o,p)<220**2)) continue;
@@ -224,14 +227,18 @@ export function traffic(ctx,rand,visible,seed) {
       c.salida=Math.max(0,c.salida-dt);
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
+    const pasado=(c.x-player.x)*e.dx+(c.z-player.z)*e.dz-c.end-4;
     if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
-        (c.x-player.x)*e.dx+(c.z-player.z)*e.dz<c.end+4) {
+        pasado<10) {
       const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
       if(Math.abs(centro)<c.r+1.5) {
         const ancho=Math.min(c.r+1.96,margen+Math.abs(centro));
         if(ancho>=c.r+1.32) {
           const izquierda=centro>.3 || Math.abs(centro)<.3 && c.lado<-.5 && ancho-centro<=margen;
-          lado=centro+(izquierda?-ancho:ancho);
+          // Volver al centro a lo largo de diez metros, sin meter la
+          // punta de la moto de golpe en el corredor del peatón.
+          const t=Math.max(0,pasado/10);
+          lado+=(centro+(izquierda?-ancho:ancho)-lado)*(1-t*t*(3-2*t));
           if(e.b.degree>2) {
             const recta=e.b.out.find(o=>o.dx*e.dx+o.dz*e.dz>.95 && !o.offset);
             if(recta) c.next=recta;
@@ -380,7 +387,7 @@ export function traffic(ctx,rand,visible,seed) {
       else { speed=0; c.retry=0; }
     }
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+(c.type===9?3.45:2.6)*dt));
-    if(final && left<espacio+20) lado=moto?Math.max(0,(c.kind==='motor'?2.3:2)-e.offset):0;
+    if(final && left<espacio+20) lado=moto?Math.max(0,Math.min(e.offset-.85,(c.kind==='motor'?2.3:2)-e.offset)):0;
     if(c.speed<0 && speed>=0 || Math.abs(c.speed)<1e-7) c.speed=0;
     if(!c.speed) {
       c.vx=c.vz=0; c.wait=c.dwell?0:c.wait+dt;

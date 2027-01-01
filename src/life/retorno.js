@@ -66,3 +66,30 @@ export function retornar(c,dt,ctx,cars,walkers,route) {
     } else c.cambio=.2;
   }
 }
+
+// Un ramal termina en un nodo sin salida y empieza en el primer cruce.
+// Las dos direcciones comparten el cupo, incluida la fila que sale.
+export function ramales(edges) {
+  for(const ultimo of edges) {
+    if(ultimo.b.degree!==1 || ultimo.ramal) continue;
+    const rama={ultimo,longitud:0};
+    let e=ultimo;
+    while(e && !e.ramal) {
+      rama.longitud+=e.length; e.ramal=rama;
+      const inversa=e.b.out.find(o=>o.b===e.a);
+      if(inversa) inversa.salida=rama;
+      if(e.a.degree!==2) break;
+      const previo=e.a.out.find(o=>o.b!==e.b);
+      e=previo?.b.out.find(o=>o.b===previo.a);
+    }
+    rama.cupo=Math.max(1,Math.floor(rama.longitud/55));
+  }
+}
+export function admitir(e,bus,cars) {
+  if(!e.ramal) return true;
+  const {ultimo,cupo}=e.ramal;
+  if(ultimo.length<(bus?18:10) || ultimo.road.width<(bus?9:4.8)) return false;
+  let ocupados=0;
+  for(const c of cars) if(c.edge?.ramal===e.ramal || c.edge?.salida===e.ramal || c.next?.ramal===e.ramal) ocupados++;
+  return ocupados<cupo;
+}
