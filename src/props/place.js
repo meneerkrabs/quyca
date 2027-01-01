@@ -285,13 +285,15 @@ export function place(world, trunks = [], lamps = []) {
       power -= len;
     }
   }
-  // Houd een stoepgroep bij elkaar en toets elk stuk opnieuw, ook de zijruimte.
+  // Los motores no redondean igual el último bit de seno y coseno.
+  // Fijar solo el desplazamiento de los adornos sin colisión, no el punto de apoyo.
+  const offset = n => Math.round(n * 1e9) / 1e9;
   for (const p of items.slice()) {
     const beside = (kind, d, front = 0) =>
       add(
         kind,
-        p.x + d * Math.cos(p.yaw) + front * Math.sin(p.yaw),
-        p.z - d * Math.sin(p.yaw) + front * Math.cos(p.yaw),
+        p.x + offset(d * Math.cos(p.yaw) + front * Math.sin(p.yaw)),
+        p.z + offset(front * Math.cos(p.yaw) - d * Math.sin(p.yaw)),
         p.yaw + 0.13,
       );
     if (['fruit', 'cart', 'coco'].includes(p.kind)) {

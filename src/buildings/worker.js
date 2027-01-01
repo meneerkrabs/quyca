@@ -23,7 +23,7 @@ self.onmessage = ({ data: { files, low, test } }) => {
   }
   const signs = [],
     buffers = [heights.buffer];
-  function geometry(g) {
+  function geometry(g, buffers) {
     const attrs = {};
     for (const [name, a] of Object.entries(g.attributes)) {
       attrs[name] = { array: a.array, size: a.itemSize, normalized: a.normalized };
@@ -33,10 +33,25 @@ self.onmessage = ({ data: { files, low, test } }) => {
     g.computeBoundingSphere();
     return { attrs, index: g.index.array, sphere: g.boundingSphere };
   }
-  for (const b of blocks.values()) {
-    b.near = geometry(makeBlock(b.items, true, (points, names) => signs.push([points, names])));
-    b.far = geometry(makeBlock(b.items, false));
+  const barrios = new Map();
+  for (const [key,b] of blocks) {
+    barrios.set(key,b.items);
+    b.far = geometry(makeBlock(b.items, false, (...aviso) => signs.push(aviso), world.height), buffers);
     delete b.items;
   }
-  self.postMessage({ blocks, heights, signs, styles: test ? styles : [] }, buffers);
+  // La partición cambia según el perfil, el atlas no.
+  signs.sort((a,b) => a[3]-b[3]);
+  const fences = [];
+  for (const s of styles) for (const ring of s.fences || []) fences.push({id:s.id,ring});
+  self.postMessage({ fences, blocks, heights, signs, styles: test ? styles : [] }, buffers);
+  atender(barrios, world.height, geometry);
 };
+
+// No conservar el paquete de arranque ni la red vial en la clausura.
+function atender(barrios, height, geometry) {
+  self.onmessage = ({data:key}) => {
+    const buffers = [];
+    const near = geometry(makeBlock(barrios.get(key), true, null, height), buffers);
+    self.postMessage({key, near}, buffers);
+  };
+}

@@ -64,6 +64,8 @@ export function facade(shop,space) {
     }
   }
   box(0,2.53,.48,5.75,.14,.87,shop.color);
+  // La cortina recogida comparte el marco y el lote de la entrada real.
+  if (!shop.lodging) for (let j=0;j<4;j++) box(0,2.31+j*.047,.35,1.68,.039,.08,'#a3acac');
   sign(shop.nombre,0,2.98,.24,shop.lodging?4.35:5.6,.72,shop.color);
   sign('ENTRADA',0,2.05,.32,1.42,.28,'#fff2c2','#153144');
   return finish();
