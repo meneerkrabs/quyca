@@ -32,12 +32,29 @@ export const SCORES = {
   },
 };
 
+// Lo que suena en un tiempo del patrón (entero, medio o cuarto, por ejemplo 1,5 o 0,75): instrumentos por nombre,
+// bajo y acorde con sus datos. Puro y sin audio: la prueba revisa con esto cada ritmo.
+export function events(score, beat) {
+  const b = beat % 8,
+    out = [];
+  if (score.kick.includes(b)) out.push('kick');
+  if (score.rim?.includes(b)) out.push('rim');
+  if (score.clap?.includes(b)) out.push('clap');
+  if (score.conga?.lo.includes(b)) out.push('conga');
+  if (score.conga?.hi.includes(b)) out.push('congaHi');
+  if (score.clave?.includes(b)) out.push('clave');
+  if (score.shaker && Math.abs((b / score.shaker) % 1) < 1e-6) out.push('shaker');
+  for (const [at, semis] of score.bass) if (at === b) out.push(['bass', semis]);
+  for (const [at, root, tri] of score.chords) if (at === b) out.push(['chord', root, tri, score.stabs.includes(at)]);
+  return out;
+}
+
 export function band({ enabled = () => true } = {}) {
   let ac, master, noise, timer, score, bpm, loop = 0, nextBeat = 0, beatIndex = 0, startAt = 0;
   function env(t, peak, attack, decay) {
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAt(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
     g.gain.setTargetAtTime(0.0001, t + attack, decay / 3);
     g.connect(master);
     return g;
@@ -46,7 +63,7 @@ export function band({ enabled = () => true } = {}) {
     const o = ac.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValue(f1, t + attack + decay * 0.6);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + attack + decay * 0.6);
     const g = env(t, peak, attack, decay);
     if (filter) {
       const bq = ac.createBiquadFilter();
@@ -85,24 +102,26 @@ export function band({ enabled = () => true } = {}) {
     for (const s of third) tone(t, bell ? 'triangle' : 'sawtooth', hz(60 + root + s), hz(60 + root + s), bell ? 0.11 : 0.06, 0.01, dur, 1500);
   }
   function schedule(beat, t) {
-    const s = score,
-      b = beat % 8;
-    if (s.kick.includes(b)) kick(t);
-    if (s.rim?.includes(b)) rim(t);
-    if (s.clap?.includes(b)) clap(t);
-    if (s.conga.lo.includes(b)) conga(t, false);
-    if (s.conga.hi.includes(b)) conga(t, true);
-    if (s.clave?.includes(b)) clave(t);
-    if (s.shaker && Math.abs((b / s.shaker) % 1) < 1e-6) shaker(t);
-    for (const [at, semis] of s.bass) if (at === b) bass(t, semis, 60 / bpm * 0.9);
-    for (const [at, root, tri] of s.chords)
-      if (at === b) chord(t, root, tri, (60 / bpm) * (s.stabs.includes(b) ? 0.9 : 1.6), s.bell);
+    const s = score;
+    for (const e of events(s, beat)) {
+      if (e === 'kick') kick(t);
+      else if (e === 'rim') rim(t);
+      else if (e === 'clap') clap(t);
+      else if (e === 'conga') conga(t, false);
+      else if (e === 'congaHi') conga(t, true);
+      else if (e === 'clave') clave(t);
+      else if (e === 'shaker') shaker(t);
+      else if (e[0] === 'bass') bass(t, e[1], (60 / bpm) * 0.9);
+      else chord(t, e[1], e[2], (60 / bpm) * (e[3] ? 0.9 : 1.6), s.bell);
+    }
   }
+  // Cada paso del temporizador es un cuarto de tiempo: así suenan las entradas de 1,5, 0,75 o 0,5
+  // y el patrón de ocho tiempos dura ocho tiempos, no cuatro.
   function tick() {
     while (nextBeat < ac.currentTime + 0.25) {
-      schedule(beatIndex, nextBeat);
+      schedule(beatIndex / 4, nextBeat);
       beatIndex++;
-      nextBeat += 60 / bpm / 2;
+      nextBeat += 60 / bpm / 4;
     }
   }
   return {
@@ -148,6 +167,10 @@ export function band({ enabled = () => true } = {}) {
     },
     get playing() {
       return !!ac;
+    },
+    // Segundos desde el arranque de la ronda según el reloj del audio (negativo durante la entrada).
+    since() {
+      return ac ? ac.currentTime - startAt : null;
     },
   };
 }

@@ -120,4 +120,11 @@ export function calibrate(taps, beats) {
   return d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
 }
 
+// Mediana de las distancias de unas pulsaciones a su mediana, en segundos. Alta significa que no se
+// midió el retraso sino que se tocó sin seguir el pulso.
+export function spread(taps, beats, mid = calibrate(taps, beats)) {
+  const d = taps.map((t, i) => Math.abs(t - beats[i] - mid)).filter(Number.isFinite).sort((a, b) => a - b);
+  return d.length ? d[Math.floor(d.length / 2)] : Infinity;
+}
+
 export const verdictWord = { perfect: '¡Perfecto!', good: '¡Bien!', ok: 'Regular', miss: 'Fallo' };

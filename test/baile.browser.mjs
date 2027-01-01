@@ -63,7 +63,9 @@ for (const mobile of [false, true]) {
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa.png` });
     // Tres notas con teclado o con dedos, el resto por la misma función que usan las teclas.
     for (let i = 0; i < 3; i++) {
-      await page.waitForFunction(() => { const s = quyca.modules.baile.state(); return !s || (s.next && s.next.t - s.now <= 0.03); }, null, { polling: 5, timeout: 20000 });
+      // El reloj de la ronda lo adelanta la prueba hasta veinte milisegundos antes de la nota.
+      await page.evaluate(() => { const s = quyca.modules.baile.state(); if (s?.next) quyca.modules.baile.avanzar(Math.max(0, s.next.t - s.now - 0.02)); });
+      await page.waitForTimeout(50);
       const note = await state();
       assert.ok(note?.next, 'hay una nota a la vista');
       if (mobile) {
@@ -71,28 +73,23 @@ for (const mobile of [false, true]) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8);
       } else await page.keyboard.press(KEYS[note.next.lane]);
     }
-    // Las demás notas las toca un acompañante dentro de la página, cada una en su tiempo exacto
-    // (el tiempo lo fija la prueba; el reloj real de una máquina lenta retrasa cada temporizador).
+    const tres = await state();
+    assert.equal(tres.count.perfect + tres.count.good + tres.count.ok, 3, 'tres notas con el teclado o el dedo, sin fallos');
+    // Las demás notas las toca un acompañante dentro de la página contra el reloj de la prueba:
+    // adelanta el reloj hasta cada nota y la toca. Nada depende de temporizadores reales, que en
+    // una máquina lenta llegan tarde y dejan la nota marcada como fallo antes del golpe.
     await page.screenshot({ path: `dist/schermen/baile-${tag}-salsa2.png` });
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const queued = new Set();
-          const timer = setInterval(() => {
-            const s = quyca.modules.baile.state();
-            // Termina cuando la ronda se acaba y sale el panel de resultados.
-            if (!s && !document.querySelector('.baile-panel').hidden) { clearInterval(timer); return resolve(); }
-            if (!s) return;
-            for (const n of s.pending) {
-              const key = n.t + ':' + n.lane;
-              if (queued.has(key)) continue;
-              queued.add(key);
-              setTimeout(() => quyca.modules.baile.hit(n.lane, n.t), Math.max(0, n.t - s.now) * 1000);
-            }
-          }, 100);
-        }),
-    );
-    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      const b = quyca.modules.baile;
+      for (let i = 0; i < 200; i++) {
+        const s = b.state();
+        if (!s?.next) break;
+        b.avanzar(Math.max(0, s.next.t - s.now));
+        b.hit(s.next.lane);
+      }
+      b.avanzar(2);
+    });
+    await page.waitForFunction(() => !quyca.modules.baile.state() && !document.querySelector('.baile-panel').hidden, null, { timeout: 10000 });
     const summary = await page.evaluate(() => document.querySelector('.baile-panel').textContent);
     const pct = Number(summary.match(/(\d+)%/)?.[1]);
     assert.ok(pct >= 60 && pct <= 100, 'puntaje propio: ' + summary);
@@ -113,27 +110,57 @@ for (const mobile of [false, true]) {
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
     assert.ok(await page.evaluate(() => !document.querySelector('.baile-stage').classList.contains('on')));
-    // Invitación de otra persona: solo se baila después de un sí.
+    // Invitación de otra persona: solo se baila después de un sí, y arranca cuando la otra persona
+    // confirma esa invitación.
     await page.evaluate(() => {
       const { ctx, modules } = quyca;
       ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
-      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false } });
+      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:ask', data: { kind: 'cumbia', to: 'ik', group: false, id: 'inv1' } });
     });
     await page.waitForTimeout(200);
     assert.ok(await page.evaluate(() => /Luz te invita a bailar Cumbia/.test(document.querySelector('.baile-panel').textContent)));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitacion.png` });
     await click('Sí');
+    await page.waitForTimeout(150);
+    // Tras el sí todavía no baila: espera la confirmación, y la de otra invitación no vale.
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'tras el sí espera la confirmación');
+    assert.ok(await page.evaluate(() => /Esperando a Luz/.test(document.querySelector('.baile-panel').textContent)));
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'cumbia', to: 'ik', id: 'otra' } }));
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'una confirmación de otra invitación no arranca');
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'cumbia', to: 'ik', id: 'inv1' } }));
     await page.waitForFunction(() => !!quyca.modules.baile.state());
     assert.equal((await state()).how, 'pareja');
     await page.waitForTimeout(1200);
     await page.evaluate(() => { const { ctx } = quyca; Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: quyca.modules.baile.spot.x, z: quyca.modules.baile.spot.z, y: ctx.player.y }); });
     await page.waitForTimeout(300);
+    // La cámara de la pareja mira de lado, a la altura del público; antes caía al suelo cuando la
+    // pareja quedaba en el mismo punto que quien la invitó.
+    const cam = await page.evaluate(() => { const { ctx, modules } = quyca; const c = ctx.camera, s = modules.baile.spot; return { d: +Math.hypot(c.position.x - s.x, c.position.z - s.z).toFixed(2), y: +(c.position.y - ctx.drive.space.ground(s.x, s.z)).toFixed(2), dx: +(ctx.player.x - s.x).toFixed(2) }; });
+    assert.ok(cam.d >= 3.5 && cam.y > 0.5 && cam.y < 1.5 && cam.dx < -1, 'cámara de pareja al lado y a la altura del público: ' + JSON.stringify(cam));
     await page.screenshot({ path: `dist/schermen/baile-${tag}-invitada.png` });
     // La otra persona para: se acaba para las dos.
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
     assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    // Quien se va de la sala sin mensaje de parada no deja a su pareja bailando sola.
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x, z: modules.baile.spot.z, y: ctx.player.y });
+      modules.baile.start('cumbia', 'pareja', { peer: 'luz' });
+    });
+    await page.waitForTimeout(300);
+    assert.equal((await state())?.partner?.peer, 'luz');
+    await page.evaluate(() => quyca.ctx.peers.delete('luz'));
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null, 'sin la pareja se acaba la ronda');
+    assert.equal(await page.evaluate(() => quyca.ctx.player.busy), false);
+    assert.ok((await page.evaluate(() => document.querySelector('#hud').textContent)).includes('Luz dejó de bailar'));
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      ctx.peers.set('luz', { x: modules.baile.spot.x + 30, y: 0, z: modules.baile.spot.z + 30, yaw: 0, speed: 0, mode: 'voet', vehicle: 'voet', name: 'Luz', color: '#7fd' });
+    });
     // En grupo: quien dice que sí se suma al corro.
     await page.evaluate(() => { const { ctx, modules } = quyca; ctx.peers.get('luz').mode = 'voet'; modules.baile.open(); });
     await page.waitForTimeout(100);
@@ -144,11 +171,53 @@ for (const mobile of [false, true]) {
     await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:yes', data: { kind: 'vallenato', to: 'ik', group: true } }));
     await page.waitForTimeout(100);
     assert.deepEqual((await state()).group, ['luz']);
+    // Un sí de otro ritmo, o de alguien que no aceptó esta invitación, no se suma al corro.
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'otro', type: 'dance:yes', data: { kind: 'salsa', to: 'ik', group: true } }));
+    await page.waitForTimeout(100);
+    assert.deepEqual((await state()).group, ['luz'], 'un sí de otro ritmo no entra al corro');
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `dist/schermen/baile-${tag}-grupo.png` });
+    // Presupuesto del teléfono con el corro lleno.
+    if (mobile) {
+      const m = await page.evaluate(() => {
+        const { ctx } = quyca;
+        ctx.renderer.render(ctx.scene, ctx.camera);
+        return { calls: ctx.renderer.info.render.calls, tris: ctx.renderer.info.render.triangles };
+      });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
+      await cdp.detach();
+      m.bytes = heap.usedSize + heap.backingStorageSize;
+      console.log(`presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
+      assert.ok(m.calls <= 120 && m.tris <= 600000 && m.bytes <= 250e6, `presupuesto del teléfono con el corro: ${JSON.stringify(m)}`);
+    }
     await page.locator('.baile-stop').click();
     await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => quyca.modules.baile.state()), null);
+    // Un espectador que no baila ve a quien baila: la vista de red lo dibuja con el paso del ritmo.
+    // La jugadora se pone a doce metros, de frente a la tarima, para que la cámara la encuadre.
+    const spot = await page.evaluate(() => ({ ...quyca.modules.baile.spot }));
+    await page.evaluate(() => { const { ctx, modules } = quyca; ctx.bus.emit('teleport', { x: modules.baile.spot.x, z: modules.baile.spot.z + 12, yaw: 0 }); });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      const { ctx, modules } = quyca;
+      Object.assign(ctx.peers.get('luz'), { mode: 'baile', x: modules.baile.spot.x + 1, z: modules.baile.spot.z, y: ctx.player.y, speed: 0 });
+      ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:start', data: { kind: 'salsa' } });
+    });
+    // La vista de red solo se dibuja con una sesión abierta; aquí la llama la prueba.
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) quyca.step(1 / 60); quyca.modules.net.draw(); });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => quyca.modules.baile.peerStep('luz')), { clip: 'salsa', tempo: 1.5 });
+    const donde = await page.evaluate(() => {
+      const s = quyca.ctx.scene.children.find((o) => o.userData?.tint && o.userData.look !== undefined);
+      return s && { x: s.position.x, z: s.position.z };
+    });
+    assert.ok(donde && Math.abs(donde.x - (spot.x + 1)) < 0.01 && Math.abs(donde.z - spot.z) < 0.01, 'la vista de red rotula a quien baila donde está: ' + JSON.stringify(donde));
+    await page.screenshot({ path: `dist/schermen/baile-${tag}-espectador.png` });
+    // Al parar vuelve a caminar y se olvida su paso.
+    await page.evaluate(() => quyca.ctx.bus.emit('net:msg', { from: 'luz', type: 'dance:stop', data: {} }));
+    assert.equal(await page.evaluate(() => quyca.modules.baile.peerStep('luz')), null);
     assert.deepEqual([...errors, ...await page.evaluate(() => quyca.errors)], []);
   } finally { await close(); }
 }

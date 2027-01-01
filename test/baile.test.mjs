@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RHYTHMS, round, Game, judge, calibrate, verdictWord } from '../src/baile/model.js';
+import { RHYTHMS, round, Game, judge, calibrate, spread, verdictWord } from '../src/baile/model.js';
 import { SCORES } from '../src/baile/music.js';
 import { valid } from '../src/net/protocol.js';
 
@@ -63,4 +63,11 @@ test('partitura propia: patrones dentro de ocho tiempos y mensajes de baile vál
   assert.ok(valid(['m', 'dance:ask', { kind: 'salsa', to: null, group: false, spot: [2149, -5074] }]));
   assert.ok(valid(['m', 'dance:yes', { kind: 'salsa', to: 'abc', group: true }]));
   assert.ok(!valid(['m', 'dance:ask', { kind: 'salsa\n' }]));
+});
+
+test('spread: pulsaciones que siguen el pulso dan una dispersión casi nula y las al azar una alta', () => {
+  const beats = [0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.6, 4.2];
+  assert.ok(spread(beats.map((b) => b + 0.05), beats) < 0.001);
+  assert.ok(spread(beats.map((b, i) => b + (i % 2 ? 0.4 : -0.4)), beats) > 0.3);
+  assert.equal(spread([], beats), Infinity);
 });
