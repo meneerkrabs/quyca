@@ -90,7 +90,10 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     url.hash='';
     for (const k of ['plek','stand','kijk','lugar','regreso','visita','plaza','grupo','wereld','sleutel','inicio','evento','sitio']) q.delete(k);
     if (!l) q.set('regreso','1');
-    else if (l.id==='88001') q.set('visita','1');
+    else if (l.id==='88001') {
+      q.set('visita','1');
+      if (l.playa) q.set('plek','12.58635,-81.69721');
+    }
     else q.set('lugar',/^\d{5}$/.test(l.id)?`${l.lat},${l.lon}`:l.id);
     if (l?.sitio) q.set('sitio',l.sitio.slice(0,80));
     if (l) try {sessionStorage.setItem(key+'.destino',JSON.stringify([url.href,l.id]));} catch {}

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { serve } from '../scripts/serve.mjs';
 const motor={firefox,webkit,chromium}[process.env.MOTOR||'chromium'];
-const b=await motor.launch(motor===chromium?{channel:'chrome',args:['--use-mock-keychain']}:{});
+const b=await motor.launch(motor===chromium?{channel:'chrome',args:['--use-mock-keychain','--enable-unsafe-swiftshader']}:{});
 const s=await serve(0,'/quyca/');
 try {
-  for (const caso of ['ahorro','reduce','3g','2g','error','espera','directo','destino','pausa']) {
+  for (const caso of ['ahorro','reduce','3g','2g','error','espera','directo','playa','destino','pausa']) {
     const p=await b.newPage({reducedMotion:caso==='reduce'?'reduce':'no-preference'});
     await p.addInitScript(caso=>{
       const original=window.fetch;
@@ -38,6 +38,17 @@ try {
         assert.ok(pedidos>0);
         assert.equal(await p.locator('video').count(),0);
         assert.ok(await p.locator('.inicio img').isVisible());
+      } else if (caso==='playa') {
+        await p.click('.destino');
+        await p.waitForURL(/visita=1/);
+        assert.equal(new URL(p.url()).searchParams.get('plek'),'12.58635,-81.69721');
+        if (motor===chromium) {
+          await p.waitForFunction(()=>window.quyca?.frames>2,null,{timeout:60000});
+          assert.ok(await p.evaluate(()=>{
+            const {x,z}=quyca.ctx.player;
+            return Math.hypot(x-1932.9,z+5127.3)<10;
+          }));
+        }
       } else if (caso==='destino') {
         await p.waitForFunction(()=>descargas.length===2);
         assert.deepEqual(await p.evaluate(()=>descargas.map(d=>d.activo)),[false,true]);

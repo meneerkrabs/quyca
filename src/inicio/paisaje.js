@@ -18,7 +18,7 @@ export function paisaje(panel,t,viajar) {
     const [,nombre,id]=tomas[i];
     destino.textContent=nombre;
     destino.ariaLabel=t('Reis naar ','Viajar a ')+nombre;
-    destino.onclick=()=>viajar({id,nombre});
+    destino.onclick=()=>viajar({id,nombre,playa:id==='88001'});
   }
   rotulo(0);
   const red=navigator.connection, reducir=matchMedia('(prefers-reduced-motion: reduce)');
