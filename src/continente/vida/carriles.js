@@ -1,0 +1,99 @@
+import { altura, distancia2 } from './red.js';
+import { muro } from '../../drive/cuerpo.js';
+
+const corte=e=>Math.min(6,e.length*.47);
+const proyectar=(e,q)=>(q.x-e.a.x)*e.dx+(q.z-e.a.z)*e.dz;
+function eje(e,s) {
+  const w=e.road.width<4.6?0:e.offset;
+  return {x:e.a.x+s*e.dx-w*e.dz,z:e.a.z+s*e.dz+w*e.dx};
+}
+function margen(e,x,z) {
+  const s=Math.max(0,Math.min(e.length,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz));
+  return e.road.width/2-Math.hypot(x-e.a.x-s*e.dx,z-e.a.z-s*e.dz);
+}
+// Unir los extremos recortados con tangentes de entrada y salida. La tabla
+// acumulada se recorre en metros, no en el parámetro de la curva.
+export function tramo(ctx,c,e,o,desde,hasta) {
+  const a=eje(e,desde), b=eje(e,hasta), puntos=[];
+  let d=0;
+  function agregar(x,z,dx,dz,radio=Infinity) {
+    const lado=o && margen(o,x,z)>margen(e,x,z)?o:e;
+    const s=proyectar(lado,{x,z});
+    const y=Number.isFinite(lado.y0)?altura(lado,s):ctx.world.height(x,z);
+    const q={x,y,z,dx,dz,s,edge:lado,r:c.r,end:c.end};
+    if(!Number.isFinite(y) || !ctx.world.listo(x,z) || margen(lado,x,z)<c.r ||
+        radio<c.radio || muro(q,ctx.drive.space.wall,.08)) return false;
+    const anterior=puntos.at(-1);
+    if(anterior) {
+      const l=Math.sqrt(distancia2(anterior,q));
+      if(l<.0001) return true;
+      d+=l;
+      if(lado.road.cotas && Math.abs(y-anterior.y)>l*.42+.05) return false;
+    }
+    q.d=d; q.limite=Math.min(c.cruise,Math.sqrt(3.8*radio));
+    puntos.push(q); return true;
+  }
+  const n=Math.max(1,Math.ceil((hasta-desde)/.9));
+  for(let i=0;i<=n;i++) if(!agregar(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,e.dx,e.dz)) return;
+  if(o) {
+    const f=eje(o,corte(o)), l=Math.sqrt(distancia2(b,f)), h=l*.39;
+    const ux=e.dx*h,uz=e.dz*h,vx=o.dx*h,vz=o.dz*h;
+    const wx=f.x-b.x-ux-vx,wz=f.z-b.z-uz-vz;
+    const pasos=Math.max(8,Math.ceil(l/.45));
+    for(let i=1;i<=pasos;i++) {
+      const t=i/pasos,u=1-t;
+      const x=u*u*ux+2*t*u*wx+t*t*vx,z=u*u*uz+2*t*u*wz+t*t*vz;
+      const m=Math.hypot(x,z);
+      const cruz=x*(u*(wz-uz)+t*(vz-wz))-z*(u*(wx-ux)+t*(vx-wx));
+      if(m<.001 || !agregar(b.x+3*t*u*ux+t*t*(3-2*t)*(f.x-b.x)-3*t*t*u*vx,
+        b.z+3*t*u*uz+t*t*(3-2*t)*(f.z-b.z)-3*t*t*u*vz,x/m,z/m,1.5*m**3/Math.abs(cruz))) return;
+    }
+  }
+  return puntos;
+}
+
+export function itinerario(ctx,c,inicial,s) {
+  const p=ctx.player, vistos=new Set(), ruta=[];
+  let presupuesto=90;
+  function avanzar(e,inicio) {
+    if(--presupuesto<0 || vistos.has(e) || inicio>e.length-corte(e)) return false;
+    vistos.add(e);
+    const salidas=e.b.out.filter(o=>o.b!==e.a && !vistos.has(o));
+    salidas.sort((a,b)=>(b.dx-a.dx)*e.dx+(b.dz-a.dz)*e.dz);
+    const base=ruta.length, d=ruta.at(-1)?.d??0;
+    function unir(o,fin) {
+      const parte=tramo(ctx,c,e,o,inicio,fin);
+      if(!parte) return false;
+      for(let i=base?1:0;i<parte.length;i++) {
+        parte[i].d+=d; ruta.push(parte[i]);
+      }
+      return true;
+    }
+    const exterior=distancia2(e.b,p)>245**2 && distancia2(e.b,p)>distancia2(e.a,p);
+    if(!exterior) for(const o of salidas) {
+      if(unir(o,e.length-corte(e)) && avanzar(o,corte(o))) return true;
+      ruta.length=base;
+    }
+    if(unir(null,e.length-c.end-c.r) && ruta.at(-1).d>32 && distancia2(ruta.at(-1),p)>100**2) return true;
+    ruta.length=base;
+    return false;
+  }
+  if(!avanzar(inicial,s)) return;
+  for(let i=ruta.length-2;i>=0;i--) {
+    const a=ruta[i],b=ruta[i+1],l=b.d-a.d;
+    a.limite=Math.min(a.limite,Math.sqrt(b.limite**2+7*l),c.cruise/(1+Math.abs(b.y-a.y)/l));
+  }
+  return ruta;
+}
+
+export function pose(ruta,d) {
+  let i=0,j=ruta.length-1;
+  while(j-i>1) {
+    const k=(i+j)>>1;
+    if(ruta[k].d>d) j=k; else i=k;
+  }
+  const a=ruta[i],b=ruta[j],t=Math.min(1,Math.max(0,(d-a.d)/(b.d-a.d)));
+  const x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z),y=a.y+t*(b.y-a.y);
+  const edge=a.edge===b.edge || margen(a.edge,x,z)>margen(b.edge,x,z)?a.edge:b.edge;
+  return {x,y,z,edge,s:proyectar(edge,{x,z}),dx:a.dx,dz:a.dz,limite:a.limite};
+}
