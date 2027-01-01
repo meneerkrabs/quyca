@@ -49,6 +49,15 @@ export function calle(ctx) {
       if (e.length>5 && distancia2(e.a,p)<260**2) muestra.push(e);
     }
   }
+  // No enviar otra fila a un embudo. El tablero dura una ronda de admisión,
+  // no guarda referencias a vías de bloques descargados.
+  function hayCupo(e,cars) {
+    let n=0;
+    for (const c of cars) if (c.edge.road.id===e.road.id && c.edge.dx*e.dx+c.edge.dz*e.dz>.35) {
+      if (++n>=3 || c.wait>4) return false;
+    }
+    return true;
+  }
   function poblar(dt,cars,crear,quitar) {
     for (let i=cars.length-1;i>=0;i--) {
       const c=cars[i], d=distancia2(c,p);
@@ -61,7 +70,7 @@ export function calle(ctx) {
     for (let j=0;j<(inicio?autos*9:18) && cars.length<autos;j++) {
       const cerca=inicio && autos>6 && j<3 && frente(muestra,p,20+j*16);
       const e=cerca?.e??muestra[Math.floor(azar()*muestra.length)], s=cerca?.s??azar()*e.length;
-      if (!red.vias.has(e) || e.road.kind==='service' && azar()<.8) continue;
+      if (!red.vias.has(e) || !hayCupo(e,cars) || e.road.kind==='service' && azar()<.8) continue;
       const q=point(e,s), d=distancia2(q,p);
       if (d<11**2 || d>(inicio && j<autos*3?80:240)**2 || !permitido(p,q,world.listo,inicio) ||
           cars.some(c=>distancia2(c,q)<10**2) || ctx.drive.space.wall(q.x,q.z,1)) continue;
@@ -75,7 +84,7 @@ export function calle(ctx) {
   const grupos=[[],[]];
   // En una pendiente compartir la fila; en un paso elevado ignorar el otro piso.
   function mismoNivel(c,o) {
-    return !(Math.abs(c.y-o.y)>2.8 && (c.y-o.y)**2>distancia2(c,o)*.09);
+    return !c.edge.road.cotas && !o.edge?.road.cotas || !(Math.abs(c.y-o.y)>2.8 && (c.y-o.y)**2>distancia2(c,o)*.09);
   }
   function vecinos(c,lista,i) {
     const grupo=grupos[i];

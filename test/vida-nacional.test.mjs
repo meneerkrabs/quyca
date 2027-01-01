@@ -122,3 +122,12 @@ test('quien pasa por arriba no frena por un jugador en la calzada inferior',()=>
   for(let i=0;i<640 && a.x<5;i++) vida.actualizar(.05);
   assert.ok(a.x>4,`Detenido en ${a.x}`);
 });
+test('la admisión no sigue llenando la misma fila quieta',()=>{
+  const ctx=contexto();
+  const r=via(1,[[-250,0],[-100,0],[10,0],[110,0]],1);
+  ctx.world.blocks.set(1,bloque(r));
+  Object.assign(ctx.player,{x:0,z:0,vehicle:'auto',mode:'voertuig',speed:0,yaw:0});
+  const vida=calle(ctx); vida.iniciar();
+  for(let i=0;i<1800;i++) vida.actualizar(.05);
+  assert.ok(vida.cars.filter(a=>a.x<0 && a.wait>5).length<=4);
+});
