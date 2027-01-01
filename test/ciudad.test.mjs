@@ -62,3 +62,18 @@ test('Suelo urbano, andenes a ambos lados y parque con prioridad', () => {
   const z = calles(t, g, 0, 0).position.filter((_, i) => i % 3 === 2);
   assert.ok(Math.min(...z) < 12 && Math.max(...z) > 18);
 });
+test('Cada bloque atravesado conserva su tramo aunque el punto medio quede fuera', () => {
+  const t = { X0: 0, Z0: 0, dx: W / 20, dz: H / 20 };
+  const r = {
+    kind: 'primary',
+    width: 6,
+    line: [
+      [W - 75, 20],
+      [W + 10, 20],
+    ],
+  };
+  const [a, b] = dividir(t, { roads: [r], trees: [], areas: [], buildings: [] });
+  assert.equal(b.roads[0], r);
+  assert.equal(a.tramos[0][2][0], W);
+  assert.deepEqual(a.tramos[0][2], b.tramos[0][1]);
+});

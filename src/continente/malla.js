@@ -124,9 +124,22 @@ export function dividir(t, v) {
       const a = r.line[k - 1],
         b = r.line[k];
       const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 100));
+      // La física y la calzada tienen que existir en ambos lados aunque el otro bloque siga en cola.
+      const cortes = Array.from({ length: n }, (_, i) => (i + 1) / n);
+      if (ind(...a) !== ind(...b))
+        for (const [eje, ancla, paso] of [
+          [0, t.X0, W],
+          [1, t.Z0, H],
+        ]) {
+          for (let j = 1; j < N; j++) {
+            const u = (ancla + j * paso - a[eje]) / (b[eje] - a[eje]);
+            if (u > 0 && u < 1) cortes.push(u);
+          }
+        }
       let prev = a;
-      for (let m = 1; m <= n; m++) {
-        const fin = a.map((c, l) => c + ((b[l] - c) * m) / n);
+      for (const u of cortes.sort((a, b) => a - b)) {
+        const fin = a.map((c, l) => c + (b[l] - c) * u);
+        if (prev[0] === fin[0] && prev[1] === fin[1]) continue;
         const g = bloque((prev[0] + fin[0]) / 2, (prev[1] + fin[1]) / 2);
         if (/^(residential|living_street)$/.test(r.kind)) {
           for (let h = 0; h <= 3; h++)
