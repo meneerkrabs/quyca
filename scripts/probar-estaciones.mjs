@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import datos from '../data/estaciones.json' with {type:'json'};
 import { fresh } from '../src/game/state.js';
-const [mapa,edificios,vias,lugares]=process.argv.slice(2);
 import { readFileSync } from 'node:fs';
 import { idEn } from '../src/continente/mundo.js';
-const medidas=JSON.parse(readFileSync(process.argv[6],'utf8'));
+const [mapa,edificios,vias,lugares,informe]=process.argv.slice(2);
+const medidas=JSON.parse(readFileSync(informe,'utf8'));
 const alturas=new Map(medidas.filter(m=>m.actual).map(m=>[m.id,m.actual.desnivel]));
 const todas=datos.estaciones;
 assert.ok(todas.every(f=>Number.isFinite(alturas.get(f[0]))));
@@ -21,7 +21,7 @@ function agregar(f) {
 for (const f of todas.toSorted((a,b)=>alturas.get(b[0])-alturas.get(a[0])).slice(0,50)) agregar(f);
 assert.equal(elegidas.size,50);
 for (const id of ['w50762080','w576822366','w655513658','n14346497683','w568354861','w214798102',
-  'w571860068','w571860069','w1106854022','n10869038021']) agregar(todas.find(f=>f[0]===id));
+  'w1082340451','w571860068','w571860069','w1106854022','n10869038021']) agregar(todas.find(f=>f[0]===id));
 const zonas=Map.groupBy(todas,f=>f[3]);
 for (const lista of zonas.values()) agregar(lista[0]);
 for (const ciudad of ['Medellín','Cali','Manizales','Pereira','Pasto','Bucaramanga','Armenia','Tunja','Ibagué','Bogotá'])
@@ -82,7 +82,7 @@ try {
           if (w.space.move(p,u,v)) return 'choque';
           const y=w.space.ground(p.x,p.z), salto=Math.abs(y-h);
           if (!(salto<=.35 && salto<=.04*Math.hypot(u,v)+1e-6)) return 'pendiente '+salto;
-          p.y=y+(w.space.at(p.x,p.z)?.13:.015);
+          p.y=y+(w.space.at(p.x,p.z) ? .13 : .015);
           w.actualizar(p);
         }
         if(!cerca(X,Z)) return 'posición';
