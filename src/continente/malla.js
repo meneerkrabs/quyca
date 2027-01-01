@@ -1,3 +1,5 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { adaptar, region, pintar } from './region.js';
 import { Color } from 'three';
 import { drape } from '../roads/geometry.js';
 import { describeBuildings } from '../buildings/style.js';
@@ -161,7 +163,12 @@ export function calles(t, g, x, z) {
           ),
       );
     }
-    cinta(r.width / 2, 0, tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a, r.width < 3 ? 0.033 : 0.073);
+    cinta(
+      r.width / 2,
+      0,
+      tierra ? 0xae8d63 : r.width < 2.5 ? 0xc6b699 : 0x53565a,
+      r.width < 3 ? 0.033 : 0.073,
+    );
     if (r.width >= 5 && !tierra) {
       if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
@@ -186,39 +193,28 @@ export function casas(t, g, x, z, detalle) {
     height = (a, b) => t.height(x + a, z + b);
   const buildings = g.buildings.map((b) => ({ ...b, ring: b.ring.map(local) }));
   const styles = describeBuildings({ buildings, height, places: [], STEP: 30 });
-  const bogota = t.ix === -741,
-    cafe = t.iz === 46;
-  for (const s of styles) {
-    if (bogota || cafe) s.kind = 'concrete';
-    if (cafe && s.outline.length === 4 && s.levels <= 2) s.rise = 1.1;
-  }
   streetFronts(
     styles,
     g.roads.map((r) => ({ ...r, line: r.line.map(local) })),
     height,
     30,
   );
-  const geo = makeBlock(styles, detalle, () => {}),
-    a = geo.attributes;
-  const color = a.color.array;
-  for (let i = 0; i < color.length; i += 3) {
-    const techo = a.normal.array[i + 1] > 65;
-    if (bogota && !techo) {
-      color[i] *= 0.79;
-      color[i + 1] *= 0.39;
-      color[i + 2] *= 0.31;
-    }
-    if (cafe && !techo) {
-      color[i] = Math.min(255, color[i] * 1.25);
-      color[i + 1] = Math.min(255, color[i + 1] * 1.28);
-      color[i + 2] = Math.min(255, color[i + 2] * 1.32);
-    }
-    if (cafe && Math.abs(a.normal.array[i + 1]) > 65) {
-      color[i] = 156;
-      color[i + 1] = 39;
-      color[i + 2] = 17;
-    }
+  const grupos = new Map();
+  for (const [i, s] of styles.entries()) {
+    const zona = region(x + s.x, z + s.z, s.ground);
+    s.conPisos = !!buildings[i].levels;
+    adaptar(s, zona);
+    if (!grupos.has(zona)) grupos.set(zona, []);
+    grupos.get(zona).push(s);
   }
+  const partes = Array.from(grupos, ([zona, lista]) => {
+    const geo = makeBlock(lista, detalle, () => {});
+    pintar(geo.attributes, zona);
+    return geo;
+  });
+  const geo = partes.length === 1 ? partes[0] : mergeGeometries(partes),
+    a = geo.attributes,
+    color = a.color.array;
   return {
     position: a.position.array,
     normal: a.normal.array,
