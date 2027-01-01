@@ -96,3 +96,17 @@ test('auxilio sin saldo no se acumula y una compra nunca rebasa la capacidad',()
   assert.ok(venta(s,'pickup',11944,s.cash,'lleno',()=>true)>0);
   assert.ok(s.tanques.pickup<=75 && 75-s.tanques.pickup<GAL/11944);
 });
+import { plataforma } from '../src/continente/vias.js';
+test('Cali y Medellín: una vía de servicio sin puente puede tener el DEM decenas de metros por debajo', () => {
+  for (const [y,dem] of [[998.057,970.491],[1927.373,1859.496]]) {
+    const roads=[{kind:'service',width:4,line:[[-20,0],[20,0]],cotas:[y,y]}];
+    const ground=plataforma(roads,()=>dem);
+    const p=ubicar({x:0,z:8},{roads,buildings:[],areas:[],onLand:()=>true,ground});
+    if (p) assert.ok(Math.abs(ground(p.x,p.z)-y)<.35);
+  }
+});
+test('dos extremos al mismo nivel no garantizan un acceso continuo',()=>{
+  const roads=[{kind:'service',width:4,line:[[-20,0],[20,0]]}];
+  const ground=(_,z)=>Math.abs(z)>2.3 && Math.abs(z)<2.8 ? 4 : 0;
+  assert.equal(ubicar({x:0,z:8},{roads,buildings:[],areas:[],onLand:()=>true,ground}),null);
+});
