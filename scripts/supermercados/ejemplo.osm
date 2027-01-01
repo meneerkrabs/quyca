@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="ejemplo-supermercados" osm_base="2027-01-01T00:00:00Z">
+  <!-- Datos sinteticos para pruebas. Nombres y valores ficticios. -->
+  <node id="1" lat="4.60971" lon="-74.08175">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Tiendas D1"/>
+    <tag k="brand" v="D1"/>
+    <tag k="addr:street" v="Calle Falsa"/>
+    <tag k="addr:housenumber" v="10"/>
+    <tag k="operator" v="Tiendas D1"/>
+    <tag k="phone" v="no-leer"/>
+    <tag k="contact:email" v="no-leer"/>
+    <tag k="website" v="no-leer"/>
+    <tag k="opening_hours" v="no-leer"/>
+  </node>
+  <node id="2" lat="4.60990" lon="-74.08175">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="D1"/>
+    <tag k="phone" v="no-leer"/>
+  </node>
+  <node id="3" lat="4.60971" lon="-74.08400">
+    <tag k="shop" v="convenience"/>
+    <tag k="name" v="D1"/>
+  </node>
+  <node id="4" lat="4.61000" lon="-74.08000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="ARA"/>
+    <tag k="brand" v="Ara"/>
+    <tag k="addr:street" v="Carrera Falsa"/>
+    <tag k="addr:housenumber" v="20"/>
+  </node>
+  <node id="5" lat="4.61003" lon="-74.08003">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Tienda Ara"/>
+    <tag k="brand" v="Tiendas Ara"/>
+  </node>
+  <node id="6" lat="4.61006" lon="-74.08006">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Éxito"/>
+  </node>
+  <node id="7" lat="4.65000" lon="-74.05000">
+    <tag k="shop" v="convenience"/>
+    <tag k="name" v="OXXO"/>
+    <tag k="brand" v="Oxxo"/>
+  </node>
+  <node id="8" lat="4.66000" lon="-74.06000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Supermercado Olímpica"/>
+    <tag k="brand" v="Olímpica"/>
+  </node>
+  <node id="9" lat="4.67000" lon="-74.07000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Ísimo"/>
+  </node>
+  <node id="10" lat="4.68000" lon="-74.08000">
+    <tag k="shop" v="department_store"/>
+    <tag k="name" v="Almacenes Éxito"/>
+  </node>
+  <node id="11" lat="4.69000" lon="-74.09000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Carulla Express"/>
+    <tag k="brand" v="Carulla"/>
+  </node>
+  <node id="12" lat="4.70000" lon="-74.11000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Jumbo"/>
+    <tag k="brand" v="Jumbo"/>
+  </node>
+  <node id="13" lat="4.71000" lon="-74.12000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Metro"/>
+    <tag k="brand" v="Metro"/>
+  </node>
+  <node id="14" lat="5.00000" lon="-75.00000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Justo &amp; Bueno"/>
+  </node>
+  <node id="15" lat="5.00020" lon="-75.00000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Justo y Bueno"/>
+  </node>
+  <node id="16" lat="5.10000" lon="-75.10000">
+    <tag k="shop" v="convenience"/>
+    <tag k="name" v="Mercado Colsubsidio"/>
+    <tag k="brand" v="Colsubsidio"/>
+  </node>
+  <node id="17" lat="5.20000" lon="-75.20000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Mercaldas"/>
+  </node>
+  <node id="18" lat="5.30000" lon="-75.30000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Supermercado Cañaveral"/>
+  </node>
+  <node id="19" lat="5.40000" lon="-75.40000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Zapatoca"/>
+  </node>
+  <node id="20" lat="5.50000" lon="-75.50000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Mercacentro"/>
+  </node>
+  <node id="21" lat="5.60000" lon="-75.60000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Más x Menos"/>
+  </node>
+  <node id="23" lat="6.10000" lon="-75.10000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Tienda El Roble"/>
+    <tag k="addr:street" v="Calle Privada"/>
+    <tag k="phone" v="no-leer"/>
+  </node>
+  <node id="24" lat="6.20000" lon="-75.20000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Ara"/>
+    <tag k="brand" v="Éxito"/>
+  </node>
+  <node id="25" lat="6.30000" lon="-75.30000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Supermercado"/>
+    <tag k="brand" v="Ara"/>
+  </node>
+  <node id="26" lat="6.40000" lon="-75.40000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Ara"/>
+    <tag k="operator" v="Éxito"/>
+  </node>
+  <node id="27" lat="6.50000" lon="-75.50000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Super Inter"/>
+    <tag k="brand" v="Súper Ínter"/>
+  </node>
+  <node id="28" lat="6.60000" lon="-75.60000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Surtimayorista"/>
+  </node>
+  <node id="29" lat="6.70000" lon="-75.70000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Alkosto"/>
+  </node>
+  <node id="30" lat="6.80000" lon="-75.80000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="PriceSmart"/>
+  </node>
+  <node id="31" lat="6.90000" lon="-75.90000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Euro"/>
+  </node>
+  <node id="32" lat="7.00000" lon="-76.00000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="La Vaquita"/>
+  </node>
+  <node id="33" lat="7.10000" lon="-76.10000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Mercamío"/>
+  </node>
+  <node id="34" lat="7.20000" lon="-76.20000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="La Montaña"/>
+  </node>
+  <node id="35" lat="7.30000" lon="-76.30000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="La Quinta"/>
+  </node>
+  <node id="36" lat="7.40000" lon="-76.40000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Megatiendas"/>
+  </node>
+  <node id="37" lat="7.50000" lon="-76.50000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Surtimax"/>
+  </node>
+  <node id="38" lat="7.60000" lon="-76.60000">
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Local sin nombre"/>
+  </node>
+  <node id="39" lat="7.70000" lon="-76.70000">
+    <tag k="shop" v="greengrocer"/>
+    <tag k="name" v="Frutería"/>
+  </node>
+  <node id="201" lat="6.00000" lon="-75.00100"/>
+  <node id="202" lat="6.00000" lon="-74.99900"/>
+  <node id="203" lat="6.00100" lon="-74.99900"/>
+  <node id="204" lat="6.00100" lon="-75.00100"/>
+  <way id="101">
+    <nd ref="201"/>
+    <nd ref="202"/>
+    <nd ref="203"/>
+    <nd ref="204"/>
+    <nd ref="201"/>
+    <tag k="shop" v="wholesale"/>
+    <tag k="name" v="Makro"/>
+    <tag k="brand" v="Makro"/>
+  </way>
+  <way id="102">
+    <nd ref="998"/>
+    <nd ref="999"/>
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Ara"/>
+  </way>
+  <relation id="301">
+    <tag k="type" v="multipolygon"/>
+    <tag k="shop" v="supermarket"/>
+    <tag k="name" v="Olímpica"/>
+  </relation>
+</osm>
