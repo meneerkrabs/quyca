@@ -1,6 +1,8 @@
 import {pay} from './state.js';
 
 export const brand='Domi Azul', price=16000, fee=4000;
+// Vía de acceso: el centro de Puesto Nube queda dentro de una manzana.
+export const dropOff={x:2004,z:-4949};
 const client=['offer','cooking','ready','transit','outside'];
 const rider=['accepted','waiting','pickup','carrying','arrived','return'];
 const key=({peer,id},kind)=>`domi:${kind}:${peer}:${id}`;
@@ -21,7 +23,7 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
   const current=()=>bag.delivery;
   const has=(d,k)=>bag.has(key(d,k));
   const send=(d,phase)=>ctx.net.direct?.(d.peer,'domi1',{id:d.id,phase});
-  let last=-Infinity, cooking, started, notice='';
+  let last=-Infinity, cooking, started, notice='', cursor=0, settlement='';
   function save(d,phase,receipt,amount=0) {
     const ok=bag.change(s=>{
       if(receipt && !pay(s,key(d,receipt),amount)) return false;
@@ -35,10 +37,35 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
   function finish(d,yes) {
     return save(d,null,yes?'yes':'no',yes?0:price);
   }
+  function archive(d) {
+    const ok=bag.change(s=>{
+      if(s.delivery?.id!==d.id || s.delivery.phase!=='arrived') return false;
+      s.pendingDeliveries=[...s.pendingDeliveries,{...d,phase:'return'}];
+      s.delivery=null;
+      return true;
+    },brand);
+    notice=ok?'':'error';
+    if(ok) settlement='';
+    return ok;
+  }
+  // Una respuesta tardía solo puede mover el saldo y su propio recibo.
+  function reconcile(req,yes) {
+    const receipt=yes?'paid':'closed';
+    const ok=bag.change(s=>{
+      const pending=s.pendingDeliveries.filter(o=>o.id!==req.id || o.peer!==req.peer);
+      if(pending.length===s.pendingDeliveries.length || !pay(s,key(req,receipt),yes?fee:0)) return false;
+      s.pendingDeliveries=pending;
+      return true;
+    },brand);
+    settlement=ok?receipt:'error';
+  }
   function tick() {
     const time=now();
     if(time-last<650) return;
     last=time;
+    // Una consulta por turno como máximo, sin bloquear el pedido en curso.
+    const pending=bag.pendingDeliveries.filter(o=>peers.has(o.peer));
+    if(pending.length) send(pending[cursor++%pending.length],'return');
     for(const [peer,o] of offers) if(!peers.has(peer)||time-o.time>4000) offers.delete(peer);
     const d=current();
     if(!d) return;
@@ -51,6 +78,11 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
   ctx.bus.on('net:msg',({from,type,data})=>{
     if(type!=='domi1'||!identity(from)||!peers.has(from)||!token(data?.id)) return;
     const {id,phase}=data, req={id,peer:from}, d=current();
+    const archived=bag.pendingDeliveries.find(o=>o.id===id);
+    if(archived) {
+      if((phase==='yes'||phase==='no') && archived.peer===from) reconcile(req,phase==='yes');
+      return;
+    }
     // Antes del aviso de llegada no puede existir una entrega confirmada.
     // Si el cliente vuelve tarde, se le devuelve la reserva al recibir su estado.
     if(client.includes(phase) && has(req,'withdrawn')) return send(req,'return');
@@ -71,7 +103,7 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
       else if(d.phase==='ready' && phase==='pickup' && near(peers.get(from),shop)) save(d,'transit');
       else if(d.phase==='transit' && phase==='arrived' && near(peers.get(from),stall)) save(d,'outside');
     } else if(phase==='no') save(d,null,'closed');
-    else if(phase==='yes' && ['arrived','return'].includes(d.phase)) save(d,null,'paid',fee);
+    else if(phase==='yes' && d.phase==='arrived') save(d,null,'paid',fee);
     else if(d.phase==='accepted' && phase==='ready') save(d,'waiting');
     else if(d.phase==='pickup' && phase==='transit') save(d,'carrying');
   });
@@ -80,7 +112,7 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
     const d=current();
     return d?.phase==='outside' && present(stall) && near(peers.get(d.peer),stall);
   }
-  return {tick,offers,canConfirm,get notice(){return notice;},dismiss(){notice='';},
+  return {tick,offers,canConfirm,get notice(){return notice;},get settlement(){return settlement;},dismiss(){notice='';settlement='';},
     order(peer){return !current() && !!shop && identity(peer) && peers.has(peer) && save({peer,id:crypto.randomUUID()},'offer','hold',-price);},
     accept(o=offers.values().next().value){return !current() && !!shop && !!o && offers.get(o.peer)===o && peers.has(o.peer) && save(o,'accepted');},
     pick(){return current()?.phase==='waiting' && present(shop) && save(current(),'pickup');},
@@ -90,7 +122,7 @@ export function service(ctx,shop,stall,now=()=>performance.now()) {
     withdraw(){
       const d=current();
       if(!d || customer(d) || d.phase==='return') return false;
-      return d.phase==='arrived'?save(d,'return'):save(d,null,'withdrawn');
+      return d.phase==='arrived'?archive(d):save(d,null,'withdrawn');
     },
     confirm(){return canConfirm() && finish(current(),true);},
   };

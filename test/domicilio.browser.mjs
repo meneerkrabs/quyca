@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {open} from './browser.mjs';
+import {restaurant} from '../src/interiors/rules.js';
 
 await mkdir('dist/schermen',{recursive:true});
 for(const mobile of [false,true]) {
@@ -37,6 +38,32 @@ for(const mobile of [false,true]) {
     assert.equal(await page.evaluate(()=>quyca.ctx.inventory.cash),69000);
     await action('cancel');await action('sure');
     assert.equal(await page.evaluate(()=>quyca.ctx.inventory.cash),85000);
+    await action('done');
+    await page.evaluate(([x,z,yaw])=>{
+      const {bus}=quyca.ctx;
+      bus.emit('vehicle',{vehicle:'voet'});
+      bus.emit('teleport',{x:x+2*Math.sin(yaw),z:z+2*Math.cos(yaw),yaw});
+      const id=crypto.randomUUID();
+      window.signal=phase=>bus.emit('net:msg',{from:'mar',type:'domi1',data:{id,phase}});
+      signal('offer');
+    },restaurant.puerta);
+    await action('accept');await page.evaluate(()=>signal('ready'));
+    await page.locator('[data-domi=pick]').waitFor();
+    const press=key=>mobile?page.evaluate(i=>{
+      pad[i].pressed=true;quyca.modules.game.update(0);
+      pad[i].pressed=false;quyca.modules.game.update(0);
+    },key==='Enter'?0:13):page.keyboard.press(key);
+    const focus=()=>page.evaluate(()=>document.activeElement.dataset.domi);
+    for(let i=0;i<5 && await focus()!=='pick';i++) await press('ArrowDown');
+    assert.equal(await focus(),'pick');await press('Enter');
+    assert.equal(await focus(),'route');
+    await page.evaluate(()=>signal('transit'));
+    await page.locator('[data-domi=route]').filter({hasText:'Puesto Nube'}).waitFor();
+    assert.equal(await focus(),'route');
+    assert.ok(await page.evaluate(()=>parseFloat(getComputedStyle(document.activeElement).outlineWidth)>=2));
+    await page.screenshot({path:`dist/schermen/domi-ruta-${size.width}.png`});
+    await press('Enter');
+    assert.equal(await page.evaluate(()=>quyca.modules.game.target().name),'Puesto Nube');
     assert.deepEqual(errors,[]);
   } finally {await close();}
 }

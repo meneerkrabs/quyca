@@ -132,6 +132,7 @@ export function create(ctx) {
     get dorm() { return s.dorm; },
     get mesa() { return s.mesa; },
     get delivery() { return s.delivery; },
+    get pendingDeliveries() { return s.pendingDeliveries; },
     has: id => s.ledger.includes(id),
     get audible() { return audio.enabled; },
     expireStay() {

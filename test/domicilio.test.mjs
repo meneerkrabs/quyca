@@ -9,6 +9,7 @@ function pair() {
   function client(self,s,peer) {
     const ctx={net:{id:self,direct:(_,type,data)=>ctx.send({from:self,type,data})},peers:new Map([[peer,point]]),player:point,
       bus:{on:(_,fn)=>ctx.receive=fn},inventory:{get delivery(){return s.delivery;},has:k=>s.ledger.includes(k),
+        get pendingDeliveries(){return s.pendingDeliveries;},
         change(fn){const next=structuredClone(s);if(!fn(next)||ctx.fail)return false; Object.assign(s,restore(next));return true;}}};
     const api=service(ctx,{x:0,z:0},stall,()=>now);
     return {ctx,api};
@@ -49,4 +50,29 @@ test('una solicitud de devolución no revoca la entrega ya confirmada',()=>{
   assert.equal(b.cash,85000);
   assert.ok(y.api.withdraw());assert.ok(x.api.confirm());sync();sync();
   assert.equal(a.cash,69000);assert.equal(b.cash,89000);
+});
+test('sin respuesta, recargar y repartir otra vez sin decidir el cobro anterior',()=>{
+  const {x,y,b,arrive,sync}=pair();arrive();
+  const old={...b.delivery,phase:'return'};
+  assert.ok(x.api.confirm());y.ctx.peers.clear();
+  y.ctx.fail=true;assert.equal(y.api.withdraw(),false);assert.equal(b.delivery.phase,'arrived');
+  y.ctx.fail=false;assert.ok(y.api.withdraw());
+  Object.assign(b,restore(JSON.parse(JSON.stringify(b))));
+  for(let i=0;i<30;i++)sync();
+  assert.equal(b.delivery,null);assert.deepEqual(b.pendingDeliveries,[old]);assert.equal(b.cash,85000);
+  y.ctx.peers.set('sol',{});
+  const msg=phase=>y.ctx.receive({from:'sol',type:'domi1',data:{phase,id:old.id}});
+  msg('offer');assert.equal(y.api.accept(),false);
+  assert.ok(y.api.order('sol'));const active=structuredClone(b.delivery);
+  y.ctx.fail=true;sync();assert.equal(b.cash,69000);assert.deepEqual(b.pendingDeliveries,[old]);
+  y.ctx.fail=false;sync();msg('yes');msg('no');
+  assert.deepEqual(b.delivery,active);assert.deepEqual(b.pendingDeliveries,[]);assert.equal(b.cash,73000);
+});
+test('migrar return de la versión anterior y cerrar sin pago solo al recibir la decisión',()=>{
+  const {x,y,b,arrive,sync}=pair();arrive();
+  b.delivery.phase='return';delete b.pendingDeliveries;
+  Object.assign(b,restore(b));assert.equal(b.delivery,null);assert.equal(b.pendingDeliveries.length,1);
+  assert.throws(()=>restore({...b,pendingDeliveries:[...b.pendingDeliveries,...b.pendingDeliveries]}));
+  assert.ok(x.api.failed());sync();sync();assert.deepEqual(b.pendingDeliveries,[]);assert.equal(b.cash,85000);
+  assert.equal(y.api.withdraw(),false);
 });

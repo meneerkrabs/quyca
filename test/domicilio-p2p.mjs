@@ -1,4 +1,4 @@
-// Dos juegos y WebRTC real. Solo el descubrimiento se queda en memoria.
+// Dos clientes por turno y un repartidor. Solo el descubrimiento se queda en memoria.
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -37,7 +37,11 @@ async function enter(p,name,where) {
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     stream.getTracks().forEach(track=>track.stop());
   });
-  await place(p,where);
+  if(where==='carro') await p.evaluate(([x,z])=>{
+    const {drive,bus}=quyca.ctx;
+    bus.emit('teleport',drive.space.nearest({x,z,vehicle:'golfkar'}));
+  },restaurant.puerta);
+  else await place(p,where);
   await p.locator('.game-net').click();
   await p.getByLabel('Nombre',{exact:true}).fill(name);
   await p.getByText('Conectar',{exact:true}).click();
@@ -54,6 +58,8 @@ const state=p=>p.evaluate(()=>{
   return [delivery?.phase??null,cash,ledger.filter(k=>k.startsWith('domi:')).map(k=>k.split(':')[1])];
 });
 const wait=(p,phase)=>p.waitForFunction(expected=>(quyca.ctx.inventory.delivery?.phase??null)===expected,phase);
+const pending=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('quyca.test.game')).pendingDeliveries);
+const delivery=p=>p.evaluate(()=>quyca.ctx.inventory.delivery);
 const server=await serve(0,'/quyca/');
 const browsers=[];
 try {
@@ -80,7 +86,7 @@ try {
   let a=await client.newPage();const b=await courier.newPage();
   await a.goto(url);await enter(a,'Sol',stop);
   const room=a.url();await b.goto(room);await enter(b,'Mar',restaurant.puerta);
-  const mesh=()=>Promise.all([a,b].map(p=>p.waitForFunction(()=>quyca.ctx.peers.size===1,null,{timeout:60000})));
+  const mesh=(other=a)=>Promise.all([other,b].map(p=>p.waitForFunction(()=>quyca.ctx.peers.size===1,null,{timeout:60000})));
   await mesh();console.log('WebRTC conectado');
   for(const p of [a,b]) assert.ok(await p.evaluate(()=>connections.some(c=>c.connectionState==='connected')));
   await phone(a);await click(a,'order');await phone(b);await click(b,'accept');
@@ -108,11 +114,86 @@ try {
   session.send('Page.crash').catch(()=>{});await crash;
   await b.waitForFunction(()=>!quyca.ctx.peers.size);
   assert.deepEqual(await state(b),['arrived',85000,[]]);
-  a=await client.newPage();await a.goto(room);await enter(a,'Sol',stop);await mesh();await wait(b,null);
+  const first=await delivery(b);
+  await click(b,'cancel');await click(b,'sure');
+  assert.deepEqual(await state(b),[null,85000,[]]);
+  await b.reload();await enter(b,'Mar',process.env.ROUTE?'carro':restaurant.puerta);await phone(b);
+  const archived=[{...first,phase:'return'}];
+  assert.deepEqual(await pending(b),archived);
+  await b.locator('.game-panel').getByText(/Pendientes: 1/).waitFor();
+  await b.screenshot({path:'dist/schermen/domi-pendiente.png'});
+  const second=await profile(), c=await second.newPage();
+  await c.goto(room);await enter(c,'Luz',process.env.ROUTE?[1999,-4955,0]:stop);await mesh(c);
+  await phone(c);await click(c,'order');await click(b,'accept');await click(b,'pick');await wait(b,'carrying');
+  if(process.env.ROUTE) {
+    await click(b,'route');
+    await b.evaluate(()=>{
+      const {ctx,modules}=quyca;
+      window.ride={meters:0,jump:0,teleports:0};
+      ctx.bus.on('teleport',()=>ride.teleports++);
+      let prev={...ctx.player};
+      function sample(){
+        const {x,z}=ctx.player, step=Math.hypot(x-prev.x,z-prev.z);
+        ride.meters+=step;ride.jump=Math.max(ride.jump,step);prev={x,z};
+        if(ctx.drive.auto.active)requestAnimationFrame(sample);
+      }
+      if(!ctx.drive.auto.start(modules.game.target())) throw Error('Sin ruta');
+      sample();
+    });
+    await b.waitForFunction(()=>!quyca.ctx.drive.auto.active,null,{timeout:210000});
+    const ride=await b.evaluate(()=>({...window.ride,x:quyca.ctx.player.x,z:quyca.ctx.player.z}));
+    console.log(ride);assert.ok(ride.meters>400 && ride.jump<5 && !ride.teleports);
+    await b.screenshot({path:'dist/schermen/domi-llegada.png'});
+  } else {
+    await b.reload();await c.waitForFunction(()=>!quyca.ctx.peers.size);
+    await enter(b,'Mar',[2004,-4956,0]);await mesh(c);
+  }
+  await phone(b);
+  await click(b,'arrive');await click(c,'confirm');await wait(b,null);
+  assert.deepEqual(await state(c),[null,69000,['hold','yes']]);
+  assert.deepEqual(await state(b),[null,89000,['paid']]);assert.deepEqual(await pending(b),archived);
+  // Mantener un tercer pedido abierto al conciliar el primero.
+  await click(b,'done');await click(c,'done');await click(c,'order');await click(b,'accept');await wait(b,'waiting');
+  const active=await delivery(b);
+  await c.close();await b.waitForFunction(()=>!quyca.ctx.peers.size);
+  await b.evaluate(id=>{
+    const write=Storage.prototype.setItem, {bus}=quyca.ctx, emit=bus.emit;
+    window.failed=window.replies=0;
+    Storage.prototype.setItem=function(k,v){
+      if(k==='quyca.test.game' && JSON.parse(v).ledger.some(r=>r.startsWith('domi:paid:') && r.endsWith(id))) {
+        window.failed++;throw new DOMException('Sin espacio','QuotaExceededError');
+      }
+      return write.call(this,k,v);
+    };
+    window.retry=()=>{Storage.prototype.setItem=write;};
+    bus.emit=(event,m)=>{
+      if(event==='net:msg' && m.type==='domi1' && m.data.id===id && m.data.phase==='yes') window.replies++;
+      emit(event,m);
+    };
+  },first.id);
+  a=await client.newPage();await a.goto(room);await enter(a,'Sol',stop);await mesh();
+  await b.waitForFunction(()=>window.failed>=2);
+  assert.deepEqual(await state(b),['waiting',89000,['paid']]);assert.deepEqual(await pending(b),archived);
+  assert.deepEqual(await delivery(b),active);
+  await a.evaluate(id=>{
+    const {net,peers}=quyca.ctx;
+    window.repeat=()=>net.direct([...peers.keys()][0],'domi1',{id,phase:'yes'});
+  },first.id);
+  await b.evaluate(()=>retry());await b.waitForFunction(()=>quyca.ctx.inventory.pendingDeliveries.length===0);
+  const replies=await b.evaluate(()=>window.replies);
+  await a.evaluate(()=>{repeat();repeat();});await b.waitForFunction(n=>window.replies>=n+2,replies);
+  assert.deepEqual(await delivery(b),active);assert.deepEqual(await pending(b),[]);
+  await b.locator('.game-panel').getByText(/Reparto anterior · Ganaste/).waitFor();
+  assert.doesNotMatch(await b.locator('.game-toast').innerText(),/No se pudo guardar/);
+  await b.screenshot({path:'dist/schermen/domi-conciliado.png'});
   for(const p of [a,b]) {
     await p.reload();await p.waitForFunction(()=>window.quyca?.frames>2);
     const saved=await state(p);
-    assert.deepEqual(saved,p===a?[null,69000,['hold','yes']]:[null,89000,['paid']]);
+    assert.deepEqual(saved,p===a?[null,69000,['hold','yes']]:['waiting',93000,['paid','paid']]);
+    if(p===b) {
+      assert.deepEqual(await delivery(p),active);assert.deepEqual(await pending(p),[]);
+      assert.equal(await b.evaluate(id=>JSON.parse(localStorage.getItem('quyca.test.game')).ledger.filter(k=>k.endsWith(id)).length,first.id),1);
+    }
     assert.equal(await p.evaluate(()=>quyca.ctx.inventory.cash),saved[1]);
     console.log('Tras recarga',saved);
   }
