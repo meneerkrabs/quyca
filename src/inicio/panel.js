@@ -1,4 +1,3 @@
-import { buscarEstaciones } from '../combustible/red.js';
 // El diálogo se instala antes de los controles del mundo, también al entrar por enlace.
 export function protegerTeclas() {
   for (const tipo of ['keydown','keyup','keypress']) addEventListener(tipo,e => {
@@ -154,9 +153,12 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
       input.oninput=async()=>{
         const n=++turno, q=input.value.trim();
         if (!q) return mostrar(fuente.recientes(leer('.recientes')),true);
-        const p=ctx.origen ? ctx.player : {x:20460+(ctx.player?.x||0),z:106747+(ctx.player?.z||0)};
-        const estaciones=buscarEstaciones(q,p);
-        if (estaciones) return mostrar(estaciones);
+        if (/^gasolin(?:a|era)$/i.test(q)) {
+          const {buscarEstaciones}=await import('../combustible/red.js');
+          if (turno!==n || token!==revision || !panel.open) return;
+          const p=ctx.origen ? ctx.player : {x:20460+(ctx.player?.x||0),z:106747+(ctx.player?.z||0)};
+          return mostrar(buscarEstaciones(q,p));
+        }
         const filas=fuente.buscar(q);
         mostrar(filas.slice(0,8));
         if (!fuente.haySitios(q)) return;

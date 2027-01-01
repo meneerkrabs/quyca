@@ -19,7 +19,9 @@ export function motor(p, estado) {
         p.speed=Math.sign(p.speed)*Math.max(0,Math.abs(p.speed)-3.2*dt);
         return;
       }
-      const gasto=consumo(v,Math.hypot(p.x-x,p.z-z),p.speed,p.speed<0 ? -pendiente : pendiente,suelo,dt);
+      const metros=Math.hypot(p.x-x,p.z-z);
+      if (metros>0 && Number.isFinite(metros)) m.recorrido=(m.recorrido||0)+metros;
+      const gasto=consumo(v,metros,p.speed,p.speed<0 ? -pendiente : pendiente,suelo,dt);
       if (Number.isFinite(gasto)) tanques[v]=Math.max(0,tanques[v]-gasto);
     },
   };

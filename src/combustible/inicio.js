@@ -20,6 +20,8 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
     @media (pointer:coarse),(max-width:900px){#tanque{top:auto;bottom:185px}}
     #tanque button,#islero button{color:white;background:#0f6662;padding:10px;border:none;border-radius:10px;font:inherit;cursor:pointer;margin:3px}
     #tanque button:focus-visible,#islero :focus-visible{outline:3px solid #ffda75}
+    #tanque{pointer-events:none} #tanque button{pointer-events:auto}
+    #hud:has(.interiors-dorm:not([hidden]),.game-panel:not([hidden]),.co-panel:not([hidden])) #tanque{display:none}
     #tanque meter{accent-color:#6ce5bc;width:64px;margin-right:8px}
     #islero{width:min(360px,82vw);padding:22px;line-height:1.55}
     #islero::backdrop{background:#06122066} #islero button[aria-pressed=true]{color:#142d34;background:#ffcc65}
@@ -138,7 +140,7 @@ export function tanqueo(ctx,estado,guardar,marcar,isla=false) {
     }
     accion.hidden=Math.abs(p.speed)>.15 || (d>5 && litros>0);
     accion.textContent='G · '+(d<=5?t('Motor uit en tanken','Apagar y tanquear'):t('Pechhulp','Auxilio vial'));
-    if (!isla && (persistir+=.2)>15) {persistir=0;guardar();}
+    if (!isla && (persistir+=.2)>15) {persistir=0;guardar(true);}
   }
   return ctx.tanqueo={actualizar,cerca,nombre,ruta,get abierto(){return dialogo.open;}};
 }

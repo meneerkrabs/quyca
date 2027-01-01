@@ -200,11 +200,13 @@ export async function iniciar(q, status) {
       } catch { return false; }
     return false;
   };
-  const guardarTanque=()=>{
+  // Una visita de exploración sin conducir no crea una partida de historia.
+  const guardarTanque=(periodico=false)=>{
+    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
     try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
   };
   const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
-  addEventListener('pagehide',guardarTanque);
+  addEventListener('pagehide',()=>guardarTanque(true));
   const hud = panel(ctx, lugares, viajar, estado, guardar,
     coord && q.get('sitio') ? { x: lugar.x, z: lugar.z, nombre: q.get('sitio').slice(0, 80) } : undefined);
   addEventListener('pagehide', guardar);
