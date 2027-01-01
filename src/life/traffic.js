@@ -115,7 +115,10 @@ export function traffic(ctx,rand,visible,seed) {
   });
   function route(e,bus) {
     const options=e.b.out.filter(o=>!bus||o.ring);
-    const ahead=options.filter(o=>o.b!==e.a);
+    const salidas=options.filter(o=>o.b!==e.a);
+    // No elegir un ramal sin salida si hay una ruta que continúa.
+    const viables=salidas.filter(o=>o.b.out.some(n=>n.b!==o.a && (!bus || n.ring)));
+    const ahead=viables.length?viables:salidas;
     if(!ahead.length) return options[0];
     if(ahead.length===1 || rand()<.3) return ahead[Math.floor(rand()*ahead.length)];
     return ahead.reduce((a,b)=>(a.dx-b.dx)*e.dx+(a.dz-b.dz)*e.dz>0?a:b);
@@ -142,7 +145,7 @@ export function traffic(ctx,rand,visible,seed) {
       const list=bus?ring:pool;
       const edge=list[Math.floor(rand()**2*list.length)], s=rand()*edge.length;
       const next=route(edge,bus);
-      if(!next) continue;
+      if(!next || next.b===edge.a) continue;
       const p=point(edge,s,edge,next);
       if(dist(p,player)<10**2 || dist(p,player)>370**2 || (!first && visible(p)) || cars.some(c=>dist(c,p)<9**2)) continue;
       if(bus && cars.some(o=>o.type===9 && dist(o,p)<220**2)) continue;

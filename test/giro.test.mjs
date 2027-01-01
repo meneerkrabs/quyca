@@ -66,3 +66,14 @@ test('la punta girada de un bus también ocupa espacio para quien va a pie',()=>
   assert.equal(espacio.contact(p,2.1,2.8)?.id,'bus');
   assert.notEqual(espacio.contact(p,-2.1,2.8)?.id,'bus');
 });
+
+test('no mete la fila en un callejón que obliga a girar en el sitio',()=>{
+  const roads=[{kind:'residential',width:5,line:[[0,0],[0,36]]},
+    {kind:'trunk',width:8,line:[[-200,0],[0,0],[100,0],[200,0]]}];
+  const ctx=makeContext({roads,height:()=>0});
+  Object.assign(ctx.player,{x:0,z:45}); ctx.net.host=false;
+  const f=traffic(ctx,()=>0,()=>true,715);
+  f.apply([[1,7,-3000,200,600,0,157,0]]); ctx.net.host=true;
+  for(let i=0;i<300;i++) f.update(.05,[]);
+  assert.ok(f.cars[0].x>30);
+});
