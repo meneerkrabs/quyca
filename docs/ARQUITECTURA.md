@@ -8,6 +8,16 @@ Juego de navegador con Three.js, módulos ES estándar y esbuild. Sin servidor d
 - `ctx.world` es de solo lectura: `height(x,z)`, `onLand(x,z)`, `land`, `roads`, `places`, `areas`, `trees`, `buildings`. Ver `src/world.js`.
 - `levels: 0` en un edificio significa desconocido.
 
+### Casas de San Andrés
+
+`src/buildings/style.js` separa la geometría conocida de las decisiones visuales. La semilla es el identificador del contorno. `regiones['san-andres']` distingue North End del resto de la isla; las proporciones de madera, concreto y comercio son decisiones del juego, no un inventario de materiales. Los pisos conocidos prevalecen. Los lugares con nombre se asignan antes de elegir cortinas y avisos ficticios. Los acabados no intervienen en la simulación.
+
+Recorrido de prueba: 90 m de la Avenida La Loma Barrack desde `(-162.13, -2454.96)` hasta `(-114, -2530.6)`, siguiendo la curva hacia el norte. Buscar la placa con esperas y tanque (14167), la casa sobre pilotes (1296) y la tienda con cortina (6958). Son ejemplos del generador común, no excepciones por identificador. La [arquitectura isleña](https://catedra-raizal.org/pages/cultura/arquitectura) inspira los canales y la cisterna; ver también el [estudio sobre pilotes](https://repositorio.unal.edu.co/bitstreams/d5b329b2-b10d-412f-9ace-9313a96255c4/download) y las [casas frente a la vía en La Loma](https://revistaaleph.com.co/casa-islena-patrimonio-cultural-san-andres).
+
+- `streetFronts` comparte las secciones de calzada con `roads`. Reserva espacio para los salientes según la fachada completa y las vías laterales. Ya no se comprimen las fachadas para simular un retiro. La prueba de la isla comprueba que los 20.595 contornos de colisión conservan sus vértices. La corrección de una invasión real solo se necesita para datos sin despejar.
+- `makeBlock` agrupa pilotes, terrazas, antejardines y accesorios en la malla cercana de cada bloque. En las casas elevadas la pared termina bajo el piso y queda aire entre los pilotes. La ampliación ocupa parte de la huella existente. La entrada se adapta a los triángulos del terreno; los adornos no crean obstáculos.
+- En `material.js` el byte `surface` codifica la superficie en los tres bits bajos, el dibujo de reja en los dos siguientes y baldosa, cortina y segundo piso gris en los tres altos. Las juntas y barras usan `fwidth` y se desvanecen con la distancia. Las rejas también tapan la luz nocturna. Los avisos iguales comparten una celda del atlas existente.
+
 ## Módulos
 
 Cada archivo de `src/modules/` exporta `create(ctx)` y devuelve `{ update(dt)?, ... }`. Los archivos auxiliares están en `src/<module>/`. Un módulo no importa otro módulo: se comunican mediante `ctx`.
