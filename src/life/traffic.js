@@ -219,7 +219,8 @@ export function traffic(ctx,rand,visible,seed) {
       c.salida=Math.max(0,c.salida-dt);
       if(e.offset>c.r+.45) lado=-.34*Math.sin(c.salida*Math.PI/2);
     }
-    if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass) {
+    if(!e.offset && stationary(player) && dist(c,player)<26**2 && !c.pass &&
+        (c.x-player.x)*e.dx+(c.z-player.z)*e.dz<c.end+4) {
       const centro=(player.z-e.a.z)*e.dx-(player.x-e.a.x)*e.dz;
       if(Math.abs(centro)<c.r+1.5) {
         const ancho=Math.min(c.r+1.96,margen+Math.abs(centro));
@@ -371,6 +372,11 @@ export function traffic(ctx,rand,visible,seed) {
     }
     c.speed=Math.max(c.speed-8*dt,Math.min(speed,c.speed+(c.type===9?3.45:2.6)*dt));
     if(c.speed<0 && speed>=0 || Math.abs(c.speed)<1e-7) c.speed=0;
+    if(!c.speed) {
+      c.vx=c.vz=0; c.wait=c.dwell?0:c.wait+dt;
+      c.inclinacion=(c.inclinacion||0)*Math.exp(-dt*9);
+      return;
+    }
     const p=conducir(c,lado,dt,c.pass?.retreat?c.pass.start:c.preparar);
     let edge=e, s=c.s+p.avance, prev=c.prev, next=c.next;
     if(!c.pass && p.avance>0) s=Math.max(s,(p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz);
