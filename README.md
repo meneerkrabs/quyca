@@ -13,6 +13,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 - Trabajar llevando pasajeros y domicilios, y comprar un escúter y un apartaestudio.
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
+- Desde la plaza, elegir **Pintar muro** para [crear un diseño propio en un taller ficticio](docs/MURO.md). Solo se guarda en el navegador.
 - Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
 - Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. Los demás jugadores te ven dentro.
@@ -47,6 +48,8 @@ Documentación técnica: [arquitectura](docs/ARQUITECTURA.md), [CI y construcci�
 Solo código propio y datos que podemos distribuir, siempre con su fuente. `npm run guard` lo revisa en la CI.
 
 ## Fuentes
+
+Investigación fuera del juego: [Muro Intervenido - Distrito Grafiti. Bogotá D.C.](docs/MURO.md), Secretaría Distrital de Cultura, Recreación y Deporte, CC BY 4.0. Selección de metadatos sin imágenes.
 
 [Licencia de Copernicus GLO-30, artículo 6](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf). Relieve de San Andrés (data/san-andres/hoogte.bin) y de las teselas (data/teselas), sin aval oficial: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 
