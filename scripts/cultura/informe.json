@@ -1,0 +1,1744 @@
+{
+  "titulo": "Espacios culturales de Colombia: MinCultura te39-v28f frente a OpenStreetMap",
+  "fecha_consulta": "2027-01-01",
+  "fecha_ejecucion": "2027-01-01",
+  "entorno": {
+    "python": "3.12.12",
+    "osmium": "4.4.0",
+    "dependencias": "Python 3.9 o superior; pyosmium (pip install osmium) para leer el PBF; el resto es biblioteca estándar. Node 24 solo para la prueba."
+  },
+  "fuentes": {
+    "mincultura": {
+      "titulo": "Espacios de las Artes, las Culturas y los Saberes",
+      "url": "https://www.datos.gov.co/d/te39-v28f",
+      "url_api": "https://www.datos.gov.co/resource/te39-v28f.json",
+      "autor": "Ministerio de las Culturas, las Artes y los Saberes - MinCultura, Bogotá D.C.",
+      "fecha_consulta": "2027-01-01",
+      "fecha_actualizacion_datos": "2027-01-01",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_id": "CC_40_BY_SA",
+      "licencia_nombre_api": "Creative Commons Attribution | Share Alike 4.0 International",
+      "licencia_comprobada": true,
+      "licencia_determinacion": "manual",
+      "licencia_fecha_determinacion": "2027-01-01",
+      "licencia_origen_determinacion": "lista blanca histórica verificada en el informe existente o la caché",
+      "atribucion": "Ministerio de las Culturas, las Artes y los Saberes - MinCultura, Bogotá D.C.",
+      "modo_de_consulta": "offline"
+    },
+    "osm": {
+      "archivo": "co.osm.pbf (lectura local; no se copia al repositorio)",
+      "url": "https://download.geofabrik.de/south-america/colombia.html",
+      "url_licencia": "https://www.openstreetmap.org/copyright",
+      "autor": "© OpenStreetMap contributors",
+      "fecha": "2026-12-30T21:21:26Z",
+      "bytes": 336672140,
+      "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+      "licencia": "ODbL 1.0",
+      "licencia_comprobada": true,
+      "licencia_verificacion": "cache",
+      "licencia_fecha_verificacion": "2027-01-01",
+      "atribucion": "© OpenStreetMap contributors, ODbL 1.0"
+    }
+  },
+  "entradas": {
+    "mincultura": {
+      "dataset": "te39-v28f",
+      "url_consulta": "https://www.datos.gov.co/resource/te39-v28f.json?$select=tipo_lugar,divipola,departamento,municipio,nombre_del_lugar,latitud,longitud,fuente&$where=tipo_lugar%20in%28%27Biblioteca%27,%27Casa%20de%20Cultura%27,%27Sala%20de%20Cine%27,%27Espacio%20para%20las%20Artes%20Esc%C3%A9nicas%27%29&$order=:id",
+      "campos": [
+        "tipo_lugar",
+        "divipola",
+        "departamento",
+        "municipio",
+        "nombre_del_lugar",
+        "latitud",
+        "longitud",
+        "fuente"
+      ],
+      "filas": 2846,
+      "fecha_consulta": "2027-01-01",
+      "sha256_columnas_seleccionadas": "38ae2891c38f3a9e4a198f9f445efc825f3843fdabd303354a1c3383b7efc5b0",
+      "forma_canonica": "SHA256 del texto canónico de las filas consultadas: solo los campos seleccionados, nulos como cadena vacía, claves en orden alfabético, JSON compacto por fila, filas ordenadas por puntos de código Unicode y unidas con un salto de línea. Dos consultas con el mismo hash usaron las mismas filas.",
+      "modo": "offline"
+    },
+    "pbf": {
+      "archivo": "co.osm.pbf",
+      "bytes": 336672140,
+      "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+      "timestamp_osmosis": "2026-12-30T21:21:26Z"
+    }
+  },
+  "metodo": {
+    "licencias": {
+      "separacion": "Las dos fuentes se procesan por separado. No se publica una base fusionada ni se redistribuyen registros de OpenStreetMap junto con MinCultura.",
+      "comparacion": "La comparación se hace en memoria y solo se publican conteos, distancias y clasificaciones agregadas.",
+      "base_fusionada_publicada": false,
+      "metadatos": "La fuente, la licencia y la atribución de MinCultura se toman de una lista blanca histórica verificada en el informe existente o en la caché, con fecha 2027-01-01 y como determinación manual. No se consulta el documento completo de metadatos de datos.gov.co ni se hace una comprobación actual automática; nunca se conservan contactos, correos ni propietarios.",
+      "consulta_metadatos_completa": false
+    },
+    "filtros": {
+      "mincultura": "tipo_lugar en Biblioteca, Casa de Cultura, Sala de Cine y Espacio para las Artes Escénicas. Selección explícita de columnas; se excluyen descripción, dirección y datos de contacto.",
+      "osm": "amenity=library, theatre, cinema, arts_centre; Casa de Cultura por nombre con la expresión casa de (la) cultura en cualquier elemento."
+    },
+    "tolerancias": {
+      "duplicado_m": 50,
+      "cerca_sede_m": 250,
+      "coincidencia_m": 150
+    },
+    "sede_municipal": "Nodo place=city, town o village de OpenStreetMap emparejado por nombre normalizado del municipio DIVIPOLA y proximidad al centro de sus registros (50 km), con prioridad de nombre exacto sobre la contención de palabras. Cobertura: 1077 de 1108 municipios: 1045 por nombre exacto, 32 aproximados y 9 ambiguos (varios candidatos del mismo grado a 50 km o menos). Sin la prioridad, 2 sedes serían otras. La sede queda a 1 km o menos del centro de los registros en 935 municipios, entre 1 y 5 km en 91 y a más de 5 km en 51 (máximo 48.2 km). Es una deducción: OpenStreetMap no marca la cabecera municipal y un nombre exacto puede ser un homónimo.",
+    "sedes": {
+      "municipios": 1108,
+      "emparejadas": 1077,
+      "exactas": 1045,
+      "aproximadas": 32,
+      "ambiguas": 9,
+      "sin_sede": 31,
+      "divipolas_con_varios_nombres": 0,
+      "cambian_sin_prioridad": 2,
+      "distancia_centro_maxima_m": 48176,
+      "sede_dentro_1km": 935,
+      "sede_entre_1km_y_5km": 91,
+      "sede_mas_de_5km": 51
+    },
+    "sospecha_centro_municipal": "Registro en un grupo de 50 m con al menos dos tipos distintos, a 250 m o menos de la sede municipal de OpenStreetMap, sin coincidencia de nombre y tipo a 150 m y sin un lugar OSM del mismo tipo a 100 m o menos.",
+    "muestra": "Muestra aleatoria simple sin reemplazo de 100 registros de MinCultura, ordenada por clave estable y semilla fija. Intervalos de Wilson al 95 % y semiancho con corrección por población finita.",
+    "n_muestra": 100,
+    "semilla_muestra": 1862027,
+    "prioritarios": "El nombre se busca en todas las categorías de OpenStreetMap y en todos los tipos de MinCultura, pero la distancia entre fuentes y el estado usan solo los registros del mismo tipo en las dos fuentes.",
+    "reproducibilidad": {
+      "columnas_seleccionadas": "SHA256 del texto canónico de las filas consultadas: solo los campos seleccionados, nulos como cadena vacía, claves en orden alfabético, JSON compacto por fila, filas ordenadas por puntos de código Unicode y unidas con un salto de línea. Dos consultas con el mismo hash usaron las mismas filas.",
+      "pbf": "SHA256 del archivo PBF local leído por bloques; se guarda el nombre del archivo, su tamaño y la fecha de replicación, no la ruta del equipo.",
+      "fechas": "fecha_consulta es el día de la consulta de las filas de MinCultura en hora de Colombia (UTC-5), tomado de la ejecución en línea o de la caché en modo offline; fecha_ejecucion es el día en que se generó este informe. La determinación manual de fuente y licencia de MinCultura tiene su propia fecha en licencia_fecha_determinacion.",
+      "offline": "Con --cache se guarda fuera del repositorio una copia temporal con solo las columnas seleccionadas, los metadatos de licencia en lista blanca y la fecha de verificación de la licencia de OSM. Con --offline se reutiliza sin red tras comprobar su SHA256; en ese modo la licencia de OSM se da por verificada en la fecha guardada. La fuente y la licencia de MinCultura son una determinación manual histórica con fecha y no una consulta actual."
+    }
+  },
+  "mincultura": {
+    "total": 2846,
+    "por_tipo": {
+      "Biblioteca": 1568,
+      "Casa de Cultura": 818,
+      "Sala de Cine": 267,
+      "Espacio para las Artes Escénicas": 193
+    },
+    "por_departamento": {
+      "Amazonas": {
+        "total": 8,
+        "Biblioteca": 7,
+        "Casa de Cultura": 1,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Antioquia": {
+        "total": 404,
+        "Biblioteca": 184,
+        "Casa de Cultura": 123,
+        "Sala de Cine": 43,
+        "Espacio para las Artes Escénicas": 54
+      },
+      "Arauca": {
+        "total": 15,
+        "Biblioteca": 8,
+        "Casa de Cultura": 6,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 1
+      },
+      "Archipiélago de San Andrés, Providencia y Santa Catalina": {
+        "total": 4,
+        "Biblioteca": 3,
+        "Casa de Cultura": 1,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Atlántico": {
+        "total": 67,
+        "Biblioteca": 33,
+        "Casa de Cultura": 14,
+        "Sala de Cine": 14,
+        "Espacio para las Artes Escénicas": 6
+      },
+      "Bogotá, D. C.": {
+        "total": 131,
+        "Biblioteca": 26,
+        "Casa de Cultura": 0,
+        "Sala de Cine": 61,
+        "Espacio para las Artes Escénicas": 44
+      },
+      "Bolívar": {
+        "total": 107,
+        "Biblioteca": 71,
+        "Casa de Cultura": 25,
+        "Sala de Cine": 8,
+        "Espacio para las Artes Escénicas": 3
+      },
+      "Boyacá": {
+        "total": 217,
+        "Biblioteca": 127,
+        "Casa de Cultura": 78,
+        "Sala de Cine": 6,
+        "Espacio para las Artes Escénicas": 6
+      },
+      "Caldas": {
+        "total": 83,
+        "Biblioteca": 42,
+        "Casa de Cultura": 27,
+        "Sala de Cine": 7,
+        "Espacio para las Artes Escénicas": 7
+      },
+      "Caquetá": {
+        "total": 34,
+        "Biblioteca": 19,
+        "Casa de Cultura": 14,
+        "Sala de Cine": 1,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Casanare": {
+        "total": 41,
+        "Biblioteca": 22,
+        "Casa de Cultura": 15,
+        "Sala de Cine": 4,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Cauca": {
+        "total": 98,
+        "Biblioteca": 67,
+        "Casa de Cultura": 28,
+        "Sala de Cine": 2,
+        "Espacio para las Artes Escénicas": 1
+      },
+      "Cesar": {
+        "total": 65,
+        "Biblioteca": 38,
+        "Casa de Cultura": 19,
+        "Sala de Cine": 6,
+        "Espacio para las Artes Escénicas": 2
+      },
+      "Chocó": {
+        "total": 56,
+        "Biblioteca": 38,
+        "Casa de Cultura": 16,
+        "Sala de Cine": 1,
+        "Espacio para las Artes Escénicas": 1
+      },
+      "Cundinamarca": {
+        "total": 274,
+        "Biblioteca": 156,
+        "Casa de Cultura": 92,
+        "Sala de Cine": 17,
+        "Espacio para las Artes Escénicas": 9
+      },
+      "Córdoba": {
+        "total": 65,
+        "Biblioteca": 39,
+        "Casa de Cultura": 18,
+        "Sala de Cine": 6,
+        "Espacio para las Artes Escénicas": 2
+      },
+      "Guainía": {
+        "total": 3,
+        "Biblioteca": 3,
+        "Casa de Cultura": 0,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Guaviare": {
+        "total": 12,
+        "Biblioteca": 8,
+        "Casa de Cultura": 3,
+        "Sala de Cine": 1,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Huila": {
+        "total": 79,
+        "Biblioteca": 39,
+        "Casa de Cultura": 29,
+        "Sala de Cine": 7,
+        "Espacio para las Artes Escénicas": 4
+      },
+      "La Guajira": {
+        "total": 41,
+        "Biblioteca": 27,
+        "Casa de Cultura": 11,
+        "Sala de Cine": 2,
+        "Espacio para las Artes Escénicas": 1
+      },
+      "Magdalena": {
+        "total": 66,
+        "Biblioteca": 38,
+        "Casa de Cultura": 21,
+        "Sala de Cine": 4,
+        "Espacio para las Artes Escénicas": 3
+      },
+      "Meta": {
+        "total": 69,
+        "Biblioteca": 38,
+        "Casa de Cultura": 23,
+        "Sala de Cine": 7,
+        "Espacio para las Artes Escénicas": 1
+      },
+      "Nariño": {
+        "total": 126,
+        "Biblioteca": 84,
+        "Casa de Cultura": 34,
+        "Sala de Cine": 6,
+        "Espacio para las Artes Escénicas": 2
+      },
+      "Norte de Santander": {
+        "total": 108,
+        "Biblioteca": 60,
+        "Casa de Cultura": 36,
+        "Sala de Cine": 5,
+        "Espacio para las Artes Escénicas": 7
+      },
+      "Putumayo": {
+        "total": 31,
+        "Biblioteca": 20,
+        "Casa de Cultura": 9,
+        "Sala de Cine": 2,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Quindío": {
+        "total": 30,
+        "Biblioteca": 13,
+        "Casa de Cultura": 10,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 7
+      },
+      "Risaralda": {
+        "total": 42,
+        "Biblioteca": 18,
+        "Casa de Cultura": 13,
+        "Sala de Cine": 6,
+        "Espacio para las Artes Escénicas": 5
+      },
+      "Santander": {
+        "total": 176,
+        "Biblioteca": 98,
+        "Casa de Cultura": 62,
+        "Sala de Cine": 13,
+        "Espacio para las Artes Escénicas": 3
+      },
+      "Sucre": {
+        "total": 50,
+        "Biblioteca": 33,
+        "Casa de Cultura": 15,
+        "Sala de Cine": 2,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Tolima": {
+        "total": 119,
+        "Biblioteca": 76,
+        "Casa de Cultura": 31,
+        "Sala de Cine": 9,
+        "Espacio para las Artes Escénicas": 3
+      },
+      "Valle del Cauca": {
+        "total": 213,
+        "Biblioteca": 124,
+        "Casa de Cultura": 41,
+        "Sala de Cine": 27,
+        "Espacio para las Artes Escénicas": 21
+      },
+      "Vaupés": {
+        "total": 4,
+        "Biblioteca": 4,
+        "Casa de Cultura": 0,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 0
+      },
+      "Vichada": {
+        "total": 8,
+        "Biblioteca": 5,
+        "Casa de Cultura": 3,
+        "Sala de Cine": 0,
+        "Espacio para las Artes Escénicas": 0
+      }
+    },
+    "sin_coordenadas": 0,
+    "salas_de_cine_con_nombre_generico": 267,
+    "duplicados": {
+      "grupos_exactos": 1,
+      "filas_exactas": 2,
+      "exceso_exacto": 1,
+      "grupos_25m": 252,
+      "filas_en_grupos_25m": 547,
+      "exceso_25m": 295,
+      "grupos_50m": 277,
+      "filas_en_grupos_50m": 601,
+      "exceso_50m": 324,
+      "tamano_maximo_50m": 9,
+      "diametro_mediano_m": 3.2,
+      "grupos_100m": 372,
+      "filas_en_grupos_100m": 797,
+      "exceso_100m": 425,
+      "mezclas_50m": [
+        {
+          "tipos": "Biblioteca + Casa de Cultura",
+          "grupos": 226
+        },
+        {
+          "tipos": "Casa de Cultura + Espacio para las Artes Escénicas",
+          "grupos": 9
+        },
+        {
+          "tipos": "Biblioteca",
+          "grupos": 8
+        },
+        {
+          "tipos": "Sala de Cine",
+          "grupos": 7
+        },
+        {
+          "tipos": "Espacio para las Artes Escénicas + Sala de Cine",
+          "grupos": 5
+        },
+        {
+          "tipos": "Casa de Cultura + Sala de Cine",
+          "grupos": 4
+        },
+        {
+          "tipos": "Biblioteca + Espacio para las Artes Escénicas",
+          "grupos": 3
+        },
+        {
+          "tipos": "Espacio para las Artes Escénicas",
+          "grupos": 3
+        },
+        {
+          "tipos": "Biblioteca + Casa de Cultura + Espacio para las Artes Escénicas",
+          "grupos": 3
+        },
+        {
+          "tipos": "Biblioteca + Espacio para las Artes Escénicas + Sala de Cine",
+          "grupos": 2
+        },
+        {
+          "tipos": "Casa de Cultura + Espacio para las Artes Escénicas + Sala de Cine",
+          "grupos": 2
+        },
+        {
+          "tipos": "Casa de Cultura",
+          "grupos": 2
+        },
+        {
+          "tipos": "Biblioteca + Casa de Cultura + Sala de Cine",
+          "grupos": 2
+        },
+        {
+          "tipos": "Biblioteca + Sala de Cine",
+          "grupos": 1
+        }
+      ]
+    },
+    "clasificacion": {
+      "sospecha_centro_municipal": 275,
+      "referencia_osm": 283,
+      "punto_compartido": 276,
+      "cerca_mismo_tipo": 179,
+      "lejos_mismo_tipo": 196,
+      "sin_referencia": 1637,
+      "resto": 2012
+    }
+  },
+  "osm": {
+    "por_tipo": {
+      "biblioteca": 682,
+      "teatro": 396,
+      "cine": 173,
+      "centro_cultural": 188,
+      "casa_cultura_por_nombre": 285
+    },
+    "total_elementos": 1622,
+    "relaciones_resueltas": 29,
+    "sin_coordenadas": 0,
+    "lugares_sede": {
+      "total": 4224,
+      "por_tipo": {
+        "village": 3131,
+        "town": 1018,
+        "city": 75
+      }
+    }
+  },
+  "comparacion": {
+    "por_tipo": {
+      "Biblioteca": {
+        "mincultura": 1568,
+        "osm": 682,
+        "osm_con_mincultura_100m": 216,
+        "coincidencia_nombre_150m": 160,
+        "sin_osm_500m": 1195,
+        "mediana_distancia_m": 8950.9,
+        "p25_distancia_m": 643.9,
+        "p75_distancia_m": 20427.2,
+        "p90_distancia_m": 41125.0,
+        "mismo_tipo_50m": 136,
+        "mismo_tipo_100m": 200,
+        "mismo_tipo_150m": 249,
+        "mismo_tipo_250m": 301,
+        "mismo_tipo_500m": 373,
+        "mismo_tipo_1000m": 440
+      },
+      "Casa de Cultura": {
+        "mincultura": 818,
+        "osm": 285,
+        "osm_con_mincultura_100m": 105,
+        "coincidencia_nombre_150m": 99,
+        "sin_osm_500m": 652,
+        "mediana_distancia_m": 14076.7,
+        "p25_distancia_m": 2107.1,
+        "p75_distancia_m": 28683.5,
+        "p90_distancia_m": 57292.0,
+        "mismo_tipo_50m": 64,
+        "mismo_tipo_100m": 98,
+        "mismo_tipo_150m": 118,
+        "mismo_tipo_250m": 137,
+        "mismo_tipo_500m": 166,
+        "mismo_tipo_1000m": 200
+      },
+      "Sala de Cine": {
+        "mincultura": 267,
+        "osm": 173,
+        "osm_con_mincultura_100m": 53,
+        "coincidencia_nombre_150m": 1,
+        "sin_osm_500m": 143,
+        "mediana_distancia_m": 697.6,
+        "p25_distancia_m": 131.3,
+        "p75_distancia_m": 3013.3,
+        "p90_distancia_m": 26750.9,
+        "mismo_tipo_50m": 22,
+        "mismo_tipo_100m": 51,
+        "mismo_tipo_150m": 78,
+        "mismo_tipo_250m": 104,
+        "mismo_tipo_500m": 124,
+        "mismo_tipo_1000m": 147
+      },
+      "Espacio para las Artes Escénicas": {
+        "mincultura": 193,
+        "osm": 396,
+        "osm_con_mincultura_100m": 50,
+        "coincidencia_nombre_150m": 23,
+        "sin_osm_500m": 100,
+        "mediana_distancia_m": 540.7,
+        "p25_distancia_m": 77.7,
+        "p75_distancia_m": 2605.5,
+        "p90_distancia_m": 9256.5,
+        "mismo_tipo_50m": 40,
+        "mismo_tipo_100m": 53,
+        "mismo_tipo_150m": 57,
+        "mismo_tipo_250m": 69,
+        "mismo_tipo_500m": 93,
+        "mismo_tipo_1000m": 118
+      }
+    },
+    "clasificacion": {
+      "sospecha_centro_municipal": 275,
+      "referencia_osm": 283,
+      "punto_compartido": 276,
+      "cerca_mismo_tipo": 179,
+      "lejos_mismo_tipo": 196,
+      "sin_referencia": 1637,
+      "resto": 2012
+    },
+    "duplicados": {
+      "grupos_50m": 277,
+      "filas_en_grupos_50m": 601,
+      "exceso_50m": 324,
+      "cerca_sede_250m": {
+        "grupos": 163,
+        "filas": 344
+      },
+      "con_osm_mismo_tipo_100m": {
+        "filas": 78
+      },
+      "sospecha_fuerte_filas": 275
+    },
+    "referencia_bibliotecas_pnleob": {
+      "fuente": "Plan Nacional de Lectura, Escritura, Oralidad y Bibliotecas PNLEOB 2026-2031",
+      "url": "https://bibliotecaeduardocarranza.gov.co/wp-content/uploads/2026/09/Plan-Nacional-de-Lectura-Escritura-Oralidad-y-Bibliotecas-PNLEOB-2026-2031.pdf",
+      "autor": "Ministerio de las Culturas, las Artes y los Saberes",
+      "fecha": "mayo de 2026",
+      "bibliotecas_publicas": 1568,
+      "mincultura_biblioteca": 1568,
+      "coincide": true,
+      "nota": "Ambas cifras pueden compartir origen en el registro del ministerio, así que no es una validación independiente de ubicaciones."
+    },
+    "prioritarios": [
+      {
+        "nombre": "Biblioteca Virgilio Barco",
+        "tipo_buscado": "Biblioteca",
+        "en_mincultura": true,
+        "en_mincultura_mismo_tipo": true,
+        "registros_mincultura_mismo_tipo": 1,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 1,
+        "en_osm_otro_tipo": false,
+        "distancia_m": 458.8,
+        "estado": "en_mincultura_y_openstreetmap"
+      },
+      {
+        "nombre": "Biblioteca España",
+        "tipo_buscado": "Biblioteca",
+        "en_mincultura": true,
+        "en_mincultura_mismo_tipo": true,
+        "registros_mincultura_mismo_tipo": 1,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 1,
+        "en_osm_otro_tipo": false,
+        "distancia_m": 301.8,
+        "estado": "en_mincultura_y_openstreetmap"
+      },
+      {
+        "nombre": "Teatro Colón",
+        "tipo_buscado": "Espacio para las Artes Escénicas",
+        "en_mincultura": false,
+        "en_mincultura_mismo_tipo": false,
+        "registros_mincultura_mismo_tipo": 0,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 1,
+        "en_osm_otro_tipo": false,
+        "distancia_m": null,
+        "estado": "solo_en_openstreetmap"
+      },
+      {
+        "nombre": "Teatro Heredia",
+        "tipo_buscado": "Espacio para las Artes Escénicas",
+        "en_mincultura": false,
+        "en_mincultura_mismo_tipo": false,
+        "registros_mincultura_mismo_tipo": 0,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 1,
+        "en_osm_otro_tipo": false,
+        "distancia_m": null,
+        "estado": "solo_en_openstreetmap"
+      },
+      {
+        "nombre": "Teatro Jorge Eliécer Gaitán",
+        "tipo_buscado": "Espacio para las Artes Escénicas",
+        "en_mincultura": false,
+        "en_mincultura_mismo_tipo": false,
+        "registros_mincultura_mismo_tipo": 0,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 1,
+        "en_osm_otro_tipo": false,
+        "distancia_m": null,
+        "estado": "solo_en_openstreetmap"
+      },
+      {
+        "nombre": "Cinemateca de Bogotá",
+        "tipo_buscado": "Sala de Cine",
+        "en_mincultura": false,
+        "en_mincultura_mismo_tipo": false,
+        "registros_mincultura_mismo_tipo": 0,
+        "en_mincultura_otro_tipo": false,
+        "en_osm": true,
+        "en_osm_mismo_tipo": true,
+        "registros_osm_mismo_tipo": 2,
+        "en_osm_otro_tipo": false,
+        "distancia_m": null,
+        "estado": "solo_en_openstreetmap"
+      }
+    ]
+  },
+  "muestra": {
+    "semilla": 1862027,
+    "n": 100,
+    "poblacion": 2846,
+    "por_tipo": {
+      "Biblioteca": 51,
+      "Casa de Cultura": 31,
+      "Espacio para las Artes Escénicas": 5,
+      "Sala de Cine": 13
+    },
+    "errores": {
+      "sospecha_centro_municipal": {
+        "k": 8,
+        "p": 0.08,
+        "ic95": [
+          0.04109296948581091,
+          0.14998266879403072
+        ],
+        "margen_pp": 5.44448496541099,
+        "margen_fpc_pp": 5.348917924010984
+      },
+      "coincidencia_corroborada": {
+        "k": 7,
+        "p": 0.07,
+        "ic95": [
+          0.034318824364064096,
+          0.13749671006529757
+        ],
+        "margen_pp": 5.158894285061674,
+        "margen_fpc_pp": 5.068340216706096
+      },
+      "punto_compartido": {
+        "k": 12,
+        "p": 0.12,
+        "ic95": [
+          0.06999337365267776,
+          0.19812268002908368
+        ],
+        "margen_pp": 6.406465318820295,
+        "margen_fpc_pp": 6.294012636841922
+      },
+      "cerca_mismo_tipo": {
+        "k": 8,
+        "p": 0.08,
+        "ic95": [
+          0.04109296948581091,
+          0.14998266879403072
+        ],
+        "margen_pp": 5.44448496541099,
+        "margen_fpc_pp": 5.348917924010984
+      },
+      "lejos_mismo_tipo": {
+        "k": 7,
+        "p": 0.07,
+        "ic95": [
+          0.034318824364064096,
+          0.13749671006529757
+        ],
+        "margen_pp": 5.158894285061674,
+        "margen_fpc_pp": 5.068340216706096
+      },
+      "sin_referencia": {
+        "k": 58,
+        "p": 0.58,
+        "ic95": [
+          0.4820630799889527,
+          0.672017750814887
+        ],
+        "margen_pp": 9.497733541296716,
+        "margen_fpc_pp": 9.33101983002489
+      }
+    },
+    "desplazamiento_m": {
+      "cantidad_con_osm": 100,
+      "p25": 374.7,
+      "mediana": 7520.5,
+      "p75": 24262.6,
+      "p90": 62447.1
+    },
+    "filas": [
+      {
+        "indice": 1,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 22158.1,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 2,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 13362.8,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 3,
+        "departamento": "Atlántico",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 1683.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 4,
+        "departamento": "Atlántico",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 15276.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 5,
+        "departamento": "Atlántico",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 10845.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 6,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 1529.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 7,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Biblioteca",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 22.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 8,
+        "departamento": "Bolívar",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 7520.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 9,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "punto_compartido",
+        "distancia_m": 3494.4,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 10,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 89.0,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 11,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 18699.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 12,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 213.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 13,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 4291.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 14,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 43.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 15,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 17993.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 16,
+        "departamento": "Caldas",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 4.8,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 17,
+        "departamento": "Caldas",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 8706.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 18,
+        "departamento": "Caquetá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 246.6,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 19,
+        "departamento": "Caquetá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 42948.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 20,
+        "departamento": "Caquetá",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 37977.2,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 21,
+        "departamento": "Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 13767.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 22,
+        "departamento": "Cesar",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 122.4,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 23,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 49.0,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 24,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 28.4,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 25,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "punto_compartido",
+        "distancia_m": 5676.1,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 26,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "punto_compartido",
+        "distancia_m": 374.7,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 27,
+        "departamento": "Chocó",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 24262.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 28,
+        "departamento": "Chocó",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 48102.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 29,
+        "departamento": "Huila",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 18139.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 30,
+        "departamento": "La Guajira",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 36707.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 31,
+        "departamento": "La Guajira",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 149107.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 32,
+        "departamento": "Meta",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 105483.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 33,
+        "departamento": "Nariño",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 39311.1,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 34,
+        "departamento": "Nariño",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 15453.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 35,
+        "departamento": "Norte de Santander",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 25263.8,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 36,
+        "departamento": "Quindío",
+        "tipo_lugar": "Biblioteca",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 18.8,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 37,
+        "departamento": "Santander",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 1700.7,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 38,
+        "departamento": "Sucre",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 6730.7,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 39,
+        "departamento": "Sucre",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 871.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 40,
+        "departamento": "Sucre",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 6745.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 41,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 5614.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 42,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "punto_compartido",
+        "distancia_m": 12209.6,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 43,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 2013.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 44,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 13568.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 45,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 643.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 46,
+        "departamento": "Putumayo",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 31704.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 47,
+        "departamento": "Putumayo",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 661.3,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 48,
+        "departamento": "Putumayo",
+        "tipo_lugar": "Biblioteca",
+        "estado": "punto_compartido",
+        "distancia_m": 2803.7,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 49,
+        "departamento": "Amazonas",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 123786.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 50,
+        "departamento": "Guaviare",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 76647.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 51,
+        "departamento": "Guaviare",
+        "tipo_lugar": "Biblioteca",
+        "estado": "sin_referencia",
+        "distancia_m": 125491.1,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 52,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "coincidencia_corroborada",
+        "distancia_m": 87.4,
+        "coincide_nombre": true,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 53,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 115518.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 54,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "punto_compartido",
+        "distancia_m": 14650.5,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 55,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "punto_compartido",
+        "distancia_m": 16317.1,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 56,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 14974.8,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 57,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 8939.0,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 58,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 141916.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 59,
+        "departamento": "Bolívar",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 53906.3,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 60,
+        "departamento": "Bolívar",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 119236.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 61,
+        "departamento": "Bolívar",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 17696.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 62,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 16607.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 63,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 29609.2,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 64,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 6484.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 65,
+        "departamento": "Caquetá",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 9559.3,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 66,
+        "departamento": "Cesar",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 96730.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 67,
+        "departamento": "Cesar",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 62447.1,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 68,
+        "departamento": "Córdoba",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "punto_compartido",
+        "distancia_m": 26545.8,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 69,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 28488.7,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 70,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 10740.6,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 71,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 14957.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 72,
+        "departamento": "Huila",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 20115.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 73,
+        "departamento": "Huila",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 413.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 74,
+        "departamento": "Magdalena",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 58775.8,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 75,
+        "departamento": "Magdalena",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 57292.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 76,
+        "departamento": "Nariño",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 35067.6,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 77,
+        "departamento": "Nariño",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 66017.7,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 78,
+        "departamento": "Santander",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "punto_compartido",
+        "distancia_m": 2107.1,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 79,
+        "departamento": "Santander",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 19298.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 80,
+        "departamento": "Sucre",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sospecha_centro_municipal",
+        "distancia_m": 356.5,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": true
+      },
+      {
+        "indice": 81,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "sin_referencia",
+        "distancia_m": 8891.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 82,
+        "departamento": "Casanare",
+        "tipo_lugar": "Casa de Cultura",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 26.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 83,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Espacio para las Artes Escénicas",
+        "estado": "punto_compartido",
+        "distancia_m": 53.1,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 84,
+        "departamento": "Boyacá",
+        "tipo_lugar": "Espacio para las Artes Escénicas",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 304.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 85,
+        "departamento": "Risaralda",
+        "tipo_lugar": "Espacio para las Artes Escénicas",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 85.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 86,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Espacio para las Artes Escénicas",
+        "estado": "sin_referencia",
+        "distancia_m": 1449.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 87,
+        "departamento": "Valle del Cauca",
+        "tipo_lugar": "Espacio para las Artes Escénicas",
+        "estado": "sin_referencia",
+        "distancia_m": 771.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 88,
+        "departamento": "Antioquia",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "sin_referencia",
+        "distancia_m": 646.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 89,
+        "departamento": "Atlántico",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 220.2,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 90,
+        "departamento": "Atlántico",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "sin_referencia",
+        "distancia_m": 2179.9,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 91,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 355.3,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 92,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 17.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 93,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 196.0,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 94,
+        "departamento": "Bogotá, D. C.",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 38.5,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 95,
+        "departamento": "Bolívar",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 52.4,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 96,
+        "departamento": "Cundinamarca",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "punto_compartido",
+        "distancia_m": 1595.5,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 97,
+        "departamento": "La Guajira",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "lejos_mismo_tipo",
+        "distancia_m": 192.3,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 98,
+        "departamento": "Norte de Santander",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "punto_compartido",
+        "distancia_m": 1944.2,
+        "coincide_nombre": false,
+        "punto_compartido": true,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 99,
+        "departamento": "Santander",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "sin_referencia",
+        "distancia_m": 1732.3,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      },
+      {
+        "indice": 100,
+        "departamento": "Santander",
+        "tipo_lugar": "Sala de Cine",
+        "estado": "cerca_mismo_tipo",
+        "distancia_m": 25.8,
+        "coincide_nombre": false,
+        "punto_compartido": false,
+        "sospecha_centro_municipal": false
+      }
+    ]
+  },
+  "limitaciones": [
+    "OpenStreetMap no trae un campo de departamento; se publican conteos nacionales de OSM y conteos por departamento solo de MinCultura. La asignación territorial de OSM requeriría polígonos administrativos que no se cargan en RAM.",
+    "La ausencia de un lugar en OpenStreetMap no prueba que no exista: OSM tiene cobertura desigual. La coincidencia de nombre es más difícil en Salas de Cine: 267 de 267 registros de MinCultura se llaman genéricamente Sala de Cine.",
+    "Las coordenadas de MinCultura tienen ruido de precisión float32; los duplicados se detectan por tolerancia de 50 m y no solo por igualdad exacta.",
+    "La sede municipal se deduce del nodo place de OpenStreetMap con el nombre del municipio más cercano al centro de sus registros, con prioridad de nombre exacto (1077 de 1108 municipios; 32 aproximados por contención de palabras, 9 ambiguos y 2 cambiarían sin la prioridad). El centro de los registros puede estar lejos de la cabecera cuando el municipio tiene sedes rurales: la sede queda a más de 1 km en 142 municipios. Un nombre exacto puede ser un homónimo, así que la regla no confirma la cabecera municipal ni la dirección exacta de cada lugar.",
+    "La sospecha de centro municipal es una regla conservadora basada en cercanía a la sede deducida y puntos compartidos; no confirma la dirección exacta de cada lugar.",
+    "El estado actual de daños o cierres, en particular tras el terremoto de agosto de 2026, no se puede deducir de estos dos conjuntos de datos.",
+    "Los conteos de OpenStreetMap pueden variar respecto de consultas Overpass hechas en otra fecha o con otro filtro; aquí corresponden al extracto local con fecha de replicación 2026-12-30T21:21:26Z (SHA256 en entradas.pbf).",
+    "La licencia de OpenStreetMap se comprobó desde la caché el 2027-01-01; una comprobación en caché corresponde a esa fecha y no a la de esta ejecución.",
+    "La fuente y la licencia de MinCultura son una determinación manual histórica del 2027-01-01 tomada de la lista blanca verificada en el informe o la caché; no se consultó el documento completo de metadatos ni se hace una comprobación actual automática."
+  ]
+}
