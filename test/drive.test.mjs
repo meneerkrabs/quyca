@@ -29,7 +29,7 @@ const buildings = data('gebouwen').gebouwen.map(([levels, ...xy], id) => ({ id, 
 const world = { buildings, onLand: () => true, roads: [], areas: [] };
 
 test('600 aanrijdingen uit willekeurige richtingen op San Andrés', () => {
-  assert.equal(buildings.length, 20924);
+  assert.equal(buildings.length, 20595);
   const space = makeSpace(world, new Map());
   let seed = 31337;
   const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
@@ -134,6 +134,42 @@ test('de camera stijgt voor een bus, nauwelijks voor een auto en niet voor een v
   assert.equal(angle('mens', .34), free);
   assert.ok(angle('auto', .88) - free > .05 && angle('auto', .88) - free < .15);
   assert.ok(angle('bus', 1.06) - free > .38);
+});
+
+test('detrás de un vehículo lento se sigue a su velocidad; de frente se para', () => {
+  const run = vz => {
+    const ctx = makeContext({ ...world, height: () => 1, buildings: [], roads: [{ kind: 'trunk', line: [[0,200],[0,60],[0,-60],[0,-200]], width: 9 }] });
+    const drive = controller(ctx), p = ctx.player;
+    Object.assign(p, { x: 0, z: 0, yaw: 0, speed: 6, steer: 0, mode: 'voertuig', vehicle: 'golfkar' });
+    const moto = { kind: 'scooter', x: 0, z: -6, vx: 0, vz, r: .4 };
+    ctx.dynamic.set('m', moto);
+    Object.assign(ctx.input, { throttle: 1, brake: 0, steer: 0 });
+    let low = Infinity, touched = false;
+    ctx.bus.on('hit', () => { touched = true; });
+    for (let i = 0; i < 180; i++) { moto.z += vz / 60; drive.update(1 / 60); if (touched) low = Math.min(low, p.speed); }
+    return { low, touched };
+  };
+  const behind = run(-1.5), front = run(1);
+  assert.ok(behind.touched && behind.low > 1.2, JSON.stringify(behind));
+  assert.ok(front.touched && front.low < .1, JSON.stringify(front));
+});
+test('aves y peces no frenan un vehículo', () => {
+  for (const flag of ['air', 'water']) {
+    const space = makeSpace({ ...world, buildings: [] }, new Map([['a', { kind: 'x', [flag]: true, x: 0, z: -2, r: .45 }]]));
+    assert.equal(space.contact({ vehicle: 'auto', x: 0, z: 0, yaw: 0 }, 0, -2)?.kind, undefined);
+  }
+});
+test('ningún edificio invade la calzada de San Andrés', () => {
+  const osm = data('osm'), geb = data('gebouwen');
+  const roads = osm.wegen.filter(r => !['footway','path','pedestrian','steps','track','runway','taxiway'].includes(r.k));
+  const space = makeSpace({ roads: [], areas: [], onLand: () => true, height: () => 1,
+    buildings: geb.gebouwen.map((b, id) => ({ id, ring: pairs(b.slice(1)) })) }, new Map());
+  let bad = 0, total = 0;
+  for (const r of roads) { const line = pairs(r.p);
+    for (let i = 1; i < line.length; i++) { const [a, b] = [line[i-1], line[i]], n = Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) / 4);
+      for (let k = 0; k < n; k++) { total++; if (space.wall(a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n, r.w / 2)) bad++; } } }
+  assert.ok(total > 30000);
+  assert.equal(bad, 0);
 });
 
 test('vaste stappen, geparkeerde wagen en rennen', () => {

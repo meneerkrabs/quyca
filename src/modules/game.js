@@ -1021,11 +1021,11 @@ export function create(ctx) {
       (s.energy < 25 ? '\n' + t('Energie', 'Energía') + ' ' + Math.round(s.energy) + '%' : '');
     u.speed.textContent = p.mode === 'voertuig' ? String(Math.round(Math.abs(p.speed) * 3.6)) : '';
     const coast = () =>
-      [
-        [45, 0],
-        [-45, 0],
-        [0, 45],
-        [0, -45],
+      p.mode === 'voet' && [
+        [12, 0],
+        [-12, 0],
+        [0, 12],
+        [0, -12],
       ].some(([x, z]) => !world.onLand(p.x + x, p.z + z));
     const hint = (label, key, fn) => {
       u.context.hidden = false;
