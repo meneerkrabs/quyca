@@ -13,7 +13,17 @@ const sources = [
 ];
 const frames = 24,
   V = T.Vector3;
-const clips = ['Idle', 'Walk', 'Run', 'Sitting', 'Sitting', 'Sitting', 'Idle', 'Death'];
+// Eigene danscycli na de acht bestaande clips: de wandelcyclus als basis (2 stappen = 2 tellen),
+// met heupen, romp en armen per slag ingesteld. Elk model krijgt dezelfde beweging.
+const DANCE = {
+  cumbia: { bpm: 96, sway: [0.12, 1], bob: 0, arms: 'rustig' },
+  salsa: { bpm: 180, sway: [0.08, 2], bob: 0.02, arms: 'beurt' },
+  champeta: { bpm: 130, sway: [0.05, 2], bob: 0.06, arms: 'pomp' },
+  reggae: { bpm: 76, sway: [0.14, 1], bob: 0, arms: 'los' },
+  vallenato: { bpm: 120, sway: [0.1, 1], bob: 0.015, arms: 'hoed' },
+};
+const clips = ['Idle', 'Walk', 'Run', 'Sitting', 'Sitting', 'Sitting', 'Idle', 'Death', ...Object.keys(DANCE)];
+const dance = (name) => DANCE[name] ?? null;
 const models = [],
   poses = [];
 for (const [id, uuid] of sources) {
@@ -34,6 +44,7 @@ for (const [id, uuid] of sources) {
   const bones = meshes[0].skeleton.bones;
   const inverse = bones.map((b) => b.matrixWorld.clone().invert());
   const bone = (n) => scene.getObjectByName(n);
+  const rest = { Hips: bone('Hips').quaternion.clone(), Head: bone('Head').quaternion.clone() };
   const pos = (n) => bone(n).getWorldPosition(new V());
   const head = pos('Head');
   const vertices = [],
@@ -121,9 +132,51 @@ for (const [id, uuid] of sources) {
     b.quaternion.premultiply(q.clone().invert().multiply(delta).multiply(q));
     b.updateMatrixWorld(true);
   }
+  // Draai een bot in wereldruimte met behoud van de bestaande twist.
+  function turn(name, x, y, z) {
+    const b = bone(name),
+      q = b.parent.getWorldQuaternion(new T.Quaternion());
+    const delta = new T.Quaternion().setFromEuler(new T.Euler(x, y, z, 'YXZ'));
+    b.quaternion.premultiply(q.clone().invert().multiply(delta).multiply(q));
+    b.updateMatrixWorld(true);
+  }
+  function arms(style, t, hip) {
+    const s = Math.sin(t * Math.PI * 2),
+      c = Math.sin(t * Math.PI * 4);
+    const up = { x: 0.62, y: 3.95, z: 0.38 },
+      mid = { x: 0.74, y: 3.1, z: 0.36 },
+      low = { x: 0.7, y: 2.85, z: 0.3 };
+    const target = (side, k) => new V(side * k.x, k.y + hip.y - 2.1, k.z);
+    for (const [side, name] of [[1, 'L'], [-1, 'R']]) {
+      let wrist, elbow;
+      if (style === 'rustig') {
+        wrist = target(side, { x: 0.58, y: 2.75, z: 0.38 + 0.12 * s * side });
+        elbow = target(side, { x: 0.95, y: 3.15, z: 0.05 });
+      } else if (style === 'beurt') {
+        const raised = (side === 1 ? c : -c) > 0;
+        wrist = target(side, raised ? { x: 0.5, y: 4.05, z: 0.42 } : mid);
+        elbow = target(side, raised ? { x: 0.95, y: 3.35, z: 0.1 } : { x: 0.9, y: 3.2, z: 0.05 });
+      } else if (style === 'pomp') {
+        const raised = (side === 1 ? c : -c) > 0;
+        wrist = target(side, raised ? up : { x: 0.72, y: 2.95, z: 0.22 });
+        elbow = target(side, { x: 0.98, y: 3.3, z: 0.0 });
+      } else if (style === 'los') {
+        wrist = target(side, { x: 0.74, y: 2.7, z: 0.3 + 0.15 * Math.sin(t * Math.PI * 2 + side) });
+        elbow = target(side, { x: 0.92, y: 3.2, z: -0.02 });
+      } else {
+        const raised = side === -1 && c > 0;
+        wrist = target(side, raised ? { x: 0.52, y: 4.0, z: 0.4 } : side === -1 ? low : { x: 0.66, y: 2.95, z: 0.32 + 0.1 * s });
+        elbow = target(side, raised ? { x: 0.95, y: 3.35, z: 0.1 } : { x: 0.9, y: 3.2, z: 0.03 });
+      }
+      aim('UpperArm' + name, 'LowerArm' + name, elbow);
+      aim('LowerArm' + name, 'Palm' + name, wrist);
+      aim('Palm' + name, 'MiddleHand' + name, wrist.clone().add(new V(side * 0.02, -0.1, 0.2)));
+    }
+  }
   for (const [clip, name] of clips.entries()) {
+    const d = dance(name);
     const mixer = new T.AnimationMixer(scene);
-    const anim = animations.find((a) => a.name.endsWith('_' + name));
+    const anim = animations.find((a) => a.name.endsWith('_' + (d ? 'Walk' : name)));
     mixer.clipAction(anim).play();
     for (let f = 0; f < frames; f++) {
       const t = f / frames,
@@ -134,7 +187,7 @@ for (const [id, uuid] of sources) {
       scene.updateMatrixWorld(true);
       const hip = pos('UpperLegL');
       // Tijdens grondcontact moet de voet precies de wereldverplaatsing opheffen.
-      if (clip === 1 || clip === 2)
+      if (clip === 1 || clip === 2 || d)
         for (const side of ['L', 'R']) {
           const run = clip === 2,
             left = side === 'L';
@@ -167,6 +220,22 @@ for (const [id, uuid] of sources) {
         aim('UpperArmR', 'LowerArmR', new V(-1.2, 3.86, 0.3));
         aim('LowerArmR', 'PalmR', new V(-1.1 + 0.38 * Math.sin(t * Math.PI * 4), 4.72, 0.52));
         aim('PalmR', 'MiddleHandR', pos('PalmR').add(new V(0.16 * Math.sin(t * Math.PI * 4), 0.3, 0.04)));
+      }
+      if (d) {
+        const [amount, perLoop] = d.sway,
+          w = t * Math.PI * 2 * perLoop;
+        // Hips en Head hebben geen track in de wandelanimatie: zet ze eerst terug, anders stapelt de draai zich per frame op.
+        for (const n of ['Hips', 'Head']) bone(n).quaternion.copy(rest[n]);
+        scene.updateMatrixWorld(true);
+        turn('Hips', 0.03 * Math.sin(w * 2), 0, amount * Math.sin(w));
+        turn('Torso', 0.05 * Math.sin(w * 2) + (d.bob ? 0.06 : 0), 0, -amount * 0.5 * Math.sin(w));
+        turn('Head', 0, 0.12 * Math.sin(w), amount * 0.3 * Math.sin(w));
+        if (d.bob) {
+          const body = bone('Body');
+          body.position.copy(body.parent.worldToLocal(pos('Body').add(new V(0, -d.bob * Math.abs(Math.sin(w)), 0))));
+          body.updateMatrixWorld(true);
+        }
+        arms(d.arms, t, hip);
       }
       const shift = new T.Matrix4().makeTranslation(0, 0, seated ? -hip.z : 0);
       bones.forEach((b, i) => {

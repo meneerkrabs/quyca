@@ -2,7 +2,10 @@ import * as T from 'three';
 
 export const PLAYER = 3,
   LINA = 9;
-const clips = ['idle', 'walk', 'run', 'sit', 'drive', 'ride', 'wave', 'fall'];
+// Los ocho primeros vienen de las animaciones de Quaternius; los bailes son ciclos propios
+// horneados en scripts/data/mensen.mjs. Un baile dura dos tiempos: `tempo` es ciclos por segundo.
+export const dances = ['cumbia', 'salsa', 'champeta', 'reggae', 'vallenato'];
+const clips = ['idle', 'walk', 'run', 'sit', 'drive', 'ride', 'wave', 'fall', ...dances];
 const skin = [0x904c30, 0x69371f, 0xc37e54, 0x78402b, 0x512c24, 0xdb9767, 0xf1bf91, 0x9d583b];
 const tops = [0x149e9a, 0xffb12c, 0xf55949, 0x3179cb, 0x89c753, 0xfff1d9, 0xbf4772, 0x7858b8];
 const bottoms = [0x293659, 0x296781, 0xe9b779, 0x384740];
@@ -240,7 +243,9 @@ export async function people(ctx, max) {
           ? (p.speed ?? 1.5) / ((index === 1 ? 4.7 : 9.6) * scale)
           : index === 7
             ? 0.85
-            : 0.24);
+            : index >= 8
+              ? p.tempo ?? 1
+              : 0.24);
     const n = data?.frames ?? 1,
       row = (model * clips.length + index) * n;
     const f = index === 7 ? Math.min(n - 1, s.t * n) : (((s.t % 1) + 1) % 1) * n,
@@ -296,6 +301,8 @@ export async function people(ctx, max) {
         d = c ? (p.x - c.x) ** 2 + (p.z - c.z) ** 2 : 0;
       // La cámara puede alejarse más de 220 m. La zona protegida sigue al jugador.
       const near = ctx.player && (p.x-ctx.player.x)**2 + (p.z-ctx.player.z)**2 <= 65**2;
+      // Quien queda dentro de la cámara (cámaras de escena, por ejemplo) no se dibuja.
+      if (c && d < 0.9 ** 2) return;
       const reach = 220 * (ctx.gfx?.crowd ?? 1);
       if (!near && d >= reach ** 2) return;
       if (queue.length < max) queue.push({ p, d, near });
