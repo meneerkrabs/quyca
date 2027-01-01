@@ -144,48 +144,94 @@ test('Las curvas unen sus dos cintas en el vértice medido, sin cuñas de pasto'
   assert.ok(juntas >= 2);
   v.dispose();
 });
-test('Árboles de la orilla: ramas reales y follaje recortado en vez de sólidos',()=>{
- const scene=new Scene(),v=vistaParque(parque(d),{scene,origen:{x:X,z:Z},player:{x:X+75,z:Z-20}});
- v.actualizar();
- const ramas=scene.getObjectByName('Ramas'), copa=scene.getObjectByName('Bosque');
- assert.ok(ramas?.count>10);
- assert.ok(copa.material.alphaTest>.1 && copa.count>0);
- for(const m of [ramas,copa]) assert.ok(m.instanceMatrix.array.every(Number.isFinite));
- v.dispose();
+test('Árboles de la orilla: ramas reales y follaje recortado en vez de sólidos', () => {
+  const scene = new Scene(),
+    v = vistaParque(parque(d), { scene, origen: { x: X, z: Z }, player: { x: X + 75, z: Z - 20 } });
+  v.actualizar();
+  const ramas = scene.getObjectByName('Ramas'),
+    copa = scene.getObjectByName('Bosque');
+  assert.ok(ramas?.count > 10);
+  assert.ok(copa.material.alphaTest > 0.1 && copa.count > 0);
+  for (const m of [ramas, copa]) assert.ok(m.instanceMatrix.array.every(Number.isFinite));
+  v.dispose();
 });
 import { compactar, abrirBloque } from '../src/continente/compactar.js';
-test('El trabajador recupera segmentos partidos, edificios con patio y precisión nacional',()=>{
- const r={line:[[863142.125,983120.1],[863146.9,983122.7],[863155,983129]]};
- const b={roads:[r],tramos:[[r,r.line[0],r.line[1],0],[r,r.line[1],[863150,983125],1]],buildings:[{id:42,n:2,levels:3,ring:r.line,holes:[r.line.slice().reverse()]}]};
- const esperado=structuredClone(b);compactar(b);
- assert.ok(!b.tramos && !b.buildings);
- assert.deepEqual(abrirBloque(b).tramos,esperado.tramos);assert.deepEqual(abrirBloque(b).buildings,esperado.buildings);
+test('El trabajador recupera segmentos partidos, edificios con patio y precisión nacional', () => {
+  const r = {
+    line: [
+      [863142.125, 983120.1],
+      [863146.9, 983122.7],
+      [863155, 983129],
+    ],
+  };
+  const b = {
+    roads: [r],
+    tramos: [
+      [r, r.line[0], r.line[1], 0],
+      [r, r.line[1], [863150, 983125], 1],
+    ],
+    buildings: [{ id: 42, n: 2, levels: 3, ring: r.line, holes: [r.line.slice().reverse()] }],
+  };
+  const esperado = structuredClone(b);
+  compactar(b);
+  assert.ok(!b.tramos && !b.buildings);
+  assert.deepEqual(abrirBloque(b).tramos, esperado.tramos);
+  assert.deepEqual(abrirBloque(b).buildings, esperado.buildings);
 });
 import { panorama } from '../src/continente/horizonte.js';
-test('El horizonte conserva la pendiente aparente del DEM y la pradera se renueva al andar',()=>{
- const datos=panorama((x,z)=>x>=X+6000?3151.5:2551.5,X,Z,2551.5);
- assert.ok(Math.abs(datos[512*4]/1600-.1)<.002);
- const scene=new Scene(),ctx={scene,origen:{x:X,z:Z},player:{x:X+75,z:Z-20}};
- const v=vistaParque(parque(d),ctx);v.actualizar();
- const pasto=scene.getObjectByName('Hierba');assert.ok(pasto.count>100);
- const antes=pasto.instanceMatrix.version;ctx.player.x+=10;v.actualizar();assert.ok(pasto.instanceMatrix.version>antes);v.dispose();
+test('El horizonte conserva la pendiente aparente del DEM y la pradera se renueva al andar', () => {
+  const datos = panorama((x, z) => (x >= X + 6000 ? 3151.5 : 2551.5), X, Z, 2551.5);
+  assert.ok(Math.abs(datos[512 * 4] / 1600 - 0.1) < 0.002);
+  const scene = new Scene(),
+    ctx = { scene, origen: { x: X, z: Z }, player: { x: X + 75, z: Z - 20 } };
+  const v = vistaParque(parque(d), ctx);
+  v.actualizar();
+  const pasto = scene.getObjectByName('Hierba');
+  assert.ok(pasto.count > 100);
+  const antes = pasto.instanceMatrix.version;
+  ctx.player.x += 10;
+  v.actualizar();
+  assert.ok(pasto.instanceMatrix.version > antes);
+  v.dispose();
 });
 import { alquilar, navegar, devolver, navegable, paseos } from '../src/continente/pedales.js';
-test('Pedales: alquilar, impulsar, girar, detenerse ante obstáculos y volver a tierra',()=>{
- const a=parque(d);
- for(const plazas of [2,4]){
-  const p={x:X+76,z:Z-19,y:a.suelo,yaw:0,mode:'voet',vehicle:'voet'},estado={cash:30000};
-  assert.ok(!alquilar(a,p,estado,plazas,3));assert.equal(estado.cash,30000);
-  assert.ok(alquilar(a,p,estado,plazas,14));assert.equal(p.bote.plazas,plazas);assert.equal(estado.cash,plazas===2?10000:5000);
-  assert.ok(!alquilar(a,p,estado,plazas,14));
-  const x=p.x,yaw=p.yaw;
-  for(let i=0;i<100;i++)navegar(a,p,{throttle:1,steer:.08},.1);
-  assert.ok(p.x<x-9 && p.yaw!==yaw && p.speed<3);
-  for(let i=0;i<600;i++)navegar(a,p,{throttle:1},.1);
-  assert.ok(navegable(a,p.x-X,p.z-Z,plazas));assert.equal(p.speed,0);
-  devolver(p); assert.equal(p.x,X+76);assert.equal(p.z,Z-19);assert.ok(!a.contacto(p.x,p.z,.32)&&!p.busy);
- }
- assert.ok(!navegable(a,-196,213,2));assert.ok(!navegable(a,-212,152,2));assert.ok(!navegable(a,75,-20,2));
- assert.ok(paseos(0,14,0).length>paseos(1,7,0).length);
- for(let t=0;t<1200;t+=3)for(const b of paseos(0,14,t))assert.ok(navegable(a,b.x,b.z,b.plazas));
+test('Pedales: alquilar, impulsar, girar, detenerse ante obstáculos y volver a tierra', () => {
+  const a = parque(d);
+  for (const plazas of [2, 4]) {
+    const p = { x: X + 76, z: Z - 19, y: a.suelo, yaw: 0, mode: 'voet', vehicle: 'voet' },
+      estado = { cash: 30000 };
+    assert.ok(!alquilar(a, p, estado, plazas, 3));
+    assert.equal(estado.cash, 30000);
+    assert.ok(alquilar(a, p, estado, plazas, 14));
+    assert.equal(p.bote.plazas, plazas);
+    assert.equal(estado.cash, plazas === 2 ? 10000 : 5000);
+    assert.ok(!alquilar(a, p, estado, plazas, 14));
+    const x = p.x,
+      yaw = p.yaw;
+    for (let i = 0; i < 100; i++) navegar(a, p, { throttle: 1, steer: 0.08 }, 0.1);
+    assert.ok(p.x < x - 9 && p.yaw !== yaw && p.speed < 3);
+    for (let i = 0; i < 600; i++) navegar(a, p, { throttle: 1 }, 0.1);
+    assert.ok(navegable(a, p.x - X, p.z - Z, plazas));
+    assert.equal(p.speed, 0);
+    devolver(p);
+    assert.equal(p.x, X + 76);
+    assert.equal(p.z, Z - 19);
+    assert.ok(!a.contacto(p.x, p.z, 0.32) && !p.busy);
+  }
+  assert.ok(!navegable(a, -196, 213, 2));
+  assert.ok(!navegable(a, -212, 152, 2));
+  assert.ok(!navegable(a, 75, -20, 2));
+  assert.ok(paseos(0, 14, 0).length > paseos(1, 7, 0).length);
+  for (let t = 0; t < 1200; t += 3)
+    for (const b of paseos(0, 14, t)) assert.ok(navegable(a, b.x, b.z, b.plazas));
+});
+import { espejo } from '../src/continente/reflejo.js';
+test('Orilla y dosel del agua se derivan de anillos y árboles locales', () => {
+  const tex = espejo(d),
+    { data, width } = tex.image;
+  const indice = (x, z) => 4 * (Math.floor((z + 400) / 2) * width + Math.floor((x + 512) / 2));
+  assert.ok(data[indice(72.6, -18.1) + 1] > 160);
+  assert.equal(data[indice(31, -32) + 1], 0);
+  assert.ok(data[indice(79, -20.1)] > 0);
+  tex.dispose();
 });

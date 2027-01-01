@@ -15,17 +15,18 @@ for (const mobile of [true, false])
     try {
       await page.waitForFunction(() => quyca.frames > 95 && quyca.ctx.scene.getObjectByName('Lago'));
       // Llegada a pie: verificar también subir y bajar en el estacionamiento real.
-      await page.waitForFunction(()=>quyca.ctx.drive.parked && quyca.ctx.player.mode==='voet');
-      const inicio=await page.evaluate(()=>{
-        const {player,drive,bus}=quyca.ctx;
-        const inicio={x:player.x,z:player.z,yaw:player.yaw};
-        bus.emit('teleport',drive.parked);return inicio;
+      await page.waitForFunction(() => quyca.ctx.drive.parked && quyca.ctx.player.mode === 'voet');
+      const inicio = await page.evaluate(() => {
+        const { player, drive, bus } = quyca.ctx;
+        const inicio = { x: player.x, z: player.z, yaw: player.yaw };
+        bus.emit('teleport', drive.parked);
+        return inicio;
       });
       await page.keyboard.press('e');
-      await page.waitForFunction(()=>quyca.ctx.player.mode==='voertuig');
+      await page.waitForFunction(() => quyca.ctx.player.mode === 'voertuig');
       await page.keyboard.press('e');
       await page.waitForFunction(() => quyca.ctx.player.mode === 'voet');
-      await page.evaluate(pos=>quyca.ctx.bus.emit('teleport',pos),inicio);
+      await page.evaluate((pos) => quyca.ctx.bus.emit('teleport', pos), inicio);
       await page.keyboard.down('w');
       await page.waitForFunction(() => Math.abs(quyca.ctx.player.z - 983081.3) > 3.4, null, {
         timeout: 5000,
@@ -145,20 +146,22 @@ for (const mobile of [true, false])
       await mover(82, -13);
       await boton(/Arepa kopen|Comprar arepa/).click();
       await page.getByText(/Arepa gegeten|Comiste una arepa/).waitFor();
-      await mover(76,-19);
+      await mover(76, -19);
       await boton(/Waterfiets · 4|Bote de pedal · 4/).click();
-      await page.waitForFunction(()=>quyca.ctx.player.bote?.plazas===4);
-      const partida=await page.evaluate(()=>({...quyca.ctx.player}));
+      await page.waitForFunction(() => quyca.ctx.player.bote?.plazas === 4);
+      const partida = await page.evaluate(() => ({ ...quyca.ctx.player }));
       await page.keyboard.down('w');
       await page.keyboard.down('a');
-      await page.waitForFunction(yaw=>quyca.ctx.player.yaw>yaw+.21,partida.yaw,{timeout:4000});
+      await page.waitForFunction((yaw) => quyca.ctx.player.yaw > yaw + 0.21, partida.yaw, { timeout: 4000 });
       await page.keyboard.up('a');
-      await page.waitForFunction(x=>quyca.ctx.player.x<x-3,partida.x,{timeout:6000});
+      await page.waitForFunction((x) => quyca.ctx.player.x < x - 3, partida.x, { timeout: 6000 });
       await page.keyboard.up('w');
-      if(process.env.FOTOS) await page.screenshot({path:join(process.env.FOTOS,'pedales.png')});
+      if (process.env.FOTOS) await page.screenshot({ path: join(process.env.FOTOS, 'pedales.png') });
       await boton(/Terug naar steiger|Volver al muelle/).click();
-      await page.waitForFunction(()=>!quyca.ctx.player.busy && quyca.ctx.drive.space.free(quyca.ctx.player));
-      assert.equal(await page.evaluate(()=>quyca.ctx.player.x),partida.bote.regreso.x);
+      await page.waitForFunction(
+        () => !quyca.ctx.player.busy && quyca.ctx.drive.space.free(quyca.ctx.player),
+      );
+      assert.equal(await page.evaluate(() => quyca.ctx.player.x), partida.bote.regreso.x);
       const ciclos = [];
       for (let i = 0; i < 3; i++) {
         await page.evaluate(() => {

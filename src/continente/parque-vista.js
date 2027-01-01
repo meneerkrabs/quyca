@@ -1,3 +1,4 @@
+import { reflejo } from './reflejo.js';
 import { panorama } from './horizonte.js';
 import { vida } from './parque-vida.js';
 import { equipamiento } from './equipamiento.js';
@@ -16,9 +17,9 @@ export function vistaParque(a, ctx) {
     grupo.add(mesh);
     return mesh;
   }
-  const perfil=new T.DataTexture(new Uint8Array(4096),1024,1);
-  perfil.magFilter=T.LinearFilter;
-  perfil.needsUpdate=true;
+  const perfil = new T.DataTexture(new Uint8Array(4096), 1024, 1);
+  perfil.magFilter = T.LinearFilter;
+  perfil.needsUpdate = true;
   let relieve;
   const cielo = poner(
     'Cielo de la sabana',
@@ -26,7 +27,7 @@ export function vistaParque(a, ctx) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { perfil:{value:perfil}, hora: { value: ctx.clock?.hours ?? 12 } },
+      uniforms: { perfil: { value: perfil }, hora: { value: ctx.clock?.hours ?? 12 } },
       vertexShader: `varying vec3 rumbo;
       void main(){rumbo=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;
       #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -73,27 +74,9 @@ export function vistaParque(a, ctx) {
     side: T.DoubleSide,
   });
   const tiempo = { value: 0 };
-  const hierba=sotobosque(a,grupo);
+  const hierba = sotobosque(a, grupo);
   const bosque = arboleda(a, grupo, tiempo);
-  agua.onBeforeCompile = (s) => {
-    s.uniforms.segundos = tiempo;
-    s.vertexShader =
-      'varying vec2 sitio;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      sitio=position.xz;`,
-      );
-    s.fragmentShader =
-      'uniform float segundos; varying vec2 sitio;\n' +
-      s.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-      float onda=sin(sitio.x*6.+sin(sitio.y*3.)+segundos)*cos(sitio.y*9.-segundos);
-      normal=normalize(normal+vec3(.06*onda,.025*sin(sitio.y*16.+segundos),0.));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.61,.67),.65*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.));`,
-      );
-  };
+  reflejo(agua, d, tiempo);
   poner('Lago', superficie(lago, [isla], nivel), agua);
   const orilla = [];
   for (const anillo of [lago, isla])
@@ -121,13 +104,18 @@ export function vistaParque(a, ctx) {
   return {
     bytes: [...buffers].reduce((n, b) => n + b.byteLength, 0),
     actualizar() {
-      const t=ctx.world?.tiles.get('-741_46')?.relieve;
-      if(t && relieve!==t){
-        relieve=t;
-        perfil.image.data=panorama((x,z)=>x<t.X0+11058.59&&z>t.Z0&&z<t.Z0+11119.51?t.height(x,z):NaN,X,Z,suelo);
-        perfil.needsUpdate=true;
+      const t = ctx.world?.tiles.get('-741_46')?.relieve;
+      if (t && relieve !== t) {
+        relieve = t;
+        perfil.image.data = panorama(
+          (x, z) => (x < t.X0 + 11058.59 && z > t.Z0 && z < t.Z0 + 11119.51 ? t.height(x, z) : NaN),
+          X,
+          Z,
+          suelo,
+        );
+        perfil.needsUpdate = true;
       }
-      cielo.material.uniforms.hora.value=ctx.clock?.hours??12;
+      cielo.material.uniforms.hora.value = ctx.clock?.hours ?? 12;
       grupo.position.set(X - ctx.origen.x, 0, Z - ctx.origen.z);
       bosque(ctx.player);
       hierba(ctx.player);

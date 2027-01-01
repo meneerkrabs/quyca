@@ -43,24 +43,25 @@ self.onmessage = async ({ data }) => {
       return;
     }
     const { i, j, key, nivel } = data,
-      base = nivel || data.ampliar ? abrirBloque(bloques[i+j*N]) : bloques[i+j*N],
+      base = nivel || data.ampliar ? abrirBloque(bloques[i + j * N]) : bloques[i + j * N],
       x = t.X0 + i * W,
       z = t.Z0 + j * H;
     const cerca =
       jardin &&
       Math.abs(x + W / 2 - jardin.d.origen[0]) < W / 2 + 900 &&
       Math.abs(z + H / 2 - jardin.d.origen[1]) < H / 2 + 960;
-    const g = cerca && (nivel || data.ampliar)
-      ? {
-          ...base,
-          tramos: base.tramos.filter(([r]) => !jardin.vias.has(String(r.id))),
-          trees: base.trees.filter((a) => !jardin.dentro(a.x, a.z)),
-          roads: base.roads.filter(
-            (r) => !jardin.vias.has(String(r.id)) && !r.line.every((p) => jardin.dentro(...p)),
-          ),
-          buildings: base.buildings.filter((b) => !jardin.dentro(...b.ring[0])),
-        }
-      : base;
+    const g =
+      cerca && (nivel || data.ampliar)
+        ? {
+            ...base,
+            tramos: base.tramos.filter(([r]) => !jardin.vias.has(String(r.id))),
+            trees: base.trees.filter((a) => !jardin.dentro(a.x, a.z)),
+            roads: base.roads.filter(
+              (r) => !jardin.vias.has(String(r.id)) && !r.line.every((p) => jardin.dentro(...p)),
+            ),
+            buildings: base.buildings.filter((b) => !jardin.dentro(...b.ring[0])),
+          }
+        : base;
     const mapa = cerca ? { ...t, height: (x, z) => jardin.altura(x, z, t.height(x, z)) } : t;
     if (data.ampliar) {
       const grupo = {

@@ -94,29 +94,50 @@ export function vida(a, grupo, ctx) {
     pieza(piezas, x, y + 0.62, z, 0.06, 0.07, 0.82, 0xcf4631, yaw);
     pieza(piezas, x + 0.34 * u, y + 0.91, z + 0.34 * v, 0.52, 0.05, 0.05, 0x262527, yaw);
   }
-  const cascos=lote(new T.SphereGeometry(1,12,7),32);
-  function bote(x,h,z,yaw,plazas,tono,id,fase){
-    const u=Math.sin(yaw),v=Math.cos(yaw),l=plazas===2?2.62:3.56;
-    function parte(dx,dz,dy,w,alto,fondo,c,m=piezas){
-      pieza(m,x+dx*v+dz*u,h+dy,z-dx*u+dz*v,w,alto,fondo,c,yaw);
+  const cascos = lote(new T.SphereGeometry(1, 12, 7), 32);
+  function bote(x, h, z, yaw, plazas, tono, id, fase) {
+    const u = Math.sin(yaw),
+      v = Math.cos(yaw),
+      l = plazas === 2 ? 2.62 : 3.56;
+    function parte(dx, dz, dy, w, alto, fondo, c, m = piezas) {
+      pieza(m, x + dx * v + dz * u, h + dy, z - dx * u + dz * v, w, alto, fondo, c, yaw);
     }
-    for(const lado of [-1,1]){
-      parte(.66*lado,0,.075,.28,.255,l*.54,tono,cascos);
-      parte(.66*lado,0,.254,.39,.13,l*.86,0xf8e9cd);
-      parte(.66*lado,0,.33,.2,.045,l*.72,tono);
+    for (const lado of [-1, 1]) {
+      parte(0.66 * lado, 0, 0.075, 0.28, 0.255, l * 0.54, tono, cascos);
+      parte(0.66 * lado, 0, 0.254, 0.39, 0.13, l * 0.86, 0xf8e9cd);
+      parte(0.66 * lado, 0, 0.33, 0.2, 0.045, l * 0.72, tono);
     }
-    parte(0,0,.2,1.22,.18,l*.75,0xffedc7);
-    for(let i=0;i<plazas/2;i++){
-      const f=plazas===2?-.21:.34-i*1.12;
-      parte(0,f,.405,1.18,.18,.46,tono);
-      parte(0,f-.24,.625,1.18,.49,.12,tono);
-      if(id!==null && (id!==0 || i===0)){
-        const x0=x+f*u-.27*v,z0=z+f*v+.27*u;
-        gente.add({id:'bote'+id+':'+i,x:x0,z:z0,y:h+.012,yaw,look:id===0?3:26+id+i,clip:'sit',pedal:fase});
-        for(const lado of [-1,1])parte(-.27+lado*.13,f+.52+lado*.09*Math.sin(fase),.31+lado*.095*Math.cos(fase),.14,.034,.09,0x22252a);
+    parte(0, 0, 0.2, 1.22, 0.18, l * 0.75, 0xffedc7);
+    for (let i = 0; i < plazas / 2; i++) {
+      const f = plazas === 2 ? -0.21 : 0.34 - i * 1.12;
+      parte(0, f, 0.405, 1.18, 0.18, 0.46, tono);
+      parte(0, f - 0.24, 0.625, 1.18, 0.49, 0.12, tono);
+      if (id !== null && (id !== 0 || i === 0)) {
+        const x0 = x + f * u - 0.27 * v,
+          z0 = z + f * v + 0.27 * u;
+        gente.add({
+          id: 'bote' + id + ':' + i,
+          x: x0,
+          z: z0,
+          y: h + 0.012,
+          yaw,
+          look: id === 0 ? 3 : 26 + id + i,
+          clip: 'sit',
+          pedal: fase,
+        });
+        for (const lado of [-1, 1])
+          parte(
+            -0.27 + lado * 0.13,
+            f + 0.52 + lado * 0.09 * Math.sin(fase),
+            0.31 + lado * 0.095 * Math.cos(fase),
+            0.14,
+            0.034,
+            0.09,
+            0x22252a,
+          );
       }
     }
-    if(id!==null)parte(0,l*.34,.392,.045,.3,.04,0x52575c);
+    if (id !== null) parte(0, l * 0.34, 0.392, 0.045, 0.3, 0.04, 0x52575c);
   }
   function perro(x, z, yaw) {
     const u = Math.sin(yaw),
@@ -133,17 +154,36 @@ export function vida(a, grupo, ctx) {
       t += dt;
       player.x = ctx.player.x - X;
       player.z = ctx.player.z - Z;
-      const retroceso=ctx.player.bote?5:0;
-      camera.position.x=player.x+retroceso*Math.sin(ctx.player.yaw);
-      camera.position.z=player.z+retroceso*Math.cos(ctx.player.yaw);
+      const retroceso = ctx.player.bote ? 5 : 0;
+      camera.position.x = player.x + retroceso * Math.sin(ctx.player.yaw);
+      camera.position.z = player.z + retroceso * Math.cos(ctx.player.yaw);
       piezas.count = ruedas.count = cascos.count = 0;
-      const b=ctx.player.bote;
-      if(b)bote(player.x,ctx.player.y,player.z,ctx.player.yaw+Math.PI,b.plazas,0xf6b427,0,b.fase);
-      else bote(65,a.nivel+.037*Math.sin(t*2),-24,-1.7,2,0xffb220,null,0);
-      bote(71,a.nivel+.032*Math.sin(t*1.7),-26.7,-.96,4,0x24a8b9,null,0);
-      for(const [i,o] of paseos(ctx.clock.day,ctx.clock.hours,t).entries()){
-        if(Math.hypot(o.x-player.x,o.z-player.z)>450)continue;
-        bote(o.x,a.nivel+.038*Math.sin(t*2+i),o.z,o.yaw,o.plazas,[0xe76444,0x37a9b6,0xffc833][i%3],i+1,t*3.4);
+      const b = ctx.player.bote;
+      if (b)
+        bote(
+          player.x,
+          ctx.player.y,
+          player.z,
+          ctx.player.yaw + Math.PI,
+          b.plazas,
+          b.plazas === 4 ? 0x24a8b9 : 0xf6b427,
+          0,
+          b.fase,
+        );
+      if (b?.plazas !== 2) bote(65, a.nivel + 0.037 * Math.sin(t * 2), -24, -1.7, 2, 0xffb220, null, 0);
+      if (b?.plazas !== 4) bote(71, a.nivel + 0.032 * Math.sin(t * 1.7), -26.7, -0.96, 4, 0x24a8b9, null, 0);
+      for (const [i, o] of paseos(ctx.clock.day, ctx.clock.hours, t).entries()) {
+        if (Math.hypot(o.x - player.x, o.z - player.z) > 450) continue;
+        bote(
+          o.x,
+          a.nivel + 0.038 * Math.sin(t * 2 + i),
+          o.z,
+          o.yaw,
+          o.plazas,
+          [0xe76444, 0x37a9b6, 0xffc833][i % 3],
+          i + 1,
+          t * 3.4,
+        );
       }
       const n = afluencia(ctx.clock.day, ctx.clock.hours);
       for (let i = 0; i < n; i++) {
@@ -162,7 +202,7 @@ export function vida(a, grupo, ctx) {
           look: 30 + i,
           clip: ciclista ? 'ride' : velocidad > 2 ? 'run' : 'walk',
           speed: velocidad,
-          pedal:ciclista?t*6.4:undefined,
+          pedal: ciclista ? t * 6.4 : undefined,
         });
         if (ciclista) bici(x, z, yaw);
         else if (familia)
