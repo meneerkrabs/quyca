@@ -133,7 +133,7 @@ export function automatic(ctx,source) {
     // Giro en tres tiempos: frenar antes de invertir y orientar las ruedas en parado.
     if(turn && blocked<=17) {
       const heading=dx*e.dx+dz*e.dz;
-      if(heading>=(turn.reverse ? .35 : -.45)) {
+      if(turn.origen ? distance(p,turn.origen)>1.8 : heading>=(turn.reverse ? .35 : -.45)) {
         if(Math.abs(p.speed)>.01) return {handbrake:true,steer:turn.reverse?turn.sign:-turn.sign};
         if(turn.reverse) turn=null;
         else turn.reverse=true;
@@ -211,6 +211,13 @@ export function automatic(ctx,source) {
     const angle=Math.atan2(z*dx-x*dz,x*dx+z*dz);
     const limit=Math.min(.58,Math.atan(10*(1-.32*ctx.weather.wet)*wheelbase/(1+p.speed**2)));
     const steer=clamp(Math.atan(2*wheelbase*Math.sin(pass?.retreat?angle:clamp(angle,-1.57,1.57))/Math.hypot(x,z))/limit,-1,1);
+    // Tras ceder en una curva cerrada, el capó puede quedar contra una
+    // fachada. Recuperar espacio con el mismo control de reversa del giro.
+    if(ctx.world.blocks && !pass && blocked>1 && blocked<12 && Math.abs(p.speed)<.01 &&
+        Math.abs(steer)>.8 && ctx.drive.space.wall?.(p.x+(end+.12)*dx,p.z+(end+.12)*dz,r)) {
+      turn={reverse:true,sign:Math.sign(steer),origen:{x:p.x,z:p.z}};
+      return {handbrake:true,steer:-turn.sign};
+    }
     if(pass?.retreat) return {steer,brake:clamp(1.65+p.speed,0,1)};
     if(Math.abs(angle)>.55) speed=Math.min(speed,3);
     const error=speed-p.speed;

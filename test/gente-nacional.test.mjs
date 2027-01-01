@@ -233,3 +233,19 @@ test('se respeta el soporte oblicuo del letrero y se pasa bajo el alero alto',()
   assert.ok(!m.toca(8.6,4.6,.32));
   assert.ok(!m.toca(4,4,.32));
 });
+test('Pasto: recuperar espacio si el capó queda contra una fachada al girar',()=>{
+  const ctx=contexto();
+  Object.assign(ctx.player,{x:0,z:0,mode:'voertuig',vehicle:'auto',yaw:-.6,speed:0,steer:.58});
+  Object.assign(ctx,{input:{},weather:{wet:0},t:(_,es)=>es});
+  ctx.drive.space.dry=()=>true;
+  ctx.drive.space.wall=(x,z)=>z<-.95;
+  const auto=automatic(ctx,()=>null);
+  assert.ok(auto.start({x:90,z:0}));
+  let retrocede=false;
+  for(let i=0;i<200;i++) {
+    const orden=auto.controls();
+    ctx.player.steer=orden.steer*.58;
+    if(orden.brake>0 && !orden.handbrake) retrocede=true;
+  }
+  assert.ok(retrocede);
+});
