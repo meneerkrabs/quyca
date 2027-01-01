@@ -6,7 +6,7 @@ import { idEn } from '../continente/mundo.js';
 import { dispose } from '../interiors/scene.js';
 import { fuente } from './carga.js';
 import { FIRMA_LUGARES } from './publicado.js';
-import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
+import { rotulo, fachadas, visibles, despejar } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export function visitas(
@@ -189,6 +189,16 @@ export function visitas(
           ? `$${estado.cash} · ${t('Energie', 'Energía')} ${Math.round(estado.energy)}%`
           : t('Betaling of opslag mislukt', 'No se pudo pagar o guardar'));
     });
+    if (l.formato==='gasolinera') {
+      boton(t('Koffie','Tinto')+' $1500',()=>{
+        if (performance.now()-cobro<450) return;
+        const ok=efectuar(estado,ctx.clock,clavePartida,localStorage,'Tinto',ctx.partida);
+        if (ok) cobro=performance.now();
+        texto.textContent=ok ? `Tinto · $${estado.cash}` : t('Betaling mislukt','No se pudo pagar');
+      });
+      boton(t('Banden oppompen','Inflar llantas'),()=>{texto.textContent=t('Banden op spanning','Llantas calibradas');});
+      boton(t('Toilet','Baño'),()=>{texto.textContent=t('Toilet bezocht','Usaste el baño');});
+    }
     boton(t('Naar buiten', 'Salir'), salir);
     boton(t('Menu', 'Menú'), () => ctx.lugares.menu());
     accion.focus();
@@ -266,8 +276,7 @@ export function visitas(
     const lista = visibles(dentro, casas, p);
     dibujados = lista;
     for (const l of lista)
-      if (l.formato === 'gasolinera' && l.frente)
-        l.isla = isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+      if (l.formato === 'gasolinera') l.surtidorExterior = !!ctx.tanqueo;
     const nueva = [
       ctx.origen.x,
       ctx.origen.z,

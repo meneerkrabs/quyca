@@ -92,7 +92,7 @@ export function detalles(l, w) {
     const y = l.isla ? 3.87 : 2.33;
     caja(0, y, l.isla ? 2.26 : 0.28, ancho, 0.31, l.isla ? 2.08 : profundidad, base);
     caja(0, y - 0.12, profundidad, ancho, 0.075, 0.09, sol);
-    for (const lado of [-1, 1]) {
+    if (!l.surtidorExterior) for (const lado of [-1, 1]) {
       const x = ancho * 0.32 * lado,
         z = l.isla ? 2.48 : 0.31;
       if (l.isla) {
