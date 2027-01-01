@@ -18,3 +18,15 @@ for(const perfil of [true,false]) test(`el andén deja libre la transversal, per
   }
   assert.ok(bordes>0);
 });
+for(const elevado of [false,true]) test(`sendero independiente de otro nivel: ${elevado}`,()=>{
+  const t={X0:0,Z0:0,dx:30,dz:30,height:()=>0};
+  const a={kind:'footway',width:2,line:[[10,40],[70,40]],cotas:[3,3]};
+  const b={kind:'primary',width:10,line:[[40,10],[40,70]],cotas:elevado?[10,10]:[3,3]};
+  const [g]=dividir(t,{roads:[a,b],buildings:[],trees:[],areas:[]});
+  const {position:p}=calles(t,g,0,0);
+  const extremos=[];
+  for(let i=0;i<p.length;i+=3) if(Math.abs(p[i+2]-40)===1) extremos.push(p[i]);
+  assert.ok(extremos.includes(10) && extremos.includes(70));
+  assert.equal(extremos.some(x=>x>10 && x<70),!elevado);
+  assert.ok(extremos.every(x=>Math.abs(x-40)>5));
+});
