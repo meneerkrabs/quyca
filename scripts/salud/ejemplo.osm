@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="ejemplo-salud" osm_base="2027-01-01T00:00:00Z">
+  <!-- Datos sinteticos para pruebas. Valores ficticios. -->
+  <node id="1" lat="4.60971" lon="-74.08175">
+    <tag k="amenity" v="hospital"/>
+    <tag k="name" v="Hospital Secreto Uno"/>
+    <tag k="phone" v="no-leer"/>
+    <tag k="contact:email" v="no-leer@ejemplo.invalid"/>
+    <tag k="website" v="no-leer"/>
+    <tag k="opening_hours" v="no-leer"/>
+    <tag k="operator" v="no-leer"/>
+    <tag k="addr:street" v="Calle Falsa"/>
+    <tag k="emergency" v="yes"/>
+    <tag k="healthcare:speciality" v="no-leer"/>
+  </node>
+  <node id="2" lat="4.61000" lon="-74.08200">
+    <tag k="amenity" v="hospital"/>
+    <tag k="healthcare" v="hospital"/>
+  </node>
+  <node id="3" lat="4.61100" lon="-74.08300">
+    <tag k="healthcare" v="hospital"/>
+  </node>
+  <node id="4" lat="4.61200" lon="-74.08400">
+    <tag k="amenity" v="pharmacy"/>
+    <tag k="healthcare" v="pharmacy"/>
+    <tag k="name" v="Farmacia Secreta"/>
+    <tag k="phone" v="no-leer"/>
+  </node>
+  <node id="5" lat="4.61300" lon="-74.08500">
+    <tag k="amenity" v="pharmacy"/>
+  </node>
+  <node id="6" lat="4.61400" lon="-74.08600">
+    <tag k="healthcare" v="pharmacy"/>
+  </node>
+  <node id="7" lat="4.61500" lon="-74.08700">
+    <tag k="amenity" v="doctors"/>
+    <tag k="healthcare" v="doctor"/>
+    <tag k="name" v="Consultorio Secreto"/>
+  </node>
+  <node id="8" lat="4.61600" lon="-74.08800">
+    <tag k="amenity" v="doctors"/>
+    <tag k="healthcare" v="yes"/>
+  </node>
+  <node id="9" lat="4.61700" lon="-74.08900">
+    <tag k="healthcare" v="doctor"/>
+  </node>
+  <node id="10" lat="4.61800" lon="-74.09000">
+    <tag k="amenity" v="health_post"/>
+  </node>
+  <node id="11" lat="4.61900" lon="-74.09100">
+    <tag k="amenity" v="health_post"/>
+    <tag k="healthcare" v="health_post"/>
+  </node>
+  <node id="12" lat="4.62000" lon="-74.09200">
+    <tag k="healthcare" v="health_post"/>
+  </node>
+  <node id="13" lat="4.62100" lon="-74.09300">
+    <tag k="amenity" v="clinic"/>
+    <tag k="healthcare" v="hospital"/>
+  </node>
+  <node id="14" lat="4.62200" lon="-74.09400">
+    <tag k="amenity" v="clinic"/>
+    <tag k="healthcare" v="health_post"/>
+  </node>
+  <node id="15" lat="4.62300" lon="-74.09500">
+    <tag k="amenity" v="pharmacy"/>
+    <tag k="healthcare" v="hospital"/>
+  </node>
+  <node id="16" lat="4.62400" lon="-74.09600">
+    <tag k="amenity" v="doctors"/>
+    <tag k="healthcare" v="hospital"/>
+  </node>
+  <node id="17" lat="4.62500" lon="-74.09700">
+    <tag k="amenity" v="hospital"/>
+    <tag k="healthcare" v="clinic"/>
+  </node>
+  <node id="18" lat="4.62600" lon="-74.09800">
+    <tag k="amenity" v="clinic"/>
+  </node>
+  <node id="19" lat="4.62700" lon="-74.09900">
+    <tag k="amenity" v="clinic"/>
+    <tag k="healthcare" v="clinic"/>
+  </node>
+  <node id="20" lat="4.62800" lon="-74.10000">
+    <tag k="amenity" v="dentist"/>
+    <tag k="healthcare" v="dentist"/>
+    <tag k="name" v="Odontologia Secreta"/>
+  </node>
+  <node id="21" lat="4.62900" lon="-74.10100">
+    <tag k="shop" v="pharmacy"/>
+    <tag k="name" v="Drogueria Secreta"/>
+  </node>
+  <node id="22" lat="4.63000" lon="-74.10200">
+    <tag k="amenity" v="hospital;clinic"/>
+  </node>
+  <node id="23" lat="4.63100" lon="-74.10300">
+    <tag k="healthcare" v="farmacia"/>
+  </node>
+  <node id="24">
+    <tag k="amenity" v="clinic"/>
+    <tag k="name" v="Clinica Sin Ubicacion"/>
+  </node>
+  <node id="201" lat="4.60000" lon="-75.00100"/>
+  <node id="202" lat="4.60000" lon="-74.99900"/>
+  <node id="203" lat="4.60100" lon="-74.99900"/>
+  <node id="204" lat="4.60100" lon="-75.00100"/>
+  <way id="101">
+    <nd ref="201"/>
+    <nd ref="202"/>
+    <nd ref="203"/>
+    <nd ref="204"/>
+    <nd ref="201"/>
+    <tag k="amenity" v="hospital"/>
+    <tag k="healthcare" v="hospital"/>
+    <tag k="name" v="Hospital Secreto Via"/>
+  </way>
+  <way id="102">
+    <nd ref="998"/>
+    <nd ref="999"/>
+    <tag k="amenity" v="clinic"/>
+    <tag k="name" v="Clinica Sin Nodos"/>
+  </way>
+  <way id="103">
+    <nd ref="201"/>
+    <nd ref="202"/>
+    <tag k="amenity" v="pharmacy"/>
+    <tag k="healthcare" v="doctors"/>
+  </way>
+  <relation id="301">
+    <tag k="type" v="multipolygon"/>
+    <tag k="amenity" v="clinic"/>
+    <tag k="healthcare" v="clinic"/>
+    <tag k="name" v="Clinica Secreta Relacion"/>
+  </relation>
+  <relation id="302">
+    <tag k="type" v="site"/>
+    <tag k="amenity" v="health_post"/>
+  </relation>
+</osm>

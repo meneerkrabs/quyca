@@ -1,0 +1,231 @@
+{
+  "esquema": 1,
+  "titulo": "Equipamientos de salud en Colombia: agregados nacionales desde OpenStreetMap",
+  "fuente": {
+    "nombre": "OpenStreetMap, extracto local de Colombia",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor_institucional": "OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright",
+    "licencia_comprobada": "ODbL 1.0, declarada en el README del repositorio y en la página de derechos de autor de OpenStreetMap",
+    "fecha": "2026-12-30T21:21:26Z"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_pbf": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "claves": [
+        "amenity",
+        "healthcare"
+      ],
+      "valores_amenity": [
+        "hospital",
+        "clinic",
+        "doctors",
+        "pharmacy",
+        "health_post"
+      ],
+      "valores_healthcare": [
+        "hospital",
+        "clinic",
+        "doctors",
+        "pharmacy",
+        "health_post"
+      ],
+      "alias_healthcare": {
+        "doctor": "doctors"
+      },
+      "regla": "elementos de OpenStreetMap con amenity o healthcare igual a una de las categorías listadas; en healthcare se acepta el alias explícito doctor"
+    },
+    "etiquetas_leidas": [
+      "amenity",
+      "healthcare"
+    ],
+    "categorias": [
+      "hospital",
+      "clinic",
+      "doctors",
+      "pharmacy",
+      "health_post"
+    ],
+    "conteo_unico": "cada elemento (nodo, vía o relación) se cuenta una sola vez aunque tenga amenity y healthcare",
+    "solapamiento": "si ambas claves apuntan a la misma categoría, el elemento suma una vez en la categoría y se informa aparte en cobertura_claves y en la fila de la categoría; no se suma dos veces al total",
+    "conflictos": "si amenity y healthcare apuntan a categorías distintas, el elemento suma una vez en el total y en conflictos, no se suma a ninguna categoría y se publica solo el par agregado de categorías",
+    "por_clave": "los totales por clave cuentan cada clave reconocida por separado y no son elementos únicos",
+    "geometria": "nodo: coordenada propia; vía: con coordenadas si al menos un nodo referenciado tiene ubicación; relación: sin coordenadas en esta ronda. Solo se publica cuántos elementos tienen ubicación disponible, nunca la ubicación",
+    "privacidad": "solo se consultan localmente amenity y healthcare; las coordenadas se usan en memoria para contar disponibilidad de ubicación. No se leen ni publican nombres, contactos, direcciones, operadores, horarios ni otros campos personales, ni identificadores o coordenadas individuales",
+    "estado": "no se emite estado de apertura, disponibilidad, atención ni consejo sanitario; la presencia en el extracto no confirma que un centro exista o preste servicio",
+    "reproducibilidad": "la salida no incluye fecha de ejecución; con el mismo archivo de entrada el JSON es idéntico; el SHA256 se calcula por bloques; la fecha del PBF sale de la cabecera"
+  },
+  "conteos": {
+    "elementos": 8665,
+    "clasificados": 8656,
+    "conflictos_entre_claves": 9,
+    "por_categoria": {
+      "hospital": 2228,
+      "clinic": 1189,
+      "doctors": 908,
+      "pharmacy": 4329,
+      "health_post": 2
+    },
+    "por_tipo": {
+      "nodo": 6059,
+      "via": 2528,
+      "relacion": 78
+    },
+    "con_coordenadas": 8587,
+    "sin_coordenadas": 78,
+    "porcentaje_con_coordenadas": 99.1,
+    "cobertura_claves": {
+      "con_amenity": 8567,
+      "con_healthcare": 5073,
+      "solo_amenity": 3592,
+      "solo_healthcare": 98,
+      "ambas_claves": 4975,
+      "solapamiento_misma_categoria": 4966,
+      "conflicto_categorias": 9
+    },
+    "por_clave": {
+      "nota": "Cuenta cada valor reconocido de cada clave por separado. No son elementos únicos: un elemento con amenity y healthcare suma una vez en cada clave.",
+      "amenity": {
+        "total": 8567,
+        "por_categoria": {
+          "hospital": 2201,
+          "clinic": 1164,
+          "doctors": 879,
+          "pharmacy": 4321,
+          "health_post": 2
+        }
+      },
+      "healthcare": {
+        "total": 5073,
+        "por_categoria": {
+          "hospital": 1308,
+          "clinic": 775,
+          "doctors": 371,
+          "pharmacy": 2618,
+          "health_post": 1
+        }
+      }
+    }
+  },
+  "categorias": {
+    "hospital": {
+      "total": 2228,
+      "por_tipo": {
+        "nodo": 1018,
+        "via": 1148,
+        "relacion": 62
+      },
+      "con_coordenadas": 2166,
+      "sin_coordenadas": 62,
+      "con_amenity": 2200,
+      "con_healthcare": 1301,
+      "solapamiento_misma_categoria": 1273
+    },
+    "clinic": {
+      "total": 1189,
+      "por_tipo": {
+        "nodo": 580,
+        "via": 596,
+        "relacion": 13
+      },
+      "con_coordenadas": 1176,
+      "sin_coordenadas": 13,
+      "con_amenity": 1158,
+      "con_healthcare": 774,
+      "solapamiento_misma_categoria": 743
+    },
+    "doctors": {
+      "total": 908,
+      "por_tipo": {
+        "nodo": 781,
+        "via": 125,
+        "relacion": 2
+      },
+      "con_coordenadas": 906,
+      "sin_coordenadas": 2,
+      "con_amenity": 878,
+      "con_healthcare": 371,
+      "solapamiento_misma_categoria": 341
+    },
+    "pharmacy": {
+      "total": 4329,
+      "por_tipo": {
+        "nodo": 3675,
+        "via": 653,
+        "relacion": 1
+      },
+      "con_coordenadas": 4328,
+      "sin_coordenadas": 1,
+      "con_amenity": 4320,
+      "con_healthcare": 2618,
+      "solapamiento_misma_categoria": 2609
+    },
+    "health_post": {
+      "total": 2,
+      "por_tipo": {
+        "nodo": 2,
+        "via": 0,
+        "relacion": 0
+      },
+      "con_coordenadas": 2,
+      "sin_coordenadas": 0,
+      "con_amenity": 2,
+      "con_healthcare": 0,
+      "solapamiento_misma_categoria": 0
+    }
+  },
+  "conflictos": {
+    "total": 9,
+    "por_par": [
+      {
+        "amenity": "clinic",
+        "healthcare": "hospital",
+        "elementos": 5
+      },
+      {
+        "amenity": "clinic",
+        "healthcare": "health_post",
+        "elementos": 1
+      },
+      {
+        "amenity": "doctors",
+        "healthcare": "hospital",
+        "elementos": 1
+      },
+      {
+        "amenity": "hospital",
+        "healthcare": "clinic",
+        "elementos": 1
+      },
+      {
+        "amenity": "pharmacy",
+        "healthcare": "hospital",
+        "elementos": 1
+      }
+    ],
+    "nota": "Cada conflicto es un elemento con amenity y healthcare que apuntan a categorías distintas. Se cuenta una vez en el total de elementos y no se suma a ninguna categoría."
+  },
+  "limitaciones": [
+    "Las cifras corresponden al extracto local de Colombia y a la fecha de replicación de su cabecera. Otra fecha, otro extracto u otra consulta pueden dar resultados distintos.",
+    "La selección es literal: amenity igual a hospital, clinic, doctors, pharmacy o health_post, y healthcare igual a hospital, clinic, doctors, pharmacy o health_post. En healthcare se acepta el alias explícito doctor como doctors. No se deducen variantes de escritura, traducciones, valores compuestos con punto y coma ni otras etiquetas como dentist, laboratory, healthcare=yes o shop=pharmacy.",
+    "Solo se consultan localmente amenity y healthcare. No se leen ni publican nombres, contactos, teléfonos, correos, sitios web, direcciones, operadores, horarios ni otros campos personales. Las coordenadas se usan solo en memoria para contar si un nodo o una vía tienen ubicación disponible; no se publican coordenadas, puntos medios ni identificadores de OpenStreetMap.",
+    "Cada elemento de OpenStreetMap se cuenta una sola vez aunque tenga amenity y healthcare. El solapamiento se informa aparte: si ambas claves apuntan a la misma categoría suma una vez en esa categoría y una vez en el contador de solapamiento; si apuntan a categorías distintas suma una vez en el total y en conflictos, y no se suma a ninguna categoría. Los totales por clave no son elementos únicos.",
+    "Contar elementos únicos de OpenStreetMap no equivale a contar centros reales únicos: dos elementos distintos que representan el mismo lugar no se fusionan ni se detectan por proximidad en esta ronda.",
+    "Las relaciones se cuentan pero no reciben coordenadas en esta ronda. Las vías cuentan como con coordenadas si al menos uno de sus nodos referenciados tiene ubicación; no se publica su punto medio.",
+    "La presencia en el extracto no confirma que un centro exista, esté abierto, cerrado, preste servicio, atienda urgencias o acepte pacientes. No se emite ningún estado de apertura, disponibilidad ni consejo sanitario, y no se leen horarios.",
+    "OpenStreetMap puede tener datos incompletos, desactualizados, duplicados o con errores de etiquetado. Las cifras describen el archivo con el SHA256 indicado y no la realidad sanitaria del país.",
+    "No se consultan fuentes externas, cifras publicadas ni listas de establecimientos. No se mezclan bases con licencias distintas ni se redistribuye una base de elementos: solo se publican agregados admisibles bajo ODbL 1.0.",
+    "La categoría se toma de las claves presentes en el mismo elemento. Un elemento con una sola clave reconocida se clasifica por esa clave aunque la otra clave tenga un valor no reconocido, como healthcare=yes.",
+    "Los porcentajes se redondean a un decimal. Los agregados por tipo y por categoría se calculan sobre el mismo conjunto de elementos únicos.",
+    "Datos de © OpenStreetMap contributors bajo ODbL 1.0. Se publican únicamente resultados agregados admisibles bajo esa licencia."
+  ]
+}
