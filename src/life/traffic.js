@@ -154,6 +154,21 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const e=c.edge, left=e.length-c.s;
     let speed=Math.min(c.cruise,e.road.width<6?7:12);
+    if(c.type===8 && !c.pass && !c.recogido && player.mode==='voet' && ctx.input.horn) {
+      const x=player.x-c.x,z=player.z-c.z,d=x*c.dx+z*c.dz, lado=z*c.dx-x*c.dz;
+      if(d>0 && d<24 && lado>1.5 && lado<5) {
+        speed=Math.min(speed,Math.sqrt(8*Math.max(0,d-1)));
+        if(d<=1.4) { c.dwell=5; c.recogido=true; }
+      }
+    }
+    if(c.type===7 || c.type===8) {
+      // Solo en rectas anchas, lejos del cruce y con salida libre.
+      if(!c.dwell && !c.pass && e.road.width>=8 && c.s>16 && left>25 && c.speed>3 &&
+          !cars.some(o=>o!==c && dist(c,o)<25**2) && (c.km=(c.km||0)+dt*c.speed)>550+150*c.driver.phase) {
+        c.dwell=4; c.km=0;
+      }
+      if(c.dwell>0) { speed=0; c.dwell=Math.max(0,c.dwell-dt); }
+    }
     if(c.type===9) {
       const ahead=stopAhead(track,c);
       if(c.dwell>0) speed=0;
@@ -185,13 +200,24 @@ export function traffic(ctx,rand,visible,seed) {
     }
     const previo=c.lado||0;
     lado=previo+Math.max(-dt*1.65,Math.min(dt*1.65,lado-previo));
-    if(c.pass) speed=Math.min(speed,4.8);
+    if(c.pass && !c.pass.movil) speed=Math.min(speed,4.8);
+    if(!c.pass && !c.dwell && (c.type===7 || c.type===8) && (c.revisar=(c.revisar||0)-dt)<=0) {
+      c.revisar=.4;
+      for(const o of cars) {
+        if(o.edge!==e || o.type!==6 || o.pass || o.s-c.s<6 || o.s-c.s>15 || c.cruise-o.cruise<2) continue;
+        const plan=maneuver(e,c.s,c.r,c.end,o);
+        // Reservar también la distancia que recorrerá el carrito durante la maniobra.
+        const tiempo=(plan.back-c.s+3)/(c.cruise-o.cruise)+1;
+        plan.back+=tiempo*o.cruise; plan.end=plan.back+8; plan.movil=true;
+        if(clear(ctx,e,c.s,c.r,c.end,plan,c,walkers)) { c.pass=plan; break; }
+      }
+    }
     function brake(o,r,end=0,crossing=false) {
       const x=o.x-c.x,z=o.z-c.z, gap=x*c.dx+z*c.dz;
       if(gap<=0 || gap>25) return;
       let side=x*c.dz-z*c.dx;
       if(c.pass) {
-        if(sameObstacle(c.pass.obstacle,o) && stationary(o)) return;
+        if(sameObstacle(c.pass.obstacle,o) && (stationary(o) || c.pass.movil)) return;
         const future=side+lateral(c.pass,c.s)-lateral(c.pass,c.s+gap);
         if(side*future<0 || Math.abs(future)<Math.abs(side)) side=future;
       }
@@ -205,7 +231,7 @@ export function traffic(ctx,rand,visible,seed) {
     }
     // Quien va dentro de un bus no cuenta como obstáculo para ese bus.
     const riding=o=>o.vehicle==='bus'||o.mode==='bus'||o.mode==='buszit';
-    if(!riding(player)) brake(player,1.3);
+    if(!riding(player)) brake(player,player.mode==='voet'?.36:1.3);
     if(ctx.drive?.parked) brake(ctx.drive.parked,1.3);
     for(const o of ctx.peers.values()) if(!riding(o)) brake(o,1.3);
     for(const o of walkers) if(!o.air && !o.water) brake(o,o.r,0,true);
@@ -314,6 +340,8 @@ export function traffic(ctx,rand,visible,seed) {
       const target=c.pass.obstacle;
       c.pass.obstacle=[player,...ctx.peers.values(),ctx.drive?.parked,...cars].find(o=>
         o && o!==c && stationary(o) && dist(o,target)<.25) ?? target;
+      const movil=cars.find(o=>o.type===6 && dist(o,target)<.25);
+      if(movil) { c.pass.obstacle=movil; c.pass.movil=true; }
       if(c.pass.retreat) c.speed=-c.speed;
       return true;
     }
@@ -383,7 +411,7 @@ export function traffic(ctx,rand,visible,seed) {
       if(c && (c.edge || c.type!==type)) { remove(cars.indexOf(c)); c=null; }
       if(!c) { c=vehicle(id,type); Object.assign(c,target); add(c); }
       const [dwell,waited,pos,phase,start,initial,width,at,back,end,merge,ox,oz]=row.slice(9).map(v=>v/100);
-      c.dwell=type===9?Math.min(DWELL,dwell||0):0;
+      c.dwell=type>=7?Math.min(DWELL,dwell||0):0;
       c.waited=waited||0; c.stopPos=pos;
       c.pass=phase?{start,initial,width,at,back,end,merge,retreat:row[12]===2,
         obstacle:{x:ox,z:oz,mode:'voertuig'}}:null;

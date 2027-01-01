@@ -59,7 +59,7 @@ export function reconsider(ctx,e,s,r,end,plan,self,walkers=[]) {
   const actors=[ctx.player,ctx.drive?.parked,...ctx.peers.values(),...ctx.dynamic.values(),...walkers];
   let rear=true, danger=false;
   for(const o of actors) {
-    if(!o || o===self || o.air || o.water || o.small || sameObstacle(o,plan.obstacle) && stationary(o)) continue;
+    if(!o || o===self || o.air || o.water || o.small || sameObstacle(o,plan.obstacle) && (stationary(o) || plan.movil)) continue;
     const x=o.x-self.x,z=o.z-self.z,d=x*dx+z*dz,side=x*dz-z*dx;
     const width=r+(o.r??1.1)+.25, margin=width+end+(o.end??1);
     const vx=o.vx??-Math.sin(o.yaw||0)*(o.speed||0),vz=o.vz??-Math.cos(o.yaw||0)*(o.speed||0);

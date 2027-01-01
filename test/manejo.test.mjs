@@ -32,7 +32,7 @@ test('la mezcla no se agrupa por identificador ni por tipo',()=>{
     for(const [k,p] of Object.entries(isla)) assert.ok(Math.abs(counts[k]/20-p)<4);
   }
 });
-for(const tipo of [0,1]) test(`adelanta al carrito en marcha: ${tipo}`,()=>{
+for(const tipo of [0,1,7,8]) test(`adelanta al carrito en marcha: ${tipo}`,()=>{
   const {f,c,paso}=calle([fila(10,tipo,-11,8),fila(20,6,0,4)]);
   const lento=f.cars[1];
   let lado=0;
@@ -46,3 +46,12 @@ for(const tipo of [0,1]) test(`adelanta al carrito en marcha: ${tipo}`,()=>{
   assert.ok(c.x>lento.x+4);
   if(tipo<6) assert.ok(lado>0); else assert.ok(lado<0);
 });
+
+function pasajero(tipo) {
+  const a=calle([fila(10,tipo,-19,7)]);
+  Object.assign(a.ctx.player,{mode:'voet',vehicle:'voet',z:4.4});
+  a.ctx.input.horn=true;
+  a.paso(80);
+  assert.ok(a.c.x>-6 && a.c.x<2 && a.c.speed<.15 && a.c.dwell>0);
+}
+test('un taxi recoge a quien levanta la mano',()=>pasajero(8));

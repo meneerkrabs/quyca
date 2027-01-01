@@ -45,6 +45,8 @@ export function models(ctx) {
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
       speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
       paint:kind==='bus'?0x09a992:shirts[c.id%4]});
+    if(c.dwell>0 && time%.8<.42) for(const s of sides) for(const d of sides)
+      box(gold,s*c.r*.83,.62,d*(c.end+c.r),.18,.12,.09);
     if(bike) {
       if(c.armHelmet) {
         gem(cream,.39,1.16,.31,.43,.42,.43);
