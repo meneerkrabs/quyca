@@ -35,7 +35,7 @@ export function models(ctx) {
       }
       avatar?.add({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER,
         shirt,
-        clip: speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
+        clip: p.fall>0?'fall':ctx.input.horn?'wave':speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
     root.visible = !!car;
     if (car) {

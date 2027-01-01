@@ -149,12 +149,18 @@ test('relevo en la parada conserva los segundos pendientes',()=>{
   assert.ok(Math.abs(b.f.cars[1].dwell-1.5)<.01);
   b.paso(50); assert.ok(b.f.cars[1].speed>0);
 });
-test('termina el regreso aun con el frente bloqueado y sin avanzar',()=>{
+test('espera sin deslizarse con el frente bloqueado y completa el regreso al abrirse',()=>{
   const {ctx,c,paso}=tramo();
   for(let i=0;i<200 && c.x<5;i++) paso();
   assert.ok(c.pass && c.s>=c.pass.back);
   c.speed=0;
   ctx.peers.set('frente',{x:c.x+4,z:-2,mode:'voertuig',vehicle:'auto',speed:0});
+  const {x,z,dx,dz}=c;
+  for(let i=0;i<100;i++) {
+    paso();
+    assert.deepEqual([c.x,c.z,c.dx,c.dz],[x,z,dx,dz]);
+  }
+  ctx.peers.clear();
   paso(100);
   assert.ok(!c.pass && c.z===2,`${c.x},${c.z}`);
 });
