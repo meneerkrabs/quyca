@@ -112,11 +112,17 @@ try {
       const panel=document.querySelector('#islero');
       if (!panel.open) return 'sin panel';
       panel.querySelector('[data-valor="5000"]').click();
-      await cuadro();
-      if (panel.open && panel.querySelector('output').textContent.startsWith('$0 ')) await cuadro();
+      // El sello del cuadro puede ser anterior al clic. No cortar a cero pesos.
+      const contador=panel.querySelector('output'), inicioCobro=performance.now();
+      do {
+        await cuadro();
+        if (performance.now()-inicioCobro>4000) return 'contador';
+      } while (panel.open && contador.textContent.startsWith('$0 '));
+      const pesos=Number(/^\$(\d+) /.exec(contador.textContent)?.[1]);
       if (panel.open) panel.querySelector('button:enabled').click();
       const fin=leer();
-      if (!(fin.cash<previo.cash && fin.tanques.golfkar>previo.tanques.golfkar)) return 'cobro';
+      if (!(pesos>0 && pesos<=5000 && previo.cash-fin.cash===pesos &&
+          fin.tanques.golfkar>previo.tanques.golfkar)) return 'cobro';
       const salida=mover(a,b);
       if (salida) return 'salida '+salida;
       await cuadro();
