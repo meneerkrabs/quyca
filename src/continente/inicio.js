@@ -1,3 +1,5 @@
+import { rescate } from './rescate.js';
+import { tanqueo } from '../combustible/inicio.js';
 import { partida } from '../game/partida.js';
 import { posicionSegura } from './llegar.js';
 import { punto } from '../inicio/buscar.js';
@@ -199,6 +201,14 @@ export async function iniciar(q, status) {
       } catch { return false; }
     return false;
   };
+  // Una visita de exploración sin conducir no crea una partida de historia.
+  const guardarTanque=(periodico=false)=>{
+    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
+    try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
+  };
+  const seguridad=rescate(ctx);
+  const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
+  addEventListener('pagehide',()=>guardarTanque(true));
   const hud = panel(ctx, lugares, viajar, estado, guardar,
     coord && q.get('sitio') ? { x: lugar.x, z: lugar.z, nombre: q.get('sitio').slice(0, 80) } : undefined);
   addEventListener('pagehide', guardar);
@@ -208,7 +218,8 @@ export async function iniciar(q, status) {
   function step(dt) {
     horaLocal();
     gestor.actualizar(ctx.paused ? 0 : dt);
-    if (!ctx.paused) drive.update(dt);
+    if (!ctx.paused) drive.update(seguridad.antes() ? 0 : dt);
+    combustible.actualizar(dt);
     ctx.lugares?.actualizar();
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
@@ -245,6 +256,7 @@ export async function iniciar(q, status) {
       camera.position.x += ctx.origen.x;
       camera.position.z += ctx.origen.z;
     }
+    seguridad.despues(time);
     frames++;
   });
 }

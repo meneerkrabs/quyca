@@ -88,7 +88,7 @@ export function panel(ctx, lugares, viajar, estado, guardar, llegada) {
       if (filtro.value.trim().length < 2) return;
       resultados.textContent = t('Zoeken…', 'Buscando…');
       try {
-        const filas = await ctx.lugares.consultar(filtro.value);
+        const filas = /^gasolin(?:a|era)$/i.test(filtro.value.trim()) ? [ctx.tanqueo.cerca()] : await ctx.lugares.consultar(filtro.value);
         if (turno !== actual) return;
         resultados.textContent = filas.length ? '' : t('Geen resultaten', 'Sin resultados');
         for (const l of filas) {
@@ -108,6 +108,8 @@ export function panel(ctx, lugares, viajar, estado, guardar, llegada) {
   const g = canvas.getContext('2d'),
     escala = 0.22;
   let destino = llegada, viaje;
+  ctx.marcarEstacion=l=>{ destino=l; if (!caja.hidden) alternar(); };
+  crear(caja,'button',ctx.tanqueo.nombre).onclick=ctx.tanqueo.ruta;
   function pintar() {
     g.fillStyle = '#234552';
     g.fillRect(0, 0, 480, 480);
