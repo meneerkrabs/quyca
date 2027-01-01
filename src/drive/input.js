@@ -25,7 +25,7 @@ function touch({ hud, t, bus, player }, held, taps) {
   const pad = document.createElement('div'), extra = document.createElement('div');
   pad.className = 'drive-pad'; extra.className = 'drive-extra';
   hud.append(pad); pad.append(extra);
-  let steer = 0;
+  let steer = 0, steering;
   function button(parent, name, nl, es, code) {
     const b = document.createElement('button');
     parent.append(b);
@@ -51,12 +51,12 @@ function touch({ hud, t, bus, player }, held, taps) {
     knob.style.transform = `translateX(${x * 24}px)`;
   };
   wheel.onpointermove = e => {
-    if (!wheel.hasPointerCapture(e.pointerId)) return;
+    if (steering !== e.pointerId || !wheel.hasPointerCapture(e.pointerId)) return;
     const { left, width } = wheel.getBoundingClientRect();
     turn(clamp(((e.clientX - left) / width - .5) * 2.5, -1, 1));
   };
-  wheel.onpointerdown = e => { wheel.setPointerCapture(e.pointerId); wheel.onpointermove(e); };
-  wheel.onlostpointercapture = () => turn(0);
+  wheel.onpointerdown = e => { steering = e.pointerId; wheel.setPointerCapture(e.pointerId); wheel.onpointermove(e); };
+  wheel.onlostpointercapture = () => { steering = undefined; turn(0); };
   const brake = button(pad, 'brake', 'Rem', 'Freno', 'KeyS');
   const gas = button(pad, 'gas', 'Gas', 'Gas', 'KeyW');
   const up = button(extra, 'up', '↑', '↑', 'Space');
@@ -68,7 +68,7 @@ function touch({ hud, t, bus, player }, held, taps) {
   button(extra, 'reset', 'Weg', 'Vía', 'KeyR');
   const shift = button(extra, 'shift', 'Ren', 'Corre', 'ShiftLeft');
   const hand = button(extra, 'hand', 'Slip', 'Mano', 'Space');
-  return mode => {
+  const update = mode => {
     const water = mode === 'duik' || mode === 'zwem';
     const onFoot = water || mode === 'voet' || mode === 'bus';
     const forward = onFoot ? '↑' : t('Gas', 'Gas');
@@ -83,6 +83,8 @@ function touch({ hud, t, bus, player }, held, taps) {
     shift.hidden = mode !== 'voet';
     return steer;
   };
+  update.reset = wheel.onlostpointercapture;
+  return update;
 }
 
 export function controls(ctx) {
@@ -100,7 +102,8 @@ export function controls(ctx) {
   }, { passive: false });
   addEventListener('keydown', e => {
     if (e.target.matches?.('input,textarea,select,[contenteditable]') || e.metaKey || e.altKey) return;
-    if (!e.repeat) taps.add(e.code);
+    if (e.repeat) return;
+    taps.add(e.code);
     held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code));
@@ -136,16 +139,20 @@ export function controls(ctx) {
     if (origin?.pointerId === e.pointerId) release();
     pointers.delete(e.pointerId);
   });
-  return dt => {
-    const gp = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
-    const axis = i => Math.abs(gp?.axes[i]) > .13 ? gp.axes[i] : 0;
-    const button = i => gp?.buttons[i]?.value ?? 0;
+  const gamepad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+  const axes = new Set(), buttons = new Set();
+  const poll = dt => {
+    const gp = gamepad();
+    for (const i of axes) if (!(Math.abs(gp?.axes[i]) > .13)) axes.delete(i);
+    for (const i of buttons) if (!(gp?.buttons[i]?.value > .1)) buttons.delete(i);
+    const axis = i => !axes.has(i) && Math.abs(gp?.axes[i]) > .13 ? gp.axes[i] : 0;
+    const button = i => buttons.has(i) ? 0 : gp?.buttons[i]?.value ?? 0;
     const edge = i => button(i) > .5 && !previous[i];
     const key = (...codes) => Number(codes.some(c => held.has(c)));
     Object.assign(ctx.input, {
       throttle: Math.max(gas, key('KeyW', 'ArrowUp'), button(7), -axis(1)),
       brake: Math.max(-gas, key('KeyS', 'ArrowDown'), button(6), axis(1)),
-      steer: pad(ctx.player.mode) || turn || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
+      steer: pad(ctx.plaza ? 'voet' : ctx.player.mode) || turn || axis(0) || key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
       handbrake: held.has('Space') || !!button(0),
       run: !!key('ShiftLeft', 'ShiftRight') || !!button(4),
       up: held.has('Space') || !!button(0), down: !!key('ControlLeft', 'ControlRight', 'KeyQ') || !!button(1),
@@ -157,4 +164,14 @@ export function controls(ctx) {
     mx = my = zoom = 0;
     taps.clear();
   };
+  // Al cambiar de escena exigir una pulsación nueva o volver al punto neutro.
+  poll.reset = () => {
+    release(); pad.reset(); held.clear(); taps.clear(); pointers.clear();
+    mx = my = zoom = 0;
+    const gp = gamepad();
+    gp?.axes.forEach((v,i) => { if (Math.abs(v) > .13) axes.add(i); });
+    gp?.buttons.forEach((b,i) => { if (b.value > .1) buttons.add(i); });
+    poll(0);
+  };
+  return poll;
 }
