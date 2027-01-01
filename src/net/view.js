@@ -37,6 +37,9 @@ export function view(ctx) {
       if (!s.visible || id === ctx.driver) continue;
       s.position.set(p.x,p.y+2.65,p.z);
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
+      // Quien juega fútbol lo dibuja esta vista con la camiseta de su equipo y el paso que presta el
+      // módulo (peerStep): así un espectador también lo ve y nadie queda dibujado dos veces.
+      const step = p.mode === 'futbol' ? ctx.futbol?.peerStep(id) : null;
       if (p.mode === 'voertuig') {
         const seat = fleet.seats(p.vehicle)[0], bike = seat.clip === 'ride';
         const u = Math.sin(yaw), v = Math.cos(yaw);
@@ -44,8 +47,8 @@ export function view(ctx) {
           paint:color.set(p.color).getHex(),night:clock.hours >= 18 || clock.hours < 6});
         crowd?.add({id,x:p.x+seat.x*v+seat.z*u,y:p.y+seat.y-HIP[seat.clip],z:p.z-seat.x*u+seat.z*v,
           yaw,look,shirt:p.color,helmet:bike,clip:seat.clip});
-      } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:p.color,speed,
-        clip:p.mode === 'buszit' ? 'sit' : p.mode === 'baile' ? (ctx.baile?.peerStep(id)?.clip ?? 'idle') : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle',
+      } else crowd?.add({id,x:p.x,y:p.y,z:p.z,yaw,look,shirt:step?.shirt ?? p.color,speed,
+        clip:p.mode === 'buszit' ? 'sit' : p.mode === 'baile' ? (ctx.baile?.peerStep(id)?.clip ?? 'idle') : step?.clip ?? (speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle'),
         tempo:ctx.baile?.peerStep(id)?.tempo});
     }
     const t = performance.now(), dt = Math.min(.1,(t-last)/1000); last = t;

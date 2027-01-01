@@ -14,6 +14,7 @@ Un mundo abierto de Colombia en el navegador, sin servidor de juego propio. *Quy
 - Comprar un casco y llevarlo puesto o guardado. La policía hace un control en la Vía Circunvalar: sin casco en escúter o moto te para y te pide los papeles, y una caída fuerte sin casco sale más cara.
 - Nadar, bucear, navegar y pescar con reglas basadas en las de CORALINA.
 - Llevar a Lina en taxi a salidas, resolver **La cinta de equipaje** y [volar a Bogotá junto a la ventanilla](docs/PLAZA.md#vuelo-desde-san-andrés).
+- Jugar un partido de fútbol playa tres contra tres en la arena de Spratt Bight, con amigos si están conectados.
 - Bailar sola o solo, en pareja o en grupo en un bar ficticio de la playa: un juego de ritmo con cinco ritmos que se bailan en Colombia y música propia.
 - Subir al bus de la vía circunvalar en una parada, caminar por el pasillo, sentarse y bajar en la siguiente. Los demás jugadores te ven dentro.
 - Jugar con otras personas mediante un enlace de invitación.

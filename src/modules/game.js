@@ -915,6 +915,7 @@ export function create(ctx) {
     if (hotelJob()) return { label: jobLabel(), run: complete };
     if (ctx.interiors?.near()) return { label: ctx.interiors.label(), run: () => ctx.interiors.enter() };
     if (ctx.busride?.canBoard()) return { label: t('In de bus stappen', 'Subir al bus'), run: () => ctx.busride.board() };
+    if (ctx.futbol?.near()) return { label: t('Voetballen', 'Jugar fútbol'), run: () => ctx.futbol.open() };
     if (ctx.baile?.near()) return { label: t('Dansen', 'Bailar'), run: () => ctx.baile.open() };
     if (rides.nearby()) return { label: t('Voertuig', 'Vehículo'), run: rides.open };
     const v = target();
@@ -988,7 +989,7 @@ export function create(ctx) {
         return;
       }
       // Bailando, Esc deja de bailar; el módulo de baile se encarga.
-      if (ctx.player.busy === 'baile') return;
+      if (ctx.player.busy === 'baile' || ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) return;
       if (e.code === 'Escape' && document.querySelector('#water-close')) {
         document.querySelector('#water-close').click();
         return;
@@ -1035,6 +1036,12 @@ export function create(ctx) {
   function pad() {
     const buttons = navigator.getGamepads?.()?.[0]?.buttons ?? [];
     const edge = (i) => !!buttons[i]?.pressed && !held[i];
+    if (ctx.player.busy === 'futbol' || ctx.futbol?.panelOpen) {
+      confirmPilot = null;
+      ctx.futbol.pad(edge);
+      held = buttons.map(b => b.pressed);
+      return;
+    }
     // A también es el freno de mano: confirmar el piloto al soltar, no al pulsar.
     if (confirmPilot && !buttons[0]?.pressed) {
       if (screen && document.activeElement===confirmPilot) confirmPilot.click();
@@ -1056,7 +1063,10 @@ export function create(ctx) {
         el.oninput();
       }
     } else if (edge(15)) pilot();
-    else if (edge(2) && !ctx.player.busy) action();
+    else if (edge(2) && !ctx.player.busy) {
+      ctx.input.action = false;
+      action();
+    }
     held = buttons.map((b) => b.pressed);
   }
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
