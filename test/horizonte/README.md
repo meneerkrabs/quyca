@@ -2,6 +2,8 @@
 
 Desde la raíz, `python3 -m http.server 8014 --bind 127.0.0.1 --directory test/horizonte`. Abrir `http://127.0.0.1:8014/` en Chrome. Sin descarga de datos en tiempo de juego, guardado ni enlace desde el juego. No copiar a producción. `npm test` reconstruye `dist` y busca allí rutas, textos y muestras del perfil para detectar una inclusión accidental. `node test/horizonte.browser.mjs` y `node test/horizonte.browser.mjs --swiftshader` ejercitan la página aislada. El dibujo es Canvas 2D; la prueba comprueba el renderizador WebGL del navegador, no atribuye el dibujo a la GPU.
 
+Ejecutar `npm test` antes de la prueba de navegador. Esta compara las rutas y el contenido de `dist` antes y después. Cada ejecución imprime su carpeta nueva `solar-*` dentro del temporal del sistema o de `SOL_CAPTURAS`. No se acepta `dist` ni sus subdirectorios, tampoco mediante enlaces. Las imágenes del laboratorio no entran en el artefacto de CI (`dist/schermen`) ni en Pages (`dist`).
+
 ## Qué se contrasta
 
 Fotos simuladas del primer destello con encuadre fijo. La etiqueta de junio no cuadra con la imagen generada para diciembre. En la otra foto no se distinguen marzo y septiembre por dirección. Se comparan intervalos cerrados de ±1° por dirección, margen didáctico supuesto en #14, no una cota certificada ni una distribución estadística. Que se superpongan no confirma la fecha. Solo se ensaya un día por mes de 2026, no todas las fechas ni otros años.

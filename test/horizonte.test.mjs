@@ -4,6 +4,19 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { posicion, salida, comparar, altura } from './horizonte/sol.mjs';
 import perfil from './horizonte/perfil.json' with { type: 'json' };
 import { createHash } from 'node:crypto';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { carpeta } from './horizonte/capturas.mjs';
+
+test('SOL_CAPTURAS no admite dist ni alias de la carpeta de publicación', async t => {
+  const tmp = await mkdtemp(join(tmpdir(),'prueba-sol-'));
+  t.after(() => rm(tmp,{recursive:true,force:true}));
+  await symlink(resolve('dist'),join(tmp,'alias'),'junction');
+  for (const destino of ['dist','test/../dist/schermen',resolve('dist/solar'),join(tmp,'alias','nueva')])
+    await assert.rejects(carpeta(destino),/fuera de dist/);
+  assert.match(await carpeta(join(tmp,'permitida')),/permitida[/\\]solar-/);
+});
 
 test('versión del recorte y contraste independiente con PyEphem 4.2.1 sin refracción', () => {
   const bytes = readFileSync(new URL('./horizonte/perfil.json',import.meta.url));

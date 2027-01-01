@@ -1,13 +1,29 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { mkdir, access } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { carpeta } from './horizonte/capturas.mjs';
+import { join } from 'node:path';
+
+const dist = fileURLToPath(new URL('../dist/',import.meta.url));
+async function inventario() {
+  const entradas = await readdir(dist,{recursive:true,withFileTypes:true});
+  const hash = createHash('sha256');
+  for (const e of entradas.map(e => ({ruta:join(e.parentPath,e.name),archivo:e.isFile()}))
+    .sort((a,b) => a.ruta.localeCompare(b.ruta))) {
+    hash.update(JSON.stringify([e.ruta,e.archivo]));
+    if (e.archivo) hash.update(createHash('sha256').update(await readFile(e.ruta)).digest());
+  }
+  return hash.digest('hex');
+}
+const antes = await inventario();
 
 const raiz = new URL('./horizonte/', import.meta.url);
 await access(new URL('index.html',raiz));
 const swift = process.argv.includes('--swiftshader');
-const dir = process.env.SOL_CAPTURAS || 'dist/schermen';
-await mkdir(dir,{recursive:true});
+const dir = await carpeta(process.env.SOL_CAPTURAS);
+console.log('Capturas:',dir);
 const browser = await chromium.launch({channel:'chrome', args:['--use-mock-keychain','--enable-unsafe-swiftshader',
   ...(swift ? ['--use-angle=swiftshader'] : [])]});
 try {
@@ -72,3 +88,5 @@ try {
     await page.close();
   }
 } finally { await browser.close(); }
+assert.equal(await inventario(),antes,'El laboratorio modificó dist');
+console.log('dist sin cambios:',antes);
