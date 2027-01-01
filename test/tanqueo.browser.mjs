@@ -53,4 +53,27 @@ try {
   assert.equal(final.cash,70000);
   assert.equal(final.tanques.golfkar,tras.tanques.golfkar);
   assert.equal(final.ledger.length,tras.ledger.length);
+  await page.reload();
+  await page.waitForFunction(()=>window.quyca?.frames>4);
+  await page.evaluate(async()=>{
+    const {modules,ctx}=quyca;
+    const botones=Array.from({length:17},()=>({value:0,pressed:false}));
+    navigator.getGamepads=()=>[{axes:[0,0,0,0],buttons:botones}];
+    const cuadro=()=>new Promise(requestAnimationFrame);
+    window.pulsar=async i=>{
+      botones[i].value=1; botones[i].pressed=true; await cuadro();
+      botones[i].value=0; botones[i].pressed=false; await cuadro();
+    };
+    const s=modules.game.state;
+    s.cash=0; s.tanques.golfkar=0;
+    Object.assign(ctx.player,{vehicle:'golfkar',mode:'voertuig',speed:0});
+    ctx.tanqueo.actualizar(1);
+    await cuadro(); await pulsar(13);
+  });
+  await page.waitForSelector('#islero[open]',{timeout:4000});
+  await page.evaluate(async()=>{await pulsar(12);await pulsar(0);});
+  await page.waitForFunction(()=>!document.querySelector('#islero').open,null,{timeout:4000});
+  const ayuda=await leer();
+  assert.equal(ayuda.tanques.golfkar,.25);
+  assert.equal(ayuda.cash,0);
 } finally { await browser.close(); servidor.close(); }

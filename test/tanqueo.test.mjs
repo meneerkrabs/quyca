@@ -87,3 +87,12 @@ test('ambas consultas encuentran surtidores sin cargar lugares',()=>{
     assert.equal(new Set(lista.map(l=>l.id)).size,lista.length);
   }
 });
+test('auxilio sin saldo no se acumula y una compra nunca rebasa la capacidad',()=>{
+  const s=fresh(); s.tanques.pickup=0; s.cash=0;
+  assert.equal(venta(s,'pickup',11944,0,'gratis',()=>true,true),0);
+  assert.equal(venta(s,'pickup',11944,0,'otro',()=>true,true),false);
+  assert.equal(s.tanques.pickup,.25);
+  s.cash=500000;
+  assert.ok(venta(s,'pickup',11944,s.cash,'lleno',()=>true)>0);
+  assert.ok(s.tanques.pickup<=75 && 75-s.tanques.pickup<GAL/11944);
+});
