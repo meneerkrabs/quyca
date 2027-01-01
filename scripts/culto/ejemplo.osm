@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="prueba-sintetica-culto">
+  <!-- Vía 201: iglesia con área, centro en 4.6000, -74.0700 -->
+  <node id="1" lat="4.5995" lon="-74.0705"/>
+  <node id="2" lat="4.5995" lon="-74.0695"/>
+  <node id="3" lat="4.6005" lon="-74.0695"/>
+  <node id="4" lat="4.6005" lon="-74.0705"/>
+  <way id="201">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="building" v="church"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="catholic"/>
+    <tag k="name" v="Parroquia Ficticia"/>
+  </way>
+
+  <!-- Nodo 101: mismo lugar, en el centro del área, con etiquetas personales que no deben salir -->
+  <node id="101" lat="4.6000" lon="-74.0700">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="catholic"/>
+    <tag k="name" v="Parroquia Ficticia"/>
+    <tag k="phone" v="0000000000"/>
+    <tag k="contact:email" v="falso@example.invalid"/>
+    <tag k="website" v="https://example.invalid"/>
+    <tag k="operator" v="Persona Ficticia"/>
+    <tag k="owner" v="Persona Ficticia"/>
+  </node>
+
+  <!-- Nodo 102: otro posible duplicado del mismo conjunto -->
+  <node id="102" lat="4.6001" lon="-74.0701">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="catholic"/>
+  </node>
+
+  <!-- Vía 202: solo building=synagogue, sin religion, con nombre que no debe inferir nada -->
+  <node id="5" lat="4.6995" lon="-74.1005"/>
+  <node id="6" lat="4.6995" lon="-74.0995"/>
+  <node id="7" lat="4.7005" lon="-74.0995"/>
+  <node id="8" lat="4.7005" lon="-74.1005"/>
+  <way id="202">
+    <nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+    <tag k="building" v="synagogue"/>
+    <tag k="name" v="Sinagoga Ficticia"/>
+  </way>
+
+  <!-- Nodos y vías de culto explícitas, repartidos por el país sintético -->
+  <node id="103" lat="4.62" lon="-74.08">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="muslim"/>
+    <tag k="name" v="Mezquita Ficticia"/>
+  </node>
+  <node id="104" lat="4.63" lon="-74.09">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="name" v="Sinagoga Falsa"/>
+  </node>
+  <node id="105" lat="4.67" lon="-74.13">
+    <tag k="building" v="church"/>
+    <tag k="religion" v="christian"/>
+  </node>
+  <node id="106" lat="4.64" lon="-74.10">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="building" v="yes"/>
+    <tag k="name" v="Salón Ficticio"/>
+  </node>
+  <node id="107" lat="4.65" lon="-74.11">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="building" v="church"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="evangelical"/>
+    <tag k="name" v="Iglesia Evangélica Ficticia"/>
+  </node>
+  <node id="109" lat="4.66" lon="-74.12">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="building" v="synagogue"/>
+    <tag k="religion" v="jewish"/>
+    <tag k="name" v="Sinagoga Judía Ficticia"/>
+  </node>
+  <node id="110" lat="4.8" lon="-74.2">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="catholic"/>
+  </node>
+  <node id="111" lat="4.9" lon="-74.3">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="protestant"/>
+  </node>
+
+  <!-- Dos religiones distintas a 15 m: no son duplicado entre sí -->
+  <node id="112" lat="4.8001" lon="-74.2001">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="muslim"/>
+  </node>
+
+  <!-- Dos lugares sin religion ni denominacion a 22 m: posible duplicado -->
+  <node id="114" lat="5.0" lon="-74.5">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+  <node id="115" lat="5.0002" lon="-74.5">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+
+  <!-- Relación 301: área armada con una vía sin etiquetas -->
+  <node id="301" lat="5.1995" lon="-75.0005"/>
+  <node id="302" lat="5.1995" lon="-74.9995"/>
+  <node id="303" lat="5.2005" lon="-74.9995"/>
+  <node id="304" lat="5.2005" lon="-75.0005"/>
+  <way id="203">
+    <nd ref="301"/><nd ref="302"/><nd ref="303"/><nd ref="304"/><nd ref="301"/>
+  </way>
+  <relation id="301">
+    <member type="way" ref="203" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="building" v="temple"/>
+    <tag k="religion" v="buddhist"/>
+  </relation>
+
+  <!-- Señuelos: no son lugares de culto por sus etiquetas explícitas -->
+  <node id="120" lat="4.61" lon="-74.06">
+    <tag k="amenity" v="cafe"/>
+    <tag k="building" v="house"/>
+    <tag k="name" v="Iglesia Café Ficticia"/>
+  </node>
+  <node id="121" lat="4.615" lon="-74.065">
+    <tag k="building" v="house"/>
+    <tag k="name" v="Casa de Oración Ficticia"/>
+  </node>
+  <node id="122" lat="4.605" lon="-74.055">
+    <tag k="historic" v="church"/>
+    <tag k="name" v="Iglesia Antigua Ficticia"/>
+  </node>
+  <node id="123" lat="4.606" lon="-74.056">
+    <tag k="religion" v="christian"/>
+    <tag k="name" v="Dato Suelto"/>
+  </node>
+  <node id="9" lat="4.6895" lon="-74.1405"/>
+  <node id="10" lat="4.6895" lon="-74.1395"/>
+  <node id="11" lat="4.6905" lon="-74.1395"/>
+  <node id="12" lat="4.6905" lon="-74.1405"/>
+  <way id="204">
+    <nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/>
+    <tag k="building" v="house"/>
+    <tag k="name" v="Casa Ficticia"/>
+  </way>
+
+  <!-- Vía 205: cuadrado de 5 m en (8.20, -76.00). Sin recentrar el shoelace en el primer
+       punto, el centroide salta 197 m hacia el oeste y la pareja con el nodo 130 (a 40 m
+       del centro, fuera del cuadrado) desaparece. -->
+  <node id="401" lat="8.19997752" lon="-76.00002272"/>
+  <node id="402" lat="8.19997752" lon="-75.99997728"/>
+  <node id="403" lat="8.20002248" lon="-75.99997728"/>
+  <node id="404" lat="8.20002248" lon="-76.00002272"/>
+  <way id="205">
+    <nd ref="401"/><nd ref="402"/><nd ref="403"/><nd ref="404"/><nd ref="401"/>
+    <tag k="amenity" v="place_of_worship"/>
+  </way>
+  <!-- Nodo 130: a 40 m del centro de la vía 205, dentro del umbral de 50 m -->
+  <node id="130" lat="8.20000000" lon="-75.99963656">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+
+  <!-- Vía 206: cuadrado de 10 m en (10.00, -77.20). El centroide sin recentrar se va
+       73 m al este: el nodo 131 (45 m al oeste) quedaría fuera y el 132 (55 m al este)
+       dentro, justo al revés de lo correcto. -->
+  <node id="411" lat="9.99995503" lon="-77.20004566"/>
+  <node id="412" lat="9.99995503" lon="-77.19995434"/>
+  <node id="413" lat="10.00004497" lon="-77.19995434"/>
+  <node id="414" lat="10.00004497" lon="-77.20004566"/>
+  <way id="206">
+    <nd ref="411"/><nd ref="412"/><nd ref="413"/><nd ref="414"/><nd ref="411"/>
+    <tag k="building" v="church"/>
+    <tag k="religion" v="christian"/>
+  </way>
+  <!-- Nodo 131: a 45 m del centro de la vía 206: pareja posible -->
+  <node id="131" lat="10.00000000" lon="-77.20041094">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+  </node>
+  <!-- Nodo 132: a 55 m del centro de la vía 206 y a 100 m del nodo 131: sin pareja -->
+  <node id="132" lat="10.00000000" lon="-77.19949774">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+  </node>
+
+  <!-- Relación 302: multipolígono de 400 m con un hueco de 200 m (rol inner) en la esquina
+       suroccidental. El centroide correcto queda en la forma en L (33 m al norte y al este
+       del centro); sin restar el hueco caería dentro de él. -->
+  <node id="421" lat="9.49820136" lon="-74.50182365"/>
+  <node id="422" lat="9.49820136" lon="-74.49817635"/>
+  <node id="423" lat="9.50179864" lon="-74.49817635"/>
+  <node id="424" lat="9.50179864" lon="-74.50182365"/>
+  <way id="207">
+    <nd ref="421"/><nd ref="422"/><nd ref="423"/><nd ref="424"/><nd ref="421"/>
+  </way>
+  <node id="431" lat="9.49820136" lon="-74.50182365"/>
+  <node id="432" lat="9.49820136" lon="-74.50000000"/>
+  <node id="433" lat="9.50000000" lon="-74.50000000"/>
+  <node id="434" lat="9.50000000" lon="-74.50182365"/>
+  <way id="208">
+    <nd ref="431"/><nd ref="432"/><nd ref="433"/><nd ref="434"/><nd ref="431"/>
+  </way>
+  <relation id="302">
+    <member type="way" ref="207" role="outer"/>
+    <member type="way" ref="208" role="inner"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="amenity" v="place_of_worship"/>
+  </relation>
+  <!-- Nodo 133: en el centroide de la forma en L: pareja posible por cercanía y contención -->
+  <node id="133" lat="9.50029977" lon="-74.49969606">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+  <!-- Nodos 134 y 135: dentro del hueco (el 134 en el centroide que saldría sin restarlo):
+       no están contenidos en la relación 302 ni a 50 m de su centroide: sin pareja -->
+  <node id="134" lat="9.49982014" lon="-74.50018237">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+  <node id="135" lat="9.49910068" lon="-74.50091183">
+    <tag k="amenity" v="place_of_worship"/>
+  </node>
+
+  <!-- Nodo 116: a 22 m del nodo 110 (misma religión, otra denominación) y a 16 m del 112
+       (otra religión): excluido por las dos reglas, sin pareja -->
+  <node id="116" lat="4.8002" lon="-74.2">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="christian"/>
+    <tag k="denomination" v="protestant"/>
+  </node>
+
+  <!-- Nodo 136: valores de texto libre en religion, denomination y building: van a otros
+       y su texto no puede salir -->
+  <node id="136" lat="11.0" lon="-74.2">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="Parroquia Ficticia del Barrio"/>
+    <tag k="denomination" v="Ministerio Ficticio"/>
+    <tag k="building" v="Iglesia Ficticia del Norte"/>
+  </node>
+
+  <!-- Nodo 137: grafía con tilde que es categoría fija: se publica tal cual -->
+  <node id="137" lat="11.0" lon="-74.3">
+    <tag k="amenity" v="place_of_worship"/>
+    <tag k="religion" v="católica"/>
+    <tag k="denomination" v="católica"/>
+  </node>
+</osm>
