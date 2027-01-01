@@ -1,0 +1,677 @@
+{
+  "esquema": 1,
+  "titulo": "Supermercados y tiendas de conveniencia en Colombia: conteo agregado por marca y formato desde OpenStreetMap",
+  "fuente": {
+    "nombre": "OpenStreetMap, extracto local de Colombia",
+    "url": "https://download.geofabrik.de/south-america/colombia.html",
+    "autor_institucional": "OpenStreetMap contributors",
+    "atribucion": "© OpenStreetMap contributors, ODbL 1.0",
+    "licencia": "ODbL 1.0",
+    "licencia_url": "https://www.openstreetmap.org/copyright",
+    "licencia_comprobada": "ODbL 1.0, declarada en el README del repositorio y en la página de derechos de autor de OpenStreetMap",
+    "fecha": "2026-12-30T21:21:26Z"
+  },
+  "entrada": {
+    "archivo": "co.osm.pbf",
+    "bytes": 336672140,
+    "sha256": "053f64b81bba4b0604cfb1aab34ac22798bf7f2db033652da552e1589709be7f",
+    "fecha_pbf": "2026-12-30T21:21:26Z",
+    "generador": "osmium/1.16.0",
+    "lectura": "local, solo lectura"
+  },
+  "metodo": {
+    "seleccion": {
+      "shop": [
+        "supermarket",
+        "convenience",
+        "wholesale",
+        "department_store",
+        "general"
+      ],
+      "regla": "elementos de OpenStreetMap con shop igual a uno de los formatos listados"
+    },
+    "etiquetas_leidas": [
+      "shop",
+      "name",
+      "brand",
+      "addr:street",
+      "addr:housenumber"
+    ],
+    "catalogo": {
+      "nacionales": [
+        "D1",
+        "Ara",
+        "Oxxo",
+        "Olímpica",
+        "Ísimo",
+        "Éxito",
+        "Carulla",
+        "Jumbo",
+        "Metro",
+        "Surtimax",
+        "Surtimayorista",
+        "Super Inter",
+        "Alkosto",
+        "Makro",
+        "PriceSmart"
+      ],
+      "regionales": [
+        "Cañaveral",
+        "Mercamío",
+        "La Montaña",
+        "Zapatoca",
+        "Megatiendas",
+        "La Vaquita",
+        "Euro",
+        "Mercacentro",
+        "Mercaldas",
+        "Más x Menos",
+        "La Quinta"
+      ],
+      "historicas": [
+        "Justo & Bueno",
+        "Colsubsidio"
+      ]
+    },
+    "catalogo_alcance": {
+      "base": "marcas nacionales, regionales e históricas nombradas en el issue 174",
+      "categoria_adicional": [
+        "Surtimax"
+      ],
+      "categoria_adicional_nota": "Surtimax se añade como categoría adicional: está nombrada en el issue 87, no en el issue 174",
+      "subformatos_explicitos": [
+        "Ara Express",
+        "Carulla Express",
+        "Éxito Express",
+        "Éxito Vecino"
+      ],
+      "nota": "Los alias del catálogo son formas de nombre listadas explícitamente; los subformatos no son variantes de escritura y ninguna entrada confirma que existan sucursales"
+    },
+    "reconocimiento_marca": "coincidencia exacta del texto normalizado de name o brand con los alias explícitos del catálogo (formas de nombre y subformatos listados; no se deducen variantes de escritura); operator no se usa; si name y brand apuntan a cadenas distintas se marca conflicto",
+    "formatos": "valor literal de shop; no se deduce formato por el nombre",
+    "geometria": "nodo: coordenada propia; vía: media de las coordenadas de sus nodos; relación: sin coordenadas en esta ronda",
+    "ubicacion": "solo agregados por cadena: con_coordenadas, sin_coordenadas, con_calle (addr:street presente) y con_numero (addr:housenumber presente)",
+    "duplicados": {
+      "regla": "elementos de la misma cadena con coordenadas representativas a una distancia igual o menor que el radio",
+      "radio_m": 50.0,
+      "limitacion": "es una señal para revisión, no confirma duplicados reales y excluye elementos sin coordenadas"
+    },
+    "cadenas_historicas": "cadenas históricas mencionadas en el issue 174: Justo & Bueno, Colsubsidio. Su presencia en OpenStreetMap no se interpreta como apertura ni cierre, y no confirma sucursales; no se comprueba local por local su situación actual.",
+    "privacidad": "se consultan localmente shop, name y brand, y la presencia de addr:street y addr:housenumber; las coordenadas de nodos y vías seleccionados se usan en memoria para agregados. No se consultan teléfonos, correos, webs, operator, horarios ni otros contactos. No se publican nombres de tiendas independientes, direcciones, coordenadas individuales ni identificadores de elementos; la salida es solo de agregados y no incluye fichas por sucursal",
+    "estado": "no se emite estado de apertura o cierre; la presencia en el extracto no prueba que una tienda esté abierta ni confirma sucursales; las cadenas históricas se separan sin comprobar cada sucursal",
+    "reproducibilidad": "la salida no incluye fecha de ejecución; con el mismo archivo de entrada el JSON es idéntico; el SHA256 se calcula por bloques; la fecha del PBF sale de la cabecera"
+  },
+  "conteos": {
+    "elementos": 13828,
+    "por_formato": {
+      "supermarket": 5658,
+      "convenience": 7001,
+      "wholesale": 141,
+      "department_store": 453,
+      "general": 575
+    },
+    "reconocidos": 2370,
+    "conflictos_nombre_marca": 1,
+    "no_reconocidos": 11457,
+    "por_grupo": {
+      "nacional": 2163,
+      "regional": 88,
+      "historica": 119
+    },
+    "con_coordenadas": 13791,
+    "sin_coordenadas": 37,
+    "porcentaje_con_coordenadas": 99.7
+  },
+  "cadenas": {
+    "d1": {
+      "nombre": "D1",
+      "grupo": "nacional",
+      "total": 748,
+      "por_formato": {
+        "supermarket": 720,
+        "convenience": 24,
+        "wholesale": 0,
+        "department_store": 4,
+        "general": 0
+      },
+      "con_coordenadas": 747,
+      "sin_coordenadas": 1,
+      "con_calle": 175,
+      "con_numero": 59
+    },
+    "ara": {
+      "nombre": "Ara",
+      "grupo": "nacional",
+      "total": 465,
+      "por_formato": {
+        "supermarket": 455,
+        "convenience": 9,
+        "wholesale": 0,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 463,
+      "sin_coordenadas": 2,
+      "con_calle": 126,
+      "con_numero": 59
+    },
+    "oxxo": {
+      "nombre": "Oxxo",
+      "grupo": "nacional",
+      "total": 175,
+      "por_formato": {
+        "supermarket": 18,
+        "convenience": 157,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 175,
+      "sin_coordenadas": 0,
+      "con_calle": 59,
+      "con_numero": 26
+    },
+    "olimpica": {
+      "nombre": "Olímpica",
+      "grupo": "nacional",
+      "total": 222,
+      "por_formato": {
+        "supermarket": 217,
+        "convenience": 3,
+        "wholesale": 0,
+        "department_store": 2,
+        "general": 0
+      },
+      "con_coordenadas": 220,
+      "sin_coordenadas": 2,
+      "con_calle": 64,
+      "con_numero": 32
+    },
+    "isimo": {
+      "nombre": "Ísimo",
+      "grupo": "nacional",
+      "total": 19,
+      "por_formato": {
+        "supermarket": 18,
+        "convenience": 1,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 19,
+      "sin_coordenadas": 0,
+      "con_calle": 7,
+      "con_numero": 2
+    },
+    "exito": {
+      "nombre": "Éxito",
+      "grupo": "nacional",
+      "total": 190,
+      "por_formato": {
+        "supermarket": 57,
+        "convenience": 10,
+        "wholesale": 0,
+        "department_store": 123,
+        "general": 0
+      },
+      "con_coordenadas": 185,
+      "sin_coordenadas": 5,
+      "con_calle": 63,
+      "con_numero": 23
+    },
+    "carulla": {
+      "nombre": "Carulla",
+      "grupo": "nacional",
+      "total": 103,
+      "por_formato": {
+        "supermarket": 99,
+        "convenience": 3,
+        "wholesale": 0,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 101,
+      "sin_coordenadas": 2,
+      "con_calle": 35,
+      "con_numero": 17
+    },
+    "jumbo": {
+      "nombre": "Jumbo",
+      "grupo": "nacional",
+      "total": 40,
+      "por_formato": {
+        "supermarket": 39,
+        "convenience": 1,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 40,
+      "sin_coordenadas": 0,
+      "con_calle": 10,
+      "con_numero": 2
+    },
+    "metro": {
+      "nombre": "Metro",
+      "grupo": "nacional",
+      "total": 14,
+      "por_formato": {
+        "supermarket": 10,
+        "convenience": 0,
+        "wholesale": 3,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 14,
+      "sin_coordenadas": 0,
+      "con_calle": 5,
+      "con_numero": 1
+    },
+    "surtimax": {
+      "nombre": "Surtimax",
+      "grupo": "nacional",
+      "total": 102,
+      "por_formato": {
+        "supermarket": 79,
+        "convenience": 22,
+        "wholesale": 0,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 102,
+      "sin_coordenadas": 0,
+      "con_calle": 62,
+      "con_numero": 6
+    },
+    "surtimayorista": {
+      "nombre": "Surtimayorista",
+      "grupo": "nacional",
+      "total": 14,
+      "por_formato": {
+        "supermarket": 9,
+        "convenience": 0,
+        "wholesale": 5,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 14,
+      "sin_coordenadas": 0,
+      "con_calle": 9,
+      "con_numero": 1
+    },
+    "super_inter": {
+      "nombre": "Super Inter",
+      "grupo": "nacional",
+      "total": 30,
+      "por_formato": {
+        "supermarket": 29,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 29,
+      "sin_coordenadas": 1,
+      "con_calle": 5,
+      "con_numero": 0
+    },
+    "alkosto": {
+      "nombre": "Alkosto",
+      "grupo": "nacional",
+      "total": 15,
+      "por_formato": {
+        "supermarket": 11,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 4,
+        "general": 0
+      },
+      "con_coordenadas": 13,
+      "sin_coordenadas": 2,
+      "con_calle": 6,
+      "con_numero": 1
+    },
+    "makro": {
+      "nombre": "Makro",
+      "grupo": "nacional",
+      "total": 18,
+      "por_formato": {
+        "supermarket": 0,
+        "convenience": 0,
+        "wholesale": 18,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 16,
+      "sin_coordenadas": 2,
+      "con_calle": 7,
+      "con_numero": 1
+    },
+    "pricesmart": {
+      "nombre": "PriceSmart",
+      "grupo": "nacional",
+      "total": 8,
+      "por_formato": {
+        "supermarket": 0,
+        "convenience": 0,
+        "wholesale": 7,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 7,
+      "sin_coordenadas": 1,
+      "con_calle": 6,
+      "con_numero": 4
+    },
+    "canaveral": {
+      "nombre": "Cañaveral",
+      "grupo": "regional",
+      "total": 8,
+      "por_formato": {
+        "supermarket": 8,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 8,
+      "sin_coordenadas": 0,
+      "con_calle": 3,
+      "con_numero": 1
+    },
+    "mercamio": {
+      "nombre": "Mercamío",
+      "grupo": "regional",
+      "total": 2,
+      "por_formato": {
+        "supermarket": 1,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 1,
+        "general": 0
+      },
+      "con_coordenadas": 1,
+      "sin_coordenadas": 1,
+      "con_calle": 1,
+      "con_numero": 0
+    },
+    "la_montana": {
+      "nombre": "La Montaña",
+      "grupo": "regional",
+      "total": 2,
+      "por_formato": {
+        "supermarket": 2,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 2,
+      "sin_coordenadas": 0,
+      "con_calle": 0,
+      "con_numero": 0
+    },
+    "zapatoca": {
+      "nombre": "Zapatoca",
+      "grupo": "regional",
+      "total": 12,
+      "por_formato": {
+        "supermarket": 12,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 12,
+      "sin_coordenadas": 0,
+      "con_calle": 6,
+      "con_numero": 0
+    },
+    "megatiendas": {
+      "nombre": "Megatiendas",
+      "grupo": "regional",
+      "total": 18,
+      "por_formato": {
+        "supermarket": 15,
+        "convenience": 3,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 18,
+      "sin_coordenadas": 0,
+      "con_calle": 6,
+      "con_numero": 2
+    },
+    "la_vaquita": {
+      "nombre": "La Vaquita",
+      "grupo": "regional",
+      "total": 4,
+      "por_formato": {
+        "supermarket": 4,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 4,
+      "sin_coordenadas": 0,
+      "con_calle": 1,
+      "con_numero": 1
+    },
+    "euro": {
+      "nombre": "Euro",
+      "grupo": "regional",
+      "total": 6,
+      "por_formato": {
+        "supermarket": 4,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 2,
+        "general": 0
+      },
+      "con_coordenadas": 6,
+      "sin_coordenadas": 0,
+      "con_calle": 1,
+      "con_numero": 0
+    },
+    "mercacentro": {
+      "nombre": "Mercacentro",
+      "grupo": "regional",
+      "total": 12,
+      "por_formato": {
+        "supermarket": 12,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 12,
+      "sin_coordenadas": 0,
+      "con_calle": 2,
+      "con_numero": 2
+    },
+    "mercaldas": {
+      "nombre": "Mercaldas",
+      "grupo": "regional",
+      "total": 17,
+      "por_formato": {
+        "supermarket": 16,
+        "convenience": 1,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 17,
+      "sin_coordenadas": 0,
+      "con_calle": 8,
+      "con_numero": 7
+    },
+    "mas_x_menos": {
+      "nombre": "Más x Menos",
+      "grupo": "regional",
+      "total": 5,
+      "por_formato": {
+        "supermarket": 5,
+        "convenience": 0,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 5,
+      "sin_coordenadas": 0,
+      "con_calle": 1,
+      "con_numero": 1
+    },
+    "la_quinta": {
+      "nombre": "La Quinta",
+      "grupo": "regional",
+      "total": 2,
+      "por_formato": {
+        "supermarket": 1,
+        "convenience": 1,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 2,
+      "sin_coordenadas": 0,
+      "con_calle": 0,
+      "con_numero": 0
+    }
+  },
+  "cadenas_historicas": {
+    "justo_bueno": {
+      "nombre": "Justo & Bueno",
+      "grupo": "historica",
+      "total": 89,
+      "por_formato": {
+        "supermarket": 74,
+        "convenience": 9,
+        "wholesale": 0,
+        "department_store": 6,
+        "general": 0
+      },
+      "con_coordenadas": 89,
+      "sin_coordenadas": 0,
+      "con_calle": 33,
+      "con_numero": 8
+    },
+    "colsubsidio": {
+      "nombre": "Colsubsidio",
+      "grupo": "historica",
+      "total": 30,
+      "por_formato": {
+        "supermarket": 28,
+        "convenience": 2,
+        "wholesale": 0,
+        "department_store": 0,
+        "general": 0
+      },
+      "con_coordenadas": 30,
+      "sin_coordenadas": 0,
+      "con_calle": 9,
+      "con_numero": 2
+    }
+  },
+  "candidatos_duplicados": {
+    "radio_m": 50.0,
+    "grupos": 60,
+    "elementos": 121,
+    "exceso": 61,
+    "pares": 62,
+    "por_cadena": {
+      "d1": {
+        "grupos": 16,
+        "elementos": 33,
+        "exceso": 17,
+        "pares": 18
+      },
+      "ara": {
+        "grupos": 6,
+        "elementos": 12,
+        "exceso": 6,
+        "pares": 6
+      },
+      "oxxo": {
+        "grupos": 6,
+        "elementos": 12,
+        "exceso": 6,
+        "pares": 6
+      },
+      "olimpica": {
+        "grupos": 9,
+        "elementos": 18,
+        "exceso": 9,
+        "pares": 9
+      },
+      "isimo": {
+        "grupos": 1,
+        "elementos": 2,
+        "exceso": 1,
+        "pares": 1
+      },
+      "exito": {
+        "grupos": 8,
+        "elementos": 16,
+        "exceso": 8,
+        "pares": 8
+      },
+      "carulla": {
+        "grupos": 5,
+        "elementos": 10,
+        "exceso": 5,
+        "pares": 5
+      },
+      "jumbo": {
+        "grupos": 2,
+        "elementos": 4,
+        "exceso": 2,
+        "pares": 2
+      },
+      "surtimax": {
+        "grupos": 1,
+        "elementos": 2,
+        "exceso": 1,
+        "pares": 1
+      },
+      "super_inter": {
+        "grupos": 2,
+        "elementos": 4,
+        "exceso": 2,
+        "pares": 2
+      },
+      "zapatoca": {
+        "grupos": 1,
+        "elementos": 2,
+        "exceso": 1,
+        "pares": 1
+      },
+      "mercacentro": {
+        "grupos": 1,
+        "elementos": 2,
+        "exceso": 1,
+        "pares": 1
+      },
+      "mercaldas": {
+        "grupos": 2,
+        "elementos": 4,
+        "exceso": 2,
+        "pares": 2
+      }
+    }
+  },
+  "limitaciones": [
+    "Las cifras corresponden al extracto local de Colombia y a la fecha de replicación de su cabecera. Otra fecha, otro extracto u otra consulta pueden dar resultados distintos.",
+    "El catálogo parte de las marcas nombradas en el issue 174 y añade de forma explícita Surtimax como categoría adicional (nombrada en el issue 87, no en el 174) y los subformatos Ara Express, Carulla Express, Éxito Express y Éxito Vecino. No son variantes de escritura ni confirman sucursales. Solo se reconocen las cadenas y alias listados en el catálogo, sin adivinar por parecido; nombres con texto adicional, errores de escritura no listados, marcas ausentes o tiendas independientes quedan fuera de las cifras por cadena y solo se cuentan como no reconocidos.",
+    "La marca se toma de name o brand con coincidencia exacta normalizada. No se usa operator, porque no es el nombre de marca de la tienda. Si name y brand apuntan a cadenas distintas, el elemento se cuenta como conflicto y no se suma a ninguna cadena.",
+    "El formato es el valor literal de la etiqueta shop del extracto. No se deduce ni se corrige el formato por el nombre, así que un mismo formato puede estar etiquetado de forma distinta en OpenStreetMap.",
+    "Los candidatos a duplicado son una señal conservadora: elementos de la misma cadena con coordenadas representativas a 50 m o menos. No confirma que sean duplicados reales, no agrupa cadenas distintas y no revisa elementos sin coordenadas, incluidas las relaciones.",
+    "Las relaciones se cuentan pero no reciben coordenadas en esta ronda. Las vías usan la media de sus nodos como punto representativo.",
+    "La presencia en el extracto no confirma que una tienda esté abierta, cerrada o en funcionamiento, y no confirma sucursales; no se leen horarios. No se emite ningún estado de apertura ni se inventan sucursales.",
+    "Justo & Bueno y Colsubsidio se separan como cadenas históricas según el issue 174 y las fuentes públicas que cita. No se comprueba local por local su situación actual ni se confirma que existan o sigan abiertas sus sucursales; OpenStreetMap puede conservar elementos antiguos o con nombres reutilizados.",
+    "Se consultan localmente shop, name y brand para clasificar cada elemento, y addr:street y addr:housenumber solo para comprobar si están presentes. Las coordenadas de nodos y vías seleccionados se usan en memoria para los conteos de ubicación y los candidatos a duplicado. No se consultan teléfonos, correos, sitios web, operator, horarios ni otros contactos. No se publican nombres de tiendas independientes, direcciones, textos de etiquetas, coordenadas individuales ni identificadores de OpenStreetMap: solo agregados por cadena y formato. No se redistribuye una base de elementos ni se genera una ficha por sucursal.",
+    "Las cifras publicadas en 2026 citadas en el issue 174 no se descargan ni se mezclan en esta ronda. El informe compara únicamente lo que aparece en el extracto local de OpenStreetMap.",
+    "Datos de © OpenStreetMap contributors bajo ODbL 1.0. Se publican únicamente resultados agregados admisibles bajo esa licencia."
+  ]
+}
