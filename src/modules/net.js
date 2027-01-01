@@ -62,7 +62,7 @@ export function create(ctx) {
   }
   const name = input(moderno?modos:form,'Naam','Nombre'); name.maxLength = 20;
   if(moderno) name.value=goodName(pref.nombre)?pref.nombre:`Viajera ${Math.floor(100+Math.random()*900)}`;
-  const cifra=add(root,'small'); cifra.hidden=!moderno;
+  const cifra=add(root,'small'); cifra.className='net-cifra'; cifra.hidden=true;
   cifra.style.cssText='background:#052535e8;color:white;border-radius:10px;padding:3px 7px;font:12px system-ui';
   const details = add(form,'details'); add(details,'summary','Eigen TURN-server (optioneel)','Servidor TURN propio (opcional)');
   const url = input(details,'Adres (turn: of turns:)','Dirección (turn: o turns:)');
@@ -150,6 +150,8 @@ export function create(ctx) {
     update() {
       const peers=session?.publico?ctx.visitantes:ctx.peers;
       if(moderno) {
+        const herramientas=document.querySelector('.game-right');
+        if(herramientas && cifra.parentElement!==herramientas) herramientas.append(cifra);
         cifra.hidden=!panel.hidden || !session;
         const txt=(session?.publico?t('Openbaar','Público'):t('Privé','Privado'))+' · '+peers.size+' '+t('verbonden','en línea');
         if(cifra.textContent!==txt) cifra.textContent=txt;

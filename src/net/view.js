@@ -37,6 +37,14 @@ export function view(ctx) {
       s.visible = !ctx.interiors?.visiting(id);
       if (!s.visible || id === ctx.driver) continue;
       s.position.set(p.x,p.y+2.65,p.z);
+      if(ctx.net.publico) {
+        // Una etiqueta próxima nunca ocupa la pantalla ni tapa al conductor.
+        const d=ctx.camera.position.distanceTo(s.position);
+        s.visible=d>2 && d<90;
+        const escala=Math.min(1,d*.12);
+        s.scale.set(2*escala,.375*escala,1);
+        if(d<1.5 || d>400) continue;
+      }
       const yaw = p.yaw + Math.PI, look = s.userData.look, speed = Math.abs(p.speed);
       if (p.mode === 'voertuig') {
         const seat = fleet.seats(p.vehicle)[0], bike = seat.clip === 'ride';
