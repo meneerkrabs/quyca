@@ -9,6 +9,7 @@ export function create(ctx) {
   const camera = follow(ctx, drive.space), draw = models(ctx);
   ctx.drive = {
     resetInput: poll.reset,
+    auto: drive.auto,
     space: drive.space,
     get parked() { return ctx.lent ? null : drive.parked; },
     toggle: drive.toggle,

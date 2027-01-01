@@ -227,6 +227,15 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: pre-line;
 }
+.game-ui button.game-stop {
+  top: calc(var(--edge) + 152px);
+  right: var(--right);
+  background: #902f32;
+  border-color: #fff9;
+}
+@media (max-width: 600px) {
+  .game-ui button.game-stop { top: calc(var(--edge) + 274px); }
+}
 .game-speed {
   font-size: 36px;
   font-weight: 800;
