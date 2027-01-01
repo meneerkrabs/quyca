@@ -154,7 +154,10 @@ export function wildlife(ctx,rand,visible) {
           a.vx=a.dx*speed; a.vz=a.dz*speed; a.x+=dt*a.vx; a.z+=dt*a.vz; continue;
         }
         a.jump=Math.max(0,a.jump-dt);
-        if(range<2.8 && !a.jump) { a.jump=.55; a.escape=[(a.x-threat.x)/(range||1),(a.z-threat.z)/(range||1)]; }
+        if(range<2.8 && !a.jump) {
+          // Al esquivar un carro se levanta y puede volver al andén.
+          if(a.sit) { a.sit=false; a.pace=1.2; }
+          a.jump=.55; a.escape=[(a.x-threat.x)/(range||1),(a.z-threat.z)/(range||1)]; }
         if(a.jump) {
           a.vx=a.escape[0]*4; a.vz=a.escape[1]*4; a.x+=dt*a.vx; a.z+=dt*a.vz; continue;
         }
