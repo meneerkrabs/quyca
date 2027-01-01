@@ -23,7 +23,8 @@ function geometria(l) {
 }
 const distancia = (p, x, z, w, h) =>
   Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
-export function carga(ctx, indice, traer) {
+const nuevoWorker = () => new Worker(document.querySelector('meta[name=continente]').content, { type: 'module' });
+export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -51,7 +52,9 @@ export function carga(ctx, indice, traer) {
   function fallo(t, error) {
     if (tiles.get(t.id) !== t) return;
     t.error = error;
-    t.reintento = performance.now() + 8000;
+    // Si ya se conduce aquí, conservar el suelo publicado aunque falle otro bloque.
+    t.reintento =
+      t.listo || /SHA-256|Cabecera|Longitud|Tesela distinta/.test(error) ? Infinity : performance.now() + 8000;
     t.worker?.terminate();
   }
   async function abrir(f) {
@@ -61,9 +64,7 @@ export function carga(ctx, indice, traer) {
     try {
       const buffer = await traer(f, t.control.signal);
       if (tiles.get(f.id) !== t) return;
-      const worker = (t.worker = new Worker(document.querySelector('meta[name=continente]').content, {
-        type: 'module',
-      }));
+      const worker = (t.worker = crear());
       worker.onerror = (e) => fallo(t, e.message);
       worker.onmessage = ({ data: d }) => {
         if (tiles.get(f.id) !== t) return;
@@ -130,7 +131,7 @@ export function carga(ctx, indice, traer) {
     let memoria = 0;
     for (const b of blocks.values()) memoria += b.bytes;
     for (const t of tiles.values()) {
-      if (!t.listo || t.error) continue;
+      if (!t.listo) continue;
       let siguiente,
         menor = Infinity;
       for (let i = 0; i < N; i++)
@@ -156,12 +157,12 @@ export function carga(ctx, indice, traer) {
             m.position.set(x - ctx.origen.x, 0, z - ctx.origen.z);
             m.visible = distancia(p, x, z, W, H) < vista;
           }
-          const detalle = Math.max(235, 280 * gfx.view),
+          const detalle = 280,
             medio = 700 * gfx.view;
           const nivel =
             d < detalle + (b.nivel === 2 ? 100 : 0)
               ? 2
-              : d < medio + (b.nivel === 1 ? 120 : 0) && memoria < 48e6
+              : d < medio + (b.nivel === 1 ? 120 : 0) && memoria < (b.nivel === 1 ? 48e6 : 40e6)
                 ? 1
                 : 0;
           const prioridad = d + distancia(p, x, z, W, H) * 0.25;
@@ -170,7 +171,7 @@ export function carga(ctx, indice, traer) {
             menor = prioridad;
           }
         }
-      if (siguiente && !t.ocupado) {
+      if (siguiente && !t.ocupado && !t.error) {
         t.ocupado = true;
         blocks.get(siguiente.key).pedido = true;
         t.worker.postMessage(siguiente);

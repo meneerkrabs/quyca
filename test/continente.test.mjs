@@ -113,3 +113,62 @@ test('el retiro de fachada también libera la colisión', () => {
   assert.equal(g.buildings.length, 1);
   assert.ok(g.buildings[0].ring.every(([x]) => x >= 3));
 });
+import { makeSpace } from '../src/drive/space.js';
+import { carga } from '../src/continente/carga.js';
+import { mundo } from '../src/continente/mundo.js';
+test('un puente en el agua conserva su plataforma; la tierra ausente no es puente', () => {
+  let listo = true;
+  const w = {
+    height: () => -2,
+    onLand: () => false,
+    listo: () => listo,
+    areas: [],
+    buildings: [],
+    roads: [
+      {
+        kind: 'primary',
+        bridge: true,
+        width: 6,
+        line: [
+          [0, 0],
+          [0, 40],
+        ],
+      },
+    ],
+  };
+  const space = makeSpace(w, []),
+    p = { x: 0, z: 10, vehicle: 'auto', yaw: 0 };
+  assert.ok(space.dry(p));
+  assert.equal(space.ground(0, 10), 0.3);
+  listo = false;
+  assert.ok(!space.dry(p));
+});
+test('mensaje tardío tras dar media vuelta no revive la tesela cancelada', async () => {
+  const player = { x: 707700, z: 982503, speed: 0, yaw: 0 },
+    world = mundo(player),
+    workers = [];
+  const crear = () => {
+    const worker = {
+      postMessage() {},
+      terminate() {
+        this.fin = true;
+      },
+    };
+    workers.push(worker);
+    return worker;
+  };
+  const bytes = await cargar(indice.mapa.get('-755_46'));
+  const gestor = carga({ player, world, origen: {}, gfx: { view: 1 } }, indice, async () => bytes, crear);
+  gestor.actualizar();
+  await Promise.resolve();
+  const viejo = world.tiles.get('-755_46');
+  assert.ok(viejo.worker);
+  player.x = 700000;
+  gestor.actualizar();
+  assert.ok(viejo.worker.fin);
+  player.x = 707700;
+  gestor.actualizar();
+  viejo.worker.onmessage({ data: { error: 'respuesta antigua' } });
+  assert.equal(world.tiles.get('-755_46').error, undefined);
+  gestor.dispose();
+});
