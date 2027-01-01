@@ -13,5 +13,18 @@ if (!directo && (!q.has('test') || q.get('inicio') === '1')) {
     const img = document.querySelector('#laden img');
     img.src = img.dataset.src;
   }
-  await import('./main.js');
+  try { await import('./main.js'); }
+  catch (e) {
+    // main.js no llegó a ejecutarse: su recuperación todavía no existe.
+    console.error(e);
+    const estado = document.querySelector('#laden'), nl = document.documentElement.lang === 'nl';
+    estado.textContent = nl ? 'Laden mislukt' : 'Error al cargar';
+    const boton = (texto, alPulsar) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = texto; b.style.minHeight = '48px'; b.onclick = alPulsar;
+      estado.append(b);
+    };
+    boton(nl ? 'Opnieuw proberen' : 'Reintentar', () => location.reload());
+    boton(nl ? 'Naar het startscherm' : 'Ir al inicio', () => location.assign(location.pathname + (q.has('test') ? '?test&inicio=1' : '')));
+  }
 }

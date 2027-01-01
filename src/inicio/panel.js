@@ -31,7 +31,7 @@ export function mando(accion) {
   leer();
 }
 let activo;
-export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,continuar,guardar,riesgo,fuentes=[]}={}) {
+export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,continuar,guardar,soloPosicion=false,riesgo,fuentes=[]}={}) {
   if (activo) return;
   const {t}=ctx, key=ctx.test?'quyca.test.game':'quyca.game';
   const pausa=ctx.paused;
@@ -73,10 +73,13 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
   function leer(sufijo='') {
     try {return JSON.parse(localStorage.getItem(key+sufijo));} catch {return null;}
   }
-  function salir(l) {
-    if (guardar && !guardar()) {
+  function salir(l,sinGuardar=false) {
+    if (!sinGuardar && guardar && !guardar()) {
       const error=panel.querySelector('[role=alert]') ?? crear('p');
       error.role='alert'; error.textContent=t('Opslaan mislukt. Je blijft hier.','No se pudo guardar. Sigues aquí.');
+      // En el continente solo se pierde la posición: la historia y el dinero no se tocan.
+      if (soloPosicion && !panel.querySelector('.sin-guardar'))
+        boton(t('Vertrekken zonder deze plek te bewaren','Salir sin guardar esta posición'),()=>salir(l,true)).className='sin-guardar';
       error.scrollIntoView({block:'nearest'}); return;
     }
     const url=new URL(location.href), q=url.searchParams;

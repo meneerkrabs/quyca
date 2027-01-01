@@ -38,7 +38,7 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
   new ResizeObserver(()=>hud.style.setProperty('--acciones',`${barra.offsetHeight+20}px`)).observe(barra);
   const menu=crear(barra,'button',t('Menu','Menú'));
   const riesgo=()=>p.busy||p.bote?t('Bij vertrek stopt de activiteit.','Al salir termina la actividad.'):'';
-  menu.onclick=()=>elegir(ctx,{guardar,riesgo});
+  menu.onclick=()=>elegir(ctx,{guardar,soloPosicion:true,riesgo});
   mando(pulso=>{if (pulso(9) && !document.querySelector('dialog.inicio[open]') && caja.hidden) menu.click();});
   const abrir = crear(barra, 'button', t('Kaart · M', 'Mapa · M')),
     km = crear(barra, 'span'),
@@ -62,7 +62,7 @@ export function panel(ctx, lugares, viajar, estado, guardar) {
   caja.hidden = true;
   const cerrar = crear(caja, 'button', t('Terug', 'Volver')),
     isla = crear(caja, 'button', 'San Andrés');
-  isla.onclick = () => elegir(ctx,{guardar,riesgo,historiaDirecta:true});
+  isla.onclick = () => elegir(ctx,{guardar,soloPosicion:true,riesgo,historiaDirecta:true});
   crear(caja, 'p', nota);
   crear(caja, 'small', '© OpenStreetMap · Google Open Buildings v3 (ODbL 1.0)');
   const local = crear(caja, 'details');
