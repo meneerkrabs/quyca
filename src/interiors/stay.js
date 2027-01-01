@@ -10,6 +10,12 @@ export const hotels = [
     color:'#17436a',price:65000,unit:'305',welcome:'Su habitación queda al fondo del pasillo.'},
 ].map(h => ({...h,lodging:true,ancho:7,fondo:6,caja:[0,-3.8,2.6],clientes:[],estantes:[]}));
 
+// Sin vínculo con un establecimiento real. Puerta de juego en la calle 5.
+export const dorm = {id:'segunda-almohada',nombre:'La Segunda Almohada',tipo:'hostal',
+  puerta:[1613.55,-4773.15,2.55685],color:'#214564',price:12000,unit:'C1',
+  welcome:'Solo adultos. El desayuno va por cuenta de la casa.',
+  lodging:true,ancho:7,fondo:6,caja:[0,-3.8,2.6],clientes:[],estantes:[]};
+
 export const expired = (stay,c) => stay && (c.day > stay.until || (c.day === stay.until && c.hours >= 11));
 export const validStay = (stay,h,c) => stay?.hotel === h.id && stay.unit === h.unit && !expired(stay,c);
 export function book(s,h,c,id) {

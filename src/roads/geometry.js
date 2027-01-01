@@ -41,3 +41,21 @@ export function drape(poly, step, emit) {
   }
   emit(poly);
 }
+
+export function sections(line, fixed, runway) {
+  const points = smoothLine(line,fixed), rows = [];
+  let distance = 0;
+  for (let i=0;i<points.length;i++) {
+    const p = points[i], a = points[i-1] || p, b = points[i+1] || p;
+    const l = length(a,p), r = length(p,b);
+    distance += l;
+    // Bisect adjacent normals; limit the miter at acute angles.
+    let nx = (p[1]-a[1])/(l||1)+(b[1]-p[1])/(r||1);
+    let nz = (a[0]-p[0])/(l||1)+(p[0]-b[0])/(r||1);
+    const scale = l && r ? Math.max(.55,(nx*nx+nz*nz)/2) : 1;
+    nx /= scale; nz /= scale;
+    const joint = runway ? !l || !r : fixed.has(p.join());
+    rows.push({ p, nx, nz, distance, joint });
+  }
+  return rows;
+}

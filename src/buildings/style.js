@@ -1,3 +1,5 @@
+import { shops } from '../interiors/rules.js';
+import { hotels } from '../interiors/stay.js';
 import { inside } from '../world.js';
 
 export const centro = (x, z) => z < -3700 && x > 600;
@@ -7,7 +9,7 @@ export function random(id, salt = 0) {
   return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
 }
 
-function distance2(x, z, [a,b], [c,d]) {
+export function distance2(x, z, [a,b], [c,d]) {
   const u = c-a, v = d-b;
   const t = Math.max(0, Math.min(1, ((x-a)*u + (z-b)*v) / (u*u + v*v || 1)));
   return (x-a-u*t)**2 + (z-b-v*t)**2;
@@ -39,7 +41,42 @@ export function foundation(ring, height, step = 32) {
   return { base:lo-.6, floor:hi+.15 };
 }
 
+// Probabilidades de diseño, no atributos catastrales.
+export const regiones = {
+  'san-andres': {
+    centro: { concreto: .88, tienda: .23 },
+    isla: { concreto: .38, tienda: .09 },
+    avisos: ['Tienda La Esquina', 'Frutas del Sol', 'Pan de Coco', 'Tienda Dos Velas',
+      'Se arreglan bicicletas', 'Víveres La Ola', 'Bazar Tres Palmas', 'Jugos del Patio'],
+  },
+};
+
+function finishes(s, region) {
+  const { id, x, z, kind, area, levels, outline } = s;
+  const zone = centro(x,z) ? region.centro : region.isla;
+  const home = !s.signs.length && (kind === 'wood' || kind === 'concrete');
+  const wood = kind === 'wood', slab = home && !wood && !s.rise;
+  const shop = home && !wood && area > 18 && area<225 && levels<=2 && random(id,8) < zone.tienda;
+  const raised = home && wood && outline.length === 4 && s.floor-s.base < 2.8 && random(id,9) < .42;
+  s.support = raised ? 'pilotes' : 'base';
+  if (raised) s.floor += .38 + random(id,10)*.36;
+  s.frontFinish = wood ? 'madera' : home && random(id,11)<.36 ? 'baldosa' : 'pintura';
+  s.side = home && !wood && random(id,7)<.8 ? (random(id,10)<.68 ? 'bloque' : 'ladrillo') : s.frontFinish;
+  s.roof = s.rise || wood || kind === 'shed' ? 'zinc' : 'placa';
+  s.opening = shop ? 'cortina' : home && (!wood || random(id,11)<.45) ? 'reja' : 'marco';
+  s.grille = Math.floor(random(id,13)*3);
+  s.addition = home && levels===2 && !wood && random(id,15)<.45 ? 'segundo'
+    : home && wood && area>36 && random(id,15)<.34 ? (random(id,16)<.5 ? 'zinc' : 'bloque') : null;
+  s.yard = home && !shop && !wood && random(id,18)<.27;
+  s.detail = !home ? null : random(id,19)<.18 ? 'contador' : !wood && random(id,20)<.24 ? 'aire'
+    : levels>1 && random(id,21)<.23 ? 'ropa' : null;
+  s.rebar = slab && levels <= 2 && random(id,12)<.36;
+  s.tank = slab && area>36 && random(id,10)<.52;
+  if (shop) s.notice = region.avisos[Math.floor(random(id,14)*region.avisos.length)];
+}
+
 export function describeBuildings({ buildings, places, height, STEP }) {
+  const region = regiones['san-andres'];
   const styles = buildings.map(({ id, ring, levels }) => {
     let x = 0, z = 0, area = 0, radius = 0;
     for (let i = 0; i < ring.length; i++) {
@@ -52,7 +89,7 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     area = Math.abs(area)/2;
     const urban = centro(x,z), shed = area < 12;
     const floors = levels || (area >= 35 && random(id) < (urban ? .38 : .14) ? 2 : 1);
-    const kind = shed ? 'shed' : floors > 2 || area > 240 || random(id,1) < (urban ? .88 : .14) ? 'concrete' : 'wood';
+    const kind = shed ? 'shed' : floors > 2 || area > 240 || random(id,1) < (urban ? region.centro : region.isla).concreto ? 'concrete' : 'wood';
     const rise = !shed && floors <= 2 && outline.length === 4 && area < 300 && (kind === 'wood' || random(id,2) < .28)
       ? Math.min(2.4,Math.sqrt(area)*.17) : 0;
     return { id, x, z, radius, outline, area, levels: floors, kind, signs: [], ...foundation(ring,height,STEP), rise };
@@ -69,8 +106,31 @@ export function describeBuildings({ buildings, places, height, STEP }) {
     }
     if (!nearest) continue;
     nearest.signs.push(p.name);
+    const local = shops.find(t=>t.id===p.id) || hotels.find(t=>t.id===p.id);
+    if (local) {
+      nearest.entrance = p.id;
+      nearest.puerta = local.puerta;
+    }
     if (nearest.kind !== 'shed' && p.kind === 'tourism=hotel') { nearest.kind = 'hotel'; nearest.rise = 0; }
     if (nearest.kind !== 'shed' && p.kind === 'amenity=place_of_worship') nearest.kind = 'church';
+  }
+  for (const s of styles) finishes(s,region);
+  // Resolver los avisos antes de dividir el mapa en lotes. El orden de llegada no influye.
+  const locales = styles.filter(s=>s.notice).sort((a,b)=>a.id-b.id);
+  for (let i=0;i<locales.length;i++) {
+    const s = locales[i], inicio = region.avisos.indexOf(s.notice);
+    const usados = new Set();
+    for (let j=0;j<i;j++) {
+      const t = locales[j];
+      if ((s.x-t.x)**2+(s.z-t.z)**2 < 35**2) usados.add(t.notice);
+    }
+    for (let k=1;k<region.avisos.length && usados.has(s.notice);k++) {
+      s.notice = region.avisos[(inicio+k)%region.avisos.length];
+    }
+    if (usados.has(s.notice)) {
+      delete s.notice;
+      s.opening = 'reja';
+    }
   }
   return styles;
 }
