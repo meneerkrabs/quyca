@@ -21,9 +21,11 @@ for (const mobile of [false,true]) {
     await shot('solo');
     await page.evaluate(() => {
       const {net,peers,bus} = quyca.ctx;
-      const stamp = Date.now(), real = performance.now.bind(performance);
-      window.delta = 0;
-      performance.now = () => real()+delta;
+      // El tiempo entre acciones de Playwright no debe envejecer la muestra.
+      const stamp = Date.now(), inicio = performance.now();
+      // Avanzar un intervalo del panel para iniciar el intercambio de reloj.
+      window.delta = 100;
+      performance.now = () => inicio + delta;
       net.direct = (from,type) => {
         window.key = type.split(':')[2]+'abcd1234';
         bus.emit('net:msg',{from,type:`tunal:time:${key}`,data:stamp});
