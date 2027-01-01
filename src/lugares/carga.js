@@ -1,0 +1,66 @@
+import { limitado, suma } from '../continente/red.js';
+
+export function barrio(leer) {
+  const datos = new Map();
+  function ver(ids, ahora) {
+    for (const [id, item] of datos) if (!ids.includes(id)) {
+      item.control.abort();
+      datos.delete(id);
+    }
+    for (const id of ids) {
+      const previo = datos.get(id);
+      if (previo && (!previo.error || ahora < previo.reintento)) continue;
+      const item = { control: new AbortController(), reintento: ahora + 5000 };
+      datos.set(id, item);
+      leer(id, item.control.signal).then(lista => { item.lista = lista; }, error => { item.error = error; });
+    }
+  }
+  return { datos, ver };
+}
+const normal = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export function buscar(filas, texto) {
+  const palabras = normal(texto.trim()).split(/\s+/);
+  const resultados = [];
+  for (const [nombre, formato, municipio, x, z, tipo, restringido, estado, red] of filas) {
+    const campos = normal([nombre,formato,municipio,tipo,red,tipo==='shop:supermarket'?'supermercado':'',tipo==='restaurant'?'restaurante':'',tipo==='place_of_worship'?'iglesia':''].join(' '));
+    if (palabras.every(p => campos.includes(p))) resultados.push({ nombre, formato, municipio, x, z, restringido, estado, red });
+    if (resultados.length === 30) break;
+  }
+  return resultados;
+}
+export function fuente(url, firma) {
+  const raiz = new URL(url.replace(/\/?$/, '/'), location.href);
+  async function leer(archivo, max, hash, signal) {
+    const res = await fetch(new URL(archivo, raiz), { signal });
+    const b = await limitado(res, max);
+    if (hash && await suma(b) !== hash) throw Error('SHA-256 de lugares');
+    return JSON.parse(new TextDecoder().decode(b));
+  }
+  let indice, catalogo;
+  async function abrir() {
+    indice ??= leer('indice.json', 1800000, firma, AbortSignal.timeout(18000)).catch(error => {
+      indice = null;
+      throw error;
+    });
+    const datos = await indice;
+    if (datos.version !== 1 || Object.keys(datos.teselas).length !== 9958) throw Error('Versión de lugares');
+    return datos;
+  }
+  const zona = barrio(async (id, signal) => {
+    const t = (await abrir()).teselas[id];
+    signal.throwIfAborted();
+    if (t === null) return [];
+    if (!t || t.bytes > 8000000) throw Error('Tesela inválida');
+    const lista = await leer(id+'.json',t.bytes,t.sha256,AbortSignal.any([signal,AbortSignal.timeout(20000)]));
+    if (!Array.isArray(lista)) throw Error('Lista inválida');
+    return lista.filter(l => !['cerrado','revisar'].includes(l.estado));
+  });
+  return { ...zona, async consultar(texto) {
+    const t = (await abrir()).buscar;
+    catalogo ??= leer('buscar.json',Math.min(t.bytes,18000000),t.sha256,AbortSignal.timeout(30000)).catch(error => {
+      catalogo = null;
+      throw error;
+    });
+    return buscar(await catalogo,texto);
+  } };
+}
