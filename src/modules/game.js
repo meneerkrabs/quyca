@@ -1,4 +1,7 @@
 import { mobility } from '../game/mobility.js';
+import { acceso } from '../bogota/acceso.js';
+import { servicio } from '../cable/linea.js';
+import { abordar } from '../flight/visit.js';
 import { spotURL } from '../game/plek.js';
 import { fresh, restore, pay, instalment, price, deposit, helmetPrice } from '../game/state.js';
 import { distance, atlas } from '../game/map.js';
@@ -7,6 +10,10 @@ import { ui, element } from '../game/ui.js';
 
 export function create(ctx) {
   const { world, player: p, t, bus, clock } = ctx;
+  const plaza = acceso(ctx);
+  const parque = acceso(ctx,()=>import('../parque/visita.js').then(m=>m.preparar(ctx,plaza,puedeEntrar)));
+  ctx.linea = servicio(ctx);
+  bus.on('net:msg',ctx.linea.recibir);
   const key = ctx.test ? 'quyca.test.game' : 'quyca.game';
   const u = ui(ctx),
     audio = sound(ctx),
@@ -341,6 +348,8 @@ export function create(ctx) {
   }
   let returnFocus;
   function close() {
+    parque.cancelar();
+    plaza.cancelar();
     screen = null;
     u.overlay.hidden = true;
     returnFocus?.focus();
@@ -350,6 +359,8 @@ export function create(ctx) {
     refresh = 0;
   }
   function show(title) {
+    parque.cancelar();
+    plaza.cancelar();
     if (!screen) {
       returnFocus = document.activeElement;
       u.notice.textContent = '';
@@ -473,13 +484,40 @@ export function create(ctx) {
         save();
         story();
       });
-    } else
-      text(
-        t(
-          'Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado\nWordt vervolgd',
-          'Expediente SJ-17 guardado\nBillete ADZ → BOG · Bogotá El Dorado\nContinuará',
-        ),
-      );
+    } else {
+      text(t('Dossier SJ-17 bewaard\nTicket ADZ → BOG · Bogotá El Dorado',
+        'Expediente SJ-17 guardado\nTiquete ADZ → BOG · Bogotá El Dorado'));
+      const reanudar = s.vuelo === 'asiento';
+      if (!reanudar && !near(airport)) return button(airport.name, () => go(airport));
+      if (!plaza.disponible()) return text(t('Reis alleen en rond eerst je activiteit af.',
+        'Viaja en solitario y termina primero la actividad en curso.'));
+      const anterior = s.vuelo === 'bogota' ? 'bogota' : '';
+      function guardar(etapa) {
+        const previa = s.vuelo;
+        s.vuelo = etapa || anterior;
+        if (save()) return true;
+        s.vuelo = previa;
+        return false;
+      }
+      const entrada = button(reanudar ? t('Vlucht hervatten','Reanudar vuelo') :
+        t('Instappen voor Bogotá','Abordar vuelo a Bogotá'), () => {
+        if (!entrada.isConnected || !plaza.disponible() || s.story !== 4 || (!reanudar && !near(airport))) return;
+        if (!guardar('asiento')) {
+          entrada.textContent = t('Opslaan mislukt · Opnieuw','No se pudo guardar · Reintentar');
+          return;
+        }
+        const volver = retorno();
+        close();
+        abordar(ctx,plaza,guardar,volver,reanudar);
+      });
+    }
+  }
+  function retorno() {
+    const foco = returnFocus;
+    return () => {
+      held = Array.from(navigator.getGamepads?.()?.[0]?.buttons ?? [], b => b.pressed);
+      (foco?.isConnected && foco !== document.body ? foco : u.menu).focus({preventScroll:true});
+    };
   }
   function album() {
     show(t('Spotboek', 'Bitácora'));
@@ -830,6 +868,24 @@ export function create(ctx) {
     });
     rides.menu();
     button(t('Kaart', 'Mapa') + ' · M', map);
+    for (const [visita,nombre] of [[plaza,'Bogotá · Plaza de Bolívar'],[parque,'Parque Jaime Duque']]) {
+      if (!visita.disponible()) continue;
+      const entrada = button(nombre, async () => {
+        if (entrada.disabled || !entrada.isConnected) return;
+        entrada.disabled = true;
+        try {
+          await visita.entrar(close, retorno());
+        } catch (error) {
+          console.warn(error);
+          entrada.textContent = t('Opnieuw laden', 'Reintentar') + ' · ' + nombre;
+        } finally { entrada.disabled = false; }
+      });
+    }
+    if (puedeEntrar()) {
+      const entrada = button('Bogotá · TransMiCable', () => entrarCable(entrada));
+    } else if (p.mode === 'voertuig' && !p.busy) {
+      text(t('TransMiCable: stap eerst uit.', 'TransMiCable: baja primero del vehículo.'));
+    }
     button(shareLabel(), () => share(p));
     if (!p.busy)
       button(t('Zee · B', 'Mar · B'), () => {
@@ -923,6 +979,31 @@ export function create(ctx) {
     refresh = 0;
   });
   u.map.onclick = map;
+  function puedeEntrar(origen=null) {
+    const libre=origen ? ctx.plaza===origen && p.busy==='parque' : !ctx.plaza && !p.busy;
+    return p.mode==='voet' && libre && !p.passenger && !(p.fall>0) && !ctx.driver && !ctx.lent &&
+      !ctx.report && !ctx.netOpen && !ctx.vuelo && !ctx.cable && !(ctx.net.enSala?.() && ctx.net.id==='ik');
+  }
+  async function entrarCable(entrada) {
+    if(!puedeEntrar()) return;
+    entrada.disabled=true;
+    try {
+      const {abrir}=await import('../cable/visita.js');
+      if(!screen || !entrada.isConnected || !puedeEntrar()) return;
+      const volver=retorno();
+      close();
+      abrir(ctx,volver);
+    } catch (error) {
+      console.warn(error);
+      entrada.textContent=t('Opnieuw laden','Reintentar')+' · TransMiCable';
+    } finally { entrada.disabled=false; }
+  }
+  // Contrato local para #11: después de bajar, nunca desde un mensaje de red.
+  bus.on('transmilenio:anden',evento=>{
+    if(evento?.portal!=='Tunal' || screen || !puedeEntrar()) return;
+    menu();
+    [...panel.querySelectorAll('button')].find(b=>b.textContent==='Bogotá · TransMiCable')?.focus();
+  });
   u.menu.onclick = menu;
   function toggle() {
     screen ? close() : menu();
@@ -935,6 +1016,18 @@ export function create(ctx) {
   addEventListener(
     'keydown',
     (e) => {
+      if (ctx.cable) {
+        if(e.code==='Escape') {
+          e.preventDefault();
+          if(!e.repeat) ctx.cable.salir();
+        }
+        return;
+      }
+      if (ctx.plaza || ctx.vuelo) {
+        if (e.code === 'Escape' && !e.repeat) (ctx.plaza || ctx.vuelo).salir();
+        if (e.code === 'KeyB') e.stopImmediatePropagation();
+        return;
+      }
       if (ctx.netOpen) {
         if (e.code === 'Escape') ctx.openNet();
         return;
@@ -1128,6 +1221,7 @@ export function create(ctx) {
     ...(ctx.test
       ? {
           target,
+          plaza,
           action,
           menu,
           story,
