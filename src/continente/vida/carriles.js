@@ -71,14 +71,14 @@ export function ejes(ruta,d,c) {
 }
 
 // Reservar el desvío completo, incluso si el obstáculo ocupa varios arcos.
-function rodear(ctx,c,ruta) {
-  const p=ctx.player;
-  if(ctx.sinJugador || Math.abs(p.speed)>.4) return ruta;
+export function rodear(ctx,c,ruta,p=ctx.player,desde) {
+  if(p===ctx.player && (ctx.sinJugador || Math.abs(p.speed)>.4)) return ruta;
   const toca=q=>distancia2(q,p)<81 && Math.abs(q.y-p.y)<2.8 && ocupa({...q,r:q.r+.22},p);
   const i=ruta.findIndex(toca);
   if(i<0) return ruta;
   const j=ruta.findLastIndex(toca), entrada=ruta[i].d-1,salida=ruta[j].d+1;
-  for(const lado of [-1,1]) for(let w=.5;w<=4.5;w+=.25) {
+  if(desde!=null && entrada-desde<12) return;
+  for(let w=.5;w<=4.5;w+=.25) for(const lado of [-1,1]) {
     const desvio=[];
     for(const a of ruta) {
       const t=Math.max(0,1-Math.max(0,entrada-a.d,a.d-salida)/12);
@@ -97,8 +97,11 @@ function rodear(ctx,c,ruta) {
       if(b) q.d=b.d+Math.sqrt(distancia2(q,b));
       desvio.push(q);
     }
-    if(desvio.length===ruta.length && desvio.every(q=>distancia2(q,p)>81 ||
-      Math.abs(q.y-p.y)>=2.8 || !ocupa(ejes(desvio,q.d,c),p))) return desvio;
+    if(desvio.length===ruta.length && desvio.every(q=>{
+      if(distancia2(q,p)>400) return true;
+      const caja=ejes(desvio,q.d,c);
+      return !muro(caja,ctx.drive.space.wall,.08) && (Math.abs(q.y-p.y)>=2.8 || !ocupa(caja,p));
+    })) return desvio;
   }
 }
 

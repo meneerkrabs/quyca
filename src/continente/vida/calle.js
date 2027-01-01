@@ -1,7 +1,7 @@
 import { turno as solicitar, vigente } from './turnos.js';
 import { anden } from './anden.js';
-import { itinerario, pose, ejes } from './carriles.js';
-import { ocupa, touches } from '../../drive/cuerpo.js';
+import { itinerario, pose, ejes, rodear } from './carriles.js';
+import { ocupa, touches, cuerpo } from '../../drive/cuerpo.js';
 import { point } from '../../life/graph.js';
 import { redLocal, distancia2, permitido, frente } from './red.js';
 
@@ -46,7 +46,7 @@ export function calle(ctx,semilla=715) {
   let red=redLocal(), inicio=true, reloj=0, retiros=0, muestra=[], cursor;
   const azar=()=>((semilla=(Math.imul(semilla,22695477)+1)>>>0)/4294967296);
   const cars=[];
-  let serie=0,tiempo=0;
+  let serie=0,tiempo=0,proximo=0;
   const peatones=[], caminar=anden(ctx,peatones,azar);
   function limpiar() {
     for (const c of cars) { c.fuera=true; c.reservas.length=0; dynamic.delete('life:v'+c.id); }
@@ -109,14 +109,16 @@ export function calle(ctx,semilla=715) {
   // por una recta sin perder la distancia que esperan los demás conductores.
   function prolongar(c) {
     const fin=c.ruta.at(-1);
-    if(fin.d-c.avance>65 || (distancia2(fin,p)>110**2 && !aLaVista(ctx.camera,fin) &&
+    if(fin.d-c.avance>105 || (distancia2(fin,p)>155**2 && !aLaVista(ctx.camera,fin) &&
       !ctx.drive.auto?.necesita?.(fin))) return;
     const i=c.ruta.findIndex(q=>q.d>c.avance+2 && q.dx===q.edge.dx && q.dz===q.edge.dz);
     if(i<0) return;
     const a=c.ruta[i], ruta=itinerario(ctx,c,a.edge,a.s);
     if(!ruta || distancia2(a,ruta[0])>.0001 || ruta.at(-1).d+a.d<fin.d+10) return;
     const nuevo={ruta,id:c.id};
-    if(!reservar(nuevo,c)) return;
+    // Una salida ocupada no invalida la geometría. No conservar turnos
+    // parciales: el control físico seguirá activo en cada paso.
+    if(!reservar(nuevo,c)) nuevo.reservas=[];
     registrar(c,false); c.revision=(c.revision??0)+1;
     for(const q of ruta) q.d+=a.d;
     for(const t of nuevo.reservas) t.entrada+=a.d;
@@ -137,7 +139,10 @@ export function calle(ctx,semilla=715) {
     reloj-=dt;
     if(reloj>0 || !muestra.length) return;
     reloj=.12;
-    for(const c of cars) prolongar(c);
+    if(cars.length) {
+      const c=cars[proximo++%cars.length];
+      prolongar(c);
+    }
     const {autos}=demanda(ctx);
     for(let j=0;j<(inicio?autos*9:2) && cars.length<autos;j++) {
       // Al abrir, muestrear también el sentido que se acerca por detrás.
@@ -167,9 +172,39 @@ export function calle(ctx,semilla=715) {
     const c=dynamic.get(id)??cars.find(o=>o.id===id);
     if(c?.type===1 && !c.fall && Math.abs(speed)>4) c.fall=2.5;
   });
+  const conductor={id:0,wait:0,avance:0,revision:0};
+  let anticipo=0;
+  function anunciar(dt) {
+    if(ctx.sinJugador || (anticipo-=dt)>0) return;
+    anticipo=.15; conductor.revision++;
+    if(p.mode!=='voertuig' || Math.abs(p.speed)<.4) return;
+    const caja=cuerpo(p), vistos=new Set();
+    const sentido=-Math.sign(p.speed);
+    for(let d=0;d<Math.min(32,6+Math.abs(p.speed)*2);d+=1.5) {
+      const a=ctx.drive.auto?.previsto?.(d)??{x:p.x+sentido*d*caja.dx,z:p.z+sentido*d*caja.dz,
+        dx:caja.dx,dz:caja.dz,y:p.y};
+      a.r=caja.r; a.end=caja.end;
+      const k=celda(a.x,a.z);
+      for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
+        const grupo=indice.get(k+i*1000000+j);
+        if(!grupo) continue;
+        for(const q of grupo) {
+          const c=q.dueno, falta=q.d-c.avance;
+          if(falta<0 || falta>35 || Math.abs(a.y-q.y)>2.8 || !touches(a,q)) continue;
+          if(d>0 && (falta<1 || falta/Math.max(2,c.speed)<d/Math.abs(p.speed)-1.5)) continue;
+          if(!vistos.has(c)) {
+            c.turno=solicitar(c,conductor,q.d-2,tiempo);
+            vistos.add(c);
+          } else c.turno.entrada=Math.min(c.turno.entrada,q.d-2);
+        }
+      }
+    }
+  }
   function mover(c,dt) {
     let espacio=c.ruta.at(-1).d-c.avance;
     c.causa='fin';
+    if(c.turno && !vigente(c.turno,tiempo,red.vias)) c.turno=null;
+    if(c.turno) { espacio=c.turno.entrada-c.avance; c.causa='jugador'; }
     if(c.reservas.length) c.reservas=c.reservas.filter(t=>vigente(t,tiempo,red.vias));
     for(const turno of c.reservas) {
       const {o,entrada}=turno;
@@ -206,6 +241,7 @@ export function calle(ctx,semilla=715) {
     muestrear(320);
     caminar(dt,muestra,demanda(ctx).gente,inicio,cars);
     poblar(dt);
+    anunciar(dt);
     for(const c of cars) mover(c,dt);
     inicio=false;
   }

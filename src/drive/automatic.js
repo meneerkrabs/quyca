@@ -1,4 +1,4 @@
-import { planificador, pose } from '../continente/vida/carriles.js';
+import { planificador, pose, rodear } from '../continente/vida/carriles.js';
 import { network, distance } from '../game/map.js';
 import { reconsider, clear, lateral, maneuver, patience, sameObstacle, stationary } from '../life/pass.js';
 import { clamp, profiles, DT } from './physics.js';
@@ -74,7 +74,7 @@ export function automatic(ctx,source) {
       const {x,z,dx,dz}=ruta.at(-1);
       endpoint={x,z,yaw:Math.atan2(-dx,-dz),vehicle:p.vehicle};
       if(!free(endpoint)) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
-      edges=carril=ruta; metros=blocked=0;
+      edges=carril=ruta; metros=blocked=revision=0;
       if(distance(endpoint,goal)>5.5) notify(t('Geen route tot het doel. Naar het dichtstbijzijnde bereikbare punt','Sin ruta hasta la meta. Al punto accesible más cercano'));
       else notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
       return true;
@@ -116,8 +116,41 @@ export function automatic(ctx,source) {
   }
   // Avanzar solo lo recorrido: un contacto físico no autoriza saltar al
   // siguiente punto de la tabla. Conservar el resolvedor de golpes de control.
+  let revision=0, cruce=0, ceder=false;
+  function pasoPeatonal() {
+    // Parar antes del margen que necesita el peatón para terminar de cruzar.
+    for(const a of ctx.dynamic.values()) {
+      if(distance(a,p)>10) continue;
+      if(!a.travesia && (!a.edge || a.turno || a.speed<.3)) continue;
+      const x=a.x-p.x,z=a.z-p.z, u=-Math.sin(p.yaw),v=-Math.cos(p.yaw);
+      const frente=x*u+z*v;
+      if(a.travesia) {
+        if(frente>0 && frente<5 && Math.abs(x*v-z*u)<1.65 && a.travesia.avance) return true;
+      } else if(frente>0 && frente<7 && Math.abs(x*v-z*u)<a.r+1.75 &&
+        Math.abs(a.dx*u+a.dz*v)<.85) return true;
+    }
+    return false;
+  }
+  function apartar() {
+    const {radius:r,span:end}=profiles[p.vehicle];
+    for(const o of ctx.dynamic.values()) {
+      if(!(o.wait>.5 || o.kind==='mens' && !o.travesia) || distance(o,p)>43) continue;
+      let i=0;
+      while(i<carril.length && carril[i].d<metros-2) i++;
+      let j=i;
+      while(j<carril.length && carril[j].d<metros+70) j++;
+      const tramo=carril.slice(i,j);
+      const nuevo=rodear(ctx,{r,end},tramo,o,metros);
+      if(!nuevo || nuevo===tramo || distance(nuevo.at(-1),tramo.at(-1))>.001) continue;
+      const extra=nuevo.at(-1).d-tramo.at(-1).d;
+      for(let k=j;k<carril.length;k++) carril[k].d+=extra;
+      carril.splice(i,j-i,...nuevo);
+      break;
+    }
+  }
   function seguir() {
     if(!carril) return;
+    if(metros>=revision) { apartar(); revision=metros+4; }
     const fin=carril.at(-1).d;
     if(distance(p,endpoint)<.3 || blocked>17) {
       p.speed=0;
@@ -125,6 +158,8 @@ export function automatic(ctx,source) {
       hold=true;
       return {dx:0,dz:0};
     }
+    if((cruce-=DT)<=0) { cruce=.075; ceder=pasoPeatonal(); }
+    if(ceder && blocked<6) { blocked+=DT; p.speed=0; return {dx:0,dz:0}; }
     const q=pose(carril,metros), cerca=distance(q,p);
     const limite=Math.min(q.limite,Math.sqrt(7*Math.max(.1,fin-metros)));
     p.speed=Math.min(limite,Math.max(0,p.speed)+3*DT);
@@ -267,8 +302,9 @@ export function automatic(ctx,source) {
   }
   function necesita(q) {
     if(!carril) return false;
-    for(let d=metros;d<Math.min(metros+400,carril.at(-1).d);d+=3) {
-      const a=pose(carril,d);
+    for(let i=0;i<carril.length;i+=2) {
+      const a=carril[i];
+      if(a.d<metros) continue;
       if(Math.abs(a.y-q.y)<2.8 && distance(a,q)<q.r+q.end+2.5) return true;
     }
     return false;
