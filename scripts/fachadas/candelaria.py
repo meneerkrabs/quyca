@@ -85,6 +85,13 @@ def producir(raiz, anterior, destino):
         with Image.open(raiz/f'candelaria/lote-01/{i}.jpg') as foto:
             f['pared'],f['zocalo'],f['madera'] = tonos(foto,len(f['fotos']),campos[:3])
         f['origen'].update(zocalo='visto',madera='visto')
+        # Para un bloque alto sin cubierta visible no aplicar la moda de casas bajas.
+        if f['pisos']>2 and f['origen']['remate']=='estimado': f['remate']='plano'
+        rojo,verde,azul = f['pared'].to_bytes(3,'big')
+        if ((f['familia']=='blanco' and min(rojo,verde,azul)<115) or
+            (f['familia'] in ('marron','amarillo','rosa','rojo','naranja') and rojo<azul) or
+            (f['familia']=='azul' and azul<rojo)):
+            print('Revisar muestra de pared',i,f['familia'])
         # Molduras visibles en la primera vista. El relieve se aproxima en el juego.
         if i in (10005,10007,10022,10032,10140,10214,10266,10300,10408,10422,10512):
             f['moldura'] = True
