@@ -50,8 +50,8 @@ function finish() {
           `
  vColor = vec4(surface==1. ? instanceColor : color,1.);
  glow=vec3(0.);
- if(surface==2.) glow=color*state.z*2.;
- if(surface==3.) glow=color*(.32*state.z+state.w);
+ if(surface==2.) glow=color*state.z*4.;
+ if(surface==3.) glow=color*(1.18*state.z+state.w);
  if(abs(surface)==4. && surface*state.y<-.28 && blink>.5) glow=color*3.;
  if(surface==5.) vColor.a=.28;
  if(surface==6.) vColor.a=.38;
@@ -137,7 +137,7 @@ export function vehicles(ctx, max) {
     record.heading = yaw;
     record.velocity = speed;
     history.set(id, record);
-    state.setXYZW(slot, 0, 0, +!!v.night, +!!v.brake * 3);
+    state.setXYZW(slot, 0, 0, Number(v.night || 0), +!!v.brake * 3);
     mesh.userData.next = slot + 1;
     count++;
   }

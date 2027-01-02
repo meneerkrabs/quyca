@@ -3,13 +3,16 @@ import { climate, solar } from '../nature/climate.js';
 import { forest, randomSource } from '../nature/forest.js';
 import { noise } from '../nature/coast.js';
 
-function skyDome(uniforms) {
+export function skyDome(uniforms, fondo) {
+  uniforms.fondo = { value: fondo ?? uniforms.horizon.value };
+  uniforms.mezcla = { value: 1 };
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false, depthTest:false, uniforms,
     vertexShader:`varying vec3 ray;
       void main(){ ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`varying vec3 ray;
-      uniform vec3 sunDir,horizon,breeze;
+      uniform vec3 sunDir,horizon,breeze,fondo;
+      uniform float mezcla;
       uniform float light,cloud,rain,flash;
       ${noise}
       void main(){
@@ -32,7 +35,7 @@ function skyDome(uniforms) {
         clouds*=1.-.68*rain;
         c=mix(c,clouds,cover*.96);
         c=mix(horizon,c,smoothstep(-.03,.085,h));
-        gl_FragColor=vec4(c+flash,1.);
+        gl_FragColor=vec4(mix(fondo,c+flash,mezcla),1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -41,7 +44,8 @@ function skyDome(uniforms) {
   return dome;
 }
 
-function drops(breeze, high) {
+export function drops(breeze, high, ctx) {
+  const haz = {value:new T.Vector4()};
   const random = randomSource(), vertices = [];
   for (let i=0;i<(high?4200:1650);i++) {
     const x=random()*40, y=random()*24, z=random()*40;
@@ -52,12 +56,24 @@ function drops(breeze, high) {
   const mat = new T.LineBasicMaterial({color:0xc9ebff,transparent:true,opacity:0.31,depthWrite:false});
   mat.onBeforeCompile = shader => {
     shader.uniforms.breeze = breeze;
-    shader.vertexShader = 'uniform vec3 breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.uniforms.haz = haz;
+    shader.fragmentShader = 'varying float gota;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.a*=gota;');
+    shader.vertexShader = 'uniform vec3 breeze; uniform vec4 haz; varying float gota;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
       vec3 velocity=vec3(breeze.x*.56,-17.,breeze.y*.56);
       vec3 transformed=mod(position+velocity*breeze.z-cameraPosition,vec3(40,24,40))-vec3(20,12,20);
+      vec2 r=transformed.xz+cameraPosition.xz-haz.xy;
+      float frente=dot(r,haz.zw);
+      float cono=1.-smoothstep(1.,1.5+.34*max(0.,frente),abs(dot(r,vec2(haz.w,-haz.z))));
+      gota=mix(1.,.45+1.75*cono*smoothstep(1.,4.,frente),length(haz.zw));
       if(gl_VertexID%2==1) transformed+=velocity*.033;`);
   };
   const lines = new T.LineSegments(g,mat);
+  lines.onBeforeRender=()=>{
+    const p=ctx.drive?.pose ?? ctx.player;
+    const n=p.mode==='voet'?0:T.MathUtils.smoothstep(Math.abs(ctx.clock.hours-12),5.4,6.7);
+    haz.value.set(p.x-(ctx.origen?.x??0),p.z-(ctx.origen?.z??0),-n*Math.sin(p.yaw),-n*Math.cos(p.yaw));
+  };
   lines.frustumCulled=false; lines.renderOrder=5;
   return lines;
 }
@@ -70,7 +86,7 @@ export function create(ctx) {
   const fog = new T.FogExp2(0xffffff,0.00025), background = new T.Color();
   const uniforms = { sunDir:{value:new T.Vector3()}, horizon:{value:background}, breeze,
     light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
-  const dome = skyDome(uniforms), rain = drops(breeze,high);
+  const dome = skyDome(uniforms), rain = drops(breeze,high,ctx);
   scene.add(sun,sun.target,sky,dome,rain);
   // La cámara ortográfica sigue al jugador, no la rotación de la vista.
   const span = 80, resolution = 2048, texel = span / resolution;
@@ -102,6 +118,7 @@ export function create(ctx) {
     }
     sun.position.copy(center).addScaledVector(v, v.y > 0 ? 130 : -130);
   }
+  const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const color = new T.Color();
   function update(dt) {
     control.update(dt);
@@ -114,7 +131,7 @@ export function create(ctx) {
     const day=T.MathUtils.smoothstep(v.y,-.14,.13), direct=T.MathUtils.smoothstep(v.y,-.016,.18);
     const dusk=1-T.MathUtils.smoothstep(Math.abs(v.y),.01,.29);
     const pulse=seconds%17.3;
-    const flash=storm && (pulse<.09 || pulse>.22 && pulse<.29) ? .54 : 0;
+    const flash=!quieto && storm && (pulse<.09 || pulse>.22 && pulse<.29) ? .54 : 0;
     const beam=direct*(1-cloud*.88);
     if (sea) { sea.sunlight.value.copy(v); sea.shine.value=beam; }
     const above=!(player.underwater>0);
@@ -122,7 +139,7 @@ export function create(ctx) {
     dome.visible=above;
     shadow.autoUpdate=above;
     if (!above) sun.intensity=sky.intensity=0;
-    rain.visible=above && amount>.01;
+    rain.visible=!quieto && above && amount>.01;
     if (!above) return;
     scene.fog=fog; scene.background=background;
     background.set(0x101d37).lerp(color.set(0xbce9fa),day).lerp(color.set(0xfa9467),dusk*.74);

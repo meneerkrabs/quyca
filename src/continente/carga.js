@@ -1,3 +1,5 @@
+import { oscuridad, ocupacion } from '../noche.js';
+import { iluminar } from '../noche.js';
 import { firme } from './arboleda.js';
 import { arbolado } from './arbolado.js';
 import { centro, parque } from './parque.js';
@@ -23,6 +25,7 @@ export function geometria(l) {
     for (let i = 0; i < n.length; i++) compacta[i] = Math.round(n[i] * 127);
     g.setAttribute('normal', new T.BufferAttribute(compacta, 3, true));
   }
+  if (l.ventana) g.setAttribute('ventana', new T.BufferAttribute(l.ventana, 1, true));
   if (l.panete) g.setAttribute('uv', new T.BufferAttribute(l.panete, 2));
   if (l.uv) {
     g.setAttribute('uv', new T.Float16BufferAttribute(l.uv, 2));
@@ -44,13 +47,23 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   firme(material);
-  const vivero = arbolado();
-  const fachada = facade({ value: 0 });
+  iluminar(material,ctx.clock);
+  const noche = { value: 0 }, casas = { value: 0 };
+  const vivero = arbolado(noche);
+  const fachada = facade(noche,casas);
   let panete;
   function acabado() {
     if (panete) return panete;
     panete = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .94 });
     panete.name = 'Pañete de la Carrera 3';
+    panete.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { noche, casas });
+      s.vertexShader = 'attribute float ventana; varying float vano;\n' + s.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n vano = ventana;');
+      s.fragmentShader = 'uniform float noche, casas; varying float vano;\n' + s.fragmentShader.replace(
+        '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vano > 0. && vano < casas) totalEmissiveRadiance += noche*vec3(.85,.49,.21);`);
+    };
     if (gfx.level === 'alto' || gfx.level === 'escritorio') {
       const loader = new T.TextureLoader();
       for (const [nombre, archivo] of [['normalMap','normal'], ['roughnessMap','rough'], ['map','gris']]) {
@@ -223,6 +236,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       }
   }
   function actualizar(dt = 0) {
+    noche.value = oscuridad(ctx.clock?.hours ?? 12);
+    casas.value = ocupacion(ctx.clock?.hours ?? 12);
     ctx.dt = dt;
     vivero.tiempo.value += dt;
     const p = ctx.player;

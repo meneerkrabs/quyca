@@ -1,3 +1,4 @@
+import { trafico } from '../noche.js';
 import { orientar } from '../life/cruces.js';
 import { models } from '../life/models.js';
 import { traffic } from '../life/traffic.js';
@@ -18,6 +19,7 @@ export function create(ctx,seed=ctx.seed??715) {
     ctx.camera.updateMatrixWorld();
     fauna.update(dt,fleet.cars);
     fleet.update(dt,fauna.actors);
+    trafico(ctx,fleet.cars);
     render(dt,fleet.cars,fleet.drivers.length ? fauna.actors.concat(fleet.drivers) : fauna.actors);
   }
   function near(x,z,r,kind) {
