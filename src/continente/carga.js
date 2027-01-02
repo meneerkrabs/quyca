@@ -43,6 +43,7 @@ import { cargar as cargarFichas } from '../bogota/ficha.js';
 export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const consulta = new URLSearchParams(globalThis.location?.search);
   const piloto = consulta.has('test') ? consulta.get('fachadas') : null;
+  const publicadas = new Set(['-741_45', '-732_71', '-736_56', '-756_104', '-756_62']);
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -103,7 +104,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     descargas++;
     try {
       const buffer = await traer(f, t.control.signal);
-      const fichas = f.id === piloto ? await cargarFichas(f, t.control.signal).catch(() => undefined) : undefined;
+      const fichas = (piloto === null ? publicadas.has(f.id) : f.id === piloto)
+        ? await cargarFichas(f, t.control.signal).catch(() => undefined) : undefined;
       const perfil = traer.perfil && (await traer.perfil(f, t.control.signal).catch(() => undefined));
       if (tiles.get(f.id) !== t) return;
       const worker = (t.worker = crear());

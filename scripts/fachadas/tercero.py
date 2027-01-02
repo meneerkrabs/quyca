@@ -46,7 +46,7 @@ def proyectar(img, extremos, camara, rotacion, lado=640, altura=None):
     escala = 1.16*ancho/lado
     y,x = np.ogrid[:min(1280,round(alto/escala)),:lado]
     horizontal = centro + (x.T-lado/2)*escala*derecha
-    vertical = (len(y)-y)*escala-3.2
+    vertical = (len(y)-y)*escala-(4.6 if altura else 3.2)
     rayos = [horizontal[:,0]*r[0]+horizontal[:,1]*r[1]+vertical*r[2] for r in rotacion]
     u = (.5+np.arctan2(rayos[0],rayos[2])/(2*np.pi))*img.width
     v = (.5+np.arctan2(rayos[1],np.hypot(rayos[0],rayos[2]))/np.pi)*img.height

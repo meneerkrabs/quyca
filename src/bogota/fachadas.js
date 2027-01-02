@@ -236,6 +236,8 @@ export function construir(t, casas, ids, x, z, detalle) {
           y = n * piso,
           fin = y + piso;
         [...fila].forEach((tipo, k) => {
+          // El lector detecta el balcón, pero no su eje. Estimarlo en el primer vano alto.
+          if (general && ficha.balcon && n === 1 && k === fila.search(/[pv]/)) tipo = 'b';
           const i = l + k * paso,
             j = i + paso,
             centro = (i + j) / 2;

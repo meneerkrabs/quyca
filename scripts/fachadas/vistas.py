@@ -23,7 +23,7 @@ def obtener(raiz,frentes):
             with descargar(d['thumb_original_url']) as img:
                 if img.width!=2*img.height: return 0
                 for f,v in pendientes[d['id']]:
-                    alto = max(9,min(26,(f['pisos'] or 2)*3.5+4.5))
+                    alto = max(9,min(26,(f['pisos'] or 2)*3.5+6))
                     vista = proyectar(img,f['extremos'],v['camara'],Rotation.from_rotvec(v['rotacion']).as_matrix(),720,alto)
                     ruta = cache/nombre(f,v)
                     vista.save(ruta.with_suffix('.tmp'),'JPEG',quality=93)
