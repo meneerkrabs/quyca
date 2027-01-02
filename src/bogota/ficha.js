@@ -5,6 +5,10 @@ export function valida(f) {
     Number.isFinite(f.altura) && f.altura>=2.5 && f.altura<=30 &&
     Number.isInteger(f.pisos) && f.pisos>=1 && f.pisos<=6 &&
     typeof f.vanos==='string' && /^[pgvrsabt-]{1,12}(\/[pgvrsabt-]{1,12}){0,5}$/.test(f.vanos) &&
+    (!f.medidas || (Array.isArray(f.medidas) && f.medidas.length===f.pisos &&
+      f.medidas.every((fila,n)=>Array.isArray(fila) && fila.length===f.vanos.split('/')[n]?.length &&
+        fila.every((m,k)=>Array.isArray(m) && m.length===2 && m.every(Number.isFinite) &&
+          m[0]>(fila[k-1]?.[0] ?? 0) && m[0]<1 && m[1]>=0 && m[1]<=1)))) &&
     f.vanos.split('/').length===f.pisos && ['teja','plano','fronton'].includes(f.remate) &&
     [f.pared,f.madera,f.zocalo].every(n=>Number.isInteger(n) && n>=0 && n<=0xffffff) &&
     typeof f.local==='boolean' && typeof f.balcon==='boolean' && typeof f.material==='string' &&
@@ -41,5 +45,9 @@ export async function cargar(f,signal) {
   if (!r.ok) return;
   const d=await r.json();
   if (d.tesela===f.id && d.suma===f.sha256 && Array.isArray(d.fichas) && d.fichas.length<=512)
-    return d.fichas.filter(valida);
+    return {
+      fichas: d.fichas.filter(valida),
+      estimado: f.id==='-741_45' && Array.isArray(d.estimado) && d.estimado.length<=3000
+        ? d.estimado.filter(Number.isSafeInteger) : [],
+    };
 }

@@ -238,13 +238,15 @@ export function construir(t, casas, ids, x, z, detalle) {
         [...fila].forEach((tipo, k) => {
           // El lector detecta el balcón, pero no su eje. Estimarlo en el primer vano alto.
           if (general && ficha.balcon && n === 1 && k === fila.search(/[pv]/)) tipo = 'b';
-          const i = l + k * paso,
-            j = i + paso,
-            centro = (i + j) / 2;
+          const medidas = ficha.medidas?.[n];
+          const eje = k => l + (r - l) * medidas[k][0];
+          const centro = medidas ? eje(k) : l + (k + .5) * paso;
+          const i = !medidas ? l + k * paso : k ? (centro + eje(k-1)) / 2 : l;
+          const j = !medidas ? i + paso : k+1 < fila.length ? (centro + eje(k+1)) / 2 : r;
           if (tipo === '-') return muro(i, j, n ? y : -4, fin);
           const madera = (tipo === 'p' && ficha.puerta) || ficha.carpinteria || ficha.madera;
           const puerta = 'pgbt'.includes(tipo),
-            ancho = Math.min(paso * 0.84, tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12);
+            ancho = Math.min(1.68 * Math.min(centro-i,j-centro), medidas?.[k][1] * largo || (tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12));
           const iz = centro - ancho / 2,
             de = centro + ancho / 2;
           const pie = y + (puerta ? 0.12 : tipo === 'r' ? 1.5 : 1.06),

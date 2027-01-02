@@ -10,7 +10,7 @@ import { aplicar, plataforma } from './vias.js';
 import { retiro } from './retiro.js';
 import { silueta } from './horizonte.js';
 import { centro, parque } from './parque.js';
-let frentes, t, bloques, adicionales, jardin;
+let frentes, estimadas, t, bloques, adicionales, jardin;
 self.onmessage = async ({ data }) => {
   try {
     if (data.retirarParque) {
@@ -47,9 +47,10 @@ self.onmessage = async ({ data }) => {
           : undefined;
       const calle = identificar(t, v);
       frentes = calle?.ids;
-      if (data.fichas?.length) {
+      estimadas = new Set(data.fichas?.estimado);
+      if (data.fichas?.fichas.length) {
         frentes ??= new Map();
-        for (const f of data.fichas) {
+        for (const f of data.fichas.fichas) {
           const previo = frentes.get(f.huella);
           if (previo === undefined || (typeof previo !== 'number' && previo.nivel > f.nivel)) frentes.set(f.huella, f);
         }
@@ -138,6 +139,7 @@ function edificar(mapa, grupo, x, z, detalle) {
   const especiales = frentes && grupo.buildings.filter(b => {
     const f = frentes.get(b.id);
     if (typeof f === 'number') return true;
+    if (!f && estimadas.has(b.id) && b.levels <= 2) b.fachada = 'C';
     if (!f || !seleccionar(b.ring, f)) return false;
     b.fachada = f.nivel;
     return true;
