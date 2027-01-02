@@ -1,3 +1,4 @@
+import { campo } from '../noche.js';
 import * as T from 'three';
 
 // Un solo cartel transparente con prueba de profundidad, sin luces dinámicas.
@@ -98,7 +99,8 @@ export function ambiente(ctx) {
         const x=cx+borde*Math.cos(yaw), z=cz-borde*Math.sin(yaw);
         lampara ??= farol(ctx.scene);
         lampara.luz.position.set(x-ctx.origen.x,ctx.world.space.ground(cx,cz)+2.55,z-ctx.origen.z);
-        lampara.luz.visible=true;
+        const pos=lampara.luz.position;
+        lampara.luz.visible=!campo(ctx.clock).faroles.value.some(f=>f.w && (f.x-pos.x)**2+(f.z-pos.z)**2<16);
         lampara.pintar(quieto.matches?0:tiempo);
       }
     }

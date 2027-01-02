@@ -14,6 +14,7 @@ export function campo(clock) {
     faroles: { value: Array.from({length:12}, () => new T.Vector4()) },
     mojado: { value: 0 },
     ligero: { value: false },
+    bajas: { value: new T.Vector4() },
     conductor: { value: new T.Vector3() },
     nocheVia: { value: 0 },
   });
@@ -28,6 +29,11 @@ export function trafico(ctx, autos) {
   const pose = ctx.drive?.pose ?? ctx.player;
   campo(ctx.clock).ligero.value = ctx.quality==='laag' || ctx.gfx?.level==='basico';
   campo(ctx.clock).conductor.value.set(pose.x-(origen?.x ?? 0),pose.y,pose.z-(origen?.z ?? 0));
+  const eje = campo(ctx.clock).bajas.value;
+  const u = -Math.sin(pose.yaw), v = -Math.cos(pose.yaw);
+  const piso = ctx.drive?.space?.ground;
+  const pendiente = piso && pose.mode !== 'voet' ? (piso(pose.x+u,pose.z+v)-piso(pose.x-u,pose.z-v))*.5 : 0;
+  eje.set(u,v,pendiente,ctx.player.mode === 'voertuig' ? 1 : 0);
   const cerca = autos.filter(a => a.modelo !== 'bici' && (a.x-x)**2+(a.z-z)**2 < 65**2);
   const d = a => (a.x-x)**2+(a.z-z)**2;
   cerca.sort((a,b) => d(a)-d(b));
@@ -46,7 +52,7 @@ export function iluminar(mat, clock) {
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia, mojado; uniform bool ligero; uniform vec3 conductor;\n' +
+    s.fragmentShader = 'varying vec3 calle; uniform vec4 bajas, haces[4], faroles[12]; uniform float nocheVia, mojado; uniform bool ligero; uniform vec3 conductor;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
         vec2 suelo=mod(calle.xz,512.);
@@ -65,9 +71,33 @@ export function iluminar(mat, clock) {
         vec3 ojo=normalize(cameraPosition-calle);
         vec3 reflejo=vec3(-ojo.x,abs(ojo.y),-ojo.z);
         float brillo=agua*(.35+.65*grano)+charco;
-        outgoingLight*=1.-.39*agua;
+        outgoingLight*=1.-.32*agua-.14*charco;
         outgoingLight/=1.+1.7*nocheVia*outgoingLight;
-        outgoingLight+=vec3(.046,.081,.133)*brillo*pow(1.-abs(ojo.y),3.);
+        // Dos ópticas sobre el mismo eje, con corte más alto hacia la berma derecha.
+        vec3 paso=calle-conductor;
+        float avance=dot(paso.xz,bajas.xy);
+        if(bajas.w>0. && avance>1. && avance<79.) {
+          float lado=dot(paso.xz,vec2(-bajas.y,bajas.x));
+          float ancho=1.32+.31*avance;
+          vec2 e=(lado-vec2(-.68,.68)-.035*avance)/ancho;
+          vec2 conos=exp(-e*e*1.45);
+          float altura=paso.y-avance*bajas.z;
+          float corte=.84-.011*avance+.38*smoothstep(0.,3.,lado);
+          float haz=dot(conos,vec2(.48,.52))*smoothstep(1.,7.,avance)*(1.-smoothstep(18.,79.,avance));
+          haz*=1.-smoothstep(corte-.4,corte+.36,altura);
+          haz*=smoothstep(-5.,-1.,altura);
+          float verde=smoothstep(.02,.105,diffuseColor.g-diffuseColor.r);
+          outgoingLight+=nocheVia*haz*diffuseColor.rgb*vec3(1.34,1.2,.94)*(1.-agua*.24)*(1.-.74*verde);
+          // Tachas sobre la pintura vial, sin geometría ni emisión diurna.
+          bool blanca=distance(vColor.rgb,vec3(.807,.738,.578))<.009;
+          bool amarilla=distance(vColor.rgb,vec3(.905,.578,.100))<.009;
+          if(blanca || amarilla) {
+            vec2 intervalo=abs(mod(suelo+8.,16.)-8.);
+            float tacha=1.-smoothstep(.07,.22,min(intervalo.x,intervalo.y));
+            float retorno=(.25+2.8*tacha)*(1.-smoothstep(49.,78.,avance));
+            outgoingLight+=nocheVia*retorno*sqrt(haz)*diffuseColor.rgb;
+          }
+        }
         for(int i=0;i<12;i++) {
           if((ligero && i>=6) || faroles[i].w==0.) break;
           vec3 d=calle-faroles[i].xyz;
@@ -75,7 +105,7 @@ export function iluminar(mat, clock) {
           float halo=faroles[i].w*max(0.,1.-radio/310.);
           vec3 luz=normalize(vec3(-d.x,5.9-d.y,-d.z));
           float raya=brillo>0.?pow(max(0.,dot(reflejo,luz)),68.)*brillo:0.;
-          outgoingLight+=(nocheVia*halo*halo*diffuseColor.rgb+.59*raya)*vec3(1.22,.68,.29);
+          outgoingLight+=(nocheVia*halo*halo*diffuseColor.rgb+.36*raya*(1.-smoothstep(12.,48.,length(d))))*vec3(1.22,.68,.29);
         }
         vec2 rayo=calle.xz-conductor.xz;
         float longitud=max(.01,length(rayo));
@@ -94,7 +124,7 @@ export function iluminar(mat, clock) {
           float haz=smoothstep(1.,3.,f)*(1.-smoothstep(5.,24.,f));
           haz*=1.-smoothstep(.15,1.,abs(lado)/max(1.,1.+.29*f));
           vec3 fuente=vec3(-delta.x,.74-delta.y,-delta.z);
-          float destello=pow(max(0.,dot(reflejo,normalize(fuente))),145.)*brillo;
+          float destello=(1.-smoothstep(2.,6.,abs(delta.y)))*pow(max(0.,dot(reflejo,normalize(fuente))),145.)*brillo*.52;
           outgoingLight+=destello*(1.-smoothstep(15.,41.,length(fuente)))*(f>0.?vec3(.52,.47,.35):vec3(.41,.013,.003));
           outgoingLight+=nocheVia*haz*(1.-smoothstep(1.,4.,abs(delta.y)))*diffuseColor.rgb*vec3(1.6,1.42,1.1);
         }

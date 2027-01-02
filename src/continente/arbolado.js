@@ -78,13 +78,14 @@ function modelo() {
   return g;
 }
 
-export function arbolado() {
+export function arbolado(noche = { value: 0 }) {
   const mapa = typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load('./data/parques/copas.webp');
   mapa.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshBasicMaterial({ map: mapa, side: T.DoubleSide, alphaTest: .31 });
   const tiempo = { value: 0 };
   material.onBeforeCompile = s => {
     s.uniforms.segundos = tiempo;
+    s.uniforms.noche = noche;
     s.vertexShader = `uniform float segundos; attribute vec2 especie; attribute float detalle; varying vec2 corteza;
 ` + s.vertexShader
       .replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -102,7 +103,7 @@ export function arbolado() {
         if (detalle > .5) transformed = mix(transformed,vec3(0.,.57,0.),smoothstep(65.,145.,d));
         float fase = segundos*1.35+instanceMatrix[3].x*.75;
         transformed.x += .009*sin(fase+position.y*3.)*max(position.y,0.)*uv.y;`);
-    s.fragmentShader = 'varying vec2 corteza;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+    s.fragmentShader = 'uniform float noche; varying vec2 corteza;\n' + s.fragmentShader.replace('#include <map_fragment>', `
       if (corteza.x < -.5) diffuseColor.rgb *= vec3(.235,.115,.064)*corteza.y;
       else {
         vec4 hoja = texture2D(map,vMapUv);
@@ -113,7 +114,8 @@ export function arbolado() {
         hoja.a *= smoothstep(.027,.08,min(borde.x,borde.y));
         diffuseColor *= hoja;
         diffuseColor.rgb *= .56+.75*corteza.y;
-      }`);
+      }
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.085,.075,.13),noche);`);
   };
   function bloque(puntos, x, z) {
     const n = puntos.length/3, g = modelo();

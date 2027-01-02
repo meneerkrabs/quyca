@@ -21,7 +21,7 @@ export function models(ctx) {
   // En el continente el avatar ya llega en coordenadas del origen visual.
   // No compararlo con una cámara en metros nacionales: quedaría siempre fuera.
   people(ctx.origen ? {scene, quality:ctx.quality, gfx:ctx.gfx} : ctx, 2).then(value => { avatar = value; });
-  const beam = new T.SpotLight(0xffecc3, 0, 66, .43, .84, .87);
+  const beam = new T.SpotLight(0xffecc3, 0, 74, .66, 1, .94);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
@@ -75,7 +75,7 @@ export function models(ctx) {
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
       beam.target.position.set(0, 0, -12);
-      beam.intensity = 405 * dark;
+      beam.intensity = 17 * dark;
       beam.visible = true;
     }
     avatar?.flush(dt);
