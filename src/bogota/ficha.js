@@ -25,3 +25,23 @@ export function estilo(muestra, zona, huella, arista, lado) {
     origen:Object.fromEntries(campos.map(c=>[c,'estimado'])),
   };
 }
+export function seleccionar(anillo,f) {
+  if (!valida(f) || !Array.isArray(f.extremos) || f.extremos.length!==2) return;
+  const [a,b]=f.extremos;
+  if (![a,b].every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite))) return;
+  const cerca=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<0.35;
+  for (let i=0;i<anillo.length;i++) {
+    const p=anillo[i], q=anillo[(i+1)%anillo.length];
+    if (cerca(p,a) && cerca(q,b) && Math.hypot(p[0]-q[0],p[1]-q[1])>=3) return [p,q];
+  }
+}
+
+export async function cargar(f,signal) {
+  const consulta=new URLSearchParams(globalThis.location?.search);
+  if (!consulta.has('test') || consulta.get('fachadas')!==f.id) return;
+  const r=await fetch(`./data/fachadas/${f.id}.json`,{signal});
+  if (!r.ok) return;
+  const d=await r.json();
+  if (d.tesela===f.id && d.suma===f.sha256 && Array.isArray(d.fichas) && d.fichas.length<=512)
+    return d.fichas.filter(valida);
+}

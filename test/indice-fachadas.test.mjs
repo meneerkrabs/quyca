@@ -24,3 +24,10 @@ test('el estilo conserva la distribución y no atribuye una foto a otra casa',()
   assert.equal(a.foto,undefined);
   assert.equal(a.huella,33);
 });
+import { seleccionar } from '../src/bogota/ficha.js';
+test('tras el retiro solo dibuja la arista si conserva ambos extremos',()=>{
+  const f={...ficha,extremos:[[0,0],[4,0]]};
+  const anillo=[[4,3],[0,0],[4,0]];
+  assert.equal(seleccionar(anillo,f).length,2);
+  assert.equal(seleccionar([[4,3],[0,0],[2,0]],f),undefined);
+});

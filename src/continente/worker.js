@@ -1,3 +1,4 @@
+import { seleccionar } from '../bogota/ficha.js';
 import { identificar, construir } from '../bogota/fachadas.js';
 import { plantar } from './arbolado.js';
 import { compactar, abrirBloque } from './compactar.js';
@@ -46,6 +47,13 @@ self.onmessage = async ({ data }) => {
           : undefined;
       const calle = identificar(t, v);
       frentes = calle?.ids;
+      if (data.fichas?.length) {
+        frentes ??= new Map();
+        for (const f of data.fichas) {
+          const previo = frentes.get(f.huella);
+          if (!frentes.has(f.huella) || previo.nivel > f.nivel) frentes.set(f.huella, f);
+        }
+      }
       bloques = dividir(t, v, calle?.rellenos);
       bloques.forEach((b) => compactar(b, t.X0, t.Z0));
       // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
@@ -110,10 +118,14 @@ self.onmessage = async ({ data }) => {
       }
       let resto = g;
       if (frentes) {
-        const especiales = g.buildings.filter(b => frentes.has(b.id));
+        const especiales = g.buildings.filter(b => {
+          const f = frentes.get(b.id);
+          return typeof f === 'number' || (f && seleccionar(b.ring, f));
+        });
         if (especiales.length) {
           lotes.push(construir(mapa, especiales, frentes, x, z, nivel === 2));
-          resto = { ...g, buildings: g.buildings.filter(b => !frentes.has(b.id)) };
+          const incluidas = new Set(especiales);
+          resto = { ...g, buildings: g.buildings.filter(b => !incluidas.has(b)) };
         }
       }
       lotes.push(calles(mapa, g, x, z), casas(mapa, resto, x, z, nivel === 2));

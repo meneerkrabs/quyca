@@ -39,6 +39,7 @@ const distancia = (p, x, z, w, h) =>
   Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
 const nuevoWorker = () =>
   new Worker(document.querySelector('meta[name=continente]').content, { type: 'module' });
+import { cargar as cargarFichas } from '../bogota/ficha.js';
 export function carga(ctx, indice, traer, crear = nuevoWorker) {
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
@@ -100,6 +101,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     descargas++;
     try {
       const buffer = await traer(f, t.control.signal);
+      const fichas = await cargarFichas(f, t.control.signal).catch(() => undefined);
       const perfil = traer.perfil && (await traer.perfil(f, t.control.signal).catch(() => undefined));
       if (tiles.get(f.id) !== t) return;
       const worker = (t.worker = crear());
@@ -126,7 +128,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           cola.push([t, d]);
         }
       };
-      worker.postMessage({ buffer, perfil, fuente: f.sha256 }, perfil ? [buffer, perfil] : [buffer]);
+      worker.postMessage({ buffer, perfil, fichas, fuente: f.sha256 }, perfil ? [buffer, perfil] : [buffer]);
     } catch (e) {
       fallo(t, e.message);
     } finally {

@@ -1,4 +1,5 @@
 import { Color, ShapeUtils, Vector2 } from 'three';
+import { seleccionar } from './ficha.js';
 import { frentes } from './carrera3.js';
 
 // Cruce con la Calle 11 en metros nacionales. El índice de la huella, el orden
@@ -89,9 +90,13 @@ export function construir(t, casas, ids, x, z, detalle) {
     for (let i = 2; i < vertices.length; i++) indices.push(k, k + i - 1, k + i);
   }
   for (const casa of casas) {
-    const fichas = frentes.filter((f) => f.huella === ids.get(casa.id));
+    const referencia = ids.get(casa.id);
+    const general = typeof referencia === 'object';
+    const fichas = general ? [{ ...referencia, desde: 0, hasta: 1 }] : frentes.filter(f => f.huella === referencia);
     const ring = casa.ring;
-    const { lateral, borde } = arista(ring);
+    const { lateral, borde } = general
+      ? { lateral: () => referencia.lado, borde: seleccionar(ring, referencia) }
+      : arista(ring);
     if (borde.length < 2) throw Error('Falta la arista de la Carrera 3');
     const [a, b] = borde[0],
       [c, d] = borde.at(-1),
