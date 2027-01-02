@@ -1,3 +1,4 @@
+import { seleccionar } from '../bogota/ficha.js';
 import { identificar, construir } from '../bogota/fachadas.js';
 import { plantar } from './arbolado.js';
 import { compactar, abrirBloque } from './compactar.js';
@@ -9,7 +10,7 @@ import { aplicar, plataforma } from './vias.js';
 import { retiro } from './retiro.js';
 import { silueta } from './horizonte.js';
 import { centro, parque } from './parque.js';
-let frentes, t, bloques, adicionales, jardin;
+let frentes, estimadas, t, bloques, adicionales, jardin;
 self.onmessage = async ({ data }) => {
   try {
     if (data.retirarParque) {
@@ -46,6 +47,14 @@ self.onmessage = async ({ data }) => {
           : undefined;
       const calle = identificar(t, v);
       frentes = calle?.ids;
+      estimadas = new Set(data.fichas?.estimado);
+      if (data.fichas?.fichas.length) {
+        frentes ??= new Map();
+        for (const f of data.fichas.fichas) {
+          const previo = frentes.get(f.huella);
+          if (previo === undefined || (typeof previo !== 'number' && previo.nivel > f.nivel)) frentes.set(f.huella, f);
+        }
+      }
       bloques = dividir(t, v, calle?.rellenos);
       bloques.forEach((b) => compactar(b, t.X0, t.Z0));
       // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
@@ -85,10 +94,10 @@ self.onmessage = async ({ data }) => {
         ),
       };
       retiro(grupo);
-      const lote = casas(mapa, grupo, x, z, true);
+      const lotes = edificar(mapa, grupo, x, z, true);
       postMessage(
-        { key, ampliar: true, lotes: [lote], edificios: grupo.buildings, cajas: grupo.buildings.map(caja) },
-        lote ? Object.values(lote).map((a) => a.buffer) : [],
+        { key, ampliar: true, lotes, edificios: grupo.buildings, cajas: grupo.buildings.map(caja) },
+        lotes.filter(Boolean).flatMap(l => Object.values(l).map(a => a.buffer).filter(Boolean)),
       );
       return;
     }
@@ -108,15 +117,7 @@ self.onmessage = async ({ data }) => {
         retiro(g);
         g.preparado = true;
       }
-      let resto = g;
-      if (frentes) {
-        const especiales = g.buildings.filter(b => frentes.has(b.id));
-        if (especiales.length) {
-          lotes.push(construir(mapa, especiales, frentes, x, z, nivel === 2));
-          resto = { ...g, buildings: g.buildings.filter(b => !frentes.has(b.id)) };
-        }
-      }
-      lotes.push(calles(mapa, g, x, z), casas(mapa, resto, x, z, nivel === 2));
+      lotes.push(calles(mapa, g, x, z), ...edificar(mapa, g, x, z, nivel === 2));
       if (nivel === 2) datos = { roads: g.roads, buildings: g.buildings, trees: g.trees,
         areas: g.areas.filter(a => /water|military|private|restricted|prison/.test(a.kind)) };
     }
@@ -133,3 +134,18 @@ self.onmessage = async ({ data }) => {
     else postMessage({ error: e.message });
   }
 };
+// Aplicar el mismo filtro tras el retiro a las dos capas de huellas.
+function edificar(mapa, grupo, x, z, detalle) {
+  const especiales = frentes && grupo.buildings.filter(b => {
+    const f = frentes.get(b.id);
+    if (typeof f === 'number') return true;
+    if (!f && estimadas.has(b.id) && b.levels <= 2) b.fachada = 'C';
+    if (!f || !seleccionar(b.ring, f)) return false;
+    b.fachada = f.nivel;
+    return true;
+  });
+  if (!especiales?.length) return [casas(mapa, grupo, x, z, detalle)];
+  const incluidas = new Set(especiales);
+  const resto = { ...grupo, buildings: grupo.buildings.filter(b => !incluidas.has(b)) };
+  return [construir(mapa, especiales, frentes, x, z, detalle), casas(mapa, resto, x, z, detalle)];
+}

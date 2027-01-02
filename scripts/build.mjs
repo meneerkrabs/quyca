@@ -91,6 +91,14 @@ html = html
   .replace('./main.js', './' + main)
   .replace('./bouw.js', './' + worker)
   .replace('<!-- preload -->', links.join('\n'));
+// Un crédito por panorama, aunque figure en varios recortes.
+const lecturas = JSON.parse(await readFile('data/fachadas/-741_45.json','utf8'));
+const fotos = new Map(lecturas.fichas.flatMap(f => f.fotos.map(v => [v.foto,v])));
+const creditos = [...fotos.values()].map(({autor,fecha,foto}) => {
+  if (!/^\d+$/.test(foto) || /[<>&]/.test(autor)) throw Error('Crédito de fachada inválido');
+  return `<a href="https://www.mapillary.com/app/?pKey=${foto}">${foto}</a> ${autor}, ${new Date(fecha).toISOString().slice(0,10)}`;
+});
+html = html.replace('<!-- fotos-candelaria -->', `<details><summary>Mapillary, Bogotá (CC BY-SA 4.0)</summary>${creditos.join('; ')}</details>`);
 await writeFile('dist/index.html', html);
 const sw = (await readFile('src/sw.js', 'utf8')).replace('ASSETS', JSON.stringify(files));
 await writeFile('dist/sw.js', sw.replace('VERSION', hash(html + sw)));

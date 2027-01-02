@@ -1,4 +1,5 @@
 import { Color, ShapeUtils, Vector2 } from 'three';
+import { seleccionar } from './ficha.js';
 import { frentes } from './carrera3.js';
 
 // Cruce con la Calle 11 en metros nacionales. El índice de la huella, el orden
@@ -74,7 +75,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     ventanas = [],
     indices = [],
     color = new Color();
-  let ventana = 0;
+  let ventana = 0, muro;
   function cara(vertices, tono) {
     const k = puntos.length / 3;
     color.setHex(tono);
@@ -84,7 +85,8 @@ export function construir(t, casas, ids, x, z, detalle) {
     const horizontal = Math.abs((c - a) * (f - b) - (e - a) * (d - b)) > Math.abs(m - h) + Math.abs(n - h);
     for (const [i, y, j] of vertices) {
       puntos.push(i - x, y, j - z);
-      ventanas.push(ventana);
+      // Reservar 255 para la pintura medida, sin otro atributo ni otro lote.
+      ventanas.push(ventana || (tono === muro ? 255 : 0));
       colores.push(color.r * 255, color.g * 255, color.b * 255);
       if (horizontal) uv.push((i - x) / 2, (j - z) / 2);
       else uv.push((i - x - j + z) / 3, y / 2);
@@ -92,9 +94,15 @@ export function construir(t, casas, ids, x, z, detalle) {
     for (let i = 2; i < vertices.length; i++) indices.push(k, k + i - 1, k + i);
   }
   for (const casa of casas) {
-    const fichas = frentes.filter((f) => f.huella === ids.get(casa.id));
+    const referencia = ids.get(casa.id);
+    const general = typeof referencia === 'object';
+    const ligero = general && t.ix === -741 && t.iz === 45;
+    const fichas = general ? [{ ...referencia, desde: 0, hasta: 1 }] : frentes.filter(f => f.huella === referencia);
+    muro = referencia.lote ? referencia.pared : undefined;
     const ring = casa.ring;
-    const { lateral, borde } = arista(ring);
+    const { lateral, borde } = general
+      ? { lateral: () => referencia.lado, borde: seleccionar(ring, referencia) }
+      : arista(ring);
     if (borde.length < 2) throw Error('Falta la arista de la Carrera 3');
     const [a, b] = borde[0],
       [c, d] = borde.at(-1),
@@ -132,11 +140,14 @@ export function construir(t, casas, ids, x, z, detalle) {
     }
     function caja(i, j, y, h, r, f, color) {
       plano(i, j, y, h, f, color);
+      // En el lote barrial no cerrar las cuatro caras de cada listón fino.
+      // Conservar el fondo de vano, las jambas y los elementos con vuelo.
+      if (ligero && f >= r && f - r <= .2 && Math.min(j-i,h-y) <= .18) return;
       for (const s of [i, j]) cara([punto(s, y, r), punto(s, h, r), punto(s, h, f), punto(s, y, f)], color);
       for (const k of [y, h]) cara([punto(i, k, r), punto(j, k, r), punto(j, k, f), punto(i, k, f)], color);
     }
     if (detalle) {
-      const n = Math.ceil(largo / 0.43);
+      const n = Math.ceil(largo / (ligero ? .68 : .43));
       const metal = 0x443b38;
       for (const m of [0.035, largo - 0.035]) caja(m - 0.025, m + 0.025, 3.31, 3.54, 0, 0.46, metal);
       for (let k = 0; k < 2; k++) {
@@ -161,9 +172,10 @@ export function construir(t, casas, ids, x, z, detalle) {
           const [i, , j] = punto(m, 0, r);
           return [i, t.height(i, j) + h, j];
         };
-        for (let j = 0; j < 4; j++) {
-          const i = j * 0.25,
-            f = i + 0.245;
+        const filas = ligero ? 2 : 4;
+        for (let j = 0; j < filas; j++) {
+          const i = j / filas,
+            f = i + 1 / filas - .005;
           cara(
             [piso(s, i, 0.14), piso(e - 0.006, i, 0.14), piso(e - 0.006, f, 0.14), piso(s, f, 0.14)],
             [0xc4866d, 0xd89b81, 0xd69c85, 0xc18b7a, 0xce957e][(k * 3 + j * j + k * j) % 5],
@@ -217,8 +229,11 @@ export function construir(t, casas, ids, x, z, detalle) {
         cara([punto(l, altura, 0), punto(r, altura, 0), punto(r, altura, fondo), punto(l, altura, fondo)], 0x935339);
       }
       function muro(i, j, y, h) {
-        plano(i, j, y, Math.min(0.8, h), 0, zocalo);
-        panete(i, j, Math.max(0.8, y), h, pared);
+        const limite = ficha.zocaloAlto ? 1.04 : .8;
+        plano(i, j, y, Math.min(limite, h), 0, zocalo);
+        panete(i, j, Math.max(limite, y), h, pared);
+        if (detalle && ficha.lote && y < limite && h >= limite)
+          caja(i, j, limite-.04, limite, 0, .025, zocalo);
         if (detalle && y < 0.2 && j - i > 0.25) {
           const altura = 0.22 + 0.09 * Math.sin(i * 13),
             oscuro = new Color(zocalo).multiplyScalar(0.74).getHex();
@@ -234,23 +249,29 @@ export function construir(t, casas, ids, x, z, detalle) {
           y = n * piso,
           fin = y + piso;
         [...fila].forEach((tipo, k) => {
-          const i = l + k * paso,
-            j = i + paso,
-            centro = (i + j) / 2;
+          // El lector detecta el balcón, pero no su eje. Estimarlo en el primer vano alto.
+          if (general && ficha.balcon && n === 1 && k === fila.search(/[pv]/)) tipo = 'b';
+          const medidas = ficha.medidas?.[n];
+          const eje = k => l + (r - l) * medidas[k][0];
+          const centro = medidas ? eje(k) : l + (k + .5) * paso;
+          const i = !medidas ? l + k * paso : k ? (centro + eje(k-1)) / 2 : l;
+          const j = !medidas ? i + paso : k+1 < fila.length ? (centro + eje(k+1)) / 2 : r;
           if (tipo === '-') return muro(i, j, n ? y : -4, fin);
           const madera = (tipo === 'p' && ficha.puerta) || ficha.carpinteria || ficha.madera;
           const puerta = 'pgbt'.includes(tipo),
-            ancho = Math.min(paso * 0.84, tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12);
+            ancho = Math.min(1.68 * Math.min(centro-i,j-centro), medidas?.[k][1] * largo || (tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12));
           const iz = centro - ancho / 2,
             de = centro + ancho / 2;
-          const pie = y + (puerta ? 0.12 : tipo === 'r' ? 1.5 : 1.06),
+          const [px,,pz] = punto(centro,0,0);
+          const umbral = ficha.lote && !n && puerta ? Math.max(-1,Math.min(.65,t.height(px,pz)-suelo)) : 0;
+          const pie = y + (puerta ? 0.12 + umbral : tipo === 'r' ? 1.5 : 1.06),
             dintel = y + Math.min(piso - 0.45, puerta ? 2.66 : 2.84);
           muro(i, iz, n ? y : -4, fin);
           muro(de, j, n ? y : -4, fin);
           muro(iz, de, n ? y : -4, pie);
           muro(iz, de, dintel, fin);
           // Una sola muestra por vano, estable al cambiar de detalle.
-          if (!puerta || tipo === 't') ventana = 1 + Math.floor(254 * Math.abs(Math.sin(iz*17 + pie*23 + a))**2);
+          if (!puerta || tipo === 't') ventana = Math.min(254, 1 + Math.floor(254 * Math.abs(Math.sin(iz*17 + pie*23 + a))**2));
           caja(
             iz,
             de,
@@ -262,6 +283,26 @@ export function construir(t, casas, ids, x, z, detalle) {
           );
           ventana = 0;
           if (!detalle) return;
+          if (ficha.lote && tipo === 'p' && ancho > .4) {
+            const luz = new Color(madera).multiplyScalar(1.45).getHex();
+            for (const x of [iz, centro]) {
+              for (let h = pie + .17; h < dintel - .56; h += .73)
+                caja(x + .085, x + ancho/2 - .085, h, h+.54, -.16, -.12, luz);
+            }
+            caja(centro+.07, centro+.12, pie+.98, pie+1.06, -.12, .045, 0xb69753);
+          }
+          if (ficha.moldura && !puerta && n > 0) {
+            // Antepecho corto de la planta noble, sin vuelo de balcón.
+            for (let x=iz; x<de-.04; x+=.14) caja(x,x+.045,pie,pie+.38,.08,.14,0xe7d7b6);
+            caja(iz-.05,de+.05,pie+.36,pie+.42,.07,.16,0xffeed7);
+          }
+          if (ficha.moldura) {
+            const cal = 0xeee0c6;
+            for (const x of [iz-.13,de+.04]) caja(x,x+.09,pie,dintel,0,.075,cal);
+            caja(iz-.17,de+.17,dintel,dintel+.1,0,.13,cal);
+            caja(iz-.2,de+.2,dintel+.1,dintel+.16,0,.17,cal);
+            if (!puerta) caja(iz-.16,de+.16,pie-.14,pie-.06,0,.17,cal);
+          }
           const moldura = ficha.pilastra;
           const marco = moldura ? 0xf9f2e6 : madera;
           if (moldura) {
@@ -363,6 +404,12 @@ export function construir(t, casas, ids, x, z, detalle) {
           for (let s = l + 0.18; s < r - 0.1; s += 0.54)
             caja(s, s + 0.095, altura - 0.25, altura - 0.14, 0, 0.61, 0x493426);
       }
+      if (ficha.moldura && detalle) {
+        for (let n=1; n<=niveles.length; n++) {
+          const h = altura*n/niveles.length - .24;
+          caja(l,r,h-.08,h,0,.12,0xeadcc6);
+        }
+      }
       const vuelo = remate === 'teja' ? 0.65 : 0.24;
       caja(l, r, altura - 0.14, altura, 0, vuelo, remate === 'teja' ? 0x573c28 : 0xebdecb);
       if (remate === 'fronton') {
@@ -379,16 +426,17 @@ export function construir(t, casas, ids, x, z, detalle) {
       }
       if (detalle && remate === 'teja') {
         for (let s = l; s < r - 0.16; s += 0.2) {
-          for (let k = 0; k < 5; k++) {
+          const lados = ligero ? 3 : 5;
+          for (let k = 0; k < lados; k++) {
             const teja = (j, d) =>
               punto(
-                s + 0.1 + 0.1 * Math.cos((j * Math.PI) / 5),
-                altura + 0.1 * Math.sin((j * Math.PI) / 5) + (0.72 - d) * 0.24,
+                s + 0.1 + 0.1 * Math.cos((j * Math.PI) / lados),
+                altura + 0.1 * Math.sin((j * Math.PI) / lados) + (0.72 - d) * 0.24,
                 d,
               );
             cara(
               [teja(k, -0.4), teja(k + 1, -0.4), teja(k + 1, vuelo + 0.06), teja(k, vuelo + 0.06)],
-              k < 3 ? 0xb56845 : 0x924b33,
+              k < lados / 2 ? 0xb56845 : 0x924b33,
             );
           }
         }

@@ -430,11 +430,23 @@ export function casas(t, g, x, z, detalle) {
       a = s.outline[frente],
       b = s.outline[(frente + 1) % s.outline.length];
     s.ground = height((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-    const zona = region(x + s.x, z + s.z, s.ground);
+    let zona = region(x + s.x, z + s.z, s.ground);
     s.conPisos = !!buildings[i].levels;
     // Sin colisión propia en el continente no se dibuja la reja.
     s.fences = undefined;
     adaptar(s, zona);
+    if (buildings[i].fachada === 'C') {
+      if (s.levels > 2 || s.kind === 'shed') delete g.buildings[i].fachada;
+      else {
+        zona = 'candelaria';
+        s.colonial = true;
+        s.roof = 'teja';
+        s.rise = s.outline.length === 4 ? Math.min(1.5, Math.sqrt(s.area) * .11) : 0;
+        s.side = s.addition = s.detail = s.notice = null;
+        s.tank = s.rebar = false;
+        s.opening = 'reja';
+      }
+    }
     if (!grupos.has(zona)) grupos.set(zona, []);
     grupos.get(zona).push(s);
   }

@@ -179,8 +179,10 @@ export function makeBlock(styles, detail, sign, height, entrada = true) {
     const { outline:r, base, floor, levels, id, kind, rise } = s;
     const wood = kind === 'wood', shed = kind === 'shed', h = shed ? 2.35 : 3.3;
     const top = floor + levels*h + (detail ? 0 : rise*.45), palette = wood ? timber : stone;
-    const wall = palette[Math.floor(random(id,3)*palette.length)];
-    const roof = s.roof==='zinc' ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
+    const cal = [0xfff8e8,0xeec477,0xfdfaf6,0xb3d2da,0xf0ded0,0xe1a684];
+    const tintes = [0x365a45,0x84433e,0x315678,0x744b38,0x397779];
+    const wall = s.colonial ? cal[id % cal.length] : palette[Math.floor(random(id,3)*palette.length)];
+    const roof = s.colonial ? 0xa65437 : s.roof==='zinc' ? metal[Math.floor(random(id,4)*metal.length)] : 0xb9b8b0;
     const raised = detail && s.support === 'pilotes';
     const bottom = raised ? floor-.14 : base;
     for (const [a,b] of s.fences || []) {
@@ -215,6 +217,17 @@ export function makeBlock(styles, detail, sign, height, entrada = true) {
         bare ? (s.side==='bloque'?6:7) : shed || w<1.75 ? 0 : code,
         bare ? [0,v*h,0,levels*h,w,levels*h,w,v*h] : [-u,v,-u,levels,u,levels,u,v]);
       const at = (t,y,d) => [a[0]+(b[0]-a[0])*t+(b[1]-a[1])*d/w, floor+y, a[1]+(b[1]-a[1])*t-(b[0]-a[0])*d/w];
+      if (s.colonial && w > .8) {
+        const y = levels*h, tono = tintes[id % tintes.length];
+        // Dejar libre el umbral de la puerta central del material de fachada.
+        const hueco = front ? Math.min(.48,.65/w) : 0;
+        for (const [i,j] of hueco ? [[0,.5-hueco],[.5+hueco,1]] : [[0,1]])
+          face([at(i,v*h,.012),at(i,.76,.012),at(j,.76,.012),at(j,v*h,.012)],tono);
+        if (detail && front) {
+          face([at(0,y,0),at(0,y-.15,.48),at(1,y-.15,.48),at(1,y,0)],roof);
+          face([at(0,y-.26,.48),at(0,y-.15,.48),at(1,y-.15,.48),at(1,y-.26,.48)],0x563828);
+        }
+      }
       if (sign && front && !s.entrance && (s.signs.length || s.notice)) {
         const l = Math.min(.47,3.2/w), y = shed ? 1.55 : 2.24;
         sign?.([at(.5-l,y,.14),at(.5-l,y+.76,.14),at(.5+l,y+.76,.14),at(.5+l,y,.14)],s.notice ? [s.notice] : s.signs,!!s.notice,id);

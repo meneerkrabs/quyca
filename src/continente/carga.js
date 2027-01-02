@@ -42,7 +42,11 @@ const distancia = (p, x, z, w, h) =>
   Math.hypot(Math.max(0, x - p.x, p.x - x - w), Math.max(0, z - p.z, p.z - z - h));
 const nuevoWorker = () =>
   new Worker(document.querySelector('meta[name=continente]').content, { type: 'module' });
+import { cargar as cargarFichas } from '../bogota/ficha.js';
 export function carga(ctx, indice, traer, crear = nuevoWorker) {
+  const consulta = new URLSearchParams(globalThis.location?.search);
+  const piloto = consulta.has('test') ? consulta.get('fachadas') : null;
+  const publicadas = new Set(['-741_45', '-732_71', '-736_56', '-756_104', '-756_62']);
   const { world, scene, gfx } = ctx,
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -62,7 +66,18 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         '#include <begin_vertex>', '#include <begin_vertex>\n vano = ventana;');
       s.fragmentShader = 'uniform float noche, casas; varying float vano;\n' + s.fragmentShader.replace(
         '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vano > 0. && vano < casas) totalEmissiveRadiance += noche*vec3(.85,.49,.21);`);
+        if (vano > 0. && vano < casas && vano < 1.) totalEmissiveRadiance += noche*vec3(.85,.49,.21);`);
+      // El gris de detalle es un multiplicador lineal (media 219/255), no otra pintura.
+      // Conservar el relieve y parte del contraste solar. De noche manda la luz real.
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        if (vano > .999) {
+          vec3 pintura = diffuseColor.rgb;
+          #ifdef USE_MAP
+            pintura *= 255. / 219.;
+          #endif
+          outgoingLight = mix(outgoingLight, pintura, .79 * (1. - noche));
+        }
+        #include <opaque_fragment>`);
     };
     if (gfx.level === 'alto' || gfx.level === 'escritorio') {
       const loader = new T.TextureLoader();
@@ -113,6 +128,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     descargas++;
     try {
       const buffer = await traer(f, t.control.signal);
+      const fichas = (piloto === null ? publicadas.has(f.id) : f.id === piloto)
+        ? await cargarFichas(f, t.control.signal).catch(() => undefined) : undefined;
       const perfil = traer.perfil && (await traer.perfil(f, t.control.signal).catch(() => undefined));
       if (tiles.get(f.id) !== t) return;
       const worker = (t.worker = crear());
@@ -139,7 +156,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
           cola.push([t, d]);
         }
       };
-      worker.postMessage({ buffer, perfil, fuente: f.sha256 }, perfil ? [buffer, perfil] : [buffer]);
+      worker.postMessage({ buffer, perfil, fichas, fuente: f.sha256 }, perfil ? [buffer, perfil] : [buffer]);
     } catch (e) {
       fallo(t, e.message);
     } finally {
