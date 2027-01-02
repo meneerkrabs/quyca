@@ -1,3 +1,5 @@
+import { oscuridad, horaPedida, trafico } from '../noche.js';
+import { skyDome } from '../modules/nature.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
 import { rescate } from './rescate.js';
@@ -86,7 +88,7 @@ export async function iniciar(q, status) {
     const fecha = new Date(ahora * 60000 - 5 * 3600000);
     ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
     ctx.clock.hours =
-      test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours() + fecha.getUTCMinutes() / 60;
+      horaPedida(q, fecha.getUTCHours() + fecha.getUTCMinutes() / 60);
   }
   horaLocal();
   ctx.setLang(ctx.lang);
@@ -110,7 +112,11 @@ export async function iniciar(q, status) {
   scene.background = new T.Color(0xadd7ef);
   scene.fog = new T.FogExp2(0xc9dfeb, 0.0017);
   const ambiente = new T.HemisphereLight(0xfffaff, 0xbdc5cb, 1.75);
-  const noche = new T.Color(0x122338);
+  const noche = new T.Color(0x14223b), tono = new T.Color();
+  const cielo = { sunDir:{value:new T.Vector3()}, horizon:{value:scene.fog.color},
+    breeze:{value:new T.Vector3()}, light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
+  const boveda = skyDome(cielo);
+  scene.add(boveda);
   scene.add(sol, ambiente);
   const mar = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshLambertMaterial({ color: 0x208fa2 }));
   mar.rotation.x = -Math.PI / 2;
@@ -236,13 +242,24 @@ export async function iniciar(q, status) {
     if (!ctx.paused && dt>0) vida.actualizar(dt);
     dibujar(vida,ctx.paused?0:dt);
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
-    const luz = Math.max(0, Math.min(1, ctx.clock.hours - 5, 19 - ctx.clock.hours));
+    trafico(ctx,vida.cars);
+    const oscuro = oscuridad(ctx.clock.hours), luz = 1 - oscuro;
+    boveda.visible = oscuro > 0;
+    cielo.light.value = luz;
+    cielo.cloud.value = ctx.weather.cloud;
+    cielo.rain.value = ctx.weather.rain;
+    const angulo = ctx.clock.hours * Math.PI / 12;
+    cielo.sunDir.value.set(Math.sin(angulo),-Math.cos(angulo),.36).normalize();
+    const ciudad = Math.min(1,world.buildings.length/450);
+    noche.set(0x14223b).lerp(tono.set(0x64433e),.59*ciudad);
     scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
-    ambiente.intensity = .39 + 1.36*luz;
+    ambiente.color.set(0xfffaff).lerp(tono.set(0x849fdb),oscuro);
+    ambiente.groundColor.set(0xbdc5cb).lerp(tono.set(0x846d79),oscuro);
+    ambiente.intensity = .35 + 1.4*luz;
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
-    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
+    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce).lerp(tono.set(0x9bbcff),oscuro);
     acciones(dt);
     hud();
   }
@@ -270,6 +287,7 @@ export async function iniciar(q, status) {
     camera.position.x -= ctx.origen.x;
     camera.position.z -= ctx.origen.z;
     try {
+      boveda.position.copy(camera.position);
       render(time);
     } finally {
       camera.position.x += ctx.origen.x;

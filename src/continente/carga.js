@@ -1,3 +1,4 @@
+import { iluminar } from '../noche.js';
 import { firme } from './arboleda.js';
 import { arbolado } from './arbolado.js';
 import { centro, parque } from './parque.js';
@@ -43,6 +44,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     { tiles, blocks } = world;
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   firme(material);
+  iluminar(material,ctx.clock);
   const vivero = arbolado();
   const fachada = facade({ value: 0 });
   let descargas = 0;

@@ -1,3 +1,4 @@
+import { iluminar } from '../noche.js';
 import * as T from 'three';
 import { groundShadows, contact } from '../gfx/contact.js';
 import { centro } from '../buildings/style.js';
@@ -10,6 +11,7 @@ export function create({ scene, world, player, quality, gfx, clock, t }) {
   const foot = new Set(), estimatedCrossings = [];
   const nodes = new Map(), fixed = new Set(), blocks = new Map();
   const lamps = lighting(), material = pavement(), mesh = new T.Group();
+  iluminar(material,clock);
   groundShadows(material, quality === 'laag' && contact(gfx));
   mesh.name = 'wegen'; scene.add(mesh);
   for (const road of world.roads) for (const p of road.line) {

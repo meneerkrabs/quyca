@@ -3,7 +3,7 @@ import { climate, solar } from '../nature/climate.js';
 import { forest, randomSource } from '../nature/forest.js';
 import { noise } from '../nature/coast.js';
 
-function skyDome(uniforms) {
+export function skyDome(uniforms) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false, depthTest:false, uniforms,
     vertexShader:`varying vec3 ray;
@@ -41,7 +41,7 @@ function skyDome(uniforms) {
   return dome;
 }
 
-function drops(breeze, high) {
+export function drops(breeze, high) {
   const random = randomSource(), vertices = [];
   for (let i=0;i<(high?4200:1650);i++) {
     const x=random()*40, y=random()*24, z=random()*40;

@@ -1,3 +1,4 @@
+import { oscuridad } from '../../noche.js';
 import * as T from 'three';
 import { vehicles } from '../../models/vehicles.js';
 import { people } from '../../models/people.js';
@@ -69,7 +70,7 @@ export async function vista(ctx) {
       const pitch=c.pitch??-Math.atan2((c.edge.y1-c.edge.y0)||0,c.edge.length);
       const kind=c.modelo==='willys'?'pickup':c.kind;
       if(c.modelo!=='bici') flota.add({id:c.id,kind,x,y,z,yaw,pitch,roll:c.inclinacion,steer:c.volante,
-        speed:c.speed,night:h>=18||h<6,paint:pinturas[c.id%5]});
+        speed:c.speed,night:oscuridad(h),paint:pinturas[c.id%5]});
       raiz.position.set(x,y,z); raiz.rotation.set(pitch,yaw,0,'YXZ'); raiz.updateMatrix();
       especial(c);
       if (c.r<.6) gente.add({id:'r'+c.id,look:c.id+23,x,y:y+.87,z,yaw,clip:c.fall?'fall':'ride',helmet:c.helmet,
