@@ -208,4 +208,32 @@ Para `antes`, ejecutar el mismo comparador sobre la compilación de 463173b con 
 
 Con ambas capas y las vías activas, el primer montaje en móvil acumuló 34.366.068 bytes de lotes antes de recibir las huellas opcionales. El cargador deja de ampliarlos a partir de 32 MB. Se redujeron las caras laterales de listones finos, las divisiones del andén y los segmentos de teja solo en los frentes generales de la tesela, sin cambiar los límites ni los modelos manuales. `test/lecturas.browser.mjs` espera las huellas 39407 y 1019145, no un número de segundos.
 
+### Control de color a mediodía
+
+En e3fdad6 (noche integrada, pintura anterior) y en la revisión final, compilar primero.
+Guardar la capa de partida con `git show e3fdad6:data/fachadas/-741_45.json > "$R/capa0.json"`.
+
+```sh
+# En la base
+node scripts/fachadas/color.mjs "$R/color" antes > "$R/base.txt"
+node scripts/fachadas/color.mjs "$R/color" sinMapa > "$R/sinMapa.txt"
+# En la revisión final
+node scripts/fachadas/color.mjs "$R/color" despues > "$R/final.txt"
+python scripts/fachadas/distancias.py "$R" "$R/capa0.json" "$R"
+```
+
+Se compara la mediana de 11 × 11 píxeles de la primera vista en el punto de pared, sin corregir,
+con la mediana de píxeles de pared en WebGL. Una segunda pasada identifica la pintura por color de
+vértice. Se aísla cada frente en terreno plano con su orientación, geometría, material de escritorio y
+luces del juego. Así se incluyen también las dos lecturas que ceden el paso a modelos manuales en la
+calle. No mide oclusiones, alineación parcelaria ni la fidelidad de los huecos.
+
+Distancia CIE76 (sRGB, D65), 80 pares: media 16,74 a 9,36 y mediana 14,48 a 6,56; mejoran 54.
+De foto a ficha la media sube de 8,39 a 12,17: la cal en sombra se aclara deliberadamente si es casi
+neutra y la lectura coincide. De ficha a pantalla baja de 22,04 a 4,07. Antes, sin el mapa gris, la
+luz y el material ya separaban la ficha de la pantalla en 18,74; activar el mapa cambiaba el resultado
+en 3,42. Las distancias no se suman. El mapa de detalle se usa como factor lineal, no como pintura
+sRGB. La corrección diurna conserva parte del contraste solar y se anula de noche. La foto no es
+una carta calibrada: un blanco a la sombra y un blanco al sol no dan el mismo valor.
+
 Las esquinas, los huecos ocultos, los edificios altos y las medianeras siguen simplificados. La comparación muestra semejanza de conjunto, no una réplica predial.
