@@ -37,8 +37,6 @@ export function seleccionar(anillo,f) {
 }
 
 export async function cargar(f,signal) {
-  const consulta=new URLSearchParams(globalThis.location?.search);
-  if (!consulta.has('test') || consulta.get('fachadas')!==f.id) return;
   const r=await fetch(`./data/fachadas/${f.id}.json`,{signal});
   if (!r.ok) return;
   const d=await r.json();
