@@ -124,7 +124,7 @@ export function terreno(t, i, j, fino, areas = [], densidad) {
   return fin();
 }
 // Índice de lotes: los objetos completos se dibujan una vez, la consulta física cubre también su margen.
-export function dividir(t, v) {
+export function dividir(t, v, rellenos = []) {
   // Misma retícula que el DEM, compartida entre los 324 bloques de la tesela.
   const conteo = new Uint8Array(360 * 360);
   function marcar(x, z, peso) {
@@ -163,6 +163,7 @@ export function dividir(t, v) {
     N * Math.max(0, Math.min(N - 1, Math.floor((z - t.Z0) / H)));
   const bloque = (x, z) => bloques[ind(x, z)];
   for (const b of v.buildings) bloque(...b.ring[0]).buildings.push(b);
+  for (const b of rellenos) bloque(...b.ring[0]).buildings.push(b);
   for (const a of v.trees) bloque(a.x, a.z).trees.push(a);
   for (const r of v.roads) {
     if (r.cotas) for (const p of r.line) if (grados.get(clave(p)) >= 3) cruces.add(p);

@@ -44,8 +44,9 @@ self.onmessage = async ({ data }) => {
         centro.x >= t.X0 && centro.x < t.X0 + 11058.59 && centro.z >= t.Z0 && centro.z < t.Z0 + 11119.51
           ? silueta(v.buildings, t.height, centro.x, centro.z, 2551.5)
           : undefined;
-      frentes = identificar(t, v);
-      bloques = dividir(t, v);
+      const calle = identificar(t, v);
+      frentes = calle?.ids;
+      bloques = dividir(t, v, calle?.rellenos);
       bloques.forEach((b) => compactar(b, t.X0, t.Z0));
       // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
       for (const r of v.roads) {

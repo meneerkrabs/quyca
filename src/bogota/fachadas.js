@@ -1,35 +1,49 @@
 import { Color, ShapeUtils, Vector2 } from 'three';
 import { frentes } from './carrera3.js';
 
-// Cruce con la Calle 11, en metros nacionales. El índice de la huella puede
-// cambiar al regenerar la tesela: comprobar también su primer vértice.
+// Cruce con la Calle 11 en metros nacionales. El índice de la huella, el orden
+// de los vértices y el retiro son distintos en la muestra y el mapa nacional.
 const X = 865683.597, Z = 990075.1704;
+// Huella de referencia, lado (+1 oriente), abscisas extremas desde la esquina.
 const anclas = [
-  [37537,-49.88,86.02], [37586,18.92,-18.88], [40500,-75.58,82.82],
-  [40501,-44.88,77.32], [40503,-35.68,62.52], [40508,-28.48,50.72],
-  [40509,-57.48,42.92], [40531,-24.18,43.72], [40534,-45.58,40.82],
-  [40538,-19.28,35.72], [40548,-9.18,19.52], [40670,-26.48,13.12],
-  [40675,4.22,-2.38], [40681,-37.58,-29.58],
+  [37537,1,-99.4,-91.3], [37586,1,26.2,44.1], [40500,-1,-110.7,-86.4],
+  [40501,1,-89.4,-71.9], [40503,1,-71.9,-58.1], [40508,1,-58.1,-49.9],
+  [40509,-1,-71.9,-58.4], [40531,1,-49.9,-40.5], [40534,-1,-58.4,-43.6],
+  [40538,1,-40.5,-21.4], [40548,1,-21.4,-3.2], [40670,-1,-24.8,-4.9],
+  [40675,1,4.3,26.1], [40681,-1,5,36],
 ];
+function arista(ring) {
+  const ang=(ring[0][1]>Z ? 32 : 34)*Math.PI/180;
+  const lateral=([i,j])=>(i-X)*Math.cos(ang)+(j-Z)*Math.sin(ang);
+  const abscisa=([i,j])=>(i-X)*Math.sin(ang)-(j-Z)*Math.cos(ang);
+  const borde=ring.filter(p=>Math.abs(lateral(p))<5.8).sort((a,b)=>abscisa(a)-abscisa(b));
+  return { lateral, abscisa, borde };
+}
 export function identificar(t, v) {
   if (t.ix !== -741 || t.iz !== 45) return;
   const ids = new Map();
   for (const b of v.buildings) {
     const [[x,z]] = b.ring;
     if (Math.abs(x-X)>85 || Math.abs(z-Z)>115) continue;
-    const a = anclas.find(([,u,w]) => Math.hypot(x-X-u,z-Z-w)<.12);
+    const { lateral, abscisa, borde } = arista(b.ring);
+    if (borde.length < 2) continue;
+    const lado = Math.sign(lateral(borde[0]));
+    const inicio = abscisa(borde[0]), fin = abscisa(borde.at(-1));
+    const a = anclas.find(([,s,l,r]) => lado===s && Math.abs(inicio-l)<.35 && Math.abs(fin-r)<.35);
     if (a) ids.set(b.id, a[0]);
   }
-  if (ids.size !== anclas.length) return;
-  // Completar los dos vacíos antes del reparto para que también sean sólidos.
+  if (ids.size !== anclas.length || new Set(ids.values()).size !== anclas.length) return;
+  // Los dos vacíos participan en colisiones sin cambiar el inventario ni la
+  // densidad de la tesela descargada.
+  const rellenos = [];
   const a = 32*Math.PI/180, u = Math.sin(a), w = Math.cos(a);
   for (const [id,inicio,fin,fondo] of [[54467018,-86.3,-72,9],[54464097,-43.6,-24.8,8]]) {
     const ring = [[inicio,3],[fin,3],[fin,fondo],[inicio,fondo]].map(([s,d]) =>
       [X+s*u-d*w, Z-s*w-d*u]);
-    v.buildings.push({id, ring, holes:[], n:1, levels:1});
+    rellenos.push({id, ring, holes:[], n:1, levels:1});
     ids.set(id,id);
   }
-  return ids;
+  return {ids, rellenos};
 }
 
 // Un lote por bloque, con normales planas y UV en metros, sin objetos por ventana.
@@ -51,9 +65,7 @@ export function construir(t, casas, ids, x, z, detalle) {
   for (const casa of casas) {
     const fichas=frentes.filter(f=>f.huella===ids.get(casa.id));
     const ring=casa.ring;
-    const ang=(ring[0][1]>Z ? 32 : 34)*Math.PI/180;
-    const lateral=([i,j])=>(i-X)*Math.cos(ang)+(j-Z)*Math.sin(ang);
-    const borde=ring.filter(p=>Math.abs(lateral(p))<5.8).sort((a,b)=>b[1]-a[1]);
+    const {lateral,borde}=arista(ring);
     if (borde.length<2) throw Error('Falta la arista de la Carrera 3');
     const [a,b]=borde[0], [c,d]=borde.at(-1), largo=Math.hypot(c-a,d-b);
     const u=(c-a)/largo, v=(d-b)/largo, lado=Math.sign(lateral(borde[0]));

@@ -28,9 +28,17 @@ test('La muestra conserva todas las huellas tras el retiro y reduce el lote leja
   const b = await readFile('data/teselas/t-741_45.tesela');
   const o = {x:0, z:0}, t = relieve(await suelo(b.buffer, o)), v = await vectores(b.buffer, o);
   assert.equal(identificar({...t, ix:-740}, v), undefined);
-  const ids = identificar(t, v);
+  // El mapa nacional cambia los índices, el orden de los vértices y el retiro.
+  const copia = v.buildings.filter(b=>frentes.some(f=>f.huella===b.id)).map(b=>({
+    ...b, id:b.id+100, ring:[...b.ring].reverse(),
+  }));
+  const alternas = identificar(t, {buildings:copia});
+  assert.equal(alternas?.ids.get(40631),40531);
+  const cantidad = v.buildings.length;
+  const {ids, rellenos} = identificar(t, v);
+  assert.equal(v.buildings.length, cantidad);
   const vistas = new Set();
-  for (const bloque of dividir(t, v)) {
+  for (const bloque of dividir(t, v, rellenos)) {
     if (!bloque.buildings.some(b => ids.has(b.id))) continue;
     compactar(bloque, t.X0, t.Z0);
     const g = abrirBloque(bloque);
