@@ -101,6 +101,7 @@ export function cabina(ctx) {
     g.textAlign='center'; g.fillStyle='#f8dba0'; g.font='bold 29px monospace';
     g.fillText(km+' km/h',905,584); g.font='17px monospace'; g.fillStyle='#b1d4ed';
     g.fillText('QUYCA   '+[Math.floor(ctx.clock.hours),Math.floor(ctx.clock.hours%1*60)].map(v=>String(v).padStart(2,'0')).join(':'),905,618);
+    if(p.passenger) return;
     g.save(); g.translate(484,678); g.rotate(-p.steer*2.4);
     for(const [r,color] of [[38,'#090c11'],[28,'#21232b'],[19,'#10131a']]) {
       g.beginPath(); g.arc(0,0,184,0,Math.PI*2); g.lineWidth=r; g.strokeStyle=color; g.stroke();

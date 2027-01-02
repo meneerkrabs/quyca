@@ -117,7 +117,7 @@ export async function iniciar(q, status) {
   const noche = new T.Color(0x14223b), tono = new T.Color();
   const cielo = { sunDir:{value:new T.Vector3()}, horizon:{value:scene.fog.color},
     breeze:{value:new T.Vector3()}, light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
-  const boveda = skyDome(cielo);
+  const boveda = skyDome(cielo,scene.background);
   const gotas = drops(cielo.breeze,!mobile);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   scene.add(boveda,gotas);
@@ -133,6 +133,7 @@ export async function iniciar(q, status) {
     }
     cielo.breeze.value.x=1.8;
     cielo.breeze.value.z+=dt;
+    gotas.material.opacity=.17+.09*w.rain;
     gotas.visible=!quieto && oscuro*w.rain>.01;
     gotas.geometry.setDrawRange(0,2*Math.floor(oscuro*w.rain*gotas.geometry.attributes.position.count/2));
   }
@@ -268,6 +269,7 @@ export async function iniciar(q, status) {
     const oscuro = oscuridad(ctx.clock.hours), luz = 1 - oscuro;
     lluvia(dt,oscuro);
     boveda.visible = oscuro > 0;
+    cielo.mezcla.value = T.MathUtils.smoothstep(oscuro,0,.42);
     cielo.light.value = luz;
     cielo.cloud.value = ctx.weather.cloud;
     cielo.rain.value = ctx.weather.rain;

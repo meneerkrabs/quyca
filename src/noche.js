@@ -51,9 +51,10 @@ export function iluminar(mat, clock) {
           float musgo=.55+.32*sin(talud.x*7.+cos(talud.y*7.))+.13*sin(talud.y*28.);
           outgoingLight*=mix(vec3(1.),vec3(.29,.22,.31)*(.5+veta+musgo*.74),nocheVia);
         }
-        float asfalto=1.-smoothstep(.017,.04,length(diffuseColor.rgb-vec3(.086,.093,.102)));
+        float asfalto=1.-smoothstep(.035,.088,length(vColor.rgb-vec3(.095,.101,.116)));
         float grano=fract(52.982*fract(dot(floor(suelo*23.),vec2(.06711,.00584))));
         float mancha=sin(suelo.x*1.42+sin(suelo.y*2.1))+cos(suelo.y*1.3+sin(suelo.x*.76));
+        mancha+=.6*sin(suelo.x*3.3+suelo.y*2.1)+.4*sin(suelo.y*6.2+suelo.x*4.3);
         float agua=mojado*nocheVia*asfalto;
         float charco=agua*smoothstep(.42,1.32,mancha+grano*.29);
         vec3 ojo=normalize(cameraPosition-calle);
@@ -61,7 +62,7 @@ export function iluminar(mat, clock) {
         float brillo=agua*(.35+.65*grano)+charco;
         outgoingLight*=1.-.39*agua;
         outgoingLight/=1.+1.7*nocheVia*outgoingLight;
-        outgoingLight+=vec3(.027,.049,.088)*brillo*pow(1.-abs(ojo.y),3.);
+        outgoingLight+=vec3(.046,.081,.133)*brillo*pow(1.-abs(ojo.y),3.);
         for(int i=0;i<12;i++) {
           vec3 d=calle-faroles[i].xyz;
           float radio=dot(d.xz,d.xz)+d.y*d.y;

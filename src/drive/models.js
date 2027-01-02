@@ -21,7 +21,7 @@ export function models(ctx) {
   // En el continente el avatar ya llega en coordenadas del origen visual.
   // No compararlo con una cámara en metros nacionales: quedaría siempre fuera.
   people(ctx.origen ? {scene, quality:ctx.quality, gfx:ctx.gfx} : ctx, 2).then(value => { avatar = value; });
-  const beam = new T.SpotLight(0xffecc3, 0, 66, .45, .76, 1.26);
+  const beam = new T.SpotLight(0xffecc3, 0, 66, .43, .84, .87);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
@@ -59,7 +59,7 @@ export function models(ctx) {
         root.position.y += .22 * lean;
       }
       root.rotation.z += 1.38 * lean;
-      if (p.passenger) {
+      if (p.passenger && !interior) {
         const guest = fleet.seats(kind)[1];
         avatar?.add({ x:-seat.x, y:seat.y-HIP[seat.clip]-(kind === 'taxi' ? .07 : 0), z:-seat.z, yaw:Math.PI, look:28, clip:seat.clip, parent:root });
         if (!first) avatar?.add({ x:-guest.x, y:guest.y-(bike?HIP.ride:.49), z:-guest.z, yaw:Math.PI, look:PLAYER, clip:guest.clip, parent:root });
@@ -75,7 +75,7 @@ export function models(ctx) {
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
       beam.target.position.set(0, 0, -12);
-      beam.intensity = 930 * dark;
+      beam.intensity = 405 * dark;
       beam.visible = true;
     }
     avatar?.flush(dt);

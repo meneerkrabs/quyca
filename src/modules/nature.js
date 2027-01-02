@@ -3,13 +3,16 @@ import { climate, solar } from '../nature/climate.js';
 import { forest, randomSource } from '../nature/forest.js';
 import { noise } from '../nature/coast.js';
 
-export function skyDome(uniforms) {
+export function skyDome(uniforms, fondo) {
+  uniforms.fondo = { value: fondo ?? uniforms.horizon.value };
+  uniforms.mezcla = { value: 1 };
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false, depthTest:false, uniforms,
     vertexShader:`varying vec3 ray;
       void main(){ ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`varying vec3 ray;
-      uniform vec3 sunDir,horizon,breeze;
+      uniform vec3 sunDir,horizon,breeze,fondo;
+      uniform float mezcla;
       uniform float light,cloud,rain,flash;
       ${noise}
       void main(){
@@ -32,7 +35,7 @@ export function skyDome(uniforms) {
         clouds*=1.-.68*rain;
         c=mix(c,clouds,cover*.96);
         c=mix(horizon,c,smoothstep(-.03,.085,h));
-        gl_FragColor=vec4(c+flash,1.);
+        gl_FragColor=vec4(mix(fondo,c+flash,mezcla),1.);
         #include <colorspace_fragment>
       }`,
   });

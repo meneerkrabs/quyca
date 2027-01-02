@@ -32,7 +32,7 @@ export function create(ctx) {
         return draw.clear();
       }
       const pose = drive.pose, primera = camera(dt,pose);
-      const cerrada = primera && !pose.passenger && ['auto','taxi','pickup','suv'].includes(pose.vehicle);
+      const cerrada = primera && ['auto','taxi','pickup','suv'].includes(pose.vehicle);
       if (cerrada && !cargando && ctx.hud) {
         cargando = import('../drive/cabina.js').then(m => { panel=m.cabina(ctx); })
           .catch(() => { cargando=null; });
