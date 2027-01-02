@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zona } from '../src/salud/zonas.js';
+import { fresh, restore } from '../src/game/state.js';
+import { inicio, intento, fiebre, activar, tratar, probabilidad } from '../src/salud/reglas.js';
+import { efectuar } from '../src/lugares/compra.js';
 
 test('La altura sola no determina el riesgo', () => {
   for (const [x,y] of [[-74.07,4.61],[-75.57,6.25],[-75.51,10.4],[-81.71,12.54],[-81.37,13.35]])
@@ -9,8 +12,6 @@ test('La altura sola no determina el riesgo', () => {
   assert.equal(zona(-76.661,5.692,1700),null);
   assert.equal(zona(-76.661,5.692,NaN),null);
 });
-import { fresh, restore } from '../src/game/state.js';
-import { inicio, intento, fiebre, activar, tratar, probabilidad } from '../src/salud/reglas.js';
 
 test('Partida anterior, secuencia estable y protección acumulativa',()=>{
   const anterior=fresh();
@@ -50,4 +51,28 @@ test('Dos días, atención y desactivación',()=>{
   activar(b,false);
   activar(b,true);
   assert.ok(!fiebre(a,12,20) && !fiebre(b,12,20));
+});
+
+test('Comprar no retrocede el reloj de exposición de la pestaña vigente',()=>{
+  const estado={...fresh(),salud:inicio(17)};
+  let guardada=JSON.stringify(estado);
+  const disco={vigente:()=>true,guardar:v=>{guardada=v;return true;}};
+  estado.salud.segundos=29;
+  assert.ok(efectuar(estado,{},'prueba',{getItem:()=>guardada},'Tinto',disco));
+  assert.equal(JSON.parse(guardada).salud.segundos,29);
+});
+
+test('Horario, hábitat y altitud en los sectores piloto',()=>{
+  const a=inicio(91);
+  assert.equal(probabilidad(a,18,true),.24);
+  assert.equal(probabilidad(a,22,true),.08);
+  assert.equal(probabilidad(a,4,false),.02);
+  assert.equal(probabilidad(a,5,true),0);
+  assert.equal(probabilidad(a,17.99,true),0);
+  activar(a,false);
+  assert.equal(probabilidad(a,19,true),0);
+  for (const [lon,lat] of [[-75.1,7.45],[-76,8.1],[-68,3.5],[-78.6,1.9],[-76.1,5.3]]) {
+    assert.ok(zona(lon,lat,380));
+    assert.equal(zona(lon,lat,1700),null);
+  }
 });
