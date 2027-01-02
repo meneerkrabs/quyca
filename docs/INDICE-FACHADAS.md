@@ -98,7 +98,7 @@ Mismo modelo y consigna v2 en ambas pasadas, misma proyección cuadrada a 640 px
 | Balcón | 44 abstenciones | 44 abstenciones | 38 abstenciones |
 | Techo | 8/36 | 8/36 | 6/34 |
 
-Las cadenas de vanos fueron idénticas entre resoluciones en los 44 casos. Las 44 respuestas locales de cada pasada incumplieron la coherencia entre filas y pisos. Se muestran coincidencias por campo para diagnosticar, no fichas aprovechables. El formato restringido puede estar induciendo repetición. No se ha aislado ese efecto. La resolución por sí sola no solucionó las aperturas para este lector. No hay resultado de Esteban en el segundo lote todavía.
+Las cadenas de vanos fueron idénticas entre resoluciones en los 44 casos. Las 44 respuestas locales de cada pasada incumplieron la coherencia entre filas y pisos. Se muestran coincidencias por campo para diagnosticar, no fichas aprovechables. El formato restringido puede estar induciendo repetición. No se ha aislado ese efecto. La resolución por sí sola no solucionó las aperturas para este lector. El resultado externo y su revisión se detallan a continuación.
 
 ```sh
 python $D/originales.py "$R"
@@ -112,5 +112,29 @@ python $D/segundo.py "$R" "$R/respuesta-esteban-2.jsonl"
 ```
 
 El lector externo devuelve JSONL igual que en el primer contrato, con `version` de tipo cadena. Las vistas con `null` no se imputan. Para renovar enlaces caducados, retirar la caché privada `seleccion-2.json` y verificar las correspondencias y el control antes de reutilizar el lote. No guardar las URL en Git.
+
+### Auditoría del lote 2
+
+Se compararon las 15 cadenas distintas no nulas con el recorte original y bandas de 120° y 180° del mismo panorama. Una abstención adicional queda en el denominador. Se puntúa **la vista entregada**, no el edificio completo. El diagnóstico dominante es una hipótesis visual: no hay registro de la proyección que usó el lector. «Vecino» incluye locales contiguos; «lector» significa que la ampliación no explica la respuesta, no que se conozca su causa.
+
+| Id | Causa probable | Evidencia |
+|---|---|---|
+| 327 | lector | Cuatro entradas y tres ventanas entre molduras. El tramo rojo continúa, pero ni el paño ampliado justifica seis ventanas altas. |
+| 235 | vecino | Tras el portón verde y la puerta de madera cambian alero y altura; siguen otros accesos blancos. |
+| 302 | recorte | La ventana izquierda apenas asoma. La banda muestra ventana, puerta y ventana bajo la misma cornisa. |
+| 25 | vecino | El segundo local tiene su propio balcón y letrero a la izquierda del comercio central. |
+| 328 | recorte | La pared blanca con carpintería verde sigue por la izquierda; la ampliación explica más ventanas, no confirma los dos extremos. |
+| 246 | lector | La abertura izquierda bajo el balcón es un local abierto con exhibidor, no se aprecia antepecho fijo. Clasificación menos segura por el coche. |
+| 233 | vecino | Se suman el frente del balcón verde y los locales bajos de la derecha al eje sin balcón. |
+| 306 | recorte | En la banda aparecen los dos extremos del muro amarillo, con cuatro huecos altos y tres bajos. |
+| 324 | recorte | La puerta arqueada derecha está fuera del cuadro, antes del cambio a pared blanca. |
+| 202 | referencia | La puerta gris izquierda pertenece al tramo bajo anterior. Bajo la cubierta de esquina se ven ventana, entrada, ventana y acceso derecho. Cambiar `pvpv` a `vpvp`. |
+| 226 | vecino | El eje de la puerta de madera y su balcón se distingue de la tienda retranqueada con ventana a la derecha. |
+| 220 | recorte | A la izquierda se pierde un vano grande y a la derecha queda cortado el portón. No se confirma todo el patrón propuesto. |
+| 225 | recorte | Se ve una cuarta ventana en el extremo izquierdo del mismo muro de piedra y cal. |
+| 301 | recorte | La tercera ventana turquesa queda a la izquierda del borde. |
+| 309 | recorte | Continúa el paño rojo hacia la izquierda con más huecos en ambas plantas. |
+
+Balance: ocho recortes, cuatro vecinos, dos lecturas y una corrección. No se sustituyó el control original. `referencia-2.1.json` (SHA-256 `d3d8d4e1eb7d4d2abfbb4a37698e0f049a11eb713c50d907370bfa8bbbb0e9d4`) solo cambia 202. Con `python $D/segundo.py "$R" "$R/respuesta-esteban-2.jsonl" 2.1`: 44 válidas, pisos 43/44, color 41/44, balcón 42/44, techo 30/36, cantidad 17/31 (21/31 con ±1), posición y tipo 16/31 frente a 15/31. Cantidades exactas por planta 17/31 y 6/14, con ±1 son 25/31 y 8/14. En conjunto 23/45 y 33/45. Se alinea desde abajo; una fila ausente no equivale a cero y los pisos sobrantes penalizan en la cadena estricta.
 
 En la prueba de Calle 34 se midieron 40 llamadas, 113.738 triángulos y 54.957.600 bytes (página, trabajadores y lotes tras GC) en móvil. El frente central cambió de muro ciego a una sola puerta, aún sin el vidrio superior real. El resultado no justifica habilitar el piloto para jugar.
