@@ -1,6 +1,6 @@
 # De fotos de calle a fachadas: ensayo nacional (#282)
 
-El primer ensayo automático no se distribuye. Desde la tercera prueba hay una capa separada de 60 lecturas por tesela en `data/fachadas/`. El lote de producción de La Candelaria sigue pendiente de lectura.
+El primer ensayo automático no se distribuye. Desde la tercera prueba hay una capa separada de 60 lecturas por tesela en `data/fachadas/`. El primer lote de La Candelaria ya está integrado; véase el balance al final.
 
 ## Inventario y límites
 
@@ -71,7 +71,7 @@ npm run build
 node $D/comparar.mjs "$R"
 ```
 
-Repetir con la misma revisión omite las celdas terminadas; indicar revisión nueva y claves `x_y` para renovar solo las cambiadas. No se detectan cambios remotos automáticamente. Reservar un directorio nuevo si cambian los índices de huellas. Salidas: `mapa.png`, `tabla.csv`, `cobertura.csv`, por tesela `.enlaces.json`, `.estilo.json` y fichas. `src/bogota/ficha.js` valida la versión 1, la procedencia (visto, registro, estimado) y el ajuste de la arista tras el retiro. A revisada precede a B automática y C estimada. La elección de estilo por semilla conserva correlaciones de una muestra; no hay todavía muestra aprobada para aplicar a casas sin foto.
+Repetir con la misma revisión omite las celdas terminadas; indicar revisión nueva y claves `x_y` para renovar solo las cambiadas. No se detectan cambios remotos automáticamente. Reservar un directorio nuevo si cambian los índices de huellas. Salidas: `mapa.png`, `tabla.csv`, `cobertura.csv`, por tesela `.enlaces.json`, `.estilo.json` y fichas. `src/bogota/ficha.js` valida la versión 1, la procedencia (visto, registro, estimado) y el ajuste de la arista tras el retiro. A revisada precede a B automática y C estimada. La elección de estilo por semilla conserva correlaciones de una muestra; en el piloto no había todavía una muestra aprobada para aplicar a casas sin foto.
 
 ## Coste y decisión
 
@@ -178,3 +178,32 @@ python $D/fichas.py "$R" "$R/respuestas.jsonl" "$R/fichas-nuevas" candelaria
 ```
 
 Solo `candelaria/lote-01/` contiene la entrega: JPEG hasta 1.599 px y `lote.jsonl` con atribución por toma, fechas en milisegundos UTC, Mapillary CC BY-SA 4.0. Cambios: proyección, recorte, marcas y ocultación. Borrar los recortes después de la lectura. No sustituir la tesela publicada por una respuesta parcial. La generación usa las modas observadas del barrio para valores nulos, con vanos de igual número de pisos y valores genéricos si no hay muestra compatible. Estos campos llevan `estimado`; los ausentes de la cola quedan pendientes. La prueba `test/lecturas.browser.mjs` compara las huellas 39456 y 40253 con y sin la capa anterior; no son resultados del lote 01.
+## Incorporación del lote 01
+
+Esteban, versión 4, entregó 80 de 80. Antes de corregir, entre respuestas con control observable: pisos 36/37, color 32/38, balcón 38/40, cubierta 20/21 y cadena de vanos 16/18. No son tasas sobre 80 casas. Tras puntuar se corrigieron doce campos en diez fichas (`revisado`); el ensayo ciego no lee estas correcciones. Se conservan las 27 abstenciones sobre vanos como patrones `estimado` según ancho y pisos, no como aciertos. Los nulos de pisos, cubierta y balcón usan la moda del lote; para bloques altos sin cubierta legible se estima remate plano. Las alturas métricas siguen siendo estimaciones.
+
+La tesela reúne 99 fichas: 80 de este lote, 13 de ellas en huellas ya tratadas, más 19 anteriores. Hay 55 frentes nuevos o actualizados en la base y 23 en la capa adicional. Dos lecturas (10385 y 10442) coinciden con la Carrera 3: se conserva la interpretación manual. En 10140 la reserva vial corta el tramo ciego izquierdo: se guardan el segmento fotográfico y la arista restante, con los ejes reproyectados. No se amplía la tolerancia del selector. La capa adicional depende del índice, el presupuesto local, la proximidad y los espacios protegidos del jugador.
+
+`muestras-01.txt`: id, tres pares `xxyy` en porcentaje de la primera vista del montaje (pared, zócalo y carpintería), y opcionalmente centros horizontales por piso con anchos tras `:`. Se seleccionaron a mano entre las líneas, evitando cielo, carteles, sombras y máscaras. Se toma el percentil 65 de los píxeles próximos a la mediana local con corrección limitada por superficies neutras. La familia leída sirve de control visual y de alarma, nunca sustituye la muestra. Se revisaron los colores junto a los recortes. En 44 frentes hay medidas de posición; en los demás se reparte la fila. Un tono local no equivale al color de catálogo: iluminación, perspectiva, desgaste y mezcla de paños afectan la lectura. Donde no se distingue un zócalo independiente se muestrea la parte baja. Molduras y altura del zócalo se simplifican. Las 145 vistas proceden de 142 panoramas; crédito por toma en `fotos` y por panorama en las fuentes del juego. Mapillary, CC BY-SA 4.0. No se distribuyen recortes.
+
+El grupo `estimado` solo contiene huellas de esta revisión con centroide dentro del límite de La Candelaria, fuera de las exclusiones y sin lectura o ancla manual. Se eligieron superficies de 24 a 240 m² y como máximo dos pisos registrados. En la comprobación nacional, de 1.964 candidatas quedaron 1.271 de base y 655 adicionales con estilo C después del retiro y la adaptación a la pendiente. No son 1.926 fotos. Color, zócalo y cubierta se fijan por huella, sin más materiales por edificio. Se descartan cobertizos y edificios que pasan de dos pisos al resolver el terreno. El inventario no da fecha ni estilo de construcción: no se puede excluir todo inmueble moderno bajo. La cubierta inclinada de las estimaciones se limita a cuadriláteros; para los demás se aproxima el tejar con color y alero. No se modifican las colisiones.
+
+```sh
+D=scripts/fachadas
+# Guardar la capa anterior fuera del repositorio. No alimentar la prueba ciega con la revisión.
+git show 463173b:data/fachadas/-741_45.json > "$R/anterior.json"
+python "$D/candelaria.py" "$R" "$R/anterior.json" data/fachadas/-741_45.json
+node "$D/validar-barrio.mjs" "$MAPA" "$EXTRA"
+npm run build
+node "$D/comparar-barrio.mjs" "$R" "$R/comparacion" despues
+```
+
+Para `antes`, ejecutar el mismo comparador sobre la compilación de 463173b con su JSON, no con toda la capa desconectada. Para `noche`, usar la unión local con bf8453e. La cámara usa el punto de la primera toma, a 1,68 m del terreno, centro de arista 1,10 m por encima del ojo, 68° verticales, 1920 × 1080. Las tres vistas oblicuas apuntan 0,85 longitudes de arista hacia la derecha y 0,45 m sobre el ojo. La foto es una rectificación, no una perspectiva del motor. Comparar de día a las 12; la comprobación nocturna es a las 21.
+
+| Ronda | Diferencias y cambios |
+|---|---|
+| 1 | Ejes demasiado regulares: usar los centros leídos. Portones estrechos: medir anchos y limitar por los vecinos. Casas contiguas de ladrillo genérico: separar el grupo C con cal, teja y zócalo. |
+| 2 | Zócalos bajos o confundidos con pared: revisar puntos y altura. Puertas lisas: cuarterones y herraje. Fachadas sin relieve entre plantas: cornisas y recercados. |
+| 3 | Tonos de sombra o vidrio en vez de muro: volver a muestrear contra la familia leída. Umbrales suspendidos en pendiente: ajustar a la cota local. Ventanas altas sin antepecho: añadir balaustres cortos en los frentes con molduras. |
+
+Las esquinas, los huecos ocultos, los edificios altos y las medianeras siguen simplificados. La comparación muestra semejanza de conjunto, no una réplica predial.
