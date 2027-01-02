@@ -17,15 +17,43 @@ export function redLocal() {
     if (!nodos.has(k)) nodos.set(k,{k,x,z,degree:0,out:[]});
     return nodos.get(k);
   }
-  function* abrir(roads) {
-    for (const r of roads) {
+  const firmas = new WeakMap();
+  function firma(r) {
+    // La tesela dueña cambia incluso para copias idénticas de QTS1.
+    if (!firmas.has(r)) firmas.set(r,JSON.stringify([
+      r.kind,r.width,r.sentido,r.oneway,r.bridge,r.tunnel,r.line,r.cotas,
+    ]));
+    return firmas.get(r);
+  }
+  function adoptar(t) {
+    const r=t.arcos[0].road;
+    for (const b of activos.values()) {
+      if (!b.iter) continue;
+      if (!b.porId) {
+        b.porId=new Map();
+        for (const candidato of b.datos.roads) {
+          const grupo=b.porId.get(candidato.id);
+          if (grupo) grupo.push(candidato);
+          else b.porId.set(candidato.id,[candidato]);
+        }
+      }
+      if (!b.porId.get(r.id)?.some(candidato=>firma(candidato)===firma(r))) continue;
+      // El bloque ya cargado toma la copia antes de que su iterador llegue al tramo.
+      b.adoptados.add(t); b.lista.push(t); t.n++;
+      return true;
+    }
+    return false;
+  }
+  function* abrir(bloque) {
+    for (const r of bloque.datos.roads) {
       if (!transitables.has(r.kind)) { yield; continue; }
       for (let i=1;i<r.line.length;i++) {
         let a=nodo(r,i-1), b=nodo(r,i);
         if (a===b) { if (!a.degree) nodos.delete(a.k); yield; continue; }
         const k=`${r.id}/${a.k}/${b.k}`;
         let t=tramos.get(k);
-        if (t && !t.n && JSON.stringify(t.arcos[0].road)!==JSON.stringify(r)) {
+        if (t && bloque.adoptados.delete(t)) { yield; continue; }
+        if (t && !t.n && firma(t.arcos[0].road)!==firma(r)) {
           eliminar(t);
           a=nodo(r,i-1); b=nodo(r,i);
           t=null;
@@ -62,19 +90,22 @@ export function redLocal() {
       activos.delete(k);
       if (b.lista.length) bajas.push(b.lista);
     }
-    for (const [k,{datos}] of bloques) if (datos && !activos.has(k))
-      activos.set(k,{datos,lista:[],iter:abrir(datos.roads)});
+    for (const [k,{datos}] of bloques) if (datos && !activos.has(k)) {
+      const b={datos,lista:[],adoptados:new Set()};
+      b.iter=abrir(b);
+      activos.set(k,b);
+    }
     const sinCopias = [];
     while (bajas.length && presupuesto>0) {
       const l=bajas.at(-1);
       const t=l.pop();
-      if (!--t.n) sinCopias.push(t);
+      if (!--t.n && !adoptar(t)) sinCopias.push(t);
       presupuesto--;
       if (!l.length) bajas.pop();
     }
     for (const b of activos.values()) while (b.iter && presupuesto>0) {
       const {done,value}=b.iter.next();
-      if (done) b.iter=null;
+      if (done) { b.iter=null; b.porId=null; }
       if (value) b.lista.push(value);
       presupuesto--;
     }
