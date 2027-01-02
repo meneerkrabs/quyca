@@ -1,7 +1,7 @@
 // Croquis propios de sectores bajos, no límites ni tasas municipales.
 // Licencia MIT para el croquis. Solo se citan hechos del INS, sin redistribuir sus tablas.
 // https://www.ins.gov.co/buscador-eventos/BoletinEpidemiologico/2026_Boletin_epidemiologico_semana_43.pdf
-// https://www.cdc.gov/malaria/travelers/country_table/c.html
+// https://wwwnc.cdc.gov/travel/destinations/traveler/none/colombia
 // BES 43 de 2026: 69 314 casos, 68 562 no complicados. Participación en estos últimos,
 // no probabilidad individual. Los seis departamentos son una selección para el piloto.
 export const fuente = 'INS · BES 43/2026 · CDC < 1.700 m';
