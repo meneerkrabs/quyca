@@ -33,14 +33,14 @@ try {
   await cdp.send('Emulation.setCPUThrottlingRate',{rate:3});
   await p.waitForFunction(()=>{
     let hay=false;
-    quyca.ctx.scene.traverse(m=>{ if(m.geometry?.attributes.surface) hay=true; });
+    quyca.ctx.scene.traverse(m=>{ if(!m.isInstancedMesh && m.geometry?.attributes.surface && m.geometry.attributes.uv) hay=true; });
     return hay;
   });
   const resultado=await p.evaluate(()=>{
     const {ctx:c}=quyca, T=c.THREE, gl=c.renderer;
     gl.setAnimationLoop(null);
     let material;
-    c.scene.traverse(m=>{ if(m.geometry?.attributes.surface) material=m.material; });
+    c.scene.traverse(m=>{ if(!m.isInstancedMesh && m.geometry?.attributes.surface && m.geometry.attributes.uv) material=m.material; });
     const geo=new T.PlaneGeometry(12,8), uv=geo.attributes.uv;
     for(let i=0;i<4;i++) uv.setXY(i,uv.getX(i)*9,uv.getY(i)*5);
     geo.setAttribute('surface',new T.Uint8BufferAttribute([3,3,3,3],1));
