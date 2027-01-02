@@ -19,3 +19,9 @@ test('Alumbrado estimado estable, sin postes aislados ni restos al viajar', () =
   assert.equal(repartir([via],casas,{x:500,z:0}).length,0);
   assert.equal(repartir([{...via,kind:'path'}],casas,p).length,0);
 });
+import { preferencia } from '../src/drive/camera.js';
+test('Partidas antiguas y almacenamiento restringido conservan la vista exterior', () => {
+  assert.equal(preferencia({getItem:()=>null},'vista'),false);
+  assert.equal(preferencia({getItem:()=> 'cabina'},'vista'),true);
+  assert.equal(preferencia(null,'vista'),false);
+});

@@ -7,6 +7,7 @@ import { engine } from '../drive/audio.js';
 export function create(ctx) {
   const drive = controller(ctx), poll = controls(ctx), audio = engine(ctx);
   const camera = follow(ctx, drive.space), draw = models(ctx);
+  let panel, cargando;
   ctx.drive = {
     resetInput: poll.reset,
     get pose() { return drive.pose; },
@@ -26,9 +27,18 @@ export function create(ctx) {
       if(!ctx.player.sentado) drive.update(dt);
       audio();
       // Zee en bus nemen de speler over: laat het figuur niet bevroren achter.
-      if (ctx.player.busy) return draw.clear();
-      const pose = drive.pose;
-      draw(dt, ctx.drive.parked, camera(dt, pose), pose);
+      if (ctx.player.busy) {
+        panel?.(0,null,false);
+        return draw.clear();
+      }
+      const pose = drive.pose, primera = camera(dt,pose);
+      const cerrada = primera && !pose.passenger && ['auto','taxi','pickup','suv'].includes(pose.vehicle);
+      if (cerrada && !cargando && ctx.hud) {
+        cargando = import('../drive/cabina.js').then(m => { panel=m.cabina(ctx); })
+          .catch(() => { cargando=null; });
+      }
+      panel?.(dt,pose,cerrada);
+      draw(dt, ctx.drive.parked, primera, pose, cerrada && !!panel);
     },
   };
 }

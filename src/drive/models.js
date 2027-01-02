@@ -29,7 +29,7 @@ export function models(ctx) {
     const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
-  const draw = (dt, parked, first, jugador = p) => {
+  const draw = (dt, parked, first, jugador = p, interior = false) => {
     const p = jugador;
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
@@ -70,7 +70,7 @@ export function models(ctx) {
           : { x: -seat.x, y: seat.y - HIP[seat.clip], z: -seat.z, yaw: Math.PI, look: PLAYER, helmet,
             clip: seat.clip, parent: root });
       }
-      fleet.add({ kind, player: true, x: root.position.x, y: root.position.y, z: root.position.z, yaw: car.yaw + Math.PI,
+      if (!interior) fleet.add({ kind, player: true, x: root.position.x, y: root.position.y, z: root.position.z, yaw: car.yaw + Math.PI,
         pitch: -root.rotation.x, roll: -root.rotation.z, speed: car.speed, steer: car.steer,
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
