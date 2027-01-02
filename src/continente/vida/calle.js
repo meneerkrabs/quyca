@@ -236,6 +236,24 @@ export function calle(ctx,semilla=715) {
       }
     }
   }
+  // Dos carrocerías ya en contacto no se liberan al caducar el turno.
+  // Retrocede primero el que tiene al otro delante. Dar espacio en cadena
+  // por las mismas huellas, sin reservar un carril nuevo ni mover al líder.
+  function dejarPaso(c,otro) {
+    const fila=new Set([otro]);
+    function ceder(a) {
+      if(fila.has(a) || a.repliegue || a.fall || a.speed>.15) return;
+      fila.add(a);
+      const i=a.ruta.findLastIndex(q=>q.d<=a.avance-7);
+      if(i<0) return;
+      a.repliegue={i,salida:a.ruta.slice(i)};
+      a.revision=(a.revision??0)+1; a.turno=null; a.reservas.length=0;
+      a.ultimoIntento=tiempo+12;
+      for(const b of cars) if(b.causa===a.id && distancia2(b,a)<100 &&
+        (a.x-b.x)*b.dx+(a.z-b.z)*b.dz>0) ceder(b);
+    }
+    ceder(c);
+  }
   // Si nos cerraron el paso, volver por las huellas ya recorridas hasta
   // el inicio de un desvío completo. Nunca retroceder a ciegas ni saltar.
   function* desbloquear(c) {
@@ -243,6 +261,11 @@ export function calle(ctx,semilla=715) {
     c.ultimoIntento=tiempo+4;
     const obstaculo=c.causa==='jugador'?p:dynamic.get(c.causa)??cars.find(o=>o.id===c.causa);
     const fin=c.ruta.at(-1);
+    if(c.wait>25 && obstaculo?.causa===c.id && obstaculo.wait>2 && !obstaculo.repliegue &&
+        (obstaculo.x-c.x)*c.dx+(obstaculo.z-c.z)*c.dz>0) {
+      dejarPaso(c,obstaculo);
+      if(c.repliegue) return;
+    }
     // Si el de delante necesita retroceder, hacer espacio una sola vez por
     // encuentro. No competir por cambiar de carril en la misma dirección.
     if(obstaculo?.repliegue && !obstaculo.cedido && obstaculo!==c.cedido &&
