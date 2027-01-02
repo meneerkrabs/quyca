@@ -7,7 +7,7 @@ import { dispose } from '../interiors/scene.js';
 import { ocupadoAlCargar } from './obstaculos.js';
 import { fuente } from './carga.js';
 import { FIRMA_LUGARES } from './publicado.js';
-import { rotulo, fachadas, visibles, despejar } from './fachadas.js';
+import { rotulo, fachadas, visibles, despejar, isla } from './fachadas.js';
 import { sala, acciones } from './sala.js';
 
 export function visitas(
@@ -278,7 +278,7 @@ export function visitas(
     for (const l of candidatos)
       if (l.formato === 'gasolinera') {
         l.surtidorExterior = !!ctx.tanqueo;
-        l.isla = !l.surtidorExterior && l.frente && isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
+        l.isla = !l.surtidorExterior && !!l.frente && isla(l.frente, world.space, world.space.ground(l.frente.x, l.frente.z));
       }
     const gente = ctx.vida?.peatones?.() ?? [];
     const lista = candidatos.filter((l) =>
