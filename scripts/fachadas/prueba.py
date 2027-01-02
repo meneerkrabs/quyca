@@ -55,4 +55,54 @@ class Prueba(unittest.TestCase):
         self.assertEqual(valores(dict(vanos='pv/v-',balcon=False)),[None,None,3,'pv/v-',False,None])
         self.assertEqual(valores(dict(vanos=None)),[None]*6)
 
+    def test_lote_reanudable(self):
+        import json, tempfile
+        from lotes import preparar, Image, Path, nombre, montar
+        with tempfile.TemporaryDirectory() as carpeta:
+            raiz = Path(carpeta)
+            (raiz/'vistas').mkdir()
+            vistas = [dict(autor='ejemplo',foto=str(j),fecha=123) for j in range(3)]
+            f = dict(id=1,huella=4,arista=0,vistas=vistas)
+            for v in vistas:
+                Image.new('RGB',(720,300),'red').save(raiz/'vistas'/nombre(f,v))
+            (raiz/'cruce.json').write_text(json.dumps(dict(total=1,frentes=[f])))
+            (raiz/'revision-barrio.json').write_text(json.dumps({'1':dict(usar='132',tapar=[[5,5,10,10]])}))
+            preparar(raiz)
+            lote = raiz/'candelaria/lote-01'
+            foto = lote/'1.jpg'; fecha = foto.stat().st_mtime_ns
+            with Image.open(foto) as img:
+                self.assertLessEqual(img.width,1600)
+                self.assertLess(img.getpixel((120,20))[0],60)
+            fila = json.loads((lote/'lote.jsonl').read_text())
+            self.assertEqual(set(fila),{'id','archivo','fotos','licencia'})
+            self.assertEqual([v['foto'] for v in fila['fotos']],['0','2','1'])
+            preparar(raiz)
+            self.assertEqual(fecha,foto.stat().st_mtime_ns)
+            for usar in ('0','11','4',''):
+                with self.assertRaises(ValueError): montar(raiz,f,dict(usar=usar))
+
+    def test_estilo_barrio(self):
+        from fichas import ficha, COLORES
+        campos = dict(pisos=None,color=None,vanos=None,balcon=None,techo=None)
+        e = dict(lector='prueba',version='4',campos=campos)
+        f = dict(huella=3,arista=2,extremos=[[0,0],[4,0]],vistas=[dict(autor='ejemplo',fecha=123,foto='4',lado=-1)])
+        muestra = [dict(pisos=1,color='azul',vanos='vp',balcon=True,techo='plano')]
+        c = ficha(e,f,muestra)
+        self.assertEqual((c['nivel'],c['pared'],c['vanos']),('C',COLORES['azul'],'vp'))
+        self.assertEqual(set(c['origen'].values()),{'estimado'})
+        campos.update(balcon=False,pisos=2)
+        b = ficha(e,f,muestra)
+        self.assertEqual((b['nivel'],b['versionLector'],b['lector']),('B','4','prueba'))
+        self.assertEqual(b['origen']['balcon'],'visto')
+        self.assertFalse(b['balcon'])
+        self.assertEqual(len(b['vanos'].split('/')),2)
+
+    def test_claves_repetidas(self):
+        from fichas import leer
+        from unittest.mock import Mock
+        archivo = Mock()
+        archivo.read_text.return_value = ('{"id":1,"id":2,"lector":"prueba","version":"1",'
+            '"campos":{"pisos":1,"color":null,"vanos":null,"balcon":null,"techo":null}}')
+        with self.assertRaises(ValueError): leer(archivo,{1,2})
+
 if __name__ == '__main__': unittest.main()

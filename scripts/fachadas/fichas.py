@@ -10,9 +10,13 @@ COLORES = dict(blanco=0xefece2,gris=0x989797,amarillo=0xf9cd73,azul=0x548abe,ver
 
 
 def leer(archivo,ids):
+    def sin_repetir(pares):
+        objeto = dict(pares)
+        if len(objeto)!=len(pares): raise ValueError('Clave JSON repetida')
+        return objeto
     filas = {}; lectores = set()
     for i,s in enumerate(archivo.read_text().splitlines(),1):
-        e = json.loads(s)
+        e = json.loads(s,object_pairs_hook=sin_repetir)
         if not respuesta(e) or e['id'] not in ids or e['id'] in filas or not all(
                 re.fullmatch(r'[\w .-]{1,48}',e[k]) for k in ('lector','version')):
             raise ValueError(f'Respuesta incorrecta o repetida en línea {i}')

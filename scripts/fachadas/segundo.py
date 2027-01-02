@@ -39,8 +39,12 @@ def aperturas(a,b):
 
 def puntuar(raiz,archivo,lote='2'):
     control = json.loads((raiz/f'referencia-{lote}.json').read_text())
-    ids = {f['id'] for f in filas(raiz/f'lote-esteban-{lote.split(".")[0]}.jsonl')}
-    if ids!={int(k) for k in control}: raise ValueError('Referencia incompleta')
+    if lote=='candelaria':
+        ids = {f['id'] for f in json.loads((raiz/'entregadas.json').read_text())}
+        if len(control)!=40 or not {int(k) for k in control}<=ids: raise ValueError('Control ajeno al lote')
+    else:
+        ids = {f['id'] for f in filas(raiz/f'lote-esteban-{lote.split(".")[0]}.jsonl')}
+        if ids!={int(k) for k in control}: raise ValueError('Referencia incompleta')
     lectores = {}
     local = archivo.suffix=='.json'
     registros = json.loads(archivo.read_text()).values() if local else filas(archivo)
@@ -52,7 +56,7 @@ def puntuar(raiz,archivo,lote='2'):
             # La contradicción de filas se cuenta como error de posición, nunca se corrige.
         lectores[f['id']]=f
     print('Entregadas, pendientes, inválidas:',len(lectores),len(ids-set(lectores)),sum(not respuesta(f) for f in lectores.values()))
-    grupos = [ids]
+    grupos = [{int(k) for k in control}]
     if lote.startswith('2'): grupos.extend([{i for i in ids if i>=200},{i for i in ids if i<200}])
     for grupo in grupos:
         print('Grupo',len(grupo),'aciertos, respondidos, observables')
