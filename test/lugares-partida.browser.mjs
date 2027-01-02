@@ -37,6 +37,20 @@ async function entrar(p,formato){
  await p.keyboard.press('f');await p.waitForFunction(()=>quyca.ctx.lugares.dentro,null,{timeout:3000});
 }
 try{
+ await caso('checkpoint pasivo de isla oculta no invalida compra',async(p,c)=>{
+  await ir(p,isla);
+  await p.evaluate(()=>{
+   quyca.ctx.renderer.setAnimationLoop(null);
+   Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+  });
+  const otra=await c.newPage();await ir(otra,continente);await entrar(otra,'tienda');
+  const antes=await leer(otra);
+  await p.evaluate(()=>quyca.modules.game.update(11));
+  assert.deepEqual(await leer(otra),antes,'La isla oculta no debe escribir un checkpoint pasivo');
+  assert.equal(await otra.locator('[data-partida-antigua]').count(),0);
+  await accion(otra).click();
+  assert.equal((await leer(otra)).cash,antes.cash-1500);
+ });
  await caso('checkpoint obsoleto de isla',async(p,c)=>{
   await ir(p,isla);const otra=await c.newPage();await ir(otra,continente);await entrar(otra,'tienda');await accion(otra).click();
   const nuevo=await leer(otra);assert.ok(nuevo.cash<85000);
