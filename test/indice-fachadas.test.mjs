@@ -15,3 +15,12 @@ test('exige procedencia por campo y coherencia vertical',()=>{
   assert.ok(!valida({...ficha,vanos:'p/v'}));
   assert.ok(!valida({...ficha,vanos:'texto'}));
 });
+import { estilo } from '../src/bogota/ficha.js';
+test('el estilo conserva la distribución y no atribuye una foto a otra casa',()=>{
+  const a=estilo([ficha,{...ficha,pared:0}],'-732_71',33,0,1);
+  assert.deepEqual(a,estilo([ficha,{...ficha,pared:0}],'-732_71',33,0,1));
+  assert.ok(valida(a));
+  assert.equal(a.nivel,'C');
+  assert.equal(a.foto,undefined);
+  assert.equal(a.huella,33);
+});

@@ -12,3 +12,16 @@ export function valida(f) {
     f.licencia==='CC BY-SA 4.0' && (f.nivel==='C' ? campos.every(c=>f.origen[c]==='estimado') :
       !!(f.lector && f.fuente && f.autor && f.fecha && f.foto));
 }
+// Muestreo de fichas completas: conserva la correlación entre pisos y vanos.
+export function estilo(muestra, zona, huella, arista, lado) {
+  const candidatas = muestra.filter(f=>f.nivel!=='C' && valida(f)).sort((a,b)=>a.huella-b.huella);
+  if (!candidatas.length) return;
+  let semilla = 2166136261;
+  for (const c of `${zona}:${huella}`) semilla = Math.imul(semilla ^ c.charCodeAt(0),16777619);
+  const elegida = candidatas[(semilla>>>0)%candidatas.length];
+  return {
+    version:1,nivel:'C',huella,arista,lado,zona,licencia:elegida.licencia,
+    ...Object.fromEntries(campos.map(c=>[c,elegida[c]])),
+    origen:Object.fromEntries(campos.map(c=>[c,'estimado'])),
+  };
+}
