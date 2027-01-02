@@ -35,7 +35,7 @@ export function automatic(ctx,source) {
   function stop(message) {
     braking=false;
     hold=false;
-    edges=pass=waiting=carril=null;
+    edges=pass=waiting=carril=orilla=null;
     if(message) notify(message);
   }
   let destination,endpoint,calles,carril,metros;
@@ -60,6 +60,63 @@ export function automatic(ctx,source) {
       if(free(q)) { endpoint=q; last.length=length-d+1; break; }
     }
   }
+  // El rechazo no es una llegada. Usar solo una recta pavimentada que
+  // admita toda la maniobra. Probar marcha atrás si la nariz está cerrada.
+  let orilla, ultimoBorde;
+  function arrimar(motivo) {
+    stop();
+    const {space}=ctx.drive, {radius:r,wheelbase}=profiles[p.vehicle];
+    const via=space.at?.(p.x,p.z);
+    const sinEspacio=()=>{
+      hold=true;
+      notify(motivo+t('. Geen veilige uitwijkplek','. Sin espacio seguro para orillarse'));
+      return false;
+    };
+    if(ultimoBorde && distance(p,ultimoBorde)<.5) { hold=true; notify(motivo); return false; }
+    ultimoBorde={x:p.x,z:p.z};
+    if(!via?.line || !space.contact || !/^(trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|track)$/.test(via.kind)) return sinEspacio();
+    for(let i=1;i<via.line.length;i++) {
+      const [x,z]=via.line[i-1], [X,Z]=via.line[i], l=Math.hypot(X-x,Z-z);
+      if(!l) continue;
+      const signo=Math.sign((x-X)*Math.sin(p.yaw)+(z-Z)*Math.cos(p.yaw));
+      const u=signo*(X-x)/l,v=signo*(Z-z)/l;
+      if(-u*Math.sin(p.yaw)-v*Math.cos(p.yaw)<.94) continue;
+      const inicio=((p.x-x)*u+(p.z-z)*v)*signo;
+      const lado=(p.z-z)*u-(p.x-x)*v, ancho=via.width/2-r-.12;
+      if(inicio<0 || inicio>l || Math.abs(lado)>via.width/2-r || ancho<.3) continue;
+      const ajuste=(lado<-.3?-ancho:ancho)-lado;
+      if(Math.abs(ajuste)<.15) { hold=true; notify(motivo); return false; }
+      const largo=Math.max(4,Math.sqrt(7*wheelbase*Math.abs(ajuste)));
+      for(const marcha of [1,-1]) {
+        const pasos=Math.ceil(largo/.12), puntos=[];
+        for(let j=1;j<=pasos;j++) {
+          const t=j/pasos, avance=marcha*largo*t,h=ajuste*t*t*(3-2*t);
+          if(inicio+avance*signo<0 || inicio+avance*signo>l) break;
+          const giro=marcha*6*ajuste*t*(1-t)/largo;
+          const q={x:p.x+avance*u-h*v,z:p.z+avance*v+h*u,yaw:Math.atan2(-u+giro*v,-v-giro*u),vehicle:p.vehicle};
+          if(!ctx.world.listo(q.x,q.z) || !space.dry(q) || space.contact(q,q.x,q.z)) break;
+          puntos.push(q);
+        }
+        if(puntos.length!==pasos) continue;
+        orilla={puntos,marcha,motivo,i:0};
+        notify(motivo+t('. Naar de kant','. Orillándose'));
+        return false;
+      }
+    }
+    return sinEspacio();
+  }
+  function orillarse() {
+    const {puntos,marcha,motivo,i}=orilla, q=puntos[i];
+    if(!q || distance(p,q)>.35 || !ctx.world.listo(q.x,q.z) || ctx.drive.space.contact(q,q.x,q.z)) {
+      p.speed=0; park(); ultimoBorde={x:p.x,z:p.z};
+      notify(motivo+(q?t('. Uitwijkplek geblokkeerd','. Maniobra bloqueada'):t('. Aan de kant','. Al borde de la vía')));
+      return {dx:0,dz:0};
+    }
+    const paso=Math.min(distance(p,q),1.6*DT), k=paso/(distance(p,q)||1);
+    if(k===1 || !paso) orilla.i++;
+    p.speed=marcha*paso/DT; p.yaw=q.yaw;
+    return {dx:(q.x-p.x)*k,dz:(q.z-p.z)*k};
+  }
   function start(goal,alternativa=false) {
     if(!allowed() || ctx.police?.stopping) return false;
     braking=false;
@@ -70,10 +127,11 @@ export function automatic(ctx,source) {
       destination=goal && {...goal};
       if(goal && distance(p,goal)<5 && free(p)) { park(); notify(arrival()); return true; }
       const ruta=goal && plan(p,goal,{r,end,radio:wheelbase*1.15,cruise:10},alternativa?q=>free({...q,vehicle:p.vehicle,yaw:Math.atan2(-q.dx,-q.dz)}):null);
-      if(!ruta) { stop(t('Geen route','Sin ruta')); return false; }
+      if(!ruta) return arrimar(t('Geen route','Sin ruta'));
       const {x,z,dx,dz}=ruta.at(-1);
       endpoint={x,z,yaw:Math.atan2(-dx,-dz),vehicle:p.vehicle};
-      if(!free(endpoint)) { stop(t('Geen vrije stopplek','Sin espacio para parar')); return false; }
+      if(!free(endpoint)) return arrimar(t('Geen vrije stopplek','Sin espacio para parar'));
+      ultimoBorde=null;
       edges=carril=ruta; metros=blocked=revision=cruce=0; retroceso=null; reintento=-1;
       if(distance(endpoint,goal)>5.5) notify(t('Geen route tot het doel. Naar het dichtstbijzijnde bereikbare punt','Sin ruta hasta la meta. Al punto accesible más cercano'));
       else notify(t('Automatisch rijden','Conducción automática')+(goal.name?' · '+goal.name:''));
@@ -112,7 +170,7 @@ export function automatic(ctx,source) {
     return true;
   }
   function cancel() {
-    if((edges || hold) && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
+    if((edges || orilla || hold) && (!allowed() || input.throttle || input.brake || input.handbrake || input.steer || input.reset || input.enter)) stop();
   }
   // Avanzar solo lo recorrido: un contacto físico no autoriza saltar al
   // siguiente punto de la tabla. Conservar el resolvedor de golpes de control.
@@ -157,6 +215,7 @@ export function automatic(ctx,source) {
     return {dx:x-p.x,dz:z-p.z};
   }
   function seguir() {
+    if(orilla) return orillarse();
     if(!carril) return;
     const salida=sacarCapo();
     if(salida) { blocked+=DT; return salida; }
@@ -173,8 +232,8 @@ export function automatic(ctx,source) {
     const fin=carril.at(-1).d;
     if(distance(p,endpoint)<.3 || blocked>17) {
       p.speed=0;
-      stop(blocked>17?t('Route geblokkeerd','Ruta bloqueada'):arrival());
-      hold=true;
+      if(blocked>17) arrimar(t('Route geblokkeerd','Ruta bloqueada'));
+      else { stop(arrival()); hold=true; }
       return {dx:0,dz:0};
     }
     if((cruce-=DT)<=0) { cruce=.075; ceder=pasoPeatonal(); }
@@ -360,5 +419,5 @@ export function automatic(ctx,source) {
     return false;
   }
   function park() { stop(); hold=true; }
-  return {start,stop,park,cancel,controls,seguir,necesita,previsto,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!edges;}};
+  return {start,stop,park,cancel,controls,seguir,necesita,previsto,allowed,get destination(){return edges && destination;},get endpoint(){return edges && endpoint;},get active(){return !!(edges || orilla);}};
 }

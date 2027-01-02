@@ -287,3 +287,22 @@ test('el automático no acepta una meta en el extremo de un callejón sin espaci
   auto.stop();
   assert.ok(!auto.necesita({x:100,y:10,z:0,r:1,end:1}));
 });
+test('sin ruta se arrima al borde sin saltar ni anunciar una llegada',()=>{
+  const ctx=contexto(),avisos=[];
+  ctx.input={}; ctx.t=(_,es)=>es; ctx.bus.emit=(_,o)=>avisos.push(o.text);
+  Object.assign(ctx.player,{mode:'voertuig',vehicle:'auto',yaw:-Math.PI/2,speed:0,z:0});
+  Object.assign(ctx.drive.space,{at:()=>ctx.world.roads[0],dry:()=>true,contact:()=>null});
+  const auto=automatic(ctx,()=>null),p=ctx.player;
+  assert.equal(auto.start({x:60,z:70}),false);
+  for(let i=0;i<1200 && auto.active;i++) {
+    const {dx,dz}=auto.seguir();
+    assert.ok(Math.hypot(dx,dz)<.03);
+    p.x+=dx; p.z+=dz;
+    assert.ok(Math.abs(p.z)<=2);
+  }
+  assert.ok(p.z>1.8 && !auto.active);
+  assert.match(avisos.at(-1),/Sin ruta/);
+  assert.ok(!avisos.includes('Llegaste'));
+  const antes=p.x;
+  assert.ok(!auto.start({x:60,z:70}) && !auto.active && p.x===antes);
+});
