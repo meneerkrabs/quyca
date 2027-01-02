@@ -1,3 +1,4 @@
+import { valida } from '../salud/reglas.js';
 import { llenos } from '../combustible/tanque.js';
 import { validDelivery } from './domicilio.js';
 import { validMeal } from '../interiors/mesa.js';
@@ -134,6 +135,10 @@ export function restore(raw) {
     const { minuto, dia } = raw.amanecer;
     check(Number.isSafeInteger(minuto) && minuto >= 0 && Number.isInteger(dia) && dia >= 0 && dia < 7);
     s.amanecer = { minuto, dia };
+  }
+  if (raw.salud !== undefined) {
+    check(valida(raw.salud));
+    s.salud = { ...raw.salud };
   }
   return s;
 }
