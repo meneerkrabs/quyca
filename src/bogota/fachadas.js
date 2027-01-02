@@ -67,6 +67,13 @@ export function construir(t, casas, ids, x, z, detalle) {
     });
     // Eje local hacia el norte; profundidad positiva hacia la calle.
     const punto=(s,h,r)=>[a+u*s+lado*v*r,suelo+h,b+v*s-lado*u*r];
+    // Ondulación de pocos milímetros; mantener rectos los cantos de los vanos.
+    function panete(i,j,y,h,tono) {
+      if (!detalle || j-i<.55 || h-y<.42) return plano(i,j,y,h,0,tono);
+      const m=punto((i+j)/2,(y+h)/2,.009*Math.sin(i*13+h*7));
+      const esquinas=[punto(i,y,0),punto(j,y,0),punto(j,h,0),punto(i,h,0)];
+      esquinas.forEach((p,k)=>cara([p,esquinas[(k+1)%4],m],tono));
+    }
     function plano(i,j,y,h,r,color) {
       if(j>i && h>y) cara([punto(i,y,r),punto(j,y,r),punto(j,h,r),punto(i,h,r)],color);
     }
@@ -104,6 +111,13 @@ export function construir(t, casas, ids, x, z, detalle) {
           cara([piso(s,i,.14),piso(e-.006,i,.14),piso(e-.006,f,.14),piso(s,f,.14)],
             [0xc4866d,0xd89b81,0xd69c85,0xc18b7a,0xce957e][(k*3+j*j+k*j)%5]);
         }
+        if (k%11===3) {
+          cara([piso(s,.54,.144),piso(e,.54,.144),piso(e,.87,.144),piso(s,.87,.144)],0x594e42);
+          for(let j=0;j<6;j++) {
+            const m=s+j*.07;
+            cara([piso(m,.54,.148),piso(m+.027,.54,.148),piso(m+.027,.87,.148),piso(m,.87,.148)],0x85796a);
+          }
+        }
         cara([piso(s,1,.14),piso(e,1,.14),piso(e,1,.04),piso(s,1,.04)],0x807167);
       }
     }
@@ -119,20 +133,25 @@ export function construir(t, casas, ids, x, z, detalle) {
       }
       function muro(i,j,y,h) {
         plano(i,j,y,Math.min(.8,h),0,zocalo);
-        plano(i,j,Math.max(.8,y),h,0,pared);
+        panete(i,j,Math.max(.8,y),h,pared);
+        if (detalle && y<.2 && j-i>.25) {
+          const altura=.22+.09*Math.sin(i*13), oscuro=new Color(zocalo).multiplyScalar(.74).getHex();
+          cara([punto(i,-.1,.005),punto(j,-.1,.005),punto(j,altura,.005),punto(i,.24,.005)],oscuro);
+        }
       }
       niveles.forEach((fila,n)=>{
         const paso=(r-l)/fila.length, piso=altura/niveles.length, y=n*piso, fin=y+piso;
         [...fila].forEach((tipo,k)=>{
           const i=l+k*paso, j=i+paso, centro=(i+j)/2;
           if(tipo==='-') return muro(i,j,n?y:-4,fin);
-          const madera=ficha.huella===40531 && tipo==='p'?0x582b29:ficha.madera;
+          const madera=ficha.huella===40531 && tipo==='p'?0x582b29:
+            ficha.foto===45 && lado<0?0xf4efe3:ficha.madera;
           const puerta='pgbt'.includes(tipo), ancho=Math.min(paso*.84,tipo==='g'||tipo==='t'?3.5:puerta?1.18:1.12);
           const iz=centro-ancho/2, de=centro+ancho/2;
-          const pie=y+(puerta?.12:tipo==='r'?1.5:.98), dintel=y+Math.min(piso-.45,puerta?2.72:2.88);
+          const pie=y+(puerta?.12:tipo==='r'?1.5:1.06), dintel=y+Math.min(piso-.45,puerta?2.66:2.84);
           muro(i,iz,n?y:-4,fin); muro(de,j,n?y:-4,fin);
           muro(iz,de,n?y:-4,pie); muro(iz,de,dintel,fin);
-          caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:ficha.huella===40531?0x2a5343:0x26312e);
+          caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:ficha.huella===40531?0x39735a:0x26312e);
           if(!detalle) return;
           const moldura=ficha.foto===45 && lado<0 || ficha.foto===46 && lado>0;
           const marco=moldura?0xf9f2e6:madera;
@@ -153,12 +172,13 @@ export function construir(t, casas, ids, x, z, detalle) {
             }
           }
           if (ficha.huella===40531 && tipo==='p') {
+            for(let m=iz+.12;m<de;m+=.15) plano(m,m+.014,pie,dintel,-.13,0x281a1b);
             for(let h=pie+.17;h<dintel;h+=.57) caja(iz,de,h,h+.029,.035,.065,0x593e33);
             plano(iz-.89,iz-.28,.36,.87,.02,0x292325);
             for(let h=.39;h<.9;h+=.15) plano(iz-.9,iz-.27,h,h+.02,.04,0x898279);
           }
           for(const s of [iz,de,centro]) caja(s-.042,s+.042,pie,dintel,-.16,.025,madera);
-          for(const h of [pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
+          for(const h of moldura||tipo==='a'?[pie]:[pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
           for(let h=pie+.48;h<dintel;h+=.48) plano(iz,de,h,h+.036,-.14,madera);
           if(tipo==='v'||tipo==='r') for(let s=iz;s<de;s+=.15) caja(s,s+.024,pie-.12,dintel+.12,.065,.09,0x493628);
           if(tipo==='v'||tipo==='r') {
@@ -175,6 +195,7 @@ export function construir(t, casas, ids, x, z, detalle) {
           if(tipo==='s') {
             for(const s of [iz,centro]) {
               caja(s+.05,s+ancho/2-.05,pie,dintel,-.13,-.07,0xd5cfc4);
+              caja(s+ancho/4-.019,s+ancho/4+.019,pie,dintel-.24,-.07,-.025,0xfff8ee);
               for(let h=pie+.12;h<dintel;h+=.6) caja(s,s+ancho/2,h,h+.04,-.07,-.01,0xfff8ee);
             }
           }
@@ -187,11 +208,11 @@ export function construir(t, casas, ids, x, z, detalle) {
       });
       if (detalle) {
         // Sombra de contacto junto al alero y al arranque del muro.
-        const ancho=Math.min(.26,altura/niveles.length-.1-Math.min(altura/niveles.length-.45,2.88));
+        const ancho=.29;
         const sombra=new Color(pared);
         for (let j=0;j<8;j++) {
           const h=altura-.14-j*ancho/8;
-          plano(l,r,h-ancho/8,h,.003,sombra.setHex(pared).multiplyScalar(.4+.08*j).getHex());
+          plano(l,r,h-ancho/8,h,.012,sombra.setHex(pared).multiplyScalar(.4+.08*j).getHex());
         }
         caja(r-.13,r-.055,.12,altura,0,.095,0x503e32);
         if(remate==='teja') for(let s=l+.18;s<r-.1;s+=.54)
