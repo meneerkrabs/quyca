@@ -168,3 +168,17 @@ En la semilla 715, Bogotá llegó a los 83,2 s y Cali a los 121,9 y 134,25 s. De
 * Una solicitud rechazada no cuenta como viaje. Si el tramo admite la maniobra, el automático se orilla en la misma vía, sin teletransporte, y avisa. Comprueba la trayectoria por adelantado y el contacto durante el movimiento. Si no cabe o alguien entra en el camino, avisa y frena. No supone que un andén sea estacionamiento. La maniobra no implica que se pueda llegar al destino pedido.
 * En Pasto y Leticia también había dos vehículos bloqueados mutuamente en una incorporación. Tras 25 s puede ceder el que tiene al otro delante. La fila hace espacio por sus propias huellas, con comprobación física en cada paso. Ante el automático se cede una sola vez por cruce. En un eje estrecho sin salida una moto puede abrirse, girar y regresar al eje si hay arco de vuelta, caben las esquinas y se comprueba una continuación completa.
 * La integración conserva el combustible también en la guía por carriles, la reserva de los surtidores para peatones y una sola población al reiniciar. Las pruebas de circulación de este documento no simulan gasto de combustible ni descarga de bloques.
+
+### Validación integrada con el combustible y la gente
+
+| Situación | Aprobados | Menor mediana (m/s) | Mayor espera de la flota (s) |
+| --- | ---: | ---: | ---: |
+| Sin jugador | 36/36 | 7,57 | 48,45 |
+| Jugador fijo | 36/36 | 7,57 | 50,60 |
+| Automático local | 34/36 | 7,51 | 1534,00 |
+
+Serie de integración desde `1f13378`, con los 36 recorridos locales repetidos en `4bb95e4`. Se conservaron los controles sin jugador y en fijo: no activan la cesión ante el automático ni alcanzan el final de un carril dentro del radio protegido. Cero solapamientos entre vehículos de la flota, centros fuera de vía, cambios de identidad a menos de 80 m y retiros en los 108 ensayos. La prueba radial no mide el encuadre.
+
+Con 715, la espera máxima de la flota en Villa de Leyva, Bogotá y Cali bajó a 9,45, 4,25 y 3,10 s respectivamente. Persisten Salento 120 (1234,90 s detrás del jugador tras una llegada en una vía de 5 m) y Villa de Leyva 136 (1534 s al final de un recorrido de bicicleta a 32 m del jugador). En total el jugador recorrió 107,87 km. En 29 pruebas permaneció quieto al menos un minuto, incluidas las solicitudes rechazadas. En Llanos no se inició ningún viaje en las tres semillas. El umbral de circulación no acredita la navegación libre. Limitar el automático a rutas comprobadas antes de publicar.
+
+Validación local: 519 pruebas unitarias, guard, compilación, humo estricto, 56 archivos de navegador y parque sin fallos. Máximos móviles del humo: 73 llamadas, 171641 triángulos y 151,4 MB. Parque móvil: 40 llamadas, 247883 triángulos y 133149961 bytes. En Bogotá móvil emulado, 36000 pasos de 100 ms: 0,371 ms de media, máximo de 7,2 ms y 60213884 bytes tras recolección. No incluye la planificación inicial de un viaje. Los cuatro controles de San Andrés coinciden salvo el tiempo de CPU.
