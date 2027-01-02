@@ -38,11 +38,13 @@ export function construir(t, casas, ids, x, z, detalle) {
   function cara(vertices, tono) {
     const k=puntos.length/3;
     color.setHex(tono);
-    const [a,h,b]=vertices[0];
+    const [a,h,b]=vertices[0], [c,m,d]=vertices[1], [e,n,f]=vertices[2];
+    const horizontal=Math.abs((c-a)*(f-b)-(e-a)*(d-b))>Math.abs(m-h)+Math.abs(n-h);
     for (const [i,y,j] of vertices) {
       puntos.push(i-x,y,j-z);
       colores.push(color.r*255,color.g*255,color.b*255);
-      uv.push((i-a+j-b)/2,(y-h)/2);
+      if (horizontal) uv.push((i-x)/2,(j-z)/2);
+      else uv.push((i-x-j+z)/3,y/2);
     }
     for(let i=2;i<vertices.length;i++) indices.push(k,k+i-1,k+i);
   }
@@ -73,9 +75,32 @@ export function construir(t, casas, ids, x, z, detalle) {
       for(const s of [i,j]) cara([punto(s,y,r),punto(s,h,r),punto(s,h,f),punto(s,y,f)],color);
       for(const k of [y,h]) cara([punto(i,k,r),punto(j,k,r),punto(j,k,f),punto(i,k,f)],color);
     }
+    if (detalle) {
+      const n=Math.ceil(largo/.43);
+      for(let k=0;k<n;k++) {
+        const s=largo*k/n, e=largo*(k+1)/n;
+        const piso=(m,r,h)=>{
+          const [i,,j]=punto(m,0,r);
+          return [i,t.height(i,j)+h,j];
+        };
+        for(let j=0;j<4;j++) {
+          const i=j*.25, f=i+.245;
+          cara([piso(s,i,.14),piso(e-.006,i,.14),piso(e-.006,f,.14),piso(s,f,.14)],
+            [0xc4866d,0xd89b81,0xd69c85,0xc18b7a,0xce957e][(k*3+j*j+k*j)%5]);
+        }
+        cara([piso(s,1,.14),piso(e,1,.14),piso(e,1,.04),piso(s,1,.04)],0x807167);
+      }
+    }
     for(const ficha of fichas) {
-      const {pared,madera,zocalo,altura,remate}=ficha;
+      const {pared,zocalo,altura,remate}=ficha;
       const l=largo*ficha.desde, r=largo*ficha.hasta, niveles=ficha.vanos.split('/');
+      if (altura>alto) {
+        // Cerrar el cuerpo superior cuando una misma huella reúne casas de distinta altura.
+        const fondo=-Math.min(5,...ring.map(p=>Math.abs(lateral(p))).filter(d=>d>6).map(d=>d-5));
+        for(const s of [l,r]) cara([punto(s,alto,0),punto(s,alto,fondo),punto(s,altura,fondo),punto(s,altura,0)],pared);
+        plano(l,r,alto,altura,fondo,pared);
+        cara([punto(l,altura,0),punto(r,altura,0),punto(r,altura,fondo),punto(l,altura,fondo)],0x935339);
+      }
       function muro(i,j,y,h) {
         plano(i,j,y,Math.min(.8,h),0,zocalo);
         plano(i,j,Math.max(.8,y),h,0,pared);
@@ -85,13 +110,18 @@ export function construir(t, casas, ids, x, z, detalle) {
         [...fila].forEach((tipo,k)=>{
           const i=l+k*paso, j=i+paso, centro=(i+j)/2;
           if(tipo==='-') return muro(i,j,n?y:-4,fin);
-          const puerta='pgbt'.includes(tipo), ancho=Math.min(paso*.84,tipo==='g'||tipo==='t'?3.5:puerta?1.35:1.22);
+          const madera=ficha.huella===40531 && tipo==='p'?0x582b29:ficha.madera;
+          const puerta='pgbt'.includes(tipo), ancho=Math.min(paso*.84,tipo==='g'||tipo==='t'?3.5:puerta?1.18:1.12);
           const iz=centro-ancho/2, de=centro+ancho/2;
-          const pie=y+(puerta?.12:tipo==='r'?1.5:.98), dintel=y+Math.min(piso-.4,3.1);
+          const pie=y+(puerta?.12:tipo==='r'?1.5:.98), dintel=y+Math.min(piso-.45,puerta?2.72:2.88);
           muro(i,iz,n?y:-4,fin); muro(de,j,n?y:-4,fin);
           muro(iz,de,n?y:-4,pie); muro(iz,de,dintel,fin);
           caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:0x26312e);
           if(!detalle) return;
+          if (ficha.huella===40531 && tipo==='p') {
+            plano(iz-.89,iz-.28,.36,.87,.02,0x292325);
+            for(let h=.39;h<.9;h+=.15) plano(iz-.9,iz-.27,h,h+.02,.04,0x898279);
+          }
           for(const s of [iz,de,centro]) caja(s-.042,s+.042,pie,dintel,-.16,.025,madera);
           for(const h of [pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
           for(let h=pie+.48;h<dintel;h+=.48) plano(iz,de,h,h+.036,-.14,madera);

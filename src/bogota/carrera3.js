@@ -24,7 +24,7 @@ export const frentes = [
   [40503, 0, 1, 42, 54463637, 1, 4.1, 0x234372, 0x794d32, 0x283957, 'vvp', 'teja', 'desgaste fuerte al pie'],
   [40508, 0, .46, 43, 54463979, 1, 4.1, 0xe8ddd2, 0x804634, 0x9a6753, 'g', 'teja', 'portada de ladrillo'],
   [40508, .46, 1, 44, 54463979, 1, 3.8, 0xece5df, 0x73452f, 0x96897b, 'vv', 'teja', 'zócalo de piedra'],
-  [40531, 0, 1, 45, 54464797, 1, 3.9, 0xe5ab4f, 0x17502d, 0xd9a34f, 'vvvp', 'teja', 'macetas, puerta vino'],
+  [40531, 0, 1, 45, 54464797, 1, 3.54, 0xffc76b, 0x17502d, 0xfac067, 'vvvp', 'teja', 'macetas, puerta vino'],
   [40538, 0, .51, 46, 54463000, 1, 4.8, 0xf2dfbd, 0x294540, 0xb8a184, 'sss', 'cornisa', 'pilastras blancas'],
   [40538, .51, 1, 47, 54462953, 1, 6.2, 0xf5f3ec, 0x165440, 0x244d3a, 'prp/vvv', 'teja', 'portada de ladrillo, altura dudosa'],
   [40548, 0, 1, 49, 54468409, 1, 4.9, 0xf6ecde, 0x983e3a, 0xa94a40, 'vpvpv', 'cornisa', 'molduras rojas'],

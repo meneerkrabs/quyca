@@ -46,6 +46,21 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   firme(material);
   const vivero = arbolado();
   const fachada = facade({ value: 0 });
+  let panete;
+  function acabado() {
+    if (panete) return panete;
+    panete = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .94 });
+    if (ctx.quality === 'hoog') {
+      const loader = new T.TextureLoader();
+      for (const [nombre, archivo] of [['normalMap','normal'], ['roughnessMap','rough'], ['map','gris']]) {
+        const mapa = loader.load(`./data/bogota/${archivo}.webp`);
+        mapa.wrapS = mapa.wrapT = T.RepeatWrapping;
+        panete[nombre] = mapa;
+      }
+      panete.normalScale.set(.45, .45);
+    }
+    return panete;
+  }
   let descargas = 0;
   const cola = [];
   function quitar(b) {
@@ -177,7 +192,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       for (const l of d.lotes) {
         if (!l?.index.length) continue;
         const g = geometria(l),
-          mesh = new T.Mesh(g, l.uv ? fachada : material);
+          mesh = new T.Mesh(g, l.panete ? acabado() : l.uv ? fachada : material);
         b.bytes += [...Object.values(g.attributes), g.index].reduce((n, a) => n + a.array.byteLength, 0);
         b.meshes.push(mesh);
         scene.add(mesh);
@@ -363,6 +378,10 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
     cola.length = 0;
     material.dispose();
     fachada.dispose();
+    if (panete) {
+      for (const mapa of [panete.map, panete.normalMap, panete.roughnessMap]) mapa?.dispose();
+      panete.dispose();
+    }
     vivero.dispose();
   }
   return { actualizar, inicio, completar, salir, dispose };
