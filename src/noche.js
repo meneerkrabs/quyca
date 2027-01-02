@@ -45,6 +45,12 @@ export function iluminar(mat, clock) {
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
         vec2 suelo=mod(calle.xz,512.);
+        if(diffuseColor.g>diffuseColor.r*1.19 && calle.y>500.) {
+          vec2 talud=vec2(suelo.x+suelo.y,calle.y);
+          float veta=.5+.24*sin(talud.x*.85+sin(talud.y*1.4))+.17*cos(talud.y*2.2+talud.x*.35);
+          float musgo=.55+.32*sin(talud.x*7.+cos(talud.y*7.))+.13*sin(talud.y*28.);
+          outgoingLight*=mix(vec3(1.),vec3(.29,.22,.31)*(.5+veta+musgo*.74),nocheVia);
+        }
         float asfalto=1.-smoothstep(.017,.04,length(diffuseColor.rgb-vec3(.086,.093,.102)));
         float grano=fract(52.982*fract(dot(floor(suelo*23.),vec2(.06711,.00584))));
         float mancha=sin(suelo.x*1.42+sin(suelo.y*2.1))+cos(suelo.y*1.3+sin(suelo.x*.76));
@@ -54,6 +60,7 @@ export function iluminar(mat, clock) {
         vec3 reflejo=vec3(-ojo.x,abs(ojo.y),-ojo.z);
         float brillo=agua*(.35+.65*grano)+charco;
         outgoingLight*=1.-.39*agua;
+        outgoingLight/=1.+1.7*nocheVia*outgoingLight;
         outgoingLight+=vec3(.027,.049,.088)*brillo*pow(1.-abs(ojo.y),3.);
         for(int i=0;i<12;i++) {
           vec3 d=calle-faroles[i].xyz;

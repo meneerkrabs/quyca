@@ -1,3 +1,4 @@
+import { ladera } from './ladera.js';
 import { lighting } from '../roads/material.js';
 import { alumbrado, oscuridad, horaPedida, trafico } from '../noche.js';
 import { skyDome, drops } from '../modules/nature.js';
@@ -172,6 +173,7 @@ export async function iniciar(q, status) {
     posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
   );
   await gestor.completar(activo.spawn);
+  const monte = ladera(ctx);
   const faroles = alumbrado(ctx,lighting());
   const drive = create(ctx);
   llegada(ctx,id);
@@ -272,6 +274,9 @@ export async function iniciar(q, status) {
     const angulo = ctx.clock.hours * Math.PI / 12;
     cielo.sunDir.value.set(Math.sin(angulo),-Math.cos(angulo),.36).normalize();
     const ciudad = Math.min(1,world.buildings.length/450);
+    monte(oscuro,ciudad);
+    const altura=T.MathUtils.smoothstep(p.y,800,2800)*(1-ciudad);
+    scene.fog.density = .00175 / ctx.gfx.view + oscuro*(.0024*ctx.weather.rain+altura*(.003+.005*ctx.weather.rain));
     noche.set(0x14223b).lerp(tono.set(0x64433e),.59*ciudad);
     scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
@@ -303,7 +308,6 @@ export async function iniciar(q, status) {
   gl.setAnimationLoop((time) => {
     step(Math.min(0.1, Math.max(0, (time - last) / 1000)));
     last = time;
-    scene.fog.density = 0.00175 / ctx.gfx.view;
     // La cámara conserva su pose anterior en metros nacionales entre fotogramas.
     camera.position.x -= ctx.origen.x;
     camera.position.z -= ctx.origen.z;
