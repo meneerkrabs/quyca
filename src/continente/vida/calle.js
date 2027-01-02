@@ -266,6 +266,13 @@ export function calle(ctx,semilla=715) {
       dejarPaso(c,obstaculo);
       if(c.repliegue) return;
     }
+    // El conductor automático también puede estar parado frente a la fila.
+    // Una sola cesión hasta que abandone el cruce, no oscilar ante un coche aparcado.
+    if(c.wait>25 && obstaculo===p && ctx.drive.auto?.active &&
+        (!c.ultimoCruce || distancia2(c.ultimoCruce,p)>12**2)) {
+      dejarPaso(c,p);
+      if(c.repliegue) { c.ultimoCruce={x:p.x,z:p.z}; return; }
+    }
     // Si el de delante necesita retroceder, hacer espacio una sola vez por
     // encuentro. No competir por cambiar de carril en la misma dirección.
     if(obstaculo?.repliegue && !obstaculo.cedido && obstaculo!==c.cedido &&
