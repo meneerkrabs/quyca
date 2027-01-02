@@ -37,6 +37,19 @@ class Prueba(unittest.TestCase):
         self.assertTrue(respuesta(fila))
         self.assertFalse(respuesta(dict(fila,campos=dict(fila['campos'],pisos=True))))
 
+    def test_por_piso(self):
+        from segundo import aperturas
+        self.assertEqual(list(aperturas('pv/-/v','p/v')),[(2,1),(0,1),(1,None)])
+        self.assertEqual(list(aperturas('v',None)),[(1,None)])
+
+    def test_medianeras(self):
+        from tercero import proyectar, Image, np
+        img = Image.new('RGB',(360,180))
+        r = np.array([[1,0,0],[0,0,-1],[0,1,0]])
+        for extremos in [((5,-8),(-3,-8)),((-3,-8),(5,-8))]:
+            v = proyectar(img,extremos,(0,0),r)
+            self.assertEqual([i for i in range(v.width) if v.getpixel((i,v.height-1))[1]], [44,45,596,597])
+
     def test_denominador(self):
         from segundo import valores
         self.assertEqual(valores(dict(vanos='pv/v-',balcon=False)),[None,None,3,'pv/v-',False,None])
