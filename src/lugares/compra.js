@@ -9,7 +9,11 @@ export function efectuar(estado, reloj, clave, almacenamiento, accion, disco) {
   try {
     const bruto = almacenamiento.getItem(clave);
     const siguiente = restore(bruto ? JSON.parse(bruto) : structuredClone(estado));
-    if (disco) siguiente.tanques = { ...estado.tanques };
+    if (disco) {
+      siguiente.tanques = { ...estado.tanques };
+      // La exposición entre dos sorteos aún no se ha escrito en disco.
+      if (estado.salud) siguiente.salud = { ...estado.salud };
+    }
     const token = 'local:' + crypto.randomUUID();
     if (accion === 'Tinto') {
       if (!pay(siguiente, token, -precios.Tinto)) return false;

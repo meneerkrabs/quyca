@@ -2,6 +2,7 @@ import { ladera } from './ladera.js';
 import { lighting } from '../roads/material.js';
 import { alumbrado, oscuridad, horaPedida, trafico } from '../noche.js';
 import { skyDome, drops } from '../modules/nature.js';
+import { salud } from '../salud/inicio.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
 import { rescate } from './rescate.js';
@@ -243,9 +244,11 @@ export async function iniciar(q, status) {
   };
   // Una visita de exploración sin conducir no crea una partida de historia.
   const guardarTanque=(periodico=false)=>{
-    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
+    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length && !estado.salud) return true;
     try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
   };
+  ctx.salud=salud(ctx,estado,guardarTanque);
+  addEventListener('pagehide',e=>{ if(!e.persisted) ctx.salud.quitar(); });
   const seguridad=rescate(ctx);
   const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
   addEventListener('pagehide',()=>guardarTanque(true));
@@ -284,10 +287,11 @@ export async function iniciar(q, status) {
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
     ambiente.color.set(0xfffaff).lerp(tono.set(0x849fdb),oscuro);
     ambiente.groundColor.set(0xbdc5cb).lerp(tono.set(0x846d79),oscuro);
-    ambiente.intensity = .35 + 1.4*luz;
+    ambiente.intensity = Math.max(ctx.lugares?.dentro ? 1.45 : 0, .35 + 1.4*luz);
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce).lerp(tono.set(0x9bbcff),oscuro);
+    ctx.salud.actualizar(ctx.paused?0:dt);
     acciones(dt);
     hud();
   }
