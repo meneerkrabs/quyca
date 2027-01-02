@@ -8,7 +8,7 @@ export function valida(f) {
     f.vanos.split('/').length===f.pisos && ['teja','plano','fronton'].includes(f.remate) &&
     [f.pared,f.madera,f.zocalo].every(n=>Number.isInteger(n) && n>=0 && n<=0xffffff) &&
     typeof f.local==='boolean' && typeof f.balcon==='boolean' && typeof f.material==='string' &&
-    campos.every(c=>['estimado','visto','registro'].includes(f.origen?.[c])) &&
+    campos.every(c=>['estimado','visto','registro','revisado'].includes(f.origen?.[c])) &&
     f.licencia==='CC BY-SA 4.0' && (f.nivel==='C' ? campos.every(c=>f.origen[c]==='estimado') :
       !!(f.lector && f.fuente && f.autor && f.fecha && f.foto));
 }
