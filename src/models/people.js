@@ -51,7 +51,10 @@ function material(texture) {
         `
       #include <color_fragment>
       float h=rest.y, part=rest.w;
-      if(style.x>0.5) {
+      if(style.x<-.5 && part==0. && h<3.37 && h>2.13) {
+        // Manga larga en clima frío. Mantener visibles las manos.
+        diffuseColor.rgb=trim;
+      } else if(style.x>0.5) {
         // Strand: badpak of zwembroek, met bijpassende slippers.
         if(h<.22 && part>3.5) {
           float strap=abs(rest.z-.24+.64*abs(abs(rest.x)-.45));
@@ -106,7 +109,9 @@ function material(texture) {
           '#include <color_vertex>',
           `
       rest=vec4(position,joint.w); skinTone=complexion; trim=topColor; style=fashion;
-      vColor = vec4(joint.w==0.?complexion:(joint.w==1. || (joint.w==7. && fashion.z<0.))?topColor:joint.w==2.?shortsColor:
+      // Pantalón largo con el mismo tono que la prenda original.
+      bool pantalon=fashion.x<-.5 && position.y<1.9;
+      vColor = vec4(joint.w==0.?(pantalon?shortsColor:complexion):(joint.w==1. || (joint.w==7. && fashion.z<0.))?topColor:joint.w==2.?shortsColor:
         joint.w==3.?hairColor:joint.w==4.?vec3(.008,.006,.009):joint.w==6.?complexion*vec3(.55,.24,.32):color,1.);
     `,
         );
@@ -231,7 +236,7 @@ export async function people(ctx, max) {
     const seed = Math.imul(look + 1, 2654435761) >>> 0;
     const child =
       look > 10 && seed % 17 === 0 && !p.helmet && clip !== 'drive' && clip !== 'ride' && clip !== 'sit';
-    const scale = (model === 1 || model === 2 ? 0.36 : 0.37) * (child ? 0.81 : 1);
+    const scale = (model === 1 || model === 2 ? 0.36 : 0.37) * (child ? 0.81 : 1) * (p.talla ?? 1);
     const index = Math.max(0, clips.indexOf(clip)),
       seated = index >= 3 && index <= 5;
     // Een optioneel id houdt de pas vast bij wisselende snelheid of sorteervolgorde.
@@ -260,7 +265,7 @@ export async function people(ctx, max) {
         attrs = mesh.geometry.attributes;
       mesh.setMatrixAt(j, root.matrix);
       if (!data) return;
-      attrs.fashion.setXYZ(j, !head && p.beach ? 1 : 0, model === 1 ? 1 : 0, cap ? -1 : seed % 4 === 1 ? 1 : 0);
+      attrs.fashion.setXYZ(j, !head && p.beach ? 1 : !head && p.abrigo ? -1 : 0, model === 1 ? 1 : 0, cap ? -1 : seed % 4 === 1 ? 1 : 0);
       if (head) attrs.anchor.setXYZ(j, ...head);
       else if(Number.isFinite(p.pedal)) attrs.anchor.setXYZ(j,.34*Math.cos(p.pedal),.29*Math.sin(p.pedal),-100);
       else attrs.anchor.setXYZ(j,0,0,0);
@@ -273,6 +278,7 @@ export async function people(ctx, max) {
     root.position.set(x, y, z);
     root.rotation.set(0, yaw, 0);
     root.scale.setScalar(data ? scale : 1);
+    if (data && p.complexion) root.scale.x *= p.complexion;
     root.updateMatrix();
     if (p.parent) {
       p.parent.updateMatrix();
