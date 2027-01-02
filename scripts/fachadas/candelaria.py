@@ -99,7 +99,9 @@ def producir(raiz, anterior, destino):
             else: print('Revisar',i,f['vanos'])
         por_id[f['huella']] = f
     datos['fichas'] = list(por_id.values())
-    datos['estimado'] = sorted(estimadas(raiz,por_id))
+    # Anclas de la Carrera 3 en esta revisión de la tesela nacional.
+    manuales = {39635,39668,39690,39693,39715}
+    datos['estimado'] = sorted(estimadas(raiz,set(por_id) | manuales))
     guardar(destino,datos)
     print(len(por_id),len(datos['estimado']))
 

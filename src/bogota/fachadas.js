@@ -252,7 +252,9 @@ export function construir(t, casas, ids, x, z, detalle) {
             ancho = Math.min(1.68 * Math.min(centro-i,j-centro), medidas?.[k][1] * largo || (tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12));
           const iz = centro - ancho / 2,
             de = centro + ancho / 2;
-          const pie = y + (puerta ? 0.12 : tipo === 'r' ? 1.5 : 1.06),
+          const [px,,pz] = punto(centro,0,0);
+          const umbral = ficha.lote && !n && puerta ? Math.max(-1,Math.min(.65,t.height(px,pz)-suelo)) : 0;
+          const pie = y + (puerta ? 0.12 + umbral : tipo === 'r' ? 1.5 : 1.06),
             dintel = y + Math.min(piso - 0.45, puerta ? 2.66 : 2.84);
           muro(i, iz, n ? y : -4, fin);
           muro(de, j, n ? y : -4, fin);
@@ -268,13 +270,18 @@ export function construir(t, casas, ids, x, z, detalle) {
             puerta && tipo !== 't' ? madera : ficha.vidrio ?? 0x26312e,
           );
           if (!detalle) return;
-          if (ficha.lote && tipo === 'p') {
+          if (ficha.lote && tipo === 'p' && ancho > .4) {
             const luz = new Color(madera).multiplyScalar(1.45).getHex();
             for (const x of [iz, centro]) {
-              for (let h = pie + .17; h < dintel - .45; h += .73)
+              for (let h = pie + .17; h < dintel - .56; h += .73)
                 caja(x + .085, x + ancho/2 - .085, h, h+.54, -.16, -.12, luz);
             }
             caja(centro+.07, centro+.12, pie+.98, pie+1.06, -.12, .045, 0xb69753);
+          }
+          if (ficha.moldura && !puerta && n > 0) {
+            // Antepecho corto de la planta noble, sin vuelo de balcón.
+            for (let x=iz; x<de-.04; x+=.14) caja(x,x+.045,pie,pie+.38,.08,.14,0xe7d7b6);
+            caja(iz-.05,de+.05,pie+.36,pie+.42,.07,.16,0xffeed7);
           }
           if (ficha.moldura) {
             const cal = 0xeee0c6;
