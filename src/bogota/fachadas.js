@@ -219,8 +219,11 @@ export function construir(t, casas, ids, x, z, detalle) {
         cara([punto(l, altura, 0), punto(r, altura, 0), punto(r, altura, fondo), punto(l, altura, fondo)], 0x935339);
       }
       function muro(i, j, y, h) {
-        plano(i, j, y, Math.min(0.8, h), 0, zocalo);
-        panete(i, j, Math.max(0.8, y), h, pared);
+        const limite = ficha.zocaloAlto ? 1.04 : .8;
+        plano(i, j, y, Math.min(limite, h), 0, zocalo);
+        panete(i, j, Math.max(limite, y), h, pared);
+        if (detalle && ficha.lote && y < limite && h >= limite)
+          caja(i, j, limite-.04, limite, 0, .025, zocalo);
         if (detalle && y < 0.2 && j - i > 0.25) {
           const altura = 0.22 + 0.09 * Math.sin(i * 13),
             oscuro = new Color(zocalo).multiplyScalar(0.74).getHex();
@@ -265,6 +268,21 @@ export function construir(t, casas, ids, x, z, detalle) {
             puerta && tipo !== 't' ? madera : ficha.vidrio ?? 0x26312e,
           );
           if (!detalle) return;
+          if (ficha.lote && tipo === 'p') {
+            const luz = new Color(madera).multiplyScalar(1.45).getHex();
+            for (const x of [iz, centro]) {
+              for (let h = pie + .17; h < dintel - .45; h += .73)
+                caja(x + .085, x + ancho/2 - .085, h, h+.54, -.16, -.12, luz);
+            }
+            caja(centro+.07, centro+.12, pie+.98, pie+1.06, -.12, .045, 0xb69753);
+          }
+          if (ficha.moldura) {
+            const cal = 0xeee0c6;
+            for (const x of [iz-.13,de+.04]) caja(x,x+.09,pie,dintel,0,.075,cal);
+            caja(iz-.17,de+.17,dintel,dintel+.1,0,.13,cal);
+            caja(iz-.2,de+.2,dintel+.1,dintel+.16,0,.17,cal);
+            if (!puerta) caja(iz-.16,de+.16,pie-.14,pie-.06,0,.17,cal);
+          }
           const moldura = ficha.pilastra;
           const marco = moldura ? 0xf9f2e6 : madera;
           if (moldura) {
@@ -365,6 +383,12 @@ export function construir(t, casas, ids, x, z, detalle) {
         if (remate === 'teja')
           for (let s = l + 0.18; s < r - 0.1; s += 0.54)
             caja(s, s + 0.095, altura - 0.25, altura - 0.14, 0, 0.61, 0x493426);
+      }
+      if (ficha.moldura && detalle) {
+        for (let n=1; n<=niveles.length; n++) {
+          const h = altura*n/niveles.length - .24;
+          caja(l,r,h-.08,h,0,.12,0xeadcc6);
+        }
       }
       const vuelo = remate === 'teja' ? 0.65 : 0.24;
       caja(l, r, altura - 0.14, altura, 0, vuelo, remate === 'teja' ? 0x573c28 : 0xebdecb);

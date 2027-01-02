@@ -85,6 +85,11 @@ def producir(raiz, anterior, destino):
         with Image.open(raiz/f'candelaria/lote-01/{i}.jpg') as foto:
             f['pared'],f['zocalo'],f['madera'] = tonos(foto,len(f['fotos']),campos[:3])
         f['origen'].update(zocalo='visto',madera='visto')
+        # Molduras visibles en la primera vista. El relieve se aproxima en el juego.
+        if i in (10005,10007,10022,10032,10140,10214,10266,10300,10408,10422,10512):
+            f['moldura'] = True
+        if i in (10026,10032,10213,10218,10253,10281,10316,10359,10366,10377,10385,10483):
+            f['zocaloAlto'] = True
         if f['origen']['vanos']=='estimado':
             n = min(8,max(2,round(dist(*f['extremos'])/3)))
             f['vanos'] = '/'.join(['p'+'v'*(n-1)]+['v'*n]*(f['pisos']-1))
