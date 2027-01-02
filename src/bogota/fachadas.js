@@ -1,0 +1,117 @@
+import { Color, ShapeUtils, Vector2 } from 'three';
+import { frentes } from './carrera3.js';
+
+// Cruce con la Calle 11, en metros nacionales. El índice de la huella puede
+// cambiar al regenerar la tesela: comprobar también su primer vértice.
+const X = 865683.597, Z = 990075.1704;
+const anclas = [
+  [37537,-49.88,86.02], [37586,18.92,-18.88], [40500,-75.58,82.82],
+  [40501,-44.88,77.32], [40503,-35.68,62.52], [40508,-28.48,50.72],
+  [40509,-57.48,42.92], [40531,-24.18,43.72], [40534,-45.58,40.82],
+  [40538,-19.28,35.72], [40548,-9.18,19.52], [40670,-26.48,13.12],
+  [40675,4.22,-2.38], [40681,-37.58,-29.58],
+];
+export function identificar(t, v) {
+  if (t.ix !== -741 || t.iz !== 45) return;
+  const ids = new Map();
+  for (const b of v.buildings) {
+    const [[x,z]] = b.ring;
+    if (Math.abs(x-X)>85 || Math.abs(z-Z)>115) continue;
+    const a = anclas.find(([,u,w]) => Math.hypot(x-X-u,z-Z-w)<.12);
+    if (a) ids.set(b.id, a[0]);
+  }
+  if (ids.size !== anclas.length) return;
+  // Completar los dos vacíos antes del reparto para que también sean sólidos.
+  const a = 32*Math.PI/180, u = Math.sin(a), w = Math.cos(a);
+  for (const [id,inicio,fin,fondo] of [[54467018,-86.3,-72,9],[54464097,-43.6,-24.8,8]]) {
+    const ring = [[inicio,3],[fin,3],[fin,fondo],[inicio,fondo]].map(([s,d]) =>
+      [X+s*u-d*w, Z-s*w-d*u]);
+    v.buildings.push({id, ring, holes:[], n:1, levels:1});
+    ids.set(id,id);
+  }
+  return ids;
+}
+
+// Un lote por bloque, con normales planas y UV en metros, sin objetos por ventana.
+export function construir(t, casas, ids, x, z, detalle) {
+  const puntos=[], colores=[], uv=[], indices=[], color=new Color();
+  function cara(vertices, tono) {
+    const k=puntos.length/3;
+    color.setHex(tono);
+    const [a,h,b]=vertices[0];
+    for (const [i,y,j] of vertices) {
+      puntos.push(i-x,y,j-z);
+      colores.push(color.r*255,color.g*255,color.b*255);
+      uv.push((i-a+j-b)/2,(y-h)/2);
+    }
+    for(let i=2;i<vertices.length;i++) indices.push(k,k+i-1,k+i);
+  }
+  for (const casa of casas) {
+    const fichas=frentes.filter(f=>f.huella===ids.get(casa.id));
+    const ring=casa.ring;
+    const ang=(ring[0][1]>Z ? 32 : 34)*Math.PI/180;
+    const lateral=([i,j])=>(i-X)*Math.cos(ang)+(j-Z)*Math.sin(ang);
+    const borde=ring.filter(p=>Math.abs(lateral(p))<5.8).sort((a,b)=>b[1]-a[1]);
+    if (borde.length<2) throw Error('Falta la arista de la Carrera 3');
+    const [a,b]=borde[0], [c,d]=borde.at(-1), largo=Math.hypot(c-a,d-b);
+    const u=(c-a)/largo, v=(d-b)/largo, lado=Math.sign(lateral(borde[0]));
+    const suelo=t.height((a+c)/2,(b+d)/2), alto=Math.min(...fichas.map(f=>f.altura));
+    const techo=([i,j])=>[i,suelo+alto,j], base=([i,j])=>[i,suelo-4,j];
+    for (const tri of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))
+      cara(tri.map(i=>techo(ring[i])),0x935339);
+    ring.forEach((p,i)=>{
+      const q=ring[(i+1)%ring.length];
+      if (!borde.includes(p) || !borde.includes(q)) cara([base(p),base(q),techo(q),techo(p)],fichas[0].pared);
+    });
+    // Eje local hacia el norte; profundidad positiva hacia la calle.
+    const punto=(s,h,r)=>[a+u*s+lado*v*r,suelo+h,b+v*s-lado*u*r];
+    function plano(i,j,y,h,r,color) {
+      if(j>i && h>y) cara([punto(i,y,r),punto(j,y,r),punto(j,h,r),punto(i,h,r)],color);
+    }
+    function caja(i,j,y,h,r,f,color) {
+      plano(i,j,y,h,f,color);
+      for(const s of [i,j]) cara([punto(s,y,r),punto(s,h,r),punto(s,h,f),punto(s,y,f)],color);
+      for(const k of [y,h]) cara([punto(i,k,r),punto(j,k,r),punto(j,k,f),punto(i,k,f)],color);
+    }
+    for(const ficha of fichas) {
+      const {pared,madera,zocalo,altura,remate}=ficha;
+      const l=largo*ficha.desde, r=largo*ficha.hasta, niveles=ficha.vanos.split('/');
+      function muro(i,j,y,h) {
+        plano(i,j,y,Math.min(.8,h),0,zocalo);
+        plano(i,j,Math.max(.8,y),h,0,pared);
+      }
+      niveles.forEach((fila,n)=>{
+        const paso=(r-l)/fila.length, piso=altura/niveles.length, y=n*piso, fin=y+piso;
+        [...fila].forEach((tipo,k)=>{
+          const i=l+k*paso, j=i+paso, centro=(i+j)/2;
+          if(tipo==='-') return muro(i,j,n?y:-4,fin);
+          const puerta='pgbt'.includes(tipo), ancho=Math.min(paso*.84,tipo==='g'||tipo==='t'?3.5:puerta?1.35:1.22);
+          const iz=centro-ancho/2, de=centro+ancho/2;
+          const pie=y+(puerta?.12:tipo==='r'?1.5:.98), dintel=y+Math.min(piso-.4,3.1);
+          muro(i,iz,n?y:-4,fin); muro(de,j,n?y:-4,fin);
+          muro(iz,de,n?y:-4,pie); muro(iz,de,dintel,fin);
+          caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:0x26312e);
+          if(!detalle) return;
+          for(const s of [iz,de,centro]) caja(s-.042,s+.042,pie,dintel,-.16,.025,madera);
+          for(const h of [pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
+          for(let h=pie+.48;h<dintel;h+=.48) plano(iz,de,h,h+.036,-.14,madera);
+          if(tipo==='v'||tipo==='r') for(let s=iz;s<de;s+=.18) caja(s,s+.022,pie-.06,dintel+.06,.065,.09,0x372f29);
+          if(tipo==='s') for(const s of [iz,centro]) caja(s+.05,s+ancho/2-.05,pie,dintel,-.13,-.07,0xe4dfd4);
+          if(tipo==='b'||tipo==='s') {
+            const vuelo=tipo==='b'?.68:.16;
+            for(const h of [pie,pie+.68]) caja(iz-.14,de+.14,h-.07,h,0,vuelo,madera);
+            for(let s=iz-.08;s<=de+.08;s+=.16) caja(s,s+.05,pie,pie+.64,vuelo-.06,vuelo,madera);
+          }
+        });
+      });
+      const vuelo=remate==='teja'?.65:.24;
+      caja(l,r,altura-.14,altura,0,vuelo,remate==='teja'?0x573c28:0xebdecb);
+      if(detalle && remate==='teja') {
+        for(let s=l;s<r-.16;s+=.2) caja(s,s+.15,altura,altura+.08,-.4,vuelo+.06,0xa65f41);
+        caja(l,r,altura-.09,altura+.02,vuelo,vuelo+.06,0x443f38);
+      }
+    }
+  }
+  return {position:new Float32Array(puntos),color:new Uint8ClampedArray(colores),panete:new Float32Array(uv),
+    index:puntos.length>196605?new Uint32Array(indices):new Uint16Array(indices)};
+}

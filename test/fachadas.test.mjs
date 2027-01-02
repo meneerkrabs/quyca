@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fotos, frentes } from '../src/bogota/carrera3.js';
+import { identificar, construir } from '../src/bogota/fachadas.js';
+import { suelo, relieve, vectores } from '../src/continente/datos.js';
+import { dividir } from '../src/continente/malla.js';
+import { retiro } from '../src/continente/retiro.js';
+import { abrirBloque, compactar } from '../src/continente/compactar.js';
+
+test('Ficha, crédito y reparto completo de cada frente', async () => {
+  const fuentes = await readFile('src/index.html', 'utf8');
+  const doc = await readFile('docs/FACHADAS.md', 'utf8');
+  const fin = new Map();
+  for (const f of frentes) {
+    assert.equal(f.desde, fin.get(f.huella) ?? 0);
+    assert.ok(f.hasta > f.desde && f.hasta <= 1);
+    fin.set(f.huella, f.hasta);
+    assert.ok(f.altura > 3 && f.altura < 15 && Number.isInteger(f.pisos));
+    assert.match(f.vanos, /^[pgvrsabt-]+(\/[pgvrsabt-]+)*$/);
+    for (const fuente of [fuentes, doc]) assert.ok(fuente.includes('pKey=' + fotos[f.foto]));
+  }
+  assert.equal(frentes.length, 22);
+  assert.ok([...fin.values()].every(x => x === 1));
+});
+
+test('La muestra conserva todas las huellas tras el retiro y reduce el lote lejano', async () => {
+  const b = await readFile('data/teselas/t-741_45.tesela');
+  const o = {x:0, z:0}, t = relieve(await suelo(b.buffer, o)), v = await vectores(b.buffer, o);
+  assert.equal(identificar({...t, ix:-740}, v), undefined);
+  const ids = identificar(t, v);
+  const vistas = new Set();
+  for (const bloque of dividir(t, v)) {
+    if (!bloque.buildings.some(b => ids.has(b.id))) continue;
+    compactar(bloque, t.X0, t.Z0);
+    const g = abrirBloque(bloque);
+    retiro(g);
+    const casas = g.buildings.filter(b => ids.has(b.id));
+    casas.forEach(b => vistas.add(ids.get(b.id)));
+    const [cerca, lejos] = [true,false].map(detalle => construir(t, casas, ids, t.X0, t.Z0, detalle));
+    assert.ok(cerca.index.length > lejos.index.length && lejos.index.length);
+    for (const l of [cerca, lejos]) {
+      assert.ok(l.position.every(Number.isFinite));
+      assert.ok(l.index.every(i => i < l.position.length / 3));
+      assert.equal(l.color.length, l.position.length);
+      assert.equal(l.panete.length * 3, l.position.length * 2);
+    }
+  }
+  assert.deepEqual(vistas, new Set(frentes.map(f => f.huella)));
+});

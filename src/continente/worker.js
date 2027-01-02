@@ -1,3 +1,4 @@
+import { identificar, construir } from '../bogota/fachadas.js';
 import { plantar } from './arbolado.js';
 import { compactar, abrirBloque } from './compactar.js';
 import { caja, permitido } from './capas.js';
@@ -8,7 +9,7 @@ import { aplicar, plataforma } from './vias.js';
 import { retiro } from './retiro.js';
 import { silueta } from './horizonte.js';
 import { centro, parque } from './parque.js';
-let t, bloques, adicionales, jardin;
+let frentes, t, bloques, adicionales, jardin;
 self.onmessage = async ({ data }) => {
   try {
     if (data.retirarParque) {
@@ -43,6 +44,7 @@ self.onmessage = async ({ data }) => {
         centro.x >= t.X0 && centro.x < t.X0 + 11058.59 && centro.z >= t.Z0 && centro.z < t.Z0 + 11119.51
           ? silueta(v.buildings, t.height, centro.x, centro.z, 2551.5)
           : undefined;
+      frentes = identificar(t, v);
       bloques = dividir(t, v);
       bloques.forEach((b) => compactar(b, t.X0, t.Z0));
       // Los extremos solo se necesitan en el hilo principal, no en los 324 bloques.
@@ -105,7 +107,15 @@ self.onmessage = async ({ data }) => {
         retiro(g);
         g.preparado = true;
       }
-      lotes.push(calles(mapa, g, x, z), casas(mapa, g, x, z, nivel === 2));
+      let resto = g;
+      if (frentes) {
+        const especiales = g.buildings.filter(b => frentes.has(b.id));
+        if (especiales.length) {
+          lotes.push(construir(mapa, especiales, frentes, x, z, nivel === 2));
+          resto = { ...g, buildings: g.buildings.filter(b => !frentes.has(b.id)) };
+        }
+      }
+      lotes.push(calles(mapa, g, x, z), casas(mapa, resto, x, z, nivel === 2));
       if (nivel === 2) datos = { roads: g.roads, buildings: g.buildings, trees: g.trees,
         areas: g.areas.filter(a => /water|military|private|restricted|prison/.test(a.kind)) };
     }

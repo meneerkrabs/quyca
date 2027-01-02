@@ -23,6 +23,7 @@ export function geometria(l) {
     for (let i = 0; i < n.length; i++) compacta[i] = Math.round(n[i] * 127);
     g.setAttribute('normal', new T.BufferAttribute(compacta, 3, true));
   }
+  if (l.panete) g.setAttribute('uv', new T.BufferAttribute(l.panete, 2));
   if (l.uv) {
     g.setAttribute('uv', new T.Float16BufferAttribute(l.uv, 2));
     g.setAttribute('surface', new T.BufferAttribute(l.surface, 1));
