@@ -66,6 +66,9 @@ La ODbL de OpenStreetMap se aplica a los vectores y la costa de las teselas, no 
 | `data/parques/23592328.json` | © OpenStreetMap contributors, [Parque Simón Bolívar](https://www.openstreetmap.org/way/23592328), 1 de enero de 2027. [Método y estimaciones](docs/PARQUES.md) | ODbL 1.0 |
 | `data/san-andres/cruces.json` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Overpass 2027-01-01 UTC, `node[highway=crossing](12.47,-81.74,12.61,-81.67)`; 40 puntos, solo 4 con `crossing=marked` y `crossing:markings=yes` | ODbL 1.0 |
 | `data/san-andres/osm.json` | © OpenStreetMap contributors (caminos, lugares, paradas de bus del PBF del 30 de diciembre de 2026) | ODbL 1.0 |
+| `data/bogota/normal.webp` | [Grey Plaster](https://polyhaven.com/a/grey_plaster), Rob Tuytel, Poly Haven. Normal OpenGL, WebP 512 px | [CC0](https://polyhaven.com/license) |
+| `data/bogota/rough.webp` | [Grey Plaster](https://polyhaven.com/a/grey_plaster), Rob Tuytel, Poly Haven. Rugosidad, WebP 512 px | [CC0](https://polyhaven.com/license) |
+| `data/bogota/gris.webp` | [Grey Plaster](https://polyhaven.com/a/grey_plaster), Rob Tuytel, Poly Haven. Albedo desaturado y aclarado, WebP 512 px | [CC0](https://polyhaven.com/license) |
 | `data/bogota/hoteles.json` | Instituto Distrital de Turismo, [Establecimiento de Alojamiento Turístico](https://datosabiertos.bogota.gov.co/dataset/establecimiento-de-alojamiento-turistico-bogota), 11 de diciembre de 2025. Coordenadas redondeadas. Se excluyeron duplicados y algunos posibles nombres particulares. La capa requiere una revisión completa antes de mostrarse en el juego. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `data/san-andres/grond.png` | © OpenStreetMap contributors | ODbL 1.0 |
 | `data/san-andres/gebouwen.json` | Google Open Buildings v3 (CC BY 4.0), número de pisos del IGAC (CC BY-SA 4.0) | CC BY-SA 4.0 |
