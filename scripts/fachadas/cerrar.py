@@ -4,6 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from medir import respuesta
 from tercero import candidatos
+from lector import muestra
 
 
 def cerrar(raiz):
@@ -13,6 +14,10 @@ def cerrar(raiz):
     lote = raiz/'lote-esteban-3.jsonl'
     if any(p.exists() for p in (destino,control,lote)): raise FileExistsError('Lote ya cerrado')
     validas = {e['id']:e for e in candidatos(raiz)}
+    # También cuentan las vistas descartadas antes de enviar el primer lote.
+    anteriores = list(muestra(raiz))
+    fotos = {e['foto'] for e in anteriores}
+    edificios = {f"{e['tesela']}:{e['huella']}" for e in anteriores if 'tesela' in e}
     referencia,cola,vistas = {},[],{}
     for linea in (raiz/'revision-3.txt').read_text().splitlines():
         k,p,c,v,b,t,*zonas = linea.split()
@@ -24,6 +29,8 @@ def cerrar(raiz):
         referencia[k] = campos
         d = json.loads((carpeta/f'{k}.json').read_text())
         if any(d[a]!=valor for a,valor in validas[int(k)].items()): raise ValueError('Origen incorrecto: '+k)
+        if d['foto'] in fotos or d['edificio'] in edificios: raise ValueError('Repetida: '+k)
+        if not d['autor'] or not d['fecha']: raise ValueError('Sin atribución: '+k)
         with Image.open(carpeta/f'{k}.jpg') as foto:
             vista = foto.convert('RGB')
         if max(vista.size)>1280: raise ValueError(k)

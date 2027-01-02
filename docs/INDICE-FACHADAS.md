@@ -137,4 +137,21 @@ Se compararon las 15 cadenas distintas no nulas con el recorte original y bandas
 
 Balance: ocho recortes, cuatro vecinos, dos lecturas y una corrección. No se sustituyó el control original. `referencia-2.1.json` (SHA-256 `d3d8d4e1eb7d4d2abfbb4a37698e0f049a11eb713c50d907370bfa8bbbb0e9d4`) solo cambia 202. Con `python $D/segundo.py "$R" "$R/respuesta-esteban-2.jsonl" 2.1`: 44 válidas, pisos 43/44, color 41/44, balcón 42/44, techo 30/36, cantidad 17/31 (21/31 con ±1), posición y tipo 16/31 frente a 15/31. Cantidades exactas por planta 17/31 y 6/14, con ±1 son 25/31 y 8/14. En conjunto 23/45 y 33/45. Se alinea desde abajo; una fila ausente no equivale a cero y los pisos sobrantes penalizan en la cadena estricta.
 
+### Lote 3: un único encuadre para ambos lectores
+
+`tercero.py` recupera los dos vértices de la arista en el anillo original. Sitúa la cámara en `computed_geometry`, construye una cuadrícula métrica paralela al muro y transforma cada rayo de este, norte y altura a cámara con el vector de Rodrigues `computed_rotation`. Así se incluyen cabeceo y alabeo sin volver a sumar la brújula. Se descartan vistas rasantes o sin pose; no se inventa una inclinación. El margen a cada lado mide el 8 % del frente. Las dos líneas cian de 2 px delimitan el segmento, no toda la manzana ni necesariamente un predio. Puede quedar inclinación residual por errores de pose, de huella o de unión del panorama.
+
+Filtro visual, no estimación de cobertura: rechazar cruces de calle, contornos incompatibles con la fachada visible y oclusiones graves. `no-aptas-3.json` bloquea por defecto lo no elegido, incluidas vistas no validadas. Se excluyeron fotos y huellas de los controles y selecciones anteriores. Bogotá 32, Medellín 3, Bucaramanga 10, Villa de Leyva 12 y Cartagena 3. No extrapolar a Colombia. Se revisaron los JPEG tras cubrir personas y matrículas con rectángulos opacos. Lado máximo observado: 1.232 px. No hay inferencia ni envío en este paso.
+
+```sh
+python $D/tercero.py "$R" 220  # máximo por zona, no cuota obligatoria
+# Selección privada: revision-3.txt, igual que revisión 2 más cero o más
+# rectángulos x1,y1,x2,y2 en porcentajes desde arriba a la izquierda.
+python $D/cerrar.py "$R"
+# Revisar de nuevo cada JPEG y comprobar la ausencia de claves antes de compartir.
+python $D/segundo.py "$R" "$R/respuesta-esteban-3.jsonl" 3  # solo al recibirla
+```
+
+Control previo `referencia-3.json`, SHA-256 `a8b8ffe7fc7ef0caff0b42be1e2216f67e19068fcaf9e355ad74fe03753a3d95`: 58 alturas, 60 colores, 38 patrones de vanos, 60 indicadores de balcón y 48 cubiertas observables. Solo entregar `lote-3/` y `lote-esteban-3.jsonl`, nunca el control, los originales ni las hojas de revisión. Mapillary, CC BY-SA 4.0; autor, foto y fecha de captura en milisegundos por fila. Cambios: rectificación, recorte, líneas y ocultación. Contar solo vanos con centro entre líneas, de izquierda a derecha y de abajo arriba; un hueco comercial continuo cuenta una vez. Usar `null` si el campo no se distingue, también tras el enmascarado. No reconstruir los extremos desde otra foto.
+
 En la prueba de Calle 34 se midieron 40 llamadas, 113.738 triángulos y 54.957.600 bytes (página, trabajadores y lotes tras GC) en móvil. El frente central cambió de muro ciego a una sola puerta, aún sin el vidrio superior real. El resultado no justifica habilitar el piloto para jugar.
