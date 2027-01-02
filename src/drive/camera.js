@@ -112,7 +112,19 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     const margen = Math.min(.24, 14 * dt);
     distance = distance && !high ? Math.min(limite, Math.max(distance - margen, Math.min(aviso, distance + margen))) : limite;
+    // El brazo amortiguado puede no coincidir con el rumbo solicitado. Mantener
+    // la lente fuera de la caja aun en el primer cuadro y en una subida.
     let altura = anchor.y + distance * pendiente;
+    for (const o of dynamic?.values() ?? []) {
+      if (!o.modelo || !Number.isFinite(o.y) || Math.abs(o.y-y)>5) continue;
+      const largo = o.end + o.r, ancho = o.r;
+      const a = (o.x-x)*ux+(o.z-z)*uz, b = (o.x-x)*uz-(o.z-z)*ux;
+      const cos = Math.abs(o.dx*ux+o.dz*uz), sin = Math.abs(o.dx*uz-o.dz*ux);
+      const frente = a-largo*cos-ancho*sin, lado = Math.abs(b)-ancho*cos-largo*sin;
+      if (a<=0 || frente>distance+1 || lado>1) continue;
+      const techo = o.y + (o.kind==='bus'?4.1:2.65);
+      altura = Math.max(altura, altura + (techo-altura)*clamp(2-2*lado,0,1)*clamp(2+2*(distance-frente),0,1));
+    }
     // Con el brazo recogido, la pendiente limitada no basta para salvar un talud cercano.
     if (!high && distance < 1.6) for (let s = paso; s < distance + paso; s += paso) {
       const d = Math.min(s, distance), suelo = space.ground(x + ux * d, z + uz * d);

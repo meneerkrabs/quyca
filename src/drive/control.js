@@ -169,8 +169,11 @@ export function controller(ctx) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
     const grade = (height(x - u, z - v) - height(x + u, z + v)) / 2;
     const surface = space.surface(x, z);
-    const entrada = rebound > 0 || p.fall > 0 ? {} : auto.controls();
-    const movimiento = step(p, ctx.motor?.mando(source,entrada) ?? entrada, { grade, surface, wet: weather.wet });
+    const golpe = rebound > 0 || p.fall > 0;
+    if (world.blocks && auto.active && ctx.motor && !ctx.motor.puedeGuiar(source)) auto.park();
+    const guia = world.blocks && !golpe ? auto.seguir() : null;
+    const entrada = golpe || guia ? {} : auto.controls();
+    const movimiento = guia ?? step(p, ctx.motor?.mando(source,entrada) ?? entrada, { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));

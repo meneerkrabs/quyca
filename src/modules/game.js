@@ -707,7 +707,7 @@ export function create(ctx) {
   halt.hidden=true;
   function pilot(point) {
     if(auto.active) return auto.park();
-    if(auto.start(point??target())) {
+    if(auto.start(point??target(),true)) {
       bound=auto.destination;
       if(point) go(point);
     }

@@ -15,8 +15,9 @@ export function network(roads) {
         n = Math.ceil(distance(a, { x, z }) / 22);
       for (let i = 1; i <= n; i++) {
         const b = i === n ? point(x, z) : point(start.x + ((x - start.x) * i) / n, start.z + ((z - start.z) * i) / n);
-        if (road.oneway !== -1) b.incoming.push({node:a,road});
-        if (!road.oneway || road.oneway === -1 || road.oneway === 'no') a.incoming.push({node:b,road});
+        const sentido=road.sentido??road.oneway;
+        if (sentido !== -1) b.incoming.push({node:a,road});
+        if (!sentido || sentido === -1 || sentido === 'no') a.incoming.push({node:b,road});
         a = b;
       }
     }
