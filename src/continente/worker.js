@@ -137,7 +137,10 @@ self.onmessage = async ({ data }) => {
 function edificar(mapa, grupo, x, z, detalle) {
   const especiales = frentes && grupo.buildings.filter(b => {
     const f = frentes.get(b.id);
-    return typeof f === 'number' || (f && seleccionar(b.ring, f));
+    if (typeof f === 'number') return true;
+    if (!f || !seleccionar(b.ring, f)) return false;
+    b.fachada = f.nivel;
+    return true;
   });
   if (!especiales?.length) return [casas(mapa, grupo, x, z, detalle)];
   const incluidas = new Set(especiales);
