@@ -1,6 +1,6 @@
 # De fotos de calle a fachadas: ensayo nacional (#282)
 
-No activar por defecto. El lector falla incluso cuando acierta el color. La capa de prueba no se incluye en la descarga del juego ni en Git. Sin intervención manual en la generación.
+El primer ensayo automático no se distribuye. Desde la tercera prueba hay una capa separada de 60 lecturas por tesela en `data/fachadas/`. El lote de producción de La Candelaria sigue pendiente de lectura.
 
 ## Inventario y límites
 
@@ -155,3 +155,26 @@ python $D/segundo.py "$R" "$R/respuesta-esteban-3.jsonl" 3  # solo al recibirla
 Control previo `referencia-3.json`, SHA-256 `a8b8ffe7fc7ef0caff0b42be1e2216f67e19068fcaf9e355ad74fe03753a3d95`: 58 alturas, 60 colores, 38 patrones de vanos, 60 indicadores de balcón y 48 cubiertas observables. Solo entregar `lote-3/` y `lote-esteban-3.jsonl`, nunca el control, los originales ni las hojas de revisión. Mapillary, CC BY-SA 4.0; autor, foto y fecha de captura en milisegundos por fila. Cambios: rectificación, recorte, líneas y ocultación. Contar solo vanos con centro entre líneas, de izquierda a derecha y de abajo arriba; un hueco comercial continuo cuenta una vez. Usar `null` si el campo no se distingue, también tras el enmascarado. No reconstruir los extremos desde otra foto.
 
 En la prueba de Calle 34 se midieron 40 llamadas, 113.738 triángulos y 54.957.600 bytes (página, trabajadores y lotes tras GC) en móvil. El frente central cambió de muro ciego a una sola puerta, aún sin el vidrio superior real. El resultado no justifica habilitar el piloto para jugar.
+
+## La Candelaria, primera entrega privada (#282)
+
+El cruce local cuenta 2.841 huellas, incluidas las adicionales. Hay 550 aristas candidatas en 408 huellas y 1.110 vistas rectificadas. No son 550 inmuebles ni un censo de todos los frentes. `barrio.py` ordena por incidencia, distancia y fecha y separa los ángulos al menos 12°. Se eligió una arista por huella como máximo: el motor conserva una ficha por edificio y respeta las fachadas manuales de la Carrera 3. Se descartaron vistas ambiguas, obstruidas o sin suficiente detalle. El lote 01 contiene 80 frentes (14,55 % de las aristas; 2,82 % de las huellas), 19 con tres vistas, 27 con dos y 34 con una. Son 145 recortes de 142 fotos. No se completó una cuota con descartes.
+
+Se inspeccionaron los primeros 30 montajes, se ajustaron las máscaras y se revisaron los cambios. Persisten límites que atraviesan más de un paño de color, inclinación y algunos extremos cortados. La concordancia visual entre tomas no certifica la parcela. Contar solo lo que se distingue entre las líneas cian, sin sumar las vistas. Si las tomas discrepan o falta el borde necesario para decidir, devolver `null` en ese campo. No transcribir rótulos ni datos personales.
+
+Control privado previo de 40 huellas distintas de las del tercer ensayo, repartidas por el lote. `referencia-candelaria.json`, SHA-256 `545da376efc8b427e1fab691ae895ba26bea80e5fd2862d070fdebbdcdf3ded0`. Se pueden puntuar 38 alturas en pisos, 38 colores, 21 patrones de vanos, 40 balcones y 26 cubiertas. No entregar este archivo ni las hojas de revisión. En la tercera prueba, sobre otra muestra, hubo 21 aciertos de 23 respuestas para 38 patrones observables.
+
+```sh
+D=scripts/fachadas
+# R privado: límite GeoJSON (geometría), exclusiones y huellas de ambas capas ya verificadas.
+python $D/barrio.py "$R"
+python $D/vistas.py "$R" 550  # solo lo que falta
+# revision-barrio.json: por id, {"usar":"13","tapar":[[20,70,24,75]]}.
+# Índices desde 1; rectángulos en porcentajes del montaje, origen superior izquierdo.
+python $D/lotes.py "$R" 1  # hasta el lote indicado; revisar antes de avanzar
+# Tras recibir las respuestas, reunir los JSONL del mismo lector y versión.
+python $D/segundo.py "$R" "$R/respuestas.jsonl" candelaria
+python $D/fichas.py "$R" "$R/respuestas.jsonl" "$R/fichas-nuevas" candelaria
+```
+
+Solo `candelaria/lote-01/` contiene la entrega: JPEG hasta 1.599 px y `lote.jsonl` con atribución por toma, fechas en milisegundos UTC, Mapillary CC BY-SA 4.0. Cambios: proyección, recorte, marcas y ocultación. Borrar los recortes después de la lectura. No sustituir la tesela publicada por una respuesta parcial. La generación usa las modas observadas del barrio para valores nulos, con vanos de igual número de pisos y valores genéricos si no hay muestra compatible. Estos campos llevan `estimado`; los ausentes de la cola quedan pendientes. La prueba `test/lecturas.browser.mjs` compara las huellas 39456 y 40253 con y sin la capa anterior; no son resultados del lote 01.

@@ -47,7 +47,12 @@ def puntuar(raiz,archivo,lote='2'):
         if ids!={int(k) for k in control}: raise ValueError('Referencia incompleta')
     lectores = {}
     local = archivo.suffix=='.json'
-    registros = json.loads(archivo.read_text()).values() if local else filas(archivo)
+    if lote=='candelaria':
+        from fichas import leer as validar
+        registros = validar(archivo,ids).values()
+        local = False
+    else:
+        registros = json.loads(archivo.read_text()).values() if local else filas(archivo)
     for n,f in enumerate(registros,1):
         if local: f.pop('segundos',None)
         if f.get('id') not in ids or f['id'] in lectores: raise ValueError(f'Id incorrecto: {n}')

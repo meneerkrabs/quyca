@@ -105,4 +105,21 @@ class Prueba(unittest.TestCase):
             '"campos":{"pisos":1,"color":null,"vanos":null,"balcon":null,"techo":null}}')
         with self.assertRaises(ValueError): leer(archivo,{1,2})
 
+    def test_control_parcial(self):
+        import json, tempfile
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from pathlib import Path
+        from segundo import puntuar
+        with tempfile.TemporaryDirectory() as carpeta:
+            raiz = Path(carpeta)
+            c = dict(pisos=1,color='azul',vanos='vp',balcon=False,techo=None)
+            (raiz/'entregadas.json').write_text(json.dumps([dict(id=i) for i in range(80)]))
+            (raiz/'referencia-candelaria.json').write_text(json.dumps(dict.fromkeys(range(40),c)))
+            archivo = raiz/'lecturas.jsonl'
+            archivo.write_text('\n'.join(json.dumps(dict(id=i,lector='prueba',version='1',campos=c)) for i in (0,50)))
+            with redirect_stdout(StringIO()) as salida: puntuar(raiz,archivo,'candelaria')
+            self.assertIn('pisos 1 1 40',salida.getvalue())
+            self.assertIn('techo 0 0 0',salida.getvalue())
+
 if __name__ == '__main__': unittest.main()
