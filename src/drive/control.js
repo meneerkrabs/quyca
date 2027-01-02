@@ -173,7 +173,8 @@ export function controller(ctx) {
     if (world.blocks && auto.active && ctx.motor && !ctx.motor.puedeGuiar(source)) auto.park();
     const guia = world.blocks && !golpe ? auto.seguir() : null;
     const entrada = golpe || guia ? {} : auto.controls();
-    const movimiento = guia ?? step(p, ctx.motor?.mando(source,entrada) ?? entrada, { grade, surface, wet: weather.wet });
+    const mando = ctx.motor?.mando(source,entrada) ?? entrada;
+    const movimiento = guia ?? step(p, ctx.fatiga && p.mode==='voet' ? {...mando,run:false} : mando, { grade, surface, wet: weather.wet });
     if (p.fall > 0) p.speed = 0;
     rebound -= DT;
     const wet = Math.max(0, -space.ground(x, z));

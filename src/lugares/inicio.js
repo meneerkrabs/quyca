@@ -200,6 +200,7 @@ export function visitas(
       boton(t('Banden oppompen','Inflar llantas'),()=>{texto.textContent=t('Banden op spanning','Llantas calibradas');});
       boton(t('Toilet','Baño'),()=>{texto.textContent=t('Toilet bezocht','Usaste el baño');});
     }
+    ctx.salud?.visitar(l,boton,texto);
     boton(t('Naar buiten', 'Salir'), salir);
     boton(t('Menu', 'Menú'), () => ctx.lugares.menu());
     accion.focus();

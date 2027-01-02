@@ -1,3 +1,4 @@
+import { salud } from '../salud/inicio.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
 import { rescate } from './rescate.js';
@@ -218,6 +219,8 @@ export async function iniciar(q, status) {
     if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
     try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
   };
+  ctx.salud=salud(ctx,estado,guardarTanque);
+  addEventListener('pagehide',e=>{ if(!e.persisted) ctx.salud.quitar(); });
   const seguridad=rescate(ctx);
   const combustible=tanqueo(ctx,()=>estado,guardarTanque,l=>ctx.marcarEstacion(l));
   addEventListener('pagehide',()=>guardarTanque(true));
@@ -243,6 +246,7 @@ export async function iniciar(q, status) {
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
+    ctx.salud.actualizar(ctx.paused?0:dt);
     acciones(dt);
     hud();
   }
