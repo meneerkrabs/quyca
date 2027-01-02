@@ -78,6 +78,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     if (detalle) {
       const n=Math.ceil(largo/.43);
       const metal=0x443b38;
+      for(const m of [.035,largo-.035]) caja(m-.025,m+.025,3.31,3.54,0,.46,metal);
       for(let k=0;k<2;k++) {
         const y=3.34+.15*k;
         const hilo=(s,h)=>punto(s,y+h-.23*Math.sin(Math.PI*s/largo),.36+k*.06);
@@ -131,8 +132,26 @@ export function construir(t, casas, ids, x, z, detalle) {
           const pie=y+(puerta?.12:tipo==='r'?1.5:.98), dintel=y+Math.min(piso-.45,puerta?2.72:2.88);
           muro(i,iz,n?y:-4,fin); muro(de,j,n?y:-4,fin);
           muro(iz,de,n?y:-4,pie); muro(iz,de,dintel,fin);
-          caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:0x26312e);
+          caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:ficha.huella===40531?0x2a5343:0x26312e);
           if(!detalle) return;
+          const moldura=ficha.foto===45 && lado<0 || ficha.foto===46 && lado>0;
+          const marco=moldura?0xf9f2e6:madera;
+          if (moldura) {
+            const tono=ficha.foto===45?0xb3d5d2:0xfaf4ea;
+            caja(i,i+.16,.12,altura-.32,0,.09,tono);
+            caja(i-.03,i+.19,altura-.48,altura-.34,.09,.13,marco);
+            for(let j=0;j<3;j++) caja(i,i+paso,altura-.38+j*.08,altura-.3+j*.08,0,.12+j*.04,marco);
+          }
+          if(tipo==='a'||moldura) {
+            const radio=ancho/2, flecha=tipo==='a'?radio:.18;
+            const arco=(q,borde)=>punto(centro+(radio+borde)*Math.cos(q),dintel-flecha+(flecha+borde)*Math.sin(q),.08);
+            for(let j=0;j<10;j++) {
+              const a=j*Math.PI/10,b=(j+1)*Math.PI/10;
+              cara([arco(a,0),arco(b,0),arco(b,.09),arco(a,.09)],marco);
+              cara([arco(a,0),arco(b,0),punto(centro+radio*Math.cos(b),dintel+.09,.075),
+                punto(centro+radio*Math.cos(a),dintel+.09,.075)],pared);
+            }
+          }
           if (ficha.huella===40531 && tipo==='p') {
             for(let h=pie+.17;h<dintel;h+=.57) caja(iz,de,h,h+.029,.035,.065,0x593e33);
             plano(iz-.89,iz-.28,.36,.87,.02,0x292325);
@@ -141,22 +160,28 @@ export function construir(t, casas, ids, x, z, detalle) {
           for(const s of [iz,de,centro]) caja(s-.042,s+.042,pie,dintel,-.16,.025,madera);
           for(const h of [pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
           for(let h=pie+.48;h<dintel;h+=.48) plano(iz,de,h,h+.036,-.14,madera);
-          if(tipo==='v'||tipo==='r') for(let s=iz;s<de;s+=.18) caja(s,s+.022,pie-.06,dintel+.06,.065,.09,0x372f29);
+          if(tipo==='v'||tipo==='r') for(let s=iz;s<de;s+=.15) caja(s,s+.024,pie-.12,dintel+.12,.065,.09,0x493628);
           if(tipo==='v'||tipo==='r') {
             for(let h=pie+.1;h<dintel;h+=.44) caja(iz-.1,de+.1,h,h+.022,.09,.115,0x42322a);
             if(ficha.huella===40531 || ficha.huella===37586) {
               caja(centro-.2,centro+.2,pie,pie+.3,-.09,.065,0x984f36);
-              for(let q=0;q<21;q++) {
-                const m=centro+Math.sin(q*2.4)*.16, y=pie+.28+q*.052;
-                caja(m-.042,m+.052,y,y+.09,-.04,.04,q%9===2?0xe62a1e:q%2?0x387137:0x62923b);
+              for(let q=0;q<36;q++) {
+                const y=pie+.28+q*.031, m=centro+.09*Math.sin(k*7+y*6), s=.15*Math.sin(q*2.4+k);
+                cara([punto(m,y,.04),punto(m+s*.5,y+.092,.03),punto(m+s,y+.11,.05),punto(m+s*.6,y+.02,.05)],
+                  q%13===k?0xdf3827:q%2?0x35612f:0x699b49);
               }
             }
           }
-          if(tipo==='s') for(const s of [iz,centro]) caja(s+.05,s+ancho/2-.05,pie,dintel,-.13,-.07,0xe4dfd4);
+          if(tipo==='s') {
+            for(const s of [iz,centro]) {
+              caja(s+.05,s+ancho/2-.05,pie,dintel,-.13,-.07,0xd5cfc4);
+              for(let h=pie+.12;h<dintel;h+=.6) caja(s,s+ancho/2,h,h+.04,-.07,-.01,0xfff8ee);
+            }
+          }
           if(tipo==='b'||tipo==='s') {
             const vuelo=tipo==='b'?.68:.16;
-            for(const h of [pie,pie+.68]) caja(iz-.14,de+.14,h-.07,h,0,vuelo,madera);
-            for(let s=iz-.08;s<=de+.08;s+=.16) caja(s,s+.05,pie,pie+.64,vuelo-.06,vuelo,madera);
+            for(const h of [pie,pie+.48]) caja(iz-.14,de+.14,h-.07,h,0,vuelo,marco);
+            for(let s=iz-.08;s<=de+.08;s+=.16) caja(s,s+.05,pie,pie+.44,vuelo-.06,vuelo,marco);
           }
         });
       });
@@ -174,8 +199,22 @@ export function construir(t, casas, ids, x, z, detalle) {
       }
       const vuelo=remate==='teja'?.65:.24;
       caja(l,r,altura-.14,altura,0,vuelo,remate==='teja'?0x573c28:0xebdecb);
+      if (remate==='fronton') {
+        const perfil=[l,(l+r)/2-1.4,(l+r)/2,(l+r)/2+1.4,r];
+        for(let j=1;j<perfil.length;j++) {
+          const a=perfil[j-1],b=perfil[j],h=altura+(j===3?.8:.28),k=altura+(j===2?.8:.28);
+          cara([punto(a,altura,0),punto(b,altura,0),punto(b,k,0),punto(a,h,0)],pared);
+          cara([punto(a,h,0),punto(b,k,0),punto(b,k+.09,0),punto(a,h+.09,0)],0xe8e2d9);
+        }
+        caja(l,r,3.5,3.59,0,.11,0xc6d6dd);
+      }
       if(detalle && remate==='teja') {
-        for(let s=l;s<r-.16;s+=.2) caja(s,s+.15,altura,altura+.08,-.4,vuelo+.06,0xa65f41);
+        for(let s=l;s<r-.16;s+=.2) {
+          for(let k=0;k<5;k++) {
+            const teja=(j,d)=>punto(s+.1+.1*Math.cos(j*Math.PI/5),altura+.1*Math.sin(j*Math.PI/5)+(.72-d)*.24,d);
+            cara([teja(k,-.4),teja(k+1,-.4),teja(k+1,vuelo+.06),teja(k,vuelo+.06)],k<3?0xb56845:0x924b33);
+          }
+        }
         caja(l,r,altura-.09,altura+.02,vuelo,vuelo+.06,0x443f38);
       }
     }
