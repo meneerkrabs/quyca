@@ -1,4 +1,5 @@
 import { mobiliario } from './obstaculos.js';
+import { aviso } from '../combustible/red.js';
 import { materiales } from './materiales.js';
 import * as T from 'three';
 import { volumen, semilla } from './volumen.js';
@@ -225,7 +226,7 @@ export function fachadas(ctx, lista) {
       }
     }
     if (puerta) {
-      if (l.formato === 'gasolinera') l.isla = isla(cara, world.space, h);
+      if (l.formato === 'gasolinera') l.isla = !l.surtidorExterior && isla(cara, world.space, h);
       edificios.push({ l, h });
       const y = l.formato === 'templo' ? 4.57 : l.isla ? 3.68 : 2.86;
       if (['templo', 'museo'].includes(l.formato) && ancho < 4.5) {
@@ -237,7 +238,7 @@ export function fachadas(ctx, lista) {
       } else plano(ancho, y, 0.76, l.isla ? 2.19 : -0.45, 1, 1, 511, 63);
       const mensaje = {
         hospital: 'URGENCIAS',
-        gasolinera: 'CORRIENTE  $ 14.900',
+        gasolinera: l.formato==='gasolinera' ? aviso(l.id) : '',
         supermercado: 'CARGUE',
         hipermercado: 'CARGUE',
         escuela: 'PATIO',

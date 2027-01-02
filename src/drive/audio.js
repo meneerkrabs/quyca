@@ -41,7 +41,7 @@ export function engine(ctx) {
   return () => {
     if (!audio) return;
     const { vehicle, busy, speed } = ctx.player;
-    const active = !busy && vehicle !== 'voet' && profiles[vehicle];
+    const active = !ctx.motor?.apagado && !(ctx.motor?.vacio && ctx.motor.propio(ctx.drive.source)) && !busy && vehicle !== 'voet' && profiles[vehicle];
     const rpm = active ? Math.abs(speed) / active.max : 0;
     motor.frequency.setTargetAtTime(32 + rpm * (vehicle === 'motor' ? 155 : 90), audio.currentTime, .07);
     gain.gain.setTargetAtTime(active ? .025 + .04 * ctx.input.throttle : 0, audio.currentTime, .06);

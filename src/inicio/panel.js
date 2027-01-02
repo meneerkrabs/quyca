@@ -124,6 +124,7 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
       crear('span',t('Hoofdstuk 01 · ','Capítulo 01 · ')+detalle,historia);
     }
     boton(t('Naar een locatie','Ir a un lugar'),buscar);
+    if (ctx.tanqueo) boton(ctx.tanqueo.nombre,()=>{cerrar(); ctx.tanqueo.ruta();});
     boton(t('Probleem melden','Reportar un problema'), reportar);
     historia.focus();
     if (inicio) liberar=paisaje(panel,t,confirmar);
@@ -163,6 +164,12 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
       input.oninput=async()=>{
         const n=++turno, q=input.value.trim();
         if (!q) return mostrar(fuente.recientes(leer('.recientes')),true);
+        if (/^gasolin(?:a|era)$/i.test(q)) {
+          const {buscarEstaciones}=await import('../combustible/red.js');
+          if (turno!==n || token!==revision || !panel.open) return;
+          const p=ctx.origen ? ctx.player : {x:20460+(ctx.player?.x||0),z:106747+(ctx.player?.z||0)};
+          return mostrar(buscarEstaciones(q,p));
+        }
         const filas=fuente.buscar(q);
         mostrar(filas.slice(0,8));
         if (!fuente.haySitios(q)) return;
