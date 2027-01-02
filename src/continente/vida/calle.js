@@ -138,7 +138,10 @@ export function calle(ctx,semilla=715) {
     for(const q of ruta) q.d+=a.d;
     for(const t of nuevo.reservas) t.entrada+=a.d;
     c.reservas=c.reservas.filter(t=>t.entrada<a.d && !t.o.fuera).concat(nuevo.reservas);
-    c.ruta=c.ruta.slice(Math.max(0,i-20),i).concat(ruta);
+    // Veinte muestras de curva pueden ocupar menos de un metro. Conservar
+    // las huellas de ambos ejes y el espacio de retroceso en metros.
+    const desde=c.ruta.findLastIndex(q=>q.d<=c.avance-28);
+    c.ruta=c.ruta.slice(Math.max(0,desde),i).concat(ruta);
     registrar(c,true);
   }
   const clases={1:['motor',.4,.65,.75],6:['golfkar',.75,.68,2],7:['auto',.88,1.13,3],8:['taxi',.88,1.13,3],9:['bus',1.06,2.42,6]};

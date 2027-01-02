@@ -68,6 +68,7 @@ test('la salida se prolonga cuando el jugador alcanza al vehículo antes del fin
   for(let i=0;i<1600 && a.x<fin+5;i++) {
     ctx.player.x=a.x-20;
     vida.actualizar(.05);
+    assert.ok(a.ruta[0].d<=Math.max(0,a.avance-23),'conserva la maniobra de retroceso');
   }
   assert.ok(vida.cars.includes(a) && a.x>fin);
 });
