@@ -44,3 +44,9 @@ test('Geometría finita en ambos detalles; no aceptar ejes fuera del muro',()=>{
     }
   }
 });
+test('El retiro de la esquina 39407 deja los tres ejes sobre la arista larga',()=>{
+  const f = lote.find(f=>f.lectura===10140);
+  const anillo = [[865930.966,990340.462],[865935.013,990335.933],[865940.12,990328.09],[865933.92,990324.59]];
+  assert.deepEqual(seleccionar(anillo,f),anillo.slice(1,3));
+  assert.ok(f.medidas.every(fila=>fila.length===3 && fila[0][0]>.05 && fila[2][0]<.96));
+});

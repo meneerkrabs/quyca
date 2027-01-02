@@ -97,6 +97,15 @@ def producir(raiz, anterior, destino):
             medidas = huecos(f,campos[3])
             if medidas: f['medidas']=medidas
             else: print('Revisar',i,f['vanos'])
+        if i==10140:
+            # La reserva vial corta el paño ciego de la izquierda. Reproyectar
+            # sobre el segmento restante, sin relajar el umbral de 35 cm.
+            a,b = f['extremosFoto'] = f['extremos']
+            inicio = [865935.013,990335.933]
+            f['extremos'] = [inicio,b]
+            razon = dist(a,b)/dist(inicio,b)
+            f['medidas'] = [[[round(1-(1-x)*razon,3),round(w*razon,3)] for x,w in fila]
+                            for fila in f['medidas']]
         por_id[f['huella']] = f
     datos['fichas'] = list(por_id.values())
     # Anclas de la Carrera 3 en esta revisión de la tesela nacional.
