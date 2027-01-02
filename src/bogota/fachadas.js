@@ -188,7 +188,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     // aristas del anillo. No cerrar la boca con el tramo ciego de la foto.
     const fraccion = ([i, j]) => ((i - a) * u + (j - b) * v) / largo;
     const tramos =
-      fichas[0].huella === 40675 && borde.length === 4
+      fichas[0].patio && borde.length === 4
         ? [
             { ...fichas[0], hasta: fraccion(borde[1]), vanos: 'vp/vv' },
             { ...fichas[0], desde: fraccion(borde[2]), vanos: 'pv/vv' },
@@ -235,12 +235,7 @@ export function construir(t, casas, ids, x, z, detalle) {
             j = i + paso,
             centro = (i + j) / 2;
           if (tipo === '-') return muro(i, j, n ? y : -4, fin);
-          const madera =
-            ficha.huella === 40531 && tipo === 'p'
-              ? 0x582b29
-              : ficha.foto === 45 && lado < 0
-                ? 0xf4efe3
-                : ficha.madera;
+          const madera = (tipo === 'p' && ficha.puerta) || ficha.carpinteria || ficha.madera;
           const puerta = 'pgbt'.includes(tipo),
             ancho = Math.min(paso * 0.84, tipo === 'g' || tipo === 't' ? 3.5 : puerta ? 1.18 : 1.12);
           const iz = centro - ancho / 2,
@@ -258,13 +253,13 @@ export function construir(t, casas, ids, x, z, detalle) {
             dintel,
             0,
             -0.16,
-            puerta && tipo !== 't' ? madera : ficha.huella === 40531 ? 0x39735a : 0x26312e,
+            puerta && tipo !== 't' ? madera : ficha.vidrio ?? 0x26312e,
           );
           if (!detalle) return;
-          const moldura = (ficha.foto === 45 && lado < 0) || (ficha.foto === 46 && lado > 0);
+          const moldura = ficha.pilastra;
           const marco = moldura ? 0xf9f2e6 : madera;
           if (moldura) {
-            const tono = ficha.foto === 45 ? 0xb3d5d2 : 0xfaf4ea;
+            const tono = ficha.pilastra;
             caja(i, i + 0.16, 0.12, altura - 0.32, 0, 0.09, tono);
             caja(i - 0.03, i + 0.19, altura - 0.48, altura - 0.34, 0.09, 0.13, marco);
             for (let j = 0; j < 3; j++)
@@ -290,7 +285,7 @@ export function construir(t, casas, ids, x, z, detalle) {
               );
             }
           }
-          if (ficha.huella === 40531 && tipo === 'p') {
+          if (ficha.ventilacion && tipo === 'p') {
             for (let m = iz + 0.12; m < de; m += 0.15) plano(m, m + 0.014, pie, dintel, -0.13, 0x281a1b);
             for (let h = pie + 0.17; h < dintel; h += 0.57) caja(iz, de, h, h + 0.029, 0.035, 0.065, 0x593e33);
             plano(iz - 0.89, iz - 0.28, 0.36, 0.87, 0.02, 0x292325);
@@ -305,7 +300,7 @@ export function construir(t, casas, ids, x, z, detalle) {
           if (tipo === 'v' || tipo === 'r') {
             for (let h = pie + 0.1; h < dintel; h += 0.44)
               caja(iz - 0.1, de + 0.1, h, h + 0.022, 0.09, 0.115, 0x42322a);
-            if (ficha.huella === 40531 || ficha.huella === 37586) {
+            if (ficha.macetas) {
               caja(centro - 0.2, centro + 0.2, pie, pie + 0.3, -0.09, 0.065, 0x984f36);
               for (let q = 0; q < 36; q++) {
                 const y = pie + 0.28 + q * 0.031,

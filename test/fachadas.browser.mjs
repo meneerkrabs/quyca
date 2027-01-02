@@ -13,7 +13,8 @@ for (const mobile of [true, false]) {
       let listo = false;
       scene.traverse((m) => {
         if (
-          m.material?.isMeshStandardMaterial &&
+          m.material?.name === 'Pañete de la Carrera 3' &&
+          m.material.isMeshStandardMaterial &&
           m.geometry.attributes.uv &&
           (movil || (m.material.normalMap?.image && m.material.map?.image && m.material.roughnessMap?.image))
         )
@@ -48,7 +49,7 @@ for (const mobile of [true, false]) {
       }
       const recursos = new Set();
       scene.traverse((m) => {
-        if (!m.material?.isMeshStandardMaterial || !m.geometry.attributes.uv) return;
+        if (m.material?.name !== 'Pañete de la Carrera 3') return;
         const mat = m.material;
         for (const r of [m.geometry, mat, mat.normalMap, mat.map, mat.roughnessMap]) if (r) recursos.add(r);
       });

@@ -50,6 +50,7 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   function acabado() {
     if (panete) return panete;
     panete = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .94 });
+    panete.name = 'Pañete de la Carrera 3';
     if (gfx.level === 'alto' || gfx.level === 'escritorio') {
       const loader = new T.TextureLoader();
       for (const [nombre, archivo] of [['normalMap','normal'], ['roughnessMap','rough'], ['map','gris']]) {
