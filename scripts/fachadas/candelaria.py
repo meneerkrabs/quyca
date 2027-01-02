@@ -17,15 +17,22 @@ REVISION = {10080: dict(pisos=4), 10140: dict(vanos='ppp/vvv'), 10214: dict(colo
     10445: dict(color='blanco',balcon=False)}
 
 
-def pared(color, familia):
+def pared(color, familia, zona=None):
     # No dividir por los tres canales de otro paño: cambia la tinta de la pintura.
     r,g,b = color
     if familia=='blanco' and min(color)>110 and np.ptp(color)<36:
-        luz = np.clip(230+.18*(color.mean()-160),228,247)
+        luz = np.clip(227+.55*(color.mean()-160),211,247)
         return luz+.16*(color-color.mean())
-    if familia=='amarillo' and r>g>b and g-b>8 and r-g<1.5*(g-b):
+    if familia=='amarillo' and r>g>b and g-b>8 and r-g<1.5*(g-b) and r-b<85:
         # Crema en sombra: elevar el verde hacia el amarillo sin borrar el croma.
-        color = np.array([r,g+.38*(r-g),b])
+        verde = g+.38*(r-g)
+        if zona is not None:
+            # Una franja verdosa puede distinguir el amarillo limón del ocre.
+            cerca = zona[(np.linalg.norm(zona-color,axis=2)<55) & (zona[:,:,1]-zona[:,:,2]>15)]
+            if len(cerca)>300:
+                matiz = np.percentile(cerca[:,1]-cerca[:,0],97)
+                if matiz>0: verde = r+min(10,matiz)
+        color = np.array([r,verde,b])
         return color*min(1.25,max(1,241/r))
     if familia=='naranja' and r>g>b and r-b>40:
         color = np.array([r,g+.21*(r-g),b-.12*(r-b)])
@@ -49,7 +56,13 @@ def tonos(imagen, vistas, puntos, familia):
         mediana = np.median(parche,axis=0)
         muestra = parche[np.linalg.norm(parche-mediana,axis=1)<38]
         color = np.percentile(muestra,65,axis=0) if len(muestra)>30 else mediana
-        color = pared(color,familia) if indice==0 else color*ajuste
+        if indice==0:
+            # Si el parche cruza una junta o un marco, reducir el radio de la muestra.
+            if len(muestra)<.7*len(parche):
+                color = np.median(rgb[y-2:y+3,x-2:x+3],axis=(0,1))
+            color = pared(color,familia,zona)
+        else:
+            color *= ajuste
         yield int.from_bytes(np.clip(color,0,255).round().astype('uint8').tobytes(),'big')
 
 
