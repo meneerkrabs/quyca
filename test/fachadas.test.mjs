@@ -74,6 +74,14 @@ test('La muestra conserva todas las huellas tras el retiro y reduce el lote leja
       assert.ok(l.position.every(Number.isFinite));
       assert.ok(l.index.every((i) => i < l.position.length / 3));
       assert.equal(l.color.length, l.position.length);
+      assert.equal(l.ventana.length, l.position.length / 3);
+      assert.ok(l.ventana.some(v => v > 0 && v < 128));
+      assert.ok(l.ventana.includes(0));
+      for (let i = 0; i < l.index.length; i += 3) {
+        const muestra = l.ventana[l.index[i]];
+        assert.equal(l.ventana[l.index[i + 1]], muestra);
+        assert.equal(l.ventana[l.index[i + 2]], muestra);
+      }
       assert.equal(l.panete.length * 3, l.position.length * 2);
     }
   }

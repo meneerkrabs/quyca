@@ -15,6 +15,7 @@ export function campo(clock) {
     mojado: { value: 0 },
     ligero: { value: false },
     bajas: { value: new T.Vector4() },
+    faseVia: { value: new T.Vector2() },
     conductor: { value: new T.Vector3() },
     nocheVia: { value: 0 },
   });
@@ -29,6 +30,8 @@ export function trafico(ctx, autos) {
   const pose = ctx.drive?.pose ?? ctx.player;
   campo(ctx.clock).ligero.value = ctx.quality==='laag' || ctx.gfx?.level==='basico';
   campo(ctx.clock).conductor.value.set(pose.x-(origen?.x ?? 0),pose.y,pose.z-(origen?.z ?? 0));
+  // Al mover el origen flotante, la textura y las tachas siguen en el mismo sitio.
+  campo(ctx.clock).faseVia.value.set((origen?.x ?? 0)%512,(origen?.z ?? 0)%512);
   const eje = campo(ctx.clock).bajas.value;
   const u = -Math.sin(pose.yaw), v = -Math.cos(pose.yaw);
   const piso = ctx.drive?.space?.ground;
@@ -52,10 +55,10 @@ export function iluminar(mat, clock) {
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 calle; uniform vec4 bajas, haces[4], faroles[12]; uniform float nocheVia, mojado; uniform bool ligero; uniform vec3 conductor;\n' +
+    s.fragmentShader = 'varying vec3 calle; uniform vec2 faseVia; uniform vec4 bajas, haces[4], faroles[12]; uniform float nocheVia, mojado; uniform bool ligero; uniform vec3 conductor;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
-        vec2 suelo=mod(calle.xz,512.);
+        vec2 suelo=mod(calle.xz+faseVia,512.);
         if(diffuseColor.g>diffuseColor.r*1.19 && calle.y>500.) {
           vec2 talud=vec2(suelo.x+suelo.y,calle.y);
           float veta=.5+.24*sin(talud.x*.85+sin(talud.y*1.4))+.17*cos(talud.y*2.2+talud.x*.35);
@@ -92,9 +95,11 @@ export function iluminar(mat, clock) {
           bool blanca=distance(vColor.rgb,vec3(.807,.738,.578))<.009;
           bool amarilla=distance(vColor.rgb,vec3(.905,.578,.100))<.009;
           if(blanca || amarilla) {
-            vec2 intervalo=abs(mod(suelo+8.,16.)-8.);
-            float tacha=1.-smoothstep(.07,.22,min(intervalo.x,intervalo.y));
-            float retorno=(.25+2.8*tacha)*(1.-smoothstep(49.,78.,avance));
+            vec2 intervalo=abs(mod(suelo+4.,8.)-4.);
+            float tacha=1.-smoothstep(.10,.29,min(intervalo.x,intervalo.y));
+            float retorno=(.16+3.2*tacha)*(1.-smoothstep(49.,78.,avance));
+            // Reservar contraste para los reflectores aun en el centro del haz.
+            outgoingLight*=1.-.52*nocheVia*sqrt(haz);
             outgoingLight+=nocheVia*retorno*sqrt(haz)*diffuseColor.rgb;
           }
         }
