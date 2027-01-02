@@ -75,7 +75,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     ventanas = [],
     indices = [],
     color = new Color();
-  let ventana = 0;
+  let ventana = 0, muro;
   function cara(vertices, tono) {
     const k = puntos.length / 3;
     color.setHex(tono);
@@ -85,7 +85,8 @@ export function construir(t, casas, ids, x, z, detalle) {
     const horizontal = Math.abs((c - a) * (f - b) - (e - a) * (d - b)) > Math.abs(m - h) + Math.abs(n - h);
     for (const [i, y, j] of vertices) {
       puntos.push(i - x, y, j - z);
-      ventanas.push(ventana);
+      // Reservar 255 para la pintura medida, sin otro atributo ni otro lote.
+      ventanas.push(ventana || (tono === muro ? 255 : 0));
       colores.push(color.r * 255, color.g * 255, color.b * 255);
       if (horizontal) uv.push((i - x) / 2, (j - z) / 2);
       else uv.push((i - x - j + z) / 3, y / 2);
@@ -97,6 +98,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     const general = typeof referencia === 'object';
     const ligero = general && t.ix === -741 && t.iz === 45;
     const fichas = general ? [{ ...referencia, desde: 0, hasta: 1 }] : frentes.filter(f => f.huella === referencia);
+    muro = referencia.lote ? referencia.pared : undefined;
     const ring = casa.ring;
     const { lateral, borde } = general
       ? { lateral: () => referencia.lado, borde: seleccionar(ring, referencia) }
@@ -269,7 +271,7 @@ export function construir(t, casas, ids, x, z, detalle) {
           muro(iz, de, n ? y : -4, pie);
           muro(iz, de, dintel, fin);
           // Una sola muestra por vano, estable al cambiar de detalle.
-          if (!puerta || tipo === 't') ventana = 1 + Math.floor(254 * Math.abs(Math.sin(iz*17 + pie*23 + a))**2);
+          if (!puerta || tipo === 't') ventana = Math.min(254, 1 + Math.floor(254 * Math.abs(Math.sin(iz*17 + pie*23 + a))**2));
           caja(
             iz,
             de,

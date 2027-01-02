@@ -66,7 +66,18 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
         '#include <begin_vertex>', '#include <begin_vertex>\n vano = ventana;');
       s.fragmentShader = 'uniform float noche, casas; varying float vano;\n' + s.fragmentShader.replace(
         '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vano > 0. && vano < casas) totalEmissiveRadiance += noche*vec3(.85,.49,.21);`);
+        if (vano > 0. && vano < casas && vano < 1.) totalEmissiveRadiance += noche*vec3(.85,.49,.21);`);
+      // El gris de detalle es un multiplicador lineal (media 219/255), no otra pintura.
+      // Conservar el relieve y parte del contraste solar. De noche manda la luz real.
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        if (vano > .999) {
+          vec3 pintura = diffuseColor.rgb;
+          #ifdef USE_MAP
+            pintura *= 255. / 219.;
+          #endif
+          outgoingLight = mix(outgoingLight, pintura, .79 * (1. - noche));
+        }
+        #include <opaque_fragment>`);
     };
     if (gfx.level === 'alto' || gfx.level === 'escritorio') {
       const loader = new T.TextureLoader();
