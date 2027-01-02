@@ -102,6 +102,7 @@ export function create(ctx) {
     }
     sun.position.copy(center).addScaledVector(v, v.y > 0 ? 130 : -130);
   }
+  const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const color = new T.Color();
   function update(dt) {
     control.update(dt);
@@ -114,7 +115,7 @@ export function create(ctx) {
     const day=T.MathUtils.smoothstep(v.y,-.14,.13), direct=T.MathUtils.smoothstep(v.y,-.016,.18);
     const dusk=1-T.MathUtils.smoothstep(Math.abs(v.y),.01,.29);
     const pulse=seconds%17.3;
-    const flash=storm && (pulse<.09 || pulse>.22 && pulse<.29) ? .54 : 0;
+    const flash=!quieto && storm && (pulse<.09 || pulse>.22 && pulse<.29) ? .54 : 0;
     const beam=direct*(1-cloud*.88);
     if (sea) { sea.sunlight.value.copy(v); sea.shine.value=beam; }
     const above=!(player.underwater>0);
@@ -122,7 +123,7 @@ export function create(ctx) {
     dome.visible=above;
     shadow.autoUpdate=above;
     if (!above) sun.intensity=sky.intensity=0;
-    rain.visible=above && amount>.01;
+    rain.visible=!quieto && above && amount>.01;
     if (!above) return;
     scene.fog=fog; scene.background=background;
     background.set(0x101d37).lerp(color.set(0xbce9fa),day).lerp(color.set(0xfa9467),dusk*.74);

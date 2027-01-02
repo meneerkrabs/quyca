@@ -75,7 +75,7 @@ export function models(ctx) {
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
       beam.target.position.set(0, 0, -12);
-      beam.intensity = 1460 * dark;
+      beam.intensity = 930 * dark;
       beam.visible = true;
     }
     avatar?.flush(dt);

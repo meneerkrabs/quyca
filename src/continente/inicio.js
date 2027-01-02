@@ -1,6 +1,6 @@
 import { lighting } from '../roads/material.js';
 import { alumbrado, oscuridad, horaPedida, trafico } from '../noche.js';
-import { skyDome } from '../modules/nature.js';
+import { skyDome, drops } from '../modules/nature.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
 import { rescate } from './rescate.js';
@@ -117,7 +117,24 @@ export async function iniciar(q, status) {
   const cielo = { sunDir:{value:new T.Vector3()}, horizon:{value:scene.fog.color},
     breeze:{value:new T.Vector3()}, light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
   const boveda = skyDome(cielo);
-  scene.add(boveda);
+  const gotas = drops(cielo.breeze,!mobile);
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scene.add(boveda,gotas);
+  function lluvia(dt, oscuro) {
+    // Ciclo ficticio de chubascos. En las pruebas manda el estado de la escena.
+    const w=ctx.weather;
+    if (!test || q.has('lluvia')) {
+      const ciclo=Math.cos(ctx.clock.hours*13.7+ctx.clock.day*3.2);
+      const cantidad=q.has('lluvia') ? Number(q.get('lluvia')) || 0 : T.MathUtils.smoothstep(ciclo,.71,.99);
+      w.rain += (T.MathUtils.clamp(cantidad,0,1)-w.rain)*(1-Math.exp(-dt/7));
+      w.wet = Math.max(w.rain,w.wet-dt/90);
+      w.cloud = .27+.7*w.rain;
+    }
+    cielo.breeze.value.x=1.8;
+    cielo.breeze.value.z+=dt;
+    gotas.visible=!quieto && oscuro*w.rain>.01;
+    gotas.geometry.setDrawRange(0,2*Math.floor(oscuro*w.rain*gotas.geometry.attributes.position.count/2));
+  }
   scene.add(sol, ambiente);
   const mar = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshLambertMaterial({ color: 0x208fa2 }));
   mar.rotation.x = -Math.PI / 2;
@@ -247,6 +264,7 @@ export async function iniciar(q, status) {
     trafico(ctx,vida.cars);
     faroles();
     const oscuro = oscuridad(ctx.clock.hours), luz = 1 - oscuro;
+    lluvia(dt,oscuro);
     boveda.visible = oscuro > 0;
     cielo.light.value = luz;
     cielo.cloud.value = ctx.weather.cloud;
@@ -290,6 +308,7 @@ export async function iniciar(q, status) {
     camera.position.x -= ctx.origen.x;
     camera.position.z -= ctx.origen.z;
     try {
+      gotas.position.copy(camera.position);
       boveda.position.copy(camera.position);
       render(time);
     } finally {

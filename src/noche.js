@@ -12,12 +12,14 @@ export function campo(clock) {
   if (!campos.has(clock)) campos.set(clock, {
     haces: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1e5, 0, 0)) },
     faroles: { value: Array.from({length:12}, () => new T.Vector4()) },
+    mojado: { value: 0 },
     nocheVia: { value: 0 },
   });
   return campos.get(clock);
 }
 export function trafico(ctx, autos) {
   const { haces, nocheVia } = campo(ctx.clock);
+  campo(ctx.clock).mojado.value = ctx.weather?.wet ?? 0;
   nocheVia.value = oscuridad(ctx.clock.hours);
   if (!nocheVia.value) return;
   const x = ctx.player.x, z = ctx.player.z, origen = ctx.origen;
@@ -39,14 +41,27 @@ export function iluminar(mat, clock) {
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia;\n' +
+    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia, mojado;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
+        vec2 suelo=mod(calle.xz,512.);
+        float asfalto=1.-smoothstep(.017,.04,length(diffuseColor.rgb-vec3(.086,.093,.102)));
+        float grano=fract(52.982*fract(dot(floor(suelo*23.),vec2(.06711,.00584))));
+        float mancha=sin(suelo.x*1.42+sin(suelo.y*2.1))+cos(suelo.y*1.3+sin(suelo.x*.76));
+        float agua=mojado*nocheVia*asfalto;
+        float charco=agua*smoothstep(.42,1.32,mancha+grano*.29);
+        vec3 ojo=normalize(cameraPosition-calle);
+        vec3 reflejo=vec3(-ojo.x,abs(ojo.y),-ojo.z);
+        float brillo=agua*(.35+.65*grano)+charco;
+        outgoingLight*=1.-.39*agua;
+        outgoingLight+=vec3(.027,.049,.088)*brillo*pow(1.-abs(ojo.y),3.);
         for(int i=0;i<12;i++) {
           vec3 d=calle-faroles[i].xyz;
           float radio=dot(d.xz,d.xz)+d.y*d.y;
           float halo=faroles[i].w*max(0.,1.-radio/310.);
-          outgoingLight+=nocheVia*halo*halo*diffuseColor.rgb*vec3(2.35,1.28,.47);
+          vec3 luz=normalize(vec3(-d.x,5.9-d.y,-d.z));
+          float raya=pow(max(0.,dot(reflejo,luz)),68.)*brillo*faroles[i].w;
+          outgoingLight+=(nocheVia*halo*halo*diffuseColor.rgb+.59*raya)*vec3(1.22,.68,.29);
         }
         for(int i=0;i<4;i++) {
           vec3 delta=calle-haces[i].xyz;
@@ -54,6 +69,9 @@ export function iluminar(mat, clock) {
           float f=dot(delta.xz,eje), lado=dot(delta.xz,vec2(eje.y,-eje.x));
           float haz=smoothstep(1.,3.,f)*(1.-smoothstep(5.,24.,f));
           haz*=1.-smoothstep(.15,1.,abs(lado)/max(1.,1.+.29*f));
+          vec3 fuente=vec3(-delta.x,.74-delta.y,-delta.z);
+          float destello=pow(max(0.,dot(reflejo,normalize(fuente))),145.)*brillo;
+          outgoingLight+=destello*(1.-smoothstep(15.,41.,length(fuente)))*(f>0.?vec3(.52,.47,.35):vec3(.41,.013,.003));
           outgoingLight+=nocheVia*haz*(1.-smoothstep(1.,4.,abs(delta.y)))*diffuseColor.rgb*vec3(1.6,1.42,1.1);
         }
       }
