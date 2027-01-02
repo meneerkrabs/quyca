@@ -6,10 +6,13 @@ export function facade(night, casas = {value:.55}) {
   mat.onBeforeCompile = shader => {
     shader.uniforms.night = night;
     shader.uniforms.casas = casas;
-    shader.vertexShader = `attribute float surface; varying vec3 bay;
+    shader.vertexShader = `attribute float surface; varying vec3 bay; flat out vec2 esquina;
       ${shader.vertexShader}`.replace('#include <begin_vertex>',`#include <begin_vertex>
-        bay = vec3(uv,surface);`);
-    shader.fragmentShader = `uniform float night, casas; varying vec3 bay;
+        bay = vec3(uv,surface);
+        // Las dos caras del paño terminan en la misma arista vertical.
+        // Posición del bloque, independiente de la cámara y del origen móvil.
+        esquina = floor(position.xz*8.);`);
+    shader.fragmentShader = `uniform float night, casas; varying vec3 bay; flat in vec2 esquina;
       float raya(float a,float ancho,float px){
         float f=max(.001,px*.55);
         return (1.-smoothstep(ancho-f,ancho+f,abs(fract(a+.5)-.5)))*(1.-smoothstep(.28,.65,px));
@@ -19,7 +22,7 @@ export function facade(night, casas = {value:.55}) {
       vec3 paint = diffuseColor.rgb;
       float u = bay.x, v = bay.y;
       float x = abs(fract(u+.5)-.5), y = fract(v);
-      float semilla = fract(dot(diffuseColor.rgb,vec3(41.3,56.7,89.1))+bay.z*.173);
+      float semilla = fract(dot(diffuseColor.rgb,vec3(41.3,56.7,89.1))+bay.z*.173+dot(esquina,vec2(.167,.719)));
       float azar = fract(sin(dot(floor(vec2(u+.5,v)),vec2(34.,13.))+semilla*67.)*187.);
       float lit = 1.-smoothstep(casas-.09,casas+.09,azar);
       vec3 cream = vec3(1.,.96,.83);
@@ -114,7 +117,7 @@ export function facade(night, casas = {value:.55}) {
                 paint = vec3(.024,.071,.105)*(.52+1.45*y);
                 if (y>.62) paint *= 1.45;
                 paint = mix(paint,cream*.76,reja);
-                totalEmissiveRadiance += night*lit*detail*(1.-reja)*vec3(1.,.58,.19);
+                totalEmissiveRadiance += night*lit*detail*(1.-reja)*mix(vec3(.62,.69,.72),vec3(1.,.52,.16),smoothstep(.1,.5,semilla));
               }
             }
           } else if (!entrada && x<.24 && y>.25 && y<.285) paint = cream;

@@ -13,6 +13,8 @@ export function campo(clock) {
     haces: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1e5, 0, 0)) },
     faroles: { value: Array.from({length:12}, () => new T.Vector4()) },
     mojado: { value: 0 },
+    ligero: { value: false },
+    conductor: { value: new T.Vector3() },
     nocheVia: { value: 0 },
   });
   return campos.get(clock);
@@ -23,6 +25,9 @@ export function trafico(ctx, autos) {
   nocheVia.value = oscuridad(ctx.clock.hours);
   if (!nocheVia.value) return;
   const x = ctx.player.x, z = ctx.player.z, origen = ctx.origen;
+  const pose = ctx.drive?.pose ?? ctx.player;
+  campo(ctx.clock).ligero.value = ctx.quality==='laag' || ctx.gfx?.level==='basico';
+  campo(ctx.clock).conductor.value.set(pose.x-(origen?.x ?? 0),pose.y,pose.z-(origen?.z ?? 0));
   const cerca = autos.filter(a => a.modelo !== 'bici' && (a.x-x)**2+(a.z-z)**2 < 65**2);
   const d = a => (a.x-x)**2+(a.z-z)**2;
   cerca.sort((a,b) => d(a)-d(b));
@@ -41,7 +46,7 @@ export function iluminar(mat, clock) {
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia, mojado;\n' +
+    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia, mojado; uniform bool ligero; uniform vec3 conductor;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
         vec2 suelo=mod(calle.xz,512.);
@@ -64,15 +69,26 @@ export function iluminar(mat, clock) {
         outgoingLight/=1.+1.7*nocheVia*outgoingLight;
         outgoingLight+=vec3(.046,.081,.133)*brillo*pow(1.-abs(ojo.y),3.);
         for(int i=0;i<12;i++) {
+          if((ligero && i>=6) || faroles[i].w==0.) break;
           vec3 d=calle-faroles[i].xyz;
           float radio=dot(d.xz,d.xz)+d.y*d.y;
           float halo=faroles[i].w*max(0.,1.-radio/310.);
           vec3 luz=normalize(vec3(-d.x,5.9-d.y,-d.z));
-          float raya=pow(max(0.,dot(reflejo,luz)),68.)*brillo*faroles[i].w;
+          float raya=brillo>0.?pow(max(0.,dot(reflejo,luz)),68.)*brillo:0.;
           outgoingLight+=(nocheVia*halo*halo*diffuseColor.rgb+.59*raya)*vec3(1.22,.68,.29);
         }
+        vec2 rayo=calle.xz-conductor.xz;
+        float longitud=max(.01,length(rayo));
+        rayo/=longitud;
         for(int i=0;i<4;i++) {
+          if((ligero && i>=2) || haces[i].y < -90000.) break;
           vec3 delta=calle-haces[i].xyz;
+          // Sombra aproximada de la carrocería sobre la calzada, sin otro pase.
+          float detras=dot(delta.xz,rayo);
+          float lateral=abs(dot(delta.xz,vec2(-rayo.y,rayo.x)));
+          float sombra=smoothstep(0.,1.,detras)*(1.-smoothstep(.5,1.45+.08*max(0.,detras),lateral));
+          sombra*=1.-smoothstep(3.,16.,abs(detras));
+          outgoingLight*=1.-.58*nocheVia*sombra*(1.-smoothstep(.8,2.8,abs(delta.y)));
           vec2 eje=vec2(sin(haces[i].w),cos(haces[i].w));
           float f=dot(delta.xz,eje), lado=dot(delta.xz,vec2(eje.y,-eje.x));
           float haz=smoothstep(1.,3.,f)*(1.-smoothstep(5.,24.,f));

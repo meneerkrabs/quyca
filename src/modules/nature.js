@@ -44,7 +44,8 @@ export function skyDome(uniforms, fondo) {
   return dome;
 }
 
-export function drops(breeze, high) {
+export function drops(breeze, high, ctx) {
+  const haz = {value:new T.Vector4()};
   const random = randomSource(), vertices = [];
   for (let i=0;i<(high?4200:1650);i++) {
     const x=random()*40, y=random()*24, z=random()*40;
@@ -55,12 +56,24 @@ export function drops(breeze, high) {
   const mat = new T.LineBasicMaterial({color:0xc9ebff,transparent:true,opacity:0.31,depthWrite:false});
   mat.onBeforeCompile = shader => {
     shader.uniforms.breeze = breeze;
-    shader.vertexShader = 'uniform vec3 breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.uniforms.haz = haz;
+    shader.fragmentShader = 'varying float gota;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.a*=gota;');
+    shader.vertexShader = 'uniform vec3 breeze; uniform vec4 haz; varying float gota;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
       vec3 velocity=vec3(breeze.x*.56,-17.,breeze.y*.56);
       vec3 transformed=mod(position+velocity*breeze.z-cameraPosition,vec3(40,24,40))-vec3(20,12,20);
+      vec2 r=transformed.xz+cameraPosition.xz-haz.xy;
+      float frente=dot(r,haz.zw);
+      float cono=1.-smoothstep(1.,1.5+.34*max(0.,frente),abs(dot(r,vec2(haz.w,-haz.z))));
+      gota=mix(1.,.45+1.75*cono*smoothstep(1.,4.,frente),length(haz.zw));
       if(gl_VertexID%2==1) transformed+=velocity*.033;`);
   };
   const lines = new T.LineSegments(g,mat);
+  lines.onBeforeRender=()=>{
+    const p=ctx.drive?.pose ?? ctx.player;
+    const n=p.mode==='voet'?0:T.MathUtils.smoothstep(Math.abs(ctx.clock.hours-12),5.4,6.7);
+    haz.value.set(p.x-(ctx.origen?.x??0),p.z-(ctx.origen?.z??0),-n*Math.sin(p.yaw),-n*Math.cos(p.yaw));
+  };
   lines.frustumCulled=false; lines.renderOrder=5;
   return lines;
 }
@@ -73,7 +86,7 @@ export function create(ctx) {
   const fog = new T.FogExp2(0xffffff,0.00025), background = new T.Color();
   const uniforms = { sunDir:{value:new T.Vector3()}, horizon:{value:background}, breeze,
     light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
-  const dome = skyDome(uniforms), rain = drops(breeze,high);
+  const dome = skyDome(uniforms), rain = drops(breeze,high,ctx);
   scene.add(sun,sun.target,sky,dome,rain);
   // La cámara ortográfica sigue al jugador, no la rotación de la vista.
   const span = 80, resolution = 2048, texel = span / resolution;

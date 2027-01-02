@@ -21,6 +21,8 @@ export function cabina(ctx) {
     gl.getViewport(vista);
     const w=espejo.width,h=espejo.height;
     retro.position.copy(ctx.camera.position);
+    retro.position.x+=Math.sin(ctx.drive.pose.yaw)*1.7;
+    retro.position.z+=Math.cos(ctx.drive.pose.yaw)*1.7;
     retro.rotation.set(-.09,ctx.drive.pose.yaw+Math.PI,0,'YXZ');
     try {
       gl.setRenderTarget(null);
@@ -95,6 +97,9 @@ export function cabina(ctx) {
     reflejo(745,66,262,66,.16,.84);
     reflejo(20,400,124,65,.76,1);
     const km=Math.round(Math.abs(p.speed)*3.6);
+    // No deformar las esferas en pantallas verticales.
+    const sy=Math.min(h/720,w/940);
+    g.setTransform(w/1280,0,0,sy,0,h*.82-sy*590);
     caja(302,476,375,170,75,'#080b10');
     dial(399,562,63,km,160); dial(568,562,63,780+km*41,7000);
     caja(783,540,247,105,12,'#070a0e'); caja(791,548,231,89,6,'#14273b');

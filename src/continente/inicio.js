@@ -118,7 +118,7 @@ export async function iniciar(q, status) {
   const cielo = { sunDir:{value:new T.Vector3()}, horizon:{value:scene.fog.color},
     breeze:{value:new T.Vector3()}, light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
   const boveda = skyDome(cielo,scene.background);
-  const gotas = drops(cielo.breeze,!mobile);
+  const gotas = drops(cielo.breeze,!mobile,ctx);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   scene.add(boveda,gotas);
   function lluvia(dt, oscuro) {
