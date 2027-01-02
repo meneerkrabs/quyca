@@ -403,7 +403,8 @@ export function calles(t, g, x, z) {
       }
     }
     if (r.width >= 5 && !tierra) {
-      if (r.width >= 6) cinta(0.065, 0, 0xf4c859, 0.092);
+      // La línea amarilla separa sentidos contrarios: en una vía de un solo sentido no va.
+      if (r.width >= 6 && !r.oneway) cinta(0.065, 0, 0xf4c859, 0.092);
       for (const lado of [-1, 1]) cinta(0.06, lado * (r.width / 2 - 0.18), 0xe8dfc8, 0.09);
     }
   }

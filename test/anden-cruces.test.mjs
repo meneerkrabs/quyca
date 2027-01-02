@@ -30,3 +30,17 @@ for(const elevado of [false,true]) test(`sendero independiente de otro nivel: ${
   assert.equal(extremos.some(x=>x>10 && x<70),!elevado);
   assert.ok(extremos.every(x=>Math.abs(x-40)>5));
 });
+test('la línea amarilla solo separa sentidos contrarios',()=>{
+  const t={X0:0,Z0:0,dx:30,dz:30,height:()=>0};
+  // La línea central mide 13 cm: sus bordes quedan a 6,5 cm del eje.
+  const central=oneway=>{
+    const r={kind:'secondary',width:8,oneway,line:[[10,40],[70,40]]};
+    const [g]=dividir(t,{roads:[r],buildings:[],trees:[],areas:[]});
+    const {position:p}=calles(t,g,0,0);
+    let n=0;
+    for(let i=0;i<p.length;i+=3) if(Math.abs(Math.abs(p[i+2]-40)-.065)<.002) n++;
+    return n;
+  };
+  assert.ok(central(false)>0);
+  assert.equal(central(true),0);
+});
