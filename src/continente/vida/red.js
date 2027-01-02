@@ -21,10 +21,15 @@ export function redLocal() {
     for (const r of roads) {
       if (!transitables.has(r.kind)) { yield; continue; }
       for (let i=1;i<r.line.length;i++) {
-        const a=nodo(r,i-1), b=nodo(r,i);
+        let a=nodo(r,i-1), b=nodo(r,i);
         if (a===b) { if (!a.degree) nodos.delete(a.k); yield; continue; }
         const k=`${r.id}/${a.k}/${b.k}`;
         let t=tramos.get(k);
+        if (t && !t.n && JSON.stringify(t.arcos[0].road)!==JSON.stringify(r)) {
+          eliminar(t);
+          a=nodo(r,i-1); b=nodo(r,i);
+          t=null;
+        }
         if (!t) {
           t={k,a,b,n:0,arcos:[]};
           tramos.set(k,t);
@@ -44,8 +49,7 @@ export function redLocal() {
       }
     }
   }
-  function retirar(t) {
-    if (--t.n) return;
+  function eliminar(t) {
     tramos.delete(t.k);
     for (const e of t.arcos) {
       vias.delete(e);
@@ -60,9 +64,12 @@ export function redLocal() {
     }
     for (const [k,{datos}] of bloques) if (datos && !activos.has(k))
       activos.set(k,{datos,lista:[],iter:abrir(datos.roads)});
+    const sinCopias = [];
     while (bajas.length && presupuesto>0) {
       const l=bajas.at(-1);
-      retirar(l.pop()); presupuesto--;
+      const t=l.pop();
+      if (!--t.n) sinCopias.push(t);
+      presupuesto--;
       if (!l.length) bajas.pop();
     }
     for (const b of activos.values()) while (b.iter && presupuesto>0) {
@@ -71,6 +78,8 @@ export function redLocal() {
       if (value) b.lista.push(value);
       presupuesto--;
     }
+    // Una copia nueva del mismo paso puede recuperar el arco sin perder referencias.
+    for (const t of sinCopias) if (!t.n && tramos.get(t.k)===t) eliminar(t);
     return presupuesto>0;
   }
   return {actualizar,nodos,vias};

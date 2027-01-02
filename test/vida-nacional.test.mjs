@@ -21,6 +21,33 @@ test('dos bloques comparten un tramo sin duplicarlo ni perderlo al descargar', (
   red.actualizar(bloques);
   assert.equal(red.vias.size + e.b.out.length + red.nodos.size,0);
 });
+test('un arco sigue siendo el mismo al cambiar de bloque en un paso', () => {
+  const bloques = new Map([[1,bloque(a,b)]]), red = redLocal();
+  red.actualizar(bloques);
+  const [ida,vuelta] = red.vias;
+  bloques.delete(1);
+  bloques.set(2,bloque(structuredClone(a)));
+  red.actualizar(bloques);
+  assert.equal(red.vias.size,2);
+  assert.ok(red.vias.has(ida) && red.vias.has(vuelta));
+  assert.equal(red.nodos.size,2);
+  bloques.clear();
+  red.actualizar(bloques);
+  assert.equal(red.vias.size + red.nodos.size,0);
+});
+test('una copia con nuevo sentido reemplaza los arcos anteriores', () => {
+  const bloques = new Map([[1,bloque(a)]]), red = redLocal();
+  red.actualizar(bloques);
+  const [ida] = red.vias;
+  bloques.delete(1);
+  bloques.set(2,bloque({...structuredClone(a),sentido:-1}));
+  red.actualizar(bloques);
+  assert.equal(red.vias.size,1);
+  assert.ok(!red.vias.has(ida));
+  const [vuelta] = red.vias;
+  assert.equal(vuelta.a.x,100);
+  assert.equal(red.nodos.size,2);
+});
 test('puente y túnel sobre un mismo punto no dan acceso a la calle', () => {
   const red = redLocal();
   const paso = h => via(h, [[100,-10],[100,0],[100,10]], 1,
