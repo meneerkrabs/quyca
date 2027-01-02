@@ -65,6 +65,18 @@ def evaluar(raiz,archivo=None):
             esperados.remove(fila['id'])
             lecturas[str(fila['id'])] = fila
         print('Pendientes:',sorted(esperados))
+        from lector import muestra
+        from cobertura import guardar
+        # No copiar URL ni datos de control a la capa que leerá el generador.
+        cola = {str(f['id']):f for f in map(json.loads,(raiz/'lote-esteban.jsonl').read_text().splitlines())}
+        for n,e in enumerate(muestra(raiz)):
+            k = str(n)
+            if k not in lecturas: continue
+            original = cola[k]
+            if original['foto']!=e['foto'] or original['edificio'].split(':')[1]!=str(e['huella']):
+                raise ValueError('Lote desactualizado')
+            lecturas[k]['enlace'] = dict(e,**{campo:original[campo] for campo in ('fuente','autor','fecha','licencia')})
+        guardar(Path(archivo).with_suffix('.validadas.json'),lecturas)
     else: lecturas = json.loads((raiz/'lecturas.json').read_text())
     print('Aciertos / observables: pisos, color, cantidad, posición y tipo, balcón, techo')
     control = json.loads((raiz/'control.json').read_text())['frentes']

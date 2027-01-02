@@ -61,7 +61,7 @@ def consultar(raiz,x,y):
     clave = (Path.home()/'.config/quyca/mapillary-token').read_text().strip()
     try:
         r = requests.get(f'https://tiles.mapillary.com/maps/vtp/mly1_public/2/14/{x}/{y}',
-                         params={'access_token':clave},timeout=45,allow_redirects=False)
+                         headers={'Authorization':'OAuth '+clave},timeout=45,allow_redirects=False)
     except requests.RequestException:
         raise RuntimeError('Fallo del transporte') from None
     if r.status_code not in (200,204): raise RuntimeError(r.status_code)
@@ -80,6 +80,24 @@ def consultar(raiz,x,y):
                           d.get('is_pano',False),d.get('compass_angle',-1)])
     return filas,len(r.content)
 
+def recorte(x,y):
+    # Consultas puntuales de contraste, no barrido del país por la API de búsqueda.
+    clave = (Path.home()/'.config/quyca/mapillary-token').read_text().strip()
+    oeste,norte = grados(x,y); este,sur = grados(x+1,y+1)
+    r = requests.get('https://graph.mapillary.com/images',headers={'Authorization':'OAuth '+clave},
+                     params={'bbox':f'{oeste},{sur},{este},{norte}', 'limit':5000,
+                             'fields':'id,creator,captured_at,geometry,is_pano,compass_angle'},timeout=45)
+    if r.status_code!=200: raise RuntimeError(r.status_code)
+    filas = []
+    for f in r.json()['data']:
+        lon,lat = f['geometry']['coordinates']
+        a = (lon+180)*16384/360-x
+        b = (1-np.arcsinh(np.tan(np.radians(lat)))/np.pi)*8192-y
+        if 0<=a<1 and 0<=b<1:
+            filas.append([a,b,int(f['id']),int(f['creator']['id']),f['captured_at'],f['is_pano'],f.get('compass_angle',-1)])
+    if len(r.json()['data'])>=5000: raise RuntimeError('Recorte saturado, no guardar como completo')
+    return filas,len(r.content)
+
 def medir(raiz,revision,seleccion):
     celdas = json.loads((raiz/'celdas.json').read_text())
     datos = np.memmap(raiz/'centros.bin',dtype=float,mode='r').reshape(-1,2)
@@ -95,7 +113,7 @@ def medir(raiz,revision,seleccion):
             ruta = raiz/(k+'.json')
             estado = json.loads(ruta.read_text()) if ruta.exists() else None
             if (k in seleccion or '*' in seleccion) and pendiente(estado,revision):
-                filas,peso = consultar(raiz,x,y)
+                filas,peso = recorte(x,y) if revision=='contraste' else consultar(raiz,x,y)
                 estado = dict(revision=revision,bytes=peso,filas=filas,fuente='Mapillary',licencia='CC BY-SA 4.0')
                 guardar(ruta,estado)
             t = tabla.setdefault(nombre,[0,0,0,0,0]); t[0]+=n; t[1]+=1

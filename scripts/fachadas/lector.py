@@ -20,7 +20,7 @@ def muestra(raiz):
     for e in sorted(enlaces,key=lambda e:-e['confianza']):
         if e['huella'] in elegidas or e['huella']>=1000000 or not 4<=e['ancho']<=20: continue
         elegidas.add(e['huella'])
-        yield e
+        yield dict(e,tesela='-732_71')
         if len(elegidas)==40: break
 
 def proyectar(e):
@@ -75,6 +75,6 @@ if __name__=='__main__':
         with proyectar(e) as img:
             inicio = time.monotonic()
             campos = leer(img)
-            registros[str(i)] = dict(enlace=e,campos=campos,segundos=time.monotonic()-inicio,lector='Qwen3-VL-2B-Instruct-Q8_0/v1')
+            registros[str(i)] = dict(enlace=e,campos=campos,segundos=time.monotonic()-inicio,lector='Qwen3-VL-2B-Instruct-Q8_0',version='1')
             guardar(destino,registros)
         if len(registros)>=int(sys.argv[2]): break
