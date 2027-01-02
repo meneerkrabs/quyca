@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { oscuridad, ocupacion, repartir } from '../src/noche.js';
+import * as T from 'three';
+import { iluminar, oscuridad, ocupacion, repartir, trafico } from '../src/noche.js';
 
 test('Día intacto y transiciones continuas', () => {
   for (const h of [7,12,17]) assert.equal(oscuridad(h),0);
@@ -24,4 +25,26 @@ test('Partidas antiguas y almacenamiento restringido conservan la vista exterior
   assert.equal(preferencia({getItem:()=>null},'vista'),false);
   assert.equal(preferencia({getItem:()=> 'cabina'},'vista'),true);
   assert.equal(preferencia(null,'vista'),false);
+});
+test('de día el pavimento se compila sin luces nocturnas',()=>{
+  const clock={hours:12}, mat=new T.MeshLambertMaterial();
+  iluminar(mat,clock);
+  const compilar=()=>{
+    const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'};
+    mat.onBeforeCompile(s);
+    return s.fragmentShader;
+  };
+  const ctx={clock,player:{x:0,y:0,z:0,yaw:0,mode:'voet'},world:{height:()=>0}};
+  trafico(ctx,[]);
+  const dia=mat.customProgramCacheKey(), version=mat.version;
+  assert.equal(compilar(),'#include <opaque_fragment>');
+  clock.hours=22; trafico(ctx,[]);
+  assert.notEqual(mat.customProgramCacheKey(),dia);
+  assert.ok(mat.version>version);
+  assert.match(compilar(),/nocheVia/);
+  const noche=mat.version;
+  trafico(ctx,[]);
+  assert.equal(mat.version,noche);
+  clock.hours=12; trafico(ctx,[]);
+  assert.equal(mat.customProgramCacheKey(),dia);
 });

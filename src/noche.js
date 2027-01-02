@@ -6,6 +6,8 @@ export function horaPedida(q, normal) {
   return q.get('hora') && h >= 0 && h < 24 ? h : normal;
 }
 
+// Pavimentos por reloj: de día usan el programa sin luces y no pagan por él.
+const pavimentos = new WeakMap();
 // Compartir los haces con ambos pavimentos sin guardar referencias a los actores.
 const campos = new WeakMap();
 export function campo(clock) {
@@ -24,7 +26,9 @@ export function campo(clock) {
 export function trafico(ctx, autos) {
   const { haces, nocheVia } = campo(ctx.clock);
   campo(ctx.clock).mojado.value = ctx.weather?.wet ?? 0;
+  const antes = nocheVia.value > 0;
   nocheVia.value = oscuridad(ctx.clock.hours);
+  if (antes !== nocheVia.value > 0) for (const m of pavimentos.get(ctx.clock) ?? []) m.needsUpdate = true;
   if (!nocheVia.value) return;
   const x = ctx.player.x, z = ctx.player.z, origen = ctx.origen;
   const pose = ctx.drive?.pose ?? ctx.player;
@@ -48,10 +52,17 @@ export function trafico(ctx, autos) {
 }
 
 export function iluminar(mat, clock) {
+  if (!clock) return; // sin reloj no hay noche
   const previo = mat.onBeforeCompile, clave = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => clave + ':haces';
+  const { nocheVia } = campo(clock);
+  if (!pavimentos.has(clock)) pavimentos.set(clock,new Set());
+  const grupo = pavimentos.get(clock);
+  grupo.add(mat);
+  mat.addEventListener('dispose',() => grupo.delete(mat));
+  mat.customProgramCacheKey = () => clave + (nocheVia.value > 0 ? ':haces' : ':dia');
   mat.onBeforeCompile = (s, gl) => {
     previo.call(mat,s,gl);
+    if (!(nocheVia.value > 0)) return;
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
