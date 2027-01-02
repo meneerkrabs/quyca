@@ -157,12 +157,17 @@ export function anden(ctx,lista,azar) {
   // Dejar libre también la salida en reversa. Si hay una pared al lado,
   // buscar un paso oblicuo sin bajar del andén ni saltar al otro lado.
   function ceder(a,dt,cars) {
-    if(!vehiculo || Math.abs(p.speed)>.8 || Math.abs(a.y-p.y)>2.8 || distancia2(a,p)>36) return false;
-    const {dx,dz,r,end}=vehiculo, x=a.x-p.x,z=a.z-p.z;
+    // Una esquina del autobús puede sobresalir en una curva aunque el
+    // peatón no esté cruzando. Ceder también a la flota que espera por él.
+    const otro=a.bloqueado;
+    const detenido=otro && !otro.fuera && otro.causa===a.id && otro.wait>.6 && distancia2(a,otro)<36?otro:null;
+    if(!detenido) a.bloqueado=null;
+    if(!detenido && (!vehiculo || Math.abs(p.speed)>.8 || Math.abs(a.y-p.y)>2.8 || distancia2(a,p)>36)) return false;
+    const {dx,dz,r,end}=detenido??vehiculo, x=a.x-(detenido??p).x,z=a.z-(detenido??p).z;
     const lado=x*dz-z*dx, fondo=x*dx+z*dz;
     if(Math.abs(fondo)>end+r+1.65 || Math.abs(lado)>r+a.r+.42) return false;
     a.espera=(a.espera||0)+dt;
-    if(a.espera<.65) return false;
+    if(!detenido && a.espera<.65) return false;
     const t=dt*1.65*Math.sign(lado||1), s=dt*1.65*Math.sign(fondo||1);
     for(const [u,v] of [[t,0],[t*.7,s*.7],[0,s],[t*.7,-s*.7]]) {
       const X=a.x+u*dz+v*dx,Z=a.z-u*dx+v*dz;
@@ -202,7 +207,7 @@ export function anden(ctx,lista,azar) {
         if(!libre(x,z) || ocupado(a,x,z,cars)) break;
       }
       if(t<1.25 || !libre(a.x,a.z)) continue;
-      a.desvio={dx,dz,t}; a.signo=u>0?1:-1; a.pausa=0; a.wave=false;
+      a.travesia=null; a.desvio={dx,dz,t}; a.signo=u>0?1:-1; a.pausa=0; a.wave=false;
       a.accion='andar'; a.decidir=4; return;
     }
     // En una esquina sin salida, comprobar también cruces oblicuos.

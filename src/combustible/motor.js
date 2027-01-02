@@ -4,6 +4,7 @@ export function motor(p, estado) {
   const propio = fuente => (!fuente || fuente === 'rental') && !p.busy && p.mode==='voertuig' && !!fichas[p.vehicle];
   const m = {
     apagado:false, propio,
+    puedeGuiar:fuente=>!propio(fuente) || (!m.apagado && estado().tanques[p.vehicle]>0),
     mando(fuente, entrada) {
       if (!propio(fuente)) return entrada;
       if (m.apagado) return {handbrake:true};
