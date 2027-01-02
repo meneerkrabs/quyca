@@ -1,6 +1,6 @@
 // Huellas del lote visible en coordenadas del mundo. Se desechan junto con
 // la malla: no quedan postes fantasma al cambiar de barrio o de origen.
-export function mobiliario() {
+export function mobiliario(lado=4) {
   const celdas=new Map(), piezas=[];
   const clave=(x,z)=>x*1000000+z;
   function agregar(tipo,x,z,yaw,ancho,fondo,base,puerta) {
@@ -9,15 +9,15 @@ export function mobiliario() {
     const pieza={tipo,x,z,u,v,a,b,puerta};
     piezas.push(pieza);
     const r=Math.hypot(a,b)+.5;
-    for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)
-      for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++) {
+    for(let i=Math.floor((x-r)/lado);i<=Math.floor((x+r)/lado);i++)
+      for(let j=Math.floor((z-r)/lado);j<=Math.floor((z+r)/lado);j++) {
         const k=clave(i,j);
         if(!celdas.has(k)) celdas.set(k,[]);
         celdas.get(k).push(pieza);
       }
   }
   function toca(x,z,r,puerta) {
-    const cerca=celdas.get(clave(Math.floor(x/4),Math.floor(z/4)));
+    const cerca=celdas.get(clave(Math.floor(x/lado),Math.floor(z/lado)));
     if(!cerca) return false;
     for(const m of cerca) {
       if(puerta && puerta===m.puerta) continue;
