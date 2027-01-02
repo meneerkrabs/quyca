@@ -72,8 +72,10 @@ export function construir(t, casas, ids, x, z, detalle) {
   const puntos = [],
     colores = [],
     uv = [],
+    ventanas = [],
     indices = [],
     color = new Color();
+  let ventana = 0;
   function cara(vertices, tono) {
     const k = puntos.length / 3;
     color.setHex(tono);
@@ -83,6 +85,7 @@ export function construir(t, casas, ids, x, z, detalle) {
     const horizontal = Math.abs((c - a) * (f - b) - (e - a) * (d - b)) > Math.abs(m - h) + Math.abs(n - h);
     for (const [i, y, j] of vertices) {
       puntos.push(i - x, y, j - z);
+      ventanas.push(ventana);
       colores.push(color.r * 255, color.g * 255, color.b * 255);
       if (horizontal) uv.push((i - x) / 2, (j - z) / 2);
       else uv.push((i - x - j + z) / 3, y / 2);
@@ -265,6 +268,8 @@ export function construir(t, casas, ids, x, z, detalle) {
           muro(de, j, n ? y : -4, fin);
           muro(iz, de, n ? y : -4, pie);
           muro(iz, de, dintel, fin);
+          // Una sola muestra por vano, estable al cambiar de detalle.
+          if (!puerta || tipo === 't') ventana = 1 + Math.floor(254 * Math.abs(Math.sin(iz*17 + pie*23 + a))**2);
           caja(
             iz,
             de,
@@ -274,6 +279,7 @@ export function construir(t, casas, ids, x, z, detalle) {
             -0.16,
             puerta && tipo !== 't' ? madera : ficha.vidrio ?? 0x26312e,
           );
+          ventana = 0;
           if (!detalle) return;
           if (ficha.lote && tipo === 'p' && ancho > .4) {
             const luz = new Color(madera).multiplyScalar(1.45).getHex();
@@ -439,6 +445,7 @@ export function construir(t, casas, ids, x, z, detalle) {
   return {
     position: new Float32Array(puntos),
     color: new Uint8ClampedArray(colores),
+    ventana: new Uint8Array(ventanas),
     panete: new Float32Array(uv),
     index: puntos.length > 196605 ? new Uint32Array(indices) : new Uint16Array(indices),
   };

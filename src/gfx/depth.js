@@ -16,6 +16,7 @@ export function renderer(ctx, requested) {
   // para que bajar de nivel no tenga que enlazar los programas de toda la isla.
   let prepare = ctx.gfx.shadows && ctx.quality === 'hoog';
   function drawScene(complete) {
+    ctx.retrovisor?.(gl);
     gl.render(ctx.scene, ctx.camera);
     if (!prepare || !complete) return;
     const sun = ctx.scene.children.find(o => o.isDirectionalLight && o.castShadow);

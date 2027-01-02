@@ -3,9 +3,16 @@ import { clamp } from './physics.js';
 // Hoeveel de camera moet stijgen om over dit voertuig heen te kijken; over mensen en tweewielers kijkt hij al heen.
 const rise = { bus: .42, golfkar: .16, auto: .1, taxi: .1 };
 
-export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space) {
+export function preferencia(almacen, clave) {
+  try { return almacen.getItem(clave) === 'cabina'; } catch { return false; }
+}
+
+export function follow({ THREE, camera, gfx, player: p, input, dynamic, test }, space) {
+  const clave = test ? 'quyca.test.vista' : 'quyca.vista';
+  let almacen;
+  try { almacen = globalThis.localStorage; } catch {}
   const desired = new THREE.Vector3(), anchor = new THREE.Vector3();
-  let first = false, orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
+  let first = preferencia(almacen, clave), orbit = 0, pitch = 0, hold = 0, distance = 0, lift = 0, goal = 0, zoom = 0;
   let shorten = 0, ultimoAngulo, ultimoX, ultimoZ;
   // Proyectar la carrocería completa, incluso cuando cruza en diagonal.
   function blocked(x, z, u, v, reach) {
@@ -33,6 +40,7 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     ultimoX = p.x;
     ultimoZ = p.z;
+    const anterior = first;
     if (input.zoom) {
       // Uitzoomen vanuit de cabine brengt je weer naar buiten.
       if (first && input.zoom > 0) { first = false; goal = zoom = 0; }
@@ -40,6 +48,9 @@ export function follow({ THREE, camera, gfx, player: p, input, dynamic }, space)
     }
     zoom += (goal - zoom) * (1 - Math.exp(-dt * 9));
     if (input.camera) { first = !first; orbit = pitch = distance = 0; }
+    if (first !== anterior) {
+      try { almacen.setItem(clave,first ? 'cabina' : 'exterior'); } catch {}
+    }
     const normal = gfx?.depth === 'gewoon';
     const near = normal && !first ? .4 : .08, far = normal ? 16000 : 30000;
     if (camera.near !== near || camera.far !== far) {
