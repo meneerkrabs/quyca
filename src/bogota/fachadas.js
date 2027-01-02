@@ -77,6 +77,21 @@ export function construir(t, casas, ids, x, z, detalle) {
     }
     if (detalle) {
       const n=Math.ceil(largo/.43);
+      const metal=0x443b38;
+      for(let k=0;k<2;k++) {
+        const y=3.34+.15*k;
+        const hilo=(s,h)=>punto(s,y+h-.23*Math.sin(Math.PI*s/largo),.36+k*.06);
+        for(let i=0;i<8;i++) {
+          const m=i*largo/8, n=(i+1)*largo/8;
+          cara([hilo(m,0),hilo(n,0),hilo(n,.017),hilo(m,.017)],metal);
+        }
+      }
+      if (largo>12) {
+        caja(.66,.73,2.98,3.05,0,.53,metal);
+        caja(.58,.81,2.67,2.97,.31,.54,0xe7be86);
+        for(const y of [2.63,2.97]) caja(.54,.85,y,y+.05,.27,.58,metal);
+        for(const m of [.57,.79]) caja(m,m+.026,2.68,2.98,.54,.56,metal);
+      }
       for(let k=0;k<n;k++) {
         const s=largo*k/n, e=largo*(k+1)/n;
         const piso=(m,r,h)=>{
@@ -119,6 +134,7 @@ export function construir(t, casas, ids, x, z, detalle) {
           caja(iz,de,pie,dintel,0,-.16,puerta&&tipo!=='t'?madera:0x26312e);
           if(!detalle) return;
           if (ficha.huella===40531 && tipo==='p') {
+            for(let h=pie+.17;h<dintel;h+=.57) caja(iz,de,h,h+.029,.035,.065,0x593e33);
             plano(iz-.89,iz-.28,.36,.87,.02,0x292325);
             for(let h=.39;h<.9;h+=.15) plano(iz-.9,iz-.27,h,h+.02,.04,0x898279);
           }
@@ -126,6 +142,16 @@ export function construir(t, casas, ids, x, z, detalle) {
           for(const h of [pie,dintel]) caja(iz-.08,de+.08,h-.06,h+.06,-.1,.065,madera);
           for(let h=pie+.48;h<dintel;h+=.48) plano(iz,de,h,h+.036,-.14,madera);
           if(tipo==='v'||tipo==='r') for(let s=iz;s<de;s+=.18) caja(s,s+.022,pie-.06,dintel+.06,.065,.09,0x372f29);
+          if(tipo==='v'||tipo==='r') {
+            for(let h=pie+.1;h<dintel;h+=.44) caja(iz-.1,de+.1,h,h+.022,.09,.115,0x42322a);
+            if(ficha.huella===40531 || ficha.huella===37586) {
+              caja(centro-.2,centro+.2,pie,pie+.3,-.09,.065,0x984f36);
+              for(let q=0;q<21;q++) {
+                const m=centro+Math.sin(q*2.4)*.16, y=pie+.28+q*.052;
+                caja(m-.042,m+.052,y,y+.09,-.04,.04,q%9===2?0xe62a1e:q%2?0x387137:0x62923b);
+              }
+            }
+          }
           if(tipo==='s') for(const s of [iz,centro]) caja(s+.05,s+ancho/2-.05,pie,dintel,-.13,-.07,0xe4dfd4);
           if(tipo==='b'||tipo==='s') {
             const vuelo=tipo==='b'?.68:.16;
@@ -134,6 +160,18 @@ export function construir(t, casas, ids, x, z, detalle) {
           }
         });
       });
+      if (detalle) {
+        // Sombra de contacto junto al alero y al arranque del muro.
+        const ancho=Math.min(.26,altura/niveles.length-.1-Math.min(altura/niveles.length-.45,2.88));
+        const sombra=new Color(pared);
+        for (let j=0;j<8;j++) {
+          const h=altura-.14-j*ancho/8;
+          plano(l,r,h-ancho/8,h,.003,sombra.setHex(pared).multiplyScalar(.4+.08*j).getHex());
+        }
+        caja(r-.13,r-.055,.12,altura,0,.095,0x503e32);
+        if(remate==='teja') for(let s=l+.18;s<r-.1;s+=.54)
+          caja(s,s+.095,altura-.25,altura-.14,0,.61,0x493426);
+      }
       const vuelo=remate==='teja'?.65:.24;
       caja(l,r,altura-.14,altura,0,vuelo,remate==='teja'?0x573c28:0xebdecb);
       if(detalle && remate==='teja') {
