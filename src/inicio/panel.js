@@ -125,6 +125,10 @@ export function elegir(ctx,{inicio=false,busqueda=false,historiaDirecta=false,co
     }
     boton(t('Naar een locatie','Ir a un lugar'),buscar);
     if (ctx.tanqueo) boton(ctx.tanqueo.nombre,()=>{cerrar(); ctx.tanqueo.ruta();});
+    if (ctx.salud) {
+      const titulo=t('Opties · Muggen','Opciones · Zancudos');
+      boton(titulo,()=>{ pagina(titulo,portada); ctx.salud.opciones(crear,boton,cerrar); });
+    }
     boton(t('Probleem melden','Reportar un problema'), reportar);
     historia.focus();
     if (inicio) liberar=paisaje(panel,t,confirmar);
