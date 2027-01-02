@@ -242,7 +242,7 @@ export async function iniciar(q, status) {
     const luz = Math.max(0, Math.min(1, ctx.clock.hours - 5, 19 - ctx.clock.hours));
     scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
-    ambiente.intensity = ctx.lugares?.dentro ? 1.45 : .39 + 1.36*luz;
+    ambiente.intensity = Math.max(ctx.lugares?.dentro ? 1.45 : 0, .39 + 1.36*luz);
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);

@@ -78,15 +78,17 @@ export function ambiente(ctx) {
     insectos=Array.from({length:5},()=>capa(`width:15px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 15'%3E%3Cpath fill='%23fff4c1' d='M8 8Q-4 3 3 2Q6 2 8 8Q12 0 15 3Q17 6 8 8'/%3E%3Cpath stroke='%2326170f' stroke-width='1.6' fill='none' d='M7 4L10 13M4 12L8 7L14 10'/%3E%3C/svg%3E") center/contain no-repeat`));
   let lampara, activo=false, volumen=0, tiempo=0, proximo=3, lado=1, texto='';
   function mostrar(dt,a,noche,febril,picadura,cubierto) {
+    if(noche && !activo) { tiempo=0; proximo=3; lado=1; }
     activo=noche; volumen=a.volumen;
     velo.hidden=!febril || p.mode!=='voet' || ctx.paused;
     red.hidden=!cubierto;
     if(lampara) lampara.luz.visible=false;
-    if(!activo || !volumen) audio.parar();
+    if(!activo || !volumen || cubierto) audio.parar();
     if(activo) {
       tiempo+=dt;
       if(tiempo>=proximo) {
-        lado=-lado; proximo=tiempo+23;
+        if(proximo>3) lado=-lado;
+        proximo=tiempo+23;
         if(!cubierto) audio.zumbar(volumen,lado);
       }
       const puerta=ctx.lugares?.calle().find(l=>l.frente && l.d<15 && l.puerta);
@@ -101,9 +103,10 @@ export function ambiente(ctx) {
       }
     }
     const cerca=activo && !cubierto && (tiempo<5 || proximo-tiempo>19);
+    const enjambre=cerca || (activo && !cubierto && tiempo%23<6);
     insectos.forEach((el,i)=>{
-      el.hidden=!cerca;
-      if(!cerca) return;
+      el.hidden=!enjambre;
+      if(!enjambre) return;
       const u=quieto.matches?0:tiempo;
       el.style.left=`${50+lado*(19+5*Math.sin(u*2+i*4)+i*2)}%`;
       el.style.top=`${31+i*4+6*Math.cos(u*2.5+i*7)}%`;

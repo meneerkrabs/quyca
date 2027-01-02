@@ -51,7 +51,7 @@ export function visitas(
     return b;
   }
   function enfocar(paso) {
-    const botones = [...panel.querySelectorAll('button:not([tabindex="-1"])')];
+    const botones = [...panel.querySelectorAll('button:enabled:not([hidden]):not([tabindex="-1"])')];
     const i = botones.indexOf(document.activeElement);
     botones[i < 0 ? 0 : (i + paso + botones.length) % botones.length]?.focus();
   }
@@ -128,6 +128,8 @@ export function visitas(
     camera.fov = camera.aspect < 1 ? 91 : 68;
     camera.updateProjectionMatrix();
     panel.style.bottom = '4%';
+    panel.style.maxHeight='88dvh';
+    panel.style.overflowY='auto';
     Object.assign(pose, {
       x: 0,
       z: l.formato === 'estadio' ? -5 : -.62,

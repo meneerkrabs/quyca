@@ -53,6 +53,7 @@ export function salud(ctx,estado,guardar) {
       else { aviso=fraccion=0; b.textContent=nombre(); actualizar(0); }
     });
     const volumen=crear('input','',crear('label',t('Gezoem','Zumbido')));
+    volumen.ariaLabel=t('Volume gezoem','Volumen del zumbido');
     volumen.type='range'; volumen.value=datos().volumen;
     volumen.onchange=()=>{
       if(!cambiar(a=>{a.volumen=volumen.valueAsNumber;})) {
@@ -62,12 +63,16 @@ export function salud(ctx,estado,guardar) {
     boton(t('Gezondheidspost markeren','Marcar puesto de salud')+' · Quibdó',()=>{cerrar();ctx.marcarEstacion(puesto);});
     crear('p',t('Fictieve post. Koop bescherming binnen. De klamboe werkt als je stilstaat.',
       'Puesto ficticio. Compra protección dentro. El toldillo funciona al quedarte quieto.'));
-    crear('small',fuente+' · '+t('Benadering per departement','Aproximación por departamento'));
+    crear('p',fuente+' · '+t('Benadering per departement','Aproximación por departamento'));
   }
   function visitar(l,boton,texto) {
     if(l.id!==puesto.id && l.formato!=='hospital') return;
     const rotulo=t('Fictieve gezondheidspost','Puesto de salud ficticio');
-    texto.textContent=rotulo+' · '+consejo;
+    texto.style.cssText='max-width:44em;margin:4px auto 8px;line-height:1.4';
+    const cabecera=document.createElement('strong');
+    cabecera.textContent='✚ '+rotulo;
+    cabecera.style.cssText='display:block;color:#93ebcf;font-size:16px';
+    texto.replaceChildren(cabecera,consejo);
     const prueba=boton(t('Gratis test','Prueba gratis'),()=>{
       const positivo=!!datos().dia;
       texto.textContent=rotulo+' · '+(positivo?t('Positief','Positiva'):t('Negatief','Negativa'))+' · '+consejo;
@@ -80,6 +85,7 @@ export function salud(ctx,estado,guardar) {
       prueba.focus();
     });
     cura.hidden=true;
+    prueba.style.background=cura.style.background='#266782';
     for(const [k,n,precio] of [['repelente',t('Muggenspray','Repelente'),3000],
       ['toldillo',t('Klamboe','Toldillo'),8500],['ropa',t('Lange kleding','Ropa larga'),12000]]) {
       const b=boton(n+' $'+precio,()=>{
