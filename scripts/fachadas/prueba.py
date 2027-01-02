@@ -2,6 +2,19 @@ import unittest
 from cobertura import celda, pendiente
 
 class Prueba(unittest.TestCase):
+    def test_luz_de_pared(self):
+        from candelaria import pared
+        import numpy as np
+        blanco = pared(np.array([155.,162.,176.]),'blanco')
+        self.assertGreater(min(blanco),225)
+        self.assertLess(np.ptp(blanco),8)
+        azul = pared(np.array([70.,130.,198.]),'blanco')
+        self.assertGreater(azul[2]-azul[0],110)
+        crema = pared(np.array([204.,185.,149.]),'amarillo')
+        self.assertGreater(crema[1]-crema[2],36)
+        self.assertGreater(crema[0],225)
+        self.assertLess(max(pared(np.array([120.,60.,55.]),'amarillo')),160)
+
     def test_reanudar(self):
         self.assertTrue(pendiente(None, 'a'))
         self.assertFalse(pendiente({'revision':'a'}, 'a'))

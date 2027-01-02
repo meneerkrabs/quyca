@@ -17,7 +17,22 @@ REVISION = {10080: dict(pisos=4), 10140: dict(vanos='ppp/vvv'), 10214: dict(colo
     10445: dict(color='blanco',balcon=False)}
 
 
-def tonos(imagen, vistas, puntos):
+def pared(color, familia):
+    # No dividir por los tres canales de otro paño: cambia la tinta de la pintura.
+    r,g,b = color
+    if familia=='blanco' and min(color)>110 and np.ptp(color)<36:
+        luz = np.clip(230+.18*(color.mean()-160),228,247)
+        return luz+.16*(color-color.mean())
+    if familia=='amarillo' and r>g>b and g-b>8 and r-g<1.5*(g-b):
+        # Crema en sombra: elevar el verde hacia el amarillo sin borrar el croma.
+        color = np.array([r,g+.38*(r-g),b])
+        return color*min(1.25,max(1,241/r))
+    if familia=='naranja' and r>g>b and r-b>40:
+        color = np.array([r,g+.21*(r-g),b-.12*(r-b)])
+    return color*min(1.12,max(1,237/max(1,max(color))))
+
+
+def tonos(imagen, vistas, puntos, familia):
     # Coordenadas porcentuales de paños a mano en la primera vista, entre líneas.
     ancho = round(imagen.width/vistas)
     rgb = np.asarray(imagen.crop((0,0,ancho,imagen.height)).resize((300,300))).astype(float)
@@ -27,14 +42,15 @@ def tonos(imagen, vistas, puntos):
     if len(neutros)>200:
         blanco = np.percentile(neutros,90,axis=0)
         ajuste = np.clip(238/blanco,.96,1.22)
-    for punto in puntos:
+    for indice,punto in enumerate(puntos):
         x,y = int(punto[:2])*3,int(punto[2:])*3
         assert 28<=x<=272
         parche = rgb[y-6:y+7,x-6:x+7].reshape(-1,3)
         mediana = np.median(parche,axis=0)
         muestra = parche[np.linalg.norm(parche-mediana,axis=1)<38]
         color = np.percentile(muestra,65,axis=0) if len(muestra)>30 else mediana
-        yield int.from_bytes(np.clip(color*ajuste,0,255).round().astype('uint8').tobytes(),'big')
+        color = pared(color,familia) if indice==0 else color*ajuste
+        yield int.from_bytes(np.clip(color,0,255).round().astype('uint8').tobytes(),'big')
 
 
 def huecos(f, texto):
@@ -83,7 +99,7 @@ def producir(raiz, anterior, destino):
         f.update(lote=1,lectura=i,familia=respuestas[i]['campos']['color'])
         for k in REVISION.get(i,{}): f['origen'][{'color':'pared','techo':'remate'}.get(k,k)]='revisado'
         with Image.open(raiz/f'candelaria/lote-01/{i}.jpg') as foto:
-            f['pared'],f['zocalo'],f['madera'] = tonos(foto,len(f['fotos']),campos[:3])
+            f['pared'],f['zocalo'],f['madera'] = tonos(foto,len(f['fotos']),campos[:3],f['familia'])
         f['origen'].update(zocalo='visto',madera='visto')
         # Para un bloque alto sin cubierta visible no aplicar la moda de casas bajas.
         if f['pisos']>2 and f['origen']['remate']=='estimado': f['remate']='plano'
