@@ -31,4 +31,15 @@ class Prueba(unittest.TestCase):
         self.assertFalse(respuesta(dict(fila,version='')))
         self.assertFalse(respuesta(dict(fila,campos=dict(campos,pisos=2))))
 
+    def test_abstencion(self):
+        from medir import respuesta
+        fila = dict(id=24,lector='revision',version='2',campos=dict(pisos=2,color=None,vanos=None,balcon=False,techo=None))
+        self.assertTrue(respuesta(fila))
+        self.assertFalse(respuesta(dict(fila,campos=dict(fila['campos'],pisos=True))))
+
+    def test_denominador(self):
+        from segundo import valores
+        self.assertEqual(valores(dict(vanos='pv/v-',balcon=False)),[None,None,3,'pv/v-',False,None])
+        self.assertEqual(valores(dict(vanos=None)),[None]*6)
+
 if __name__ == '__main__': unittest.main()

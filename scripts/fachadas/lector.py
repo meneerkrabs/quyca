@@ -52,15 +52,19 @@ ESQUEMA = dict(pisos=dict(type='integer',minimum=1,maximum=6),color=dict(type='s
                vanos=dict(type='string',pattern='^[pv-]{1,9}(/[v-]{1,9}){0,5}$'),
                balcon=dict(type='boolean'),techo=dict(type='string',enum=['plano','teja','fronton']))
 
-def leer(img):
+def leer(img,version=1):
     with imagen() as b:
         img.save(b,'JPEG',quality=93)
         url = 'data:image/jpeg;base64,'+b64encode(b.getvalue()).decode()
     texto = ('Describe only the central building facade. pisos: visible floor count. color: main wall color in Spanish. '
              'vanos: one row per floor bottom up, separated by /, left to right p door v window - blank. '
              'balcon: visible projecting balcony. techo: plano flat, teja sloped tiles, fronton pediment. No names or text.')
-    contenido = [dict(type='image_url',image_url=dict(url=url)),dict(type='text',text=texto)]
-    esquema = dict(type='object',properties=ESQUEMA,required=list(ESQUEMA),additionalProperties=False)
+    if version==2:
+        texto += (' Never guess obscured fields: use null. One continuous shop opening counts once. '
+                  'Use exactly one row per visible floor. A double door is one opening.')
+    contenido = [dict(type='image_url' ,image_url=dict(url=url)),dict(type='text',text=texto)]
+    propiedades = ESQUEMA if version==1 else {k:{'anyOf':[v,{'type':'null'}]} for k,v in ESQUEMA.items()}
+    esquema = dict(type='object',properties=propiedades,required=list(ESQUEMA),additionalProperties=False)
     r = requests.post('http://127.0.0.1:18972/v1/chat/completions',timeout=90,json=dict(
         model='local',temperature=0,seed=282,max_tokens=120,messages=[dict(role='user',content=contenido)],
         response_format=dict(type='json_schema',json_schema=dict(name='fachada',strict=True,schema=esquema))))

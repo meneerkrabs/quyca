@@ -78,3 +78,39 @@ Repetir con la misma revisión omite las celdas terminadas; indicar revisión nu
 Calle 34 junto al Pasaje La Triada, Bucaramanga. [Panorama 120091943698361 de innerpace360](https://www.mapillary.com/app/?pKey=120091943698361), CC BY-SA 4.0. Solo en prueba con `?test&fachadas=-732_71`, la capa se carga al abrir la tesela y se reduce el detalle a distancia. El jugador no descarga fotos. Las 40 fichas experimentales ocupan 31.137 bytes JSON antes de compresión. No confundir la prueba con la reconstrucción completa de una calle.
 
 Escenario de un frente por centro cercano, sin reintentos: 1,26 GB de fichas por proporción y 343 GB de descargas de imagen (media observada 211.902 bytes en 12 panoramas). Celdas: estimación de 1,64 GB de vectores descomprimidos, no tráfico HTTP. 36,2 días de inferencia local continua; a 420 por hora serían 160,4 días de Esteban sin interrupciones. Este ritmo es una referencia externa de diez fotos, no un compromiso ni una prueba de exactitud. No incluye revisión, esperas, múltiples vistas ni correcciones. El inventario de centros ocupa 179.432.128 bytes binarios. Primero resolver el transporte, las exclusiones y los bordes. Después comparar lectores a ciegas, revisar enlaces y huecos en calles contiguas y solo entonces ampliar por barrio. No escalar la lectura actual.
+
+## Contraste ciego y resolución
+
+En el primer lote, `medir.py` verificó 58 respuestas de Esteban y dos ausencias. Sumando ambos grupos: pisos 44/54, color 39/58, cantidad 16/54, filas y tipo 8/54, balcón 55/57, techo 37/51. Comparar con cautela: son coincidencias con una interpretación, no con un levantamiento. Al mirar los originales antes de comparar respuestas se encontraron tres desacuerdos de referencia claros en las mismas fotos: en 25 se incluyó la casa vecina (`pp/vv` en vez de `p/v`); en 32 se interpretó una vitrina como puerta (`p/v` en vez de `v/v`); en 40 la vista ancha apuntaba a otro cuerpo (`p/-/-` en vez de `vp`). Las tres lecturas de Esteban coincidían con la revisión. En 61 el centro cae en un elemento publicitario y en 50 en un espacio abierto. No se modificó retrospectivamente el primer control. La segunda muestra no corrige la tasa de error del conjunto nacional.
+
+Una fachada de 29° ocupa unos 165 píxeles a 2.048 y 464 a 5.760. En los 38 casos de Bucaramanga del primer lote, mediana de 39,75° y 12 por debajo de 30°. Pero también importa la dirección, la estabilidad del horizonte y la definición de hueco. Se descartó una serie de Cartagena por inclinaciones severas. Se excluyeron encuadres sin sujeto claro y se marcaron campos cortados como desconocidos. Una vitrina continua cuenta una vez, también una puerta doble. El control de una vista central no prueba el identificador de la parcela.
+
+El segundo lote reúne 44 fotos y edificios distintos: 6 revisiones de Bucaramanga y 38 casos nuevos (18 de Villa de Leyva y 20 de Bogotá fuera del control). Se compararon hasta tres candidatos por arista con distancia, incidencia, visibilidad del punto medio, calidad de la fuente y varianza del laplaciano en el recorte. En 12 solo había una opción. Las oclusiones parciales siguen siendo posibles. Se verificó la dimensión del original sin credenciales en el enlace. Control fijado antes de inferir: SHA-256 `613bfcd2ff22bd2101f040bef6721f7db9ded88eb69ad4e3505304981d82f22d` de `referencia-2.json`. El control es independiente del lote privado; no enviarlo al lector. No se conserva la imagen después de revisar.
+
+Mismo modelo y consigna v2 en ambas pasadas, misma proyección cuadrada a 640 px. Se comparó el original con una reducción Lanczos a 2.048 de ese mismo panorama, no con otra captura. El segundo contrato permite `null` en cada campo de la respuesta; la ficha de juego sigue exigiendo datos completos. La vista usa `centro_x`, `campo_vista` y `horizonte_y`. Ocho fachadas superan los 109° disponibles. `segundo.py` separa aciertos, respuestas no nulas y referencias observables. No comparar los porcentajes entre lotes como si lo único que cambiara fuese el tamaño.
+
+| Qwen v2 | Original | Reducido | Original, solo nuevas |
+|---|---:|---:|---:|
+| Pisos | 27/44 | 27/44 | 23/38 |
+| Color | 41/44 | 39/44 | 35/38 |
+| Cantidad | 1/31 | 1/31 | 1/26 |
+| Filas y tipo | 0/31 | 0/31 | 0/26 |
+| Balcón | 44 abstenciones | 44 abstenciones | 38 abstenciones |
+| Techo | 8/36 | 8/36 | 6/34 |
+
+Las cadenas de vanos fueron idénticas entre resoluciones en los 44 casos. Las 44 respuestas locales de cada pasada incumplieron la coherencia entre filas y pisos. Se muestran coincidencias por campo para diagnosticar, no fichas aprovechables. El formato restringido puede estar induciendo repetición. No se ha aislado ese efecto. La resolución por sí sola no solucionó las aperturas para este lector. No hay resultado de Esteban en el segundo lote todavía.
+
+```sh
+python $D/originales.py "$R"
+# Revisar los recortes en memoria. En revision-2.txt, una fila por vista elegida:
+# id pisos color vanos balcon(0/1) techo; ? si no se observa.
+python $D/ciego.py "$R"
+python $D/segundo.py "$R" original
+python $D/segundo.py "$R" 2048
+python $D/segundo.py "$R" "$R/local-original.json"
+python $D/segundo.py "$R" "$R/respuesta-esteban-2.jsonl"
+```
+
+El lector externo devuelve JSONL igual que en el primer contrato, con `version` de tipo cadena. Las vistas con `null` no se imputan. Para renovar enlaces caducados, retirar la caché privada `seleccion-2.json` y verificar las correspondencias y el control antes de reutilizar el lote. No guardar las URL en Git.
+
+En la prueba de Calle 34 se midieron 40 llamadas, 113.738 triángulos y 54.957.600 bytes (página, trabajadores y lotes tras GC) en móvil. El frente central cambió de muro ciego a una sola puerta, aún sin el vidrio superior real. El resultado no justifica habilitar el piloto para jugar.

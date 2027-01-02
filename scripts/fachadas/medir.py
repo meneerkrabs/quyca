@@ -49,11 +49,15 @@ def respuesta(fila):
     from lector import COLORES, ESQUEMA
     if not isinstance(fila,dict) or set(fila)!={'id','lector','version','campos'}: return False
     c = fila['campos']
-    return (type(fila['id']) is int and all(isinstance(fila[k],str) and fila[k].strip() for k in ('lector','version'))
-            and isinstance(c,dict) and set(c)==set(ESQUEMA) and type(c['pisos']) is int and 1<=c['pisos']<=6
-            and c['color'] in COLORES and c['techo'] in ESQUEMA['techo']['enum'] and type(c['balcon']) is bool
-            and isinstance(c['vanos'],str) and re.fullmatch(ESQUEMA['vanos']['pattern'],c['vanos']) is not None
-            and len(c['vanos'].split('/'))==c['pisos'])
+    if not (type(fila['id']) is int and all(isinstance(fila[k],str) and fila[k].strip() for k in ('lector','version'))
+            and isinstance(c,dict) and set(c)==set(ESQUEMA)): return False
+    p,v = c['pisos'],c['vanos']
+    return ((p is None or (type(p) is int and 1<=p<=6))
+            and (c['color'] is None or c['color'] in COLORES)
+            and (c['techo'] is None or c['techo'] in ESQUEMA['techo']['enum'])
+            and (c['balcon'] is None or type(c['balcon']) is bool)
+            and (v is None or (isinstance(v,str) and re.fullmatch(ESQUEMA['vanos']['pattern'],v) is not None
+                              and (p is None or len(v.split('/'))==p))))
 
 def evaluar(raiz,archivo=None):
     if archivo:
@@ -93,9 +97,10 @@ def evaluar(raiz,archivo=None):
             c = lecturas[str(i)]['campos']
             def contar(v): return sum(letra in 'pv' for letra in v)
             esperado = [pisos,color,contar(vanos) if vanos!='?' else '?',vanos,balcon,techo]
-            predicho = [str(c['pisos']),c['color'],contar(c['vanos']),c['vanos'],str(int(c['balcon'])),c['techo']]
+            predicho = [str(c['pisos']) if c['pisos'] else None,c['color'],contar(c['vanos']) if c['vanos'] else None,c['vanos'],
+                        str(int(c['balcon'])) if c['balcon'] is not None else None,c['techo']]
             for j,(a,b) in enumerate(zip(esperado,predicho)):
-                if a!='?':
+                if a!='?' and b is not None:
                     totales[j]+=1
                     aciertos[j]+=int(a==b)
         print(inicio,list(zip(aciertos,totales)))
