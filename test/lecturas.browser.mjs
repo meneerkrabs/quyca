@@ -7,21 +7,33 @@ const vistas = [
   [1020,39456,865590.07,990225.74,865584.52,990221.84],
   [1122,40253,865686.26,989850.02,865692.67,989852.64],
 ];
-for (const nombre of ['antes','despues','movil']) {
-  const mobile = nombre==='movil';
+// Una esquina recortada por la vía y una huella de la segunda capa. Si los
+// lotes base ocupan 32 MB antes de ampliarse, la segunda nunca aparece.
+const barrio = [
+  [10140,39407,865941.18,990336.35,865937.5,990332.01],
+  [10004,1019145,865694.56,990358.45,865690.37,990365.99],
+];
+for (const nombre of ['antes','despues','movil','barrio']) {
+  const extra = nombre==='barrio';
+  const mobile = nombre==='movil' || extra;
+  const lugar = extra ? '4.593582361093251,-74.07061126237613' : '4.5962,-74.0723';
   const consultas = [];
   const {page,close,errors}=await open({
-    mobile, query:`test&hora=12&nivel=${mobile?'laag':'escritorio'}&lugar=4.5962,-74.0723&mapa=https://meneerkrabs.github.io/quyca-mapa/mapa/v2026-12-30/`+
+    mobile, query:`test&hora=12&nivel=${mobile?'laag':'escritorio'}&lugar=${lugar}&mapa=https://meneerkrabs.github.io/quyca-mapa/mapa/v2026-12-30/`+
+      (extra?'&edificios=https://meneerkrabs.github.io/quyca-edificios/edificios/v1/&vias=https://meneerkrabs.github.io/quyca-vias/vias/v1/':'')+
       (nombre==='antes'?'&fachadas=no':''),
     beforeNavigation:async page=>page.on('response',r=>{
       if (r.url().includes('/data/fachadas/')) consultas.push(r.url().split('/').at(-1));
     }),
   });
   try {
-    await page.waitForFunction(()=>quyca.frames>80 && quyca.ctx.world.buildings.some(b=>b.id===39456));
+    if (extra) {
+      await page.waitForFunction(ids=>ids.every(id=>quyca.ctx.world.buildings.some(b=>b.id===id)),barrio.map(v=>v[1]));
+      assert.ok(await page.evaluate(()=>quyca.ctx.world.buildings.some(b=>b.fachada==='C')));
+    } else await page.waitForFunction(()=>quyca.frames>80 && quyca.ctx.world.buildings.some(b=>b.id===39456));
     assert.deepEqual(consultas,nombre==='antes'?[]:['-741_45.json']);
     let resultado;
-    for (const [id,huella,...pose] of vistas) {
+    for (const [id,huella,...pose] of extra ? barrio : vistas) {
       resultado=await page.evaluate(([huella,x,z,a,b])=>{
         const {scene,renderer,camera,world,origen}=quyca.ctx;
         const h=world.height(x,z)+1.8;
@@ -34,7 +46,7 @@ for (const nombre of ['antes','despues','movil']) {
           ids:world.buildings.filter(b=>b.fachada).map(b=>b.id),
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,png:renderer.domElement.toDataURL()};
       },[huella,...pose]);
-      console.log(nombre,id,resultado.nivel,resultado.ids,errors.slice(0,2));
+      console.log(nombre,id,resultado.nivel,resultado.ids.length,resultado.calls,resultado.triangles,errors.slice(0,2));
       if (process.env.FOTOS) writeFileSync(`${process.env.FOTOS}/${id}-${nombre}.png`,Buffer.from(resultado.png.split(',')[1],'base64'));
       assert.equal(resultado.nivel,nombre==='antes'?undefined:'B');
       assert.deepEqual(errors,[]);

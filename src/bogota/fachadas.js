@@ -92,6 +92,7 @@ export function construir(t, casas, ids, x, z, detalle) {
   for (const casa of casas) {
     const referencia = ids.get(casa.id);
     const general = typeof referencia === 'object';
+    const ligero = general && t.ix === -741 && t.iz === 45;
     const fichas = general ? [{ ...referencia, desde: 0, hasta: 1 }] : frentes.filter(f => f.huella === referencia);
     const ring = casa.ring;
     const { lateral, borde } = general
@@ -134,11 +135,14 @@ export function construir(t, casas, ids, x, z, detalle) {
     }
     function caja(i, j, y, h, r, f, color) {
       plano(i, j, y, h, f, color);
+      // En el lote barrial no cerrar las cuatro caras de cada listón fino.
+      // Conservar el fondo de vano, las jambas y los elementos con vuelo.
+      if (ligero && f >= r && f - r <= .2 && Math.min(j-i,h-y) <= .18) return;
       for (const s of [i, j]) cara([punto(s, y, r), punto(s, h, r), punto(s, h, f), punto(s, y, f)], color);
       for (const k of [y, h]) cara([punto(i, k, r), punto(j, k, r), punto(j, k, f), punto(i, k, f)], color);
     }
     if (detalle) {
-      const n = Math.ceil(largo / 0.43);
+      const n = Math.ceil(largo / (ligero ? .68 : .43));
       const metal = 0x443b38;
       for (const m of [0.035, largo - 0.035]) caja(m - 0.025, m + 0.025, 3.31, 3.54, 0, 0.46, metal);
       for (let k = 0; k < 2; k++) {
@@ -163,9 +167,10 @@ export function construir(t, casas, ids, x, z, detalle) {
           const [i, , j] = punto(m, 0, r);
           return [i, t.height(i, j) + h, j];
         };
-        for (let j = 0; j < 4; j++) {
-          const i = j * 0.25,
-            f = i + 0.245;
+        const filas = ligero ? 2 : 4;
+        for (let j = 0; j < filas; j++) {
+          const i = j / filas,
+            f = i + 1 / filas - .005;
           cara(
             [piso(s, i, 0.14), piso(e - 0.006, i, 0.14), piso(e - 0.006, f, 0.14), piso(s, f, 0.14)],
             [0xc4866d, 0xd89b81, 0xd69c85, 0xc18b7a, 0xce957e][(k * 3 + j * j + k * j) % 5],
@@ -413,16 +418,17 @@ export function construir(t, casas, ids, x, z, detalle) {
       }
       if (detalle && remate === 'teja') {
         for (let s = l; s < r - 0.16; s += 0.2) {
-          for (let k = 0; k < 5; k++) {
+          const lados = ligero ? 3 : 5;
+          for (let k = 0; k < lados; k++) {
             const teja = (j, d) =>
               punto(
-                s + 0.1 + 0.1 * Math.cos((j * Math.PI) / 5),
-                altura + 0.1 * Math.sin((j * Math.PI) / 5) + (0.72 - d) * 0.24,
+                s + 0.1 + 0.1 * Math.cos((j * Math.PI) / lados),
+                altura + 0.1 * Math.sin((j * Math.PI) / lados) + (0.72 - d) * 0.24,
                 d,
               );
             cara(
               [teja(k, -0.4), teja(k + 1, -0.4), teja(k + 1, vuelo + 0.06), teja(k, vuelo + 0.06)],
-              k < 3 ? 0xb56845 : 0x924b33,
+              k < lados / 2 ? 0xb56845 : 0x924b33,
             );
           }
         }

@@ -206,4 +206,6 @@ Para `antes`, ejecutar el mismo comparador sobre la compilación de 463173b con 
 | 2 | Zócalos bajos o confundidos con pared: revisar puntos y altura. Puertas lisas: cuarterones y herraje. Fachadas sin relieve entre plantas: cornisas y recercados. |
 | 3 | Tonos de sombra o vidrio en vez de muro: volver a muestrear contra la familia leída. Umbrales suspendidos en pendiente: ajustar a la cota local. Ventanas altas sin antepecho: añadir balaustres cortos en los frentes con molduras. |
 
+Con ambas capas y las vías activas, el primer montaje en móvil acumuló 34.366.068 bytes de lotes antes de recibir las huellas opcionales. El cargador deja de ampliarlos a partir de 32 MB. Se redujeron las caras laterales de listones finos, las divisiones del andén y los segmentos de teja solo en los frentes generales de la tesela, sin cambiar los límites ni los modelos manuales. `test/lecturas.browser.mjs` espera las huellas 39407 y 1019145, no un número de segundos.
+
 Las esquinas, los huecos ocultos, los edificios altos y las medianeras siguen simplificados. La comparación muestra semejanza de conjunto, no una réplica predial.

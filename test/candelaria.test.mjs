@@ -33,7 +33,7 @@ test('Geometría finita en ambos detalles; no aceptar ejes fuera del muro',()=>{
     const ring = [...f.extremos,[a+z-b,b+a-x],[x+z-b,z+a-x]];
     assert.ok(seleccionar(ring,f));
     for (const detalle of [false,true]) {
-      const g = construir({height:()=>2500},[{id:f.huella,ring}],new Map([[f.huella,f]]),x,z,detalle);
+      const g = construir({ix:-741,iz:45,height:()=>2500},[{id:f.huella,ring}],new Map([[f.huella,f]]),x,z,detalle);
       assert.ok(g.position.length && g.position.every(Number.isFinite));
       assert.ok(g.index.every(i=>i<g.position.length/3));
     }
