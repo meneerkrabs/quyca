@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { turno, vigente } from '../src/continente/vida/turnos.js';
 import { redLocal, altura, permitido } from '../src/continente/vida/red.js';
 
 const via = (id, line, sentido = 0, extra = {}) => ({ id, line, sentido, width: 6, kind: 'residential', ...extra });
@@ -20,6 +21,70 @@ test('dos bloques comparten un tramo sin duplicarlo ni perderlo al descargar', (
   bloques.clear();
   red.actualizar(bloques);
   assert.equal(red.vias.size + e.b.out.length + red.nodos.size,0);
+});
+test('un arco sigue siendo el mismo al cambiar de bloque en un paso', () => {
+  const bloques = new Map([[1,bloque(a,b)]]), red = redLocal();
+  red.actualizar(bloques);
+  const [ida,vuelta] = red.vias;
+  bloques.delete(1);
+  bloques.set(2,bloque(structuredClone(a)));
+  red.actualizar(bloques);
+  assert.equal(red.vias.size,2);
+  assert.ok(red.vias.has(ida) && red.vias.has(vuelta));
+  assert.equal(red.nodos.size,2);
+  bloques.clear();
+  red.actualizar(bloques);
+  assert.equal(red.vias.size + red.nodos.size,0);
+});
+test('una reserva sigue vigente durante un relevo repartido en varios pasos', () => {
+  const filler = Array.from({ length: 255 }, (_, i) =>
+    via(i + 10, [[0,i+1],[100,i+1]], 1));
+  const bloques = new Map([[1,bloque({...a,owner:"0_0"},...filler)]]), red = redLocal();
+  while (!red.actualizar(bloques)) { /* completar el bloque inicial */ }
+  const edge = [...red.vias].find(e => e.road.id === a.id);
+  const o = { id: 1, edge, revision: 0, wait: 0, avance: 0 };
+  const reserva = turno({ id: 2 },o,1,0);
+  assert.ok(vigente(reserva,0,red.vias));
+  bloques.delete(1);
+  bloques.set(2,bloque({...structuredClone(a),owner:"1_0"}));
+  let completo = false;
+  for (let paso=1; paso<=4 && !completo; paso++) {
+    completo = red.actualizar(bloques);
+    assert.ok(vigente(reserva,paso,red.vias), 'el relevo no cancela una reserva vigente');
+  }
+  assert.ok(completo);
+  assert.equal(red.vias.size,2);
+  assert.equal(red.nodos.size,2);
+  assert.ok(!vigente(reserva,10,red.vias),'la caducidad sigue operativa');
+  bloques.clear();
+  red.actualizar(bloques);
+  assert.ok(!vigente(reserva,1,red.vias),'sin ninguna copia no queda reserva');
+});
+
+test('retirar el bloque adoptivo antes de indexarlo elimina el tramo', () => {
+  const filler = Array.from({length:255},(_,i)=>via(i+10,[[0,i+1],[100,i+1]],1));
+  const bloques=new Map([[1,bloque({...a,owner:"0_0"},...filler)]]), red=redLocal();
+  while (!red.actualizar(bloques)) { /* completar el bloque inicial */ }
+  bloques.delete(1);
+  bloques.set(2,bloque(structuredClone(a)));
+  assert.equal(red.actualizar(bloques),false);
+  assert.equal(red.vias.size,2);
+  bloques.clear();
+  red.actualizar(bloques);
+  assert.equal(red.vias.size+red.nodos.size,0);
+});
+test('una copia con nuevo sentido reemplaza los arcos anteriores', () => {
+  const bloques = new Map([[1,bloque(a)]]), red = redLocal();
+  red.actualizar(bloques);
+  const [ida] = red.vias;
+  bloques.delete(1);
+  bloques.set(2,bloque({...structuredClone(a),sentido:-1}));
+  red.actualizar(bloques);
+  assert.equal(red.vias.size,1);
+  assert.ok(!red.vias.has(ida));
+  const [vuelta] = red.vias;
+  assert.equal(vuelta.a.x,100);
+  assert.equal(red.nodos.size,2);
 });
 test('puente y túnel sobre un mismo punto no dan acceso a la calle', () => {
   const red = redLocal();
