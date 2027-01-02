@@ -56,7 +56,7 @@ export function aplicar(buffer, fuente, roads) {
     const flags=entero(), n=entero();
     exigir(flags===((r.bridge?5:0)|(r.tunnel?6:0)) && n<=100000 && n*2<=b.length-k);
     let s=0,h=0,i=0;
-    const line=[], cotas=new Float32Array(n);
+    const line=new Array(n), cotas=new Float32Array(n);
     for(let j=1;j<r.line.length;j++) {
       const [x,z]=r.line[j-1], [a,c]=r.line[j], l=Math.hypot(a-x,c-z);
       if (!l) continue;
@@ -66,7 +66,7 @@ export function aplicar(buffer, fuente, roads) {
         exigir(i<n && ds===Math.round(1000*(s+l*u/m))-(i?Math.round(1000*(s+l*(u-1)/m)):0));
         h+=dh%2?-(dh+1)/2:dh/2;
         exigir(h>=-500000 && h<=7000000 && (!i || dh<=ds+4));
-        line.push([x+(a-x)*u/m,z+(c-z)*u/m]);
+        line[i]=[x+(a-x)*u/m,z+(c-z)*u/m];
         cotas[i++]=h/1000;
       }
       s+=l;
@@ -90,10 +90,14 @@ export function plataforma(roads, dem, conductor) {
   // No conservar objetos geométricos ni listas independientes por celda.
   const celdas = new Map();
   const celda = x => Math.floor(x/32);
+  // Un entero por referencia, con base suficiente para la vía más larga.
+  // En una tesela excepcional conservar los índices completos, sin truncarlos.
+  const baseTramo=roads.reduce((n,r)=>r.cotas?Math.max(n,r.line.length):n,1);
+  const Tipo=baseTramo*roads.length<=2**32 ? Uint32Array : Float64Array;
   let total=0, pares;
   for (let paso=0;paso<2;paso++) {
     if (paso) {
-      pares=new Uint32Array(total);
+      pares=new Tipo(total);
       let fin=0;
       for (const [clave,n] of celdas) {
         pares[fin]=n;
@@ -110,11 +114,9 @@ export function plataforma(roads, dem, conductor) {
         for (let u=celda(Math.min(x,a)-m);u<=celda(Math.max(x,a)+m);u++)
           for(let v=celda(Math.min(z,b)-m);v<=celda(Math.max(z,b)+m);v++) {
             const clave=u*100000+v, k=celdas.get(clave)??0;
-            if (paso) {
-              pares[k]=j;
-              pares[k+1]=i;
-            } else total+=k?2:3;
-            celdas.set(clave,k+2);
+            if (paso) pares[k]=j*baseTramo+i;
+            else total+=k?1:2;
+            celdas.set(clave,k+1);
           }
       }
     }
@@ -135,8 +137,8 @@ export function plataforma(roads, dem, conductor) {
     let mejor=Infinity, y=base, via, senda=false, distancia=1.5, orilla;
     const inicio=celdas.get(celda(X)*100000+celda(Z));
     if (inicio===undefined) return soloVia ? undefined : base;
-    for (let k=inicio+1;k<=inicio+pares[inicio];k+=2) {
-      const r=roads[pares[k]], i=pares[k+1];
+    for (let k=inicio+1;k<=inicio+pares[inicio];k++) {
+      const n=pares[k], j=Math.floor(n/baseTramo), r=roads[j], i=n-j*baseTramo;
       const [x,z]=r.line[i], [a,b]=r.line[i+1], u=a-x, v=b-z, l=u*u+v*v;
       if (terreno && r.bridge) continue;
       const f=Math.max(0,Math.min(1,((X-x)*u+(Z-z)*v)/l));

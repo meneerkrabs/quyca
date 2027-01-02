@@ -3,7 +3,8 @@
 export function compactar(b, x0, z0) {
   let exacto = Number.isFinite(x0) && Number.isFinite(z0);
   const indices = new Map(b.roads.map((r, i) => [r, i]));
-  const pares = new Uint32Array(b.tramos.length * 2),
+  const Tipo = b.roads.length <= 65536 && b.roads.every(r => r.line.length <= 65537) ? Uint16Array : Uint32Array;
+  const pares = new Tipo(b.tramos.length * 2),
     cortes = [];
   let k = 0;
   for (const [r, a, c, i] of b.tramos) {

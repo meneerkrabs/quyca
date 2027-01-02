@@ -1,3 +1,4 @@
+import { oscuridad, ocupacion } from '../noche.js';
 import { packet } from '../world.js';
 import * as T from 'three';
 import { contact, foundations, paintContact } from '../gfx/contact.js';
@@ -32,7 +33,7 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
   const { fences, blocks, heights, styles, signs } = data;
   const low = quality === 'laag',
     night = { value: 0 },
-    close = facade(night);
+    casas = { value: 0 }, close = facade(night,casas);
   const far = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const atlas = signAtlas(signs);
   // Publicar solo lotes completos, con onUpload instalado antes del primer render.
@@ -85,7 +86,8 @@ export async function create({ world, drive, scene, player, quality, gfx, clock,
     // Tiempo de juego, no de reloj: una pestaña suspendida no cuenta como fallo.
     // Sin detalle quedan las casas lejanas, que ya están completas.
     if (pending && !ready && (waiting += dt) > 20) fail();
-    night.value = T.MathUtils.smoothstep(Math.abs(clock.hours - 12), 5.7, 6.7);
+    night.value = oscuridad(clock.hours);
+    casas.value = ocupacion(clock.hours);
     const view = (gfx?.view ?? 1) / (low ? 1 : 1.25);
     const limit = low ? 110 : 205;
     const preload = limit + 22 + Math.min(75, Math.abs(player.speed || 0)*2);

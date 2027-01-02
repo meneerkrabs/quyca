@@ -1,3 +1,4 @@
+import { oscuridad } from '../noche.js';
 import { model } from './access.js';
 import { people } from '../models/people.js';
 import { vehicles } from '../models/vehicles.js';
@@ -43,7 +44,7 @@ export function models(ctx) {
     const bike=c.r<.6, seats=fleet.seats(kind);
     const hours=clock?.hours??12;
     fleet.add({id:c.id,kind,x:c.x,y:root.position.y,z:c.z,yaw:root.rotation.y,roll:root.rotation.z,
-      steer:c.volante,speed:c.speed??Math.hypot(c.vx,c.vz),night:hours>=18||hours<6,
+      steer:c.volante,speed:c.speed??Math.hypot(c.vx,c.vz),night:oscuridad(hours),
       paint:kind==='bus'?0x09a992:shirts[c.id%4]});
     if(c.cortesia>0 && time%.5<.25) for(const s of sides)
       box(cream,s*c.r*.7,.65,c.end+c.r,.25,.13,.12);

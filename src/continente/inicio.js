@@ -1,3 +1,7 @@
+import { ladera } from './ladera.js';
+import { lighting } from '../roads/material.js';
+import { alumbrado, oscuridad, horaPedida, trafico } from '../noche.js';
+import { skyDome, drops } from '../modules/nature.js';
 import { salud } from '../salud/inicio.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
@@ -87,7 +91,7 @@ export async function iniciar(q, status) {
     const fecha = new Date(ahora * 60000 - 5 * 3600000);
     ctx.clock.day = test && q.has('dia') ? Number(q.get('dia')) : fecha.getUTCDay();
     ctx.clock.hours =
-      test && q.has('hora') ? Number(q.get('hora')) : fecha.getUTCHours() + fecha.getUTCMinutes() / 60;
+      horaPedida(q, fecha.getUTCHours() + fecha.getUTCMinutes() / 60);
   }
   horaLocal();
   ctx.setLang(ctx.lang);
@@ -111,7 +115,29 @@ export async function iniciar(q, status) {
   scene.background = new T.Color(0xadd7ef);
   scene.fog = new T.FogExp2(0xc9dfeb, 0.0017);
   const ambiente = new T.HemisphereLight(0xfffaff, 0xbdc5cb, 1.75);
-  const noche = new T.Color(0x122338);
+  const noche = new T.Color(0x14223b), tono = new T.Color();
+  const cielo = { sunDir:{value:new T.Vector3()}, horizon:{value:scene.fog.color},
+    breeze:{value:new T.Vector3()}, light:{value:1}, cloud:{value:0}, rain:{value:0}, flash:{value:0} };
+  const boveda = skyDome(cielo,scene.background);
+  const gotas = drops(cielo.breeze,!mobile,ctx);
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scene.add(boveda,gotas);
+  function lluvia(dt, oscuro) {
+    // Ciclo ficticio de chubascos. En las pruebas manda el estado de la escena.
+    const w=ctx.weather;
+    if (!test || q.has('lluvia')) {
+      const ciclo=Math.cos(ctx.clock.hours*13.7+ctx.clock.day*3.2);
+      const cantidad=q.has('lluvia') ? Number(q.get('lluvia')) || 0 : T.MathUtils.smoothstep(ciclo,.71,.99);
+      w.rain += (T.MathUtils.clamp(cantidad,0,1)-w.rain)*(1-Math.exp(-dt/7));
+      w.wet = Math.max(w.rain,w.wet-dt/90);
+      w.cloud = .27+.7*w.rain;
+    }
+    cielo.breeze.value.x=1.8;
+    cielo.breeze.value.z+=dt;
+    gotas.material.opacity=.17+.09*w.rain;
+    gotas.visible=!quieto && oscuro*w.rain>.01;
+    gotas.geometry.setDrawRange(0,2*Math.floor(oscuro*w.rain*gotas.geometry.attributes.position.count/2));
+  }
   scene.add(sol, ambiente);
   const mar = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshLambertMaterial({ color: 0x208fa2 }));
   mar.rotation.x = -Math.PI / 2;
@@ -149,6 +175,8 @@ export async function iniciar(q, status) {
     posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
   );
   await gestor.completar(activo.spawn);
+  const monte = ladera(ctx);
+  const faroles = alumbrado(ctx,lighting());
   const drive = create(ctx);
   llegada(ctx,id);
   const dibujar = await vista(ctx), vida = calle(ctx);
@@ -239,13 +267,30 @@ export async function iniciar(q, status) {
     if (!ctx.paused && dt>0) vida.actualizar(dt);
     dibujar(vida,ctx.paused?0:dt);
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
-    const luz = Math.max(0, Math.min(1, ctx.clock.hours - 5, 19 - ctx.clock.hours));
+    trafico(ctx,vida.cars);
+    faroles();
+    const oscuro = oscuridad(ctx.clock.hours), luz = 1 - oscuro;
+    lluvia(dt,oscuro);
+    boveda.visible = oscuro > 0;
+    cielo.mezcla.value = T.MathUtils.smoothstep(oscuro,0,.42);
+    cielo.light.value = luz;
+    cielo.cloud.value = ctx.weather.cloud;
+    cielo.rain.value = ctx.weather.rain;
+    const angulo = ctx.clock.hours * Math.PI / 12;
+    cielo.sunDir.value.set(Math.sin(angulo),-Math.cos(angulo),.36).normalize();
+    const ciudad = Math.min(1,world.buildings.length/450);
+    monte(oscuro,ciudad);
+    const altura=T.MathUtils.smoothstep(p.y,800,2800)*(1-ciudad);
+    scene.fog.density = .00175 / ctx.gfx.view + oscuro*(.0024*ctx.weather.rain+altura*(.003+.005*ctx.weather.rain));
+    noche.set(0x14223b).lerp(tono.set(0x64433e),.59*ciudad);
     scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
-    ambiente.intensity = Math.max(ctx.lugares?.dentro ? 1.45 : 0, .39 + 1.36*luz);
+    ambiente.color.set(0xfffaff).lerp(tono.set(0x849fdb),oscuro);
+    ambiente.groundColor.set(0xbdc5cb).lerp(tono.set(0x846d79),oscuro);
+    ambiente.intensity = Math.max(ctx.lugares?.dentro ? 1.45 : 0, .35 + 1.4*luz);
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
-    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
+    sol.color.setHex(amanecer ? 0xffd49c : 0xffedce).lerp(tono.set(0x9bbcff),oscuro);
     ctx.salud.actualizar(ctx.paused?0:dt);
     acciones(dt);
     hud();
@@ -269,11 +314,12 @@ export async function iniciar(q, status) {
   gl.setAnimationLoop((time) => {
     step(Math.min(0.1, Math.max(0, (time - last) / 1000)));
     last = time;
-    scene.fog.density = 0.00175 / ctx.gfx.view;
     // La cámara conserva su pose anterior en metros nacionales entre fotogramas.
     camera.position.x -= ctx.origen.x;
     camera.position.z -= ctx.origen.z;
     try {
+      gotas.position.copy(camera.position);
+      boveda.position.copy(camera.position);
       render(time);
     } finally {
       camera.position.x += ctx.origen.x;

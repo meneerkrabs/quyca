@@ -1,3 +1,4 @@
+import { horaPedida } from './noche.js';
 import { recordar } from './inicio/panel.js';
 import { initial, storageKey } from './gfx.js';
 import { renderer } from './gfx/depth.js';
@@ -325,6 +326,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.interiors = await start('interiors', interiors);
   await start('game', game);
+  ctx.clock.hours = horaPedida(q, ctx.clock.hours);
   progress('Mensen', 'Personas');
   await Promise.all([blocks, peopleReady]);
   progress('Klaar', 'Listo');

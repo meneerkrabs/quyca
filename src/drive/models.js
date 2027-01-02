@@ -1,3 +1,4 @@
+import { oscuridad } from '../noche.js';
 import * as T from 'three';
 import { people, PLAYER } from '../models/people.js';
 import { vehicles } from '../models/vehicles.js';
@@ -20,7 +21,7 @@ export function models(ctx) {
   // En el continente el avatar ya llega en coordenadas del origen visual.
   // No compararlo con una cámara en metros nacionales: quedaría siempre fuera.
   people(ctx.origen ? {scene, quality:ctx.quality, gfx:ctx.gfx} : ctx, 2).then(value => { avatar = value; });
-  const beam = new T.SpotLight(0xffecc3, 120, 31, .53, .6, 1.3);
+  const beam = new T.SpotLight(0xffecc3, 0, 74, .66, 1, .94);
   root.add(beam, beam.target);
   function align({ x, y, z, yaw }) {
     const u = Math.sin(yaw), v = Math.cos(yaw);
@@ -28,7 +29,7 @@ export function models(ctx) {
     const slope = (a, b) => Math.atan((ctx.drive.space.ground(x + a, z + b) - ctx.drive.space.ground(x - a, z - b)) / 2);
     root.rotation.set(-slope(u, v), yaw, slope(v, -u), 'YXZ');
   }
-  const draw = (dt, parked, first, jugador = p) => {
+  const draw = (dt, parked, first, jugador = p, interior = false) => {
     const p = jugador;
     const walk = p.mode === 'voet', car = walk ? parked : p;
     if (walk && !first) {
@@ -41,10 +42,11 @@ export function models(ctx) {
       avatar?.add({ x: p.x - origen.x, y: p.y + (p.bici ? .34 : 0), z: p.z - origen.z, yaw: p.yaw + Math.PI, speed: p.speed, look: PLAYER, shirt,
         pedal: p.bici ? fase : undefined, clip: p.fall > 0 ? 'fall' : ctx.input.horn && !p.bici && !p.sentado ? 'wave' : p.sentado ? 'sit' : p.bici ? 'ride' : speed > 2.6 ? 'run' : speed > .03 ? 'walk' : 'idle' });
     }
+    beam.intensity = 0;
     root.visible = !!car;
     if (car) {
       const kind = car.vehicle, seat = fleet.seats(kind)[0], bike = seat.clip === 'ride';
-      const dark = !walk && (clock.hours >= 18 || clock.hours < 6);
+      const dark = walk ? 0 : oscuridad(clock.hours);
       // Na een val kantelt de fiets langzaam en ligt de berijder op de grond.
       const falling = !walk && p.fall > 0;
       lean += ((falling ? 1 : 0) - lean) * Math.min(1, dt * 6);
@@ -57,7 +59,7 @@ export function models(ctx) {
         root.position.y += .22 * lean;
       }
       root.rotation.z += 1.38 * lean;
-      if (p.passenger) {
+      if (p.passenger && !interior) {
         const guest = fleet.seats(kind)[1];
         avatar?.add({ x:-seat.x, y:seat.y-HIP[seat.clip]-(kind === 'taxi' ? .07 : 0), z:-seat.z, yaw:Math.PI, look:28, clip:seat.clip, parent:root });
         if (!first) avatar?.add({ x:-guest.x, y:guest.y-(bike?HIP.ride:.49), z:-guest.z, yaw:Math.PI, look:PLAYER, clip:guest.clip, parent:root });
@@ -68,12 +70,13 @@ export function models(ctx) {
           : { x: -seat.x, y: seat.y - HIP[seat.clip], z: -seat.z, yaw: Math.PI, look: PLAYER, helmet,
             clip: seat.clip, parent: root });
       }
-      fleet.add({ kind, player: true, x: root.position.x, y: root.position.y, z: root.position.z, yaw: car.yaw + Math.PI,
+      if (!interior) fleet.add({ kind, player: true, x: root.position.x, y: root.position.y, z: root.position.z, yaw: car.yaw + Math.PI,
         pitch: -root.rotation.x, roll: -root.rotation.z, speed: car.speed, steer: car.steer,
         brake: !walk && ctx.input?.brake > 0, night: dark });
       beam.position.set(0, .78, -nose[kind] - .12);
       beam.target.position.set(0, 0, -12);
-      beam.visible = dark;
+      beam.intensity = 17 * dark;
+      beam.visible = true;
     }
     avatar?.flush(dt);
     fleet.flush(dt);

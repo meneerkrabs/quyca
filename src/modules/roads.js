@@ -1,3 +1,4 @@
+import { iluminar, alumbrado } from '../noche.js';
 import * as T from 'three';
 import { groundShadows, contact } from '../gfx/contact.js';
 import { centro } from '../buildings/style.js';
@@ -9,7 +10,9 @@ const colors = { runway:0x484d53, taxiway:0x515760, pedestrian:0xcdbfa9, footway
 export function create({ scene, world, player, quality, gfx, clock, t }) {
   const foot = new Set(), estimatedCrossings = [];
   const nodes = new Map(), fixed = new Set(), blocks = new Map();
+  const postes = [];
   const lamps = lighting(), material = pavement(), mesh = new T.Group();
+  iluminar(material,clock);
   groundShadows(material, quality === 'laag' && contact(gfx));
   mesh.name = 'wegen'; scene.add(mesh);
   for (const road of world.roads) for (const p of road.line) {
@@ -102,6 +105,7 @@ export function create({ scene, world, player, quality, gfx, clock, t }) {
         if ((a.joint && t*len<6) || (b.joint && (1-t)*len<6)) continue;
         const dx = (b.p[1]-a.p[1])/len, dz = (a.p[0]-b.p[0])/len;
         const x = p[0]+dx*(w+.55), z = p[1]+dz*(w+.55);
+        postes.push({x,z,yaw:Math.atan2(dz,-dx)});
         block([x,z]).poles.push(new T.Matrix4().makeRotationY(Math.atan2(dz,-dx)).setPosition(x,world.height(x,z),z));
       }
     }
@@ -119,8 +123,9 @@ export function create({ scene, world, player, quality, gfx, clock, t }) {
     }
     delete b.pos; delete b.rgb; delete b.strip; delete b.indices; delete b.poles;
   }
+  const faroles = alumbrado({world,clock,player,quality},lamps,postes);
   function update() {
-    lamps.night.value = T.MathUtils.smoothstep(Math.abs(clock.hours-12),5.7,6.7);
+    faroles();
     const view = (gfx?.view ?? 1) / (quality === 'laag' ? 1 : 1.25);
     for (const b of blocks.values()) {
       const dx = Math.max(0,b.x-player.x,player.x-b.x-size), dz = Math.max(0,b.z-player.z,player.z-b.z-size);
