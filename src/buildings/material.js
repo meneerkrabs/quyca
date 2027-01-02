@@ -1,14 +1,15 @@
 import * as T from 'three';
 
 // One UV unit = one bay by one storey. No texture uploads at dusk.
-export function facade(night) {
+export function facade(night, casas = {value:.55}) {
   const mat = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide });
   mat.onBeforeCompile = shader => {
     shader.uniforms.night = night;
+    shader.uniforms.casas = casas;
     shader.vertexShader = `attribute float surface; varying vec3 bay;
       ${shader.vertexShader}`.replace('#include <begin_vertex>',`#include <begin_vertex>
         bay = vec3(uv,surface);`);
-    shader.fragmentShader = `uniform float night; varying vec3 bay;
+    shader.fragmentShader = `uniform float night, casas; varying vec3 bay;
       float raya(float a,float ancho,float px){
         float f=max(.001,px*.55);
         return (1.-smoothstep(ancho-f,ancho+f,abs(fract(a+.5)-.5)))*(1.-smoothstep(.28,.65,px));
@@ -18,6 +19,9 @@ export function facade(night) {
       vec3 paint = diffuseColor.rgb;
       float u = bay.x, v = bay.y;
       float x = abs(fract(u+.5)-.5), y = fract(v);
+      float semilla = fract(dot(diffuseColor.rgb,vec3(41.3,56.7,89.1))+bay.z*.173);
+      float azar = fract(sin(dot(floor(vec2(u+.5,v)),vec2(34.,13.))+semilla*67.)*187.);
+      float lit = 1.-smoothstep(casas-.09,casas+.09,azar);
       vec3 cream = vec3(1.,.96,.83);
       float code = floor(bay.z+.5), baseType = mod(code,8.);
       float patron = mod(floor(code/8.),4.);
@@ -88,6 +92,8 @@ export function facade(night) {
           }
           if (mod(code,128.)>=64. && abs(u)<.42 && v<.68) {
             paint = vec3(.13,.18,.19);
+            if(abs(u)<.37 && v>.12 && v<.59)
+              totalEmissiveRadiance += night*lit*detail*vec3(.75,.55,.32);
             if(abs(u)<.39 && v<.65) paint = vec3(.45,.51,.51)*(.96-.42*cerca*raya(v*32.,.15,pixel.y*32.));
           } else if (door) {
             paint = cream;
@@ -108,7 +114,6 @@ export function facade(night) {
                 paint = vec3(.024,.071,.105)*(.52+1.45*y);
                 if (y>.62) paint *= 1.45;
                 paint = mix(paint,cream*.76,reja);
-                float lit = step(.28,fract(sin(dot(floor(vec2(u+.5,v)),vec2(34.,13.))+diffuseColor.r*67.)*187.));
                 totalEmissiveRadiance += night*lit*detail*(1.-reja)*vec3(1.,.58,.19);
               }
             }

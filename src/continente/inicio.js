@@ -1,4 +1,5 @@
-import { oscuridad, horaPedida, trafico } from '../noche.js';
+import { lighting } from '../roads/material.js';
+import { alumbrado, oscuridad, horaPedida, trafico } from '../noche.js';
 import { skyDome } from '../modules/nature.js';
 import { calle } from './vida/calle.js';
 import { vista } from './vida/vista.js';
@@ -154,6 +155,7 @@ export async function iniciar(q, status) {
     posicion(activo, p.vehicle, !continuar && id !== 'tolima' && id !== 'simon-bolivar'),
   );
   await gestor.completar(activo.spawn);
+  const faroles = alumbrado(ctx,lighting());
   const drive = create(ctx);
   llegada(ctx,id);
   const dibujar = await vista(ctx), vida = calle(ctx);
@@ -243,6 +245,7 @@ export async function iniciar(q, status) {
     dibujar(vida,ctx.paused?0:dt);
     const amanecer = world.parque && ctx.clock.hours < 9 && ctx.clock.hours >= 5;
     trafico(ctx,vida.cars);
+    faroles();
     const oscuro = oscuridad(ctx.clock.hours), luz = 1 - oscuro;
     boveda.visible = oscuro > 0;
     cielo.light.value = luz;

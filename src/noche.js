@@ -11,6 +11,7 @@ const campos = new WeakMap();
 export function campo(clock) {
   if (!campos.has(clock)) campos.set(clock, {
     haces: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1e5, 0, 0)) },
+    faroles: { value: Array.from({length:12}, () => new T.Vector4()) },
     nocheVia: { value: 0 },
   });
   return campos.get(clock);
@@ -38,9 +39,15 @@ export function iluminar(mat, clock) {
     Object.assign(s.uniforms,campo(clock));
     s.vertexShader = 'varying vec3 calle;\n' + s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n calle=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4]; uniform float nocheVia;\n' +
+    s.fragmentShader = 'varying vec3 calle; uniform vec4 haces[4], faroles[12]; uniform float nocheVia;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
       if(nocheVia>0. && length(vViewPosition)<105.) {
+        for(int i=0;i<12;i++) {
+          vec3 d=calle-faroles[i].xyz;
+          float radio=dot(d.xz,d.xz)+d.y*d.y;
+          float halo=faroles[i].w*max(0.,1.-radio/310.);
+          outgoingLight+=nocheVia*halo*halo*diffuseColor.rgb*vec3(2.35,1.28,.47);
+        }
         for(int i=0;i<4;i++) {
           vec3 delta=calle-haces[i].xyz;
           vec2 eje=vec2(sin(haces[i].w),cos(haces[i].w));
@@ -51,5 +58,71 @@ export function iluminar(mat, clock) {
         }
       }
       #include <opaque_fragment>`);
+  };
+}
+// Estimación, no un inventario de luminarias. Distancias sobre la polilínea OSM.
+export function repartir(vias, edificios, p) {
+  const casas = [];
+  for (const b of edificios) {
+    const [x,z] = b.ring[0];
+    if (Math.abs(x-p.x)<210 && Math.abs(z-p.z)<210) casas.push([x,z]);
+  }
+  const lista = [];
+  if (!casas.length) return lista;
+  for (const r of vias) {
+    if (r.tunnel || r.lit === false || !/^(trunk|primary|secondary|tertiary|residential|living_street)$/.test(r.kind)) continue;
+    const paso = /residential|living/.test(r.kind) ? 37 : 29;
+    let resto = paso*.42;
+    for (let j=1;j<r.line.length;j++) {
+      const [a,b]=r.line[j-1], [c,d]=r.line[j], largo=Math.hypot(c-a,d-b);
+      for (;resto<largo;resto+=paso) {
+        const u=(c-a)/largo, v=(d-b)/largo;
+        const x=a+u*resto+v*(r.width/2+.65), z=b+v*resto-u*(r.width/2+.65);
+        if ((x-p.x)**2+(z-p.z)**2>150**2) continue;
+        let n=0;
+        for (const [h,k] of casas) if ((h-x)**2+(k-z)**2<42**2 && ++n>=2) break;
+        if (n<2 || lista.some(l=>(x-l.x)**2+(z-l.z)**2<15**2)) continue;
+        lista.push({x,z,yaw:Math.atan2(-u,-v)});
+      }
+      resto-=largo;
+    }
+  }
+  return lista;
+}
+
+export function ocupacion(hora) {
+  return .16+.53*T.MathUtils.smoothstep(Math.abs((hora+10)%24-12),1,5);
+}
+
+export function alumbrado(ctx, lamparas, existentes) {
+  const {world,clock,player:p}=ctx, origen=ctx.origen ?? {x:0,z:0};
+  const cupo=ctx.quality==='laag'?24:64;
+  const lote=existentes ? null : lamparas.batch(Array.from({length:cupo},()=>new T.Matrix4()));
+  if (lote) {
+    lote.frustumCulled=false;
+    lote.visible=false;
+    ctx.scene.add(lote);
+  }
+  let vias, casas, x=Infinity, z=Infinity, ox, oz, lista=[];
+  const m=new T.Matrix4(), luces=campo(clock).faroles.value;
+  return () => {
+    const noche=oscuridad(clock.hours);
+    lamparas.night.value=noche;
+    if (lote) lote.visible=noche>0;
+    if (!noche) return;
+    if (vias===world.roads && casas===world.buildings && ox===origen.x && oz===origen.z &&
+        (x-p.x)**2+(z-p.z)**2<100) return;
+    vias=world.roads; casas=world.buildings; x=p.x; z=p.z; ox=origen.x; oz=origen.z;
+    const distancia=a=>(a.x-x)**2+(a.z-z)**2;
+    lista=(existentes ? existentes.filter(a=>distancia(a)<150**2) : repartir(vias,casas,p)).sort((a,b)=>distancia(a)-distancia(b));
+    luces.forEach(v=>v.set(0,0,0,0));
+    if (lote) lote.count=Math.min(cupo,lista.length);
+    for (let i=0;i<Math.min(cupo,lista.length);i++) {
+      const a=lista[i], y=a.y ?? world.height(a.x,a.z);
+      m.makeRotationY(a.yaw).setPosition(a.x-ox,y,a.z-oz);
+      lote?.setMatrixAt(i,m);
+      luces[i]?.set(a.x-ox+1.3*Math.cos(a.yaw),y,a.z-oz-1.3*Math.sin(a.yaw),1);
+    }
+    if (lote) lote.instanceMatrix.needsUpdate=true;
   };
 }

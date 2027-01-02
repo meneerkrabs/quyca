@@ -1,3 +1,4 @@
+import { oscuridad, ocupacion } from '../noche.js';
 import { iluminar } from '../noche.js';
 import { firme } from './arboleda.js';
 import { arbolado } from './arbolado.js';
@@ -46,7 +47,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
   firme(material);
   iluminar(material,ctx.clock);
   const vivero = arbolado();
-  const fachada = facade({ value: 0 });
+  const noche = { value: 0 }, casas = { value: 0 };
+  const fachada = facade(noche,casas);
   let descargas = 0;
   const cola = [];
   function quitar(b) {
@@ -208,6 +210,8 @@ export function carga(ctx, indice, traer, crear = nuevoWorker) {
       }
   }
   function actualizar(dt = 0) {
+    noche.value = oscuridad(ctx.clock?.hours ?? 12);
+    casas.value = ocupacion(ctx.clock?.hours ?? 12);
     ctx.dt = dt;
     vivero.tiempo.value += dt;
     const p = ctx.player;
