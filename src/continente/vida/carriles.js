@@ -106,23 +106,37 @@ export function rodear(ctx,c,ruta,p=ctx.player,desde) {
 }
 
 // Semicírculo tangente a ambos carriles, solo donde exista el arco de vuelta.
-export function retorno(ctx,c,e,s) {
+export function retorno(ctx,c,e,s,abrir=false) {
   const radio=e.offset, o=e.b.out.find(q=>q.b===e.a && q.road===e.road);
-  if(!o || e.road.width<4.6 || radio<c.radio || s+radio+c.r+c.end>e.length) return;
+  // En una vía de eje compartido la moto se abre antes de girar y vuelve
+  // al eje al salir. La pendiente lateral es cero en ambos empalmes.
+  const largo=e.road.width<4.6?4.5:0;
+  if(!o || (largo && !abrir) || radio<c.radio || s+largo+radio+c.r+c.end>e.length) return;
   const puntos=[], n=Math.ceil(Math.PI*radio/.3);
-  for(let i=0;i<=n;i++) {
-    const t=i*Math.PI/n, u=Math.cos(t), v=Math.sin(t), avance=s+v*radio;
-    const x=e.a.x+avance*e.dx-u*radio*e.dz,z=e.a.z+avance*e.dz+u*radio*e.dx;
-    const dx=u*e.dx+v*e.dz,dz=u*e.dz-v*e.dx;
+  function agregar(avance,lado,u,v,edge) {
+    const x=e.a.x+avance*e.dx-lado*e.dz,z=e.a.z+avance*e.dz+lado*e.dx;
+    const dx=u*e.dx-v*e.dz,dz=u*e.dz+v*e.dx;
     const y=Number.isFinite(e.y0)?altura(e,avance):ctx.world.height(x,z);
-    const edge=i*2<n?e:o;
-    const q={x,y,z,edge,s:proyectar(edge,{x,z}),dx,dz,d:t*radio,r:c.r,end:c.end,limite:Math.sqrt(3*radio)};
-    if(!Number.isFinite(y) || !ctx.world.listo(x,z) || muro(q,ctx.drive.space.wall,.08)) return;
+    const p=puntos.at(-1), d=p?p.d+Math.hypot(x-p.x,z-p.z):0;
+    const q={x,y,z,edge,s:proyectar(edge,{x,z}),dx,dz,d,r:c.r,end:c.end,limite:Math.sqrt(3*radio)};
+    if(!Number.isFinite(y) || !ctx.world.listo(x,z) || muro(q,ctx.drive.space.wall,.08)) return false;
     for(const h of [c.end+c.r,-c.end-c.r]) for(const w of [c.r,-c.r]) {
-      if(margen(e,x+dx*h-dz*w,z+dz*h+dx*w)<0) return;
+      if(margen(e,x+dx*h-dz*w,z+dz*h+dx*w)<0) return false;
     }
     puntos.push(q);
+    return true;
   }
+  function enlace(i,signo) {
+    const t=i/18, pendiente=6*radio*t*(1-t)/largo, norma=Math.hypot(1,pendiente);
+    return agregar(s+largo*t,signo*radio*t*t*(3-2*t),signo/norma,pendiente/norma,signo>0?e:o);
+  }
+  if(largo) for(let i=0;i<18;i++) if(!enlace(i,1)) return;
+  for(let i=0;i<=n;i++) {
+    const t=i*Math.PI/n, u=Math.cos(t), v=Math.sin(t);
+    if(!agregar(s+largo+v*radio,u*radio,u,-v,i*2<n?e:o)) return;
+    if(!largo) puntos[i].d=t*radio;
+  }
+  if(largo) for(let i=17;i>=0;i--) if(!enlace(i,-1)) return;
   return puntos;
 }
 

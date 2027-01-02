@@ -42,3 +42,24 @@ test('retorno continuo en doble sentido, sin invadir un muro ni girar sobre el s
   ctx.drive.space.wall=x=>x>11;
   assert.ok(!retorno(ctx,c,e,10));
 });
+test('en vía compartida la moto sale del eje y regresa a él sin cortar la curva',()=>{
+  const a={x:0,z:0}, b={x:30,z:0,out:[]}, road={width:4};
+  const e={a,b,road,length:30,dx:1,dz:0,offset:1};
+  const c={r:.4,end:.65,radio:.75};
+  const ctx={world:{height:()=>0,listo:()=>true},drive:{space:{}}};
+  assert.ok(!retorno(ctx,c,e,10,true));
+  b.out.push({...e,a:b,b:a,dx:-1});
+  assert.ok(!retorno(ctx,c,e,10));
+  const puntos=retorno(ctx,c,e,10,true);
+  assert.equal(puntos[0].z,0);
+  assert.equal(puntos.at(-1).z,0);
+  assert.equal(puntos.at(-1).dx,-1);
+  for(let i=1;i<puntos.length;i++) {
+    const p=puntos[i-1],q=puntos[i];
+    assert.ok(q.d>p.d && Math.hypot(q.x-p.x,q.z-p.z)<.4);
+    assert.ok(Math.abs(q.z)+Math.abs(q.dz)*1.05+Math.abs(q.dx)*.4<=2);
+  }
+  assert.ok(!retorno(ctx,c,e,26,true));
+  ctx.drive.space.wall=x=>x>12;
+  assert.ok(!retorno(ctx,c,e,10,true));
+});

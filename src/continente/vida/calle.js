@@ -1,6 +1,6 @@
 import { turno as solicitar, vigente } from './turnos.js';
 import { anden } from './anden.js';
-import { itinerario, pose, ejes, rodear } from './carriles.js';
+import { retorno, itinerario, pose, ejes, rodear } from './carriles.js';
 import { ocupa, touches, cuerpo } from '../../drive/cuerpo.js';
 import { point } from '../../life/graph.js';
 import { redLocal, distancia2, permitido, frente } from './red.js';
@@ -272,6 +272,27 @@ export function calle(ctx,semilla=715) {
         (!c.ultimoCruce || distancia2(c.ultimoCruce,p)>12**2)) {
       dejarPaso(c,p);
       if(c.repliegue) { c.ultimoCruce={x:p.x,z:p.z}; return; }
+    }
+    if(c.wait>25 && c.type===1 && fin.d-c.avance<.01) {
+      // Un callejón puede tener sitio para girar antes de la última curva.
+      // Probar la salida opuesta como inicio, sin heredar arcos descartados.
+      let anterior;
+      for(let i=c.ruta.length-1;i>=0;i--) {
+        const a=c.ruta[i], e=a.edge;
+        if(c.avance-a.d>50) break;
+        if(e.road.width>=4.6 || e===anterior || a.dx!==e.dx || a.dz!==e.dz || a.s<3 || a.s+4.5+e.offset+c.end+c.r+.5>e.length) continue;
+        anterior=e;
+        const vuelta=retorno(ctx,c,e,a.s,true);
+        if(!vuelta || distancia2(vuelta[0],a)>.0001) continue;
+        const b=vuelta.at(-1), camino=yield* itinerario(ctx,c,b.edge,b.s,true);
+        if(c.fuera || c.wait<2) return;
+        if(!camino || distancia2(camino[0],b)>.0001 || camino.some(q=>!red.vias.has(q.edge))) continue;
+        for(const q of vuelta) q.d+=a.d;
+        for(const q of camino) q.d+=b.d;
+        c.repliegue={i,salida:vuelta.concat(camino.slice(1))}; c.turno=null; c.reservas.length=0;
+        c.revision=(c.revision??0)+1;
+        return;
+      }
     }
     // Si el de delante necesita retroceder, hacer espacio una sola vez por
     // encuentro. No competir por cambiar de carril en la misma dirección.
