@@ -97,15 +97,17 @@ export function salud(ctx,estado,guardar) {
     const febril=fiebre(a,estado.day,fecha());
     const libre=!ctx.paused && !document.hidden && !p.busy && p.mode==='voet';
     carrera=febril && libre ? Math.max(0,Math.min(6,carrera+(Math.abs(p.speed)>2?dt:-dt*.5))) : 0;
-    ctx.fatiga=carrera>=4;
+    if (!febril || !libre || carrera<=1) ctx.fatiga=false;
+    else if (carrera>=4) ctx.fatiga=true;
     const h=libre && a.activo && (hora>=18 || hora<5)?world.height(p.x,p.z):NaN;
     const noche=h>=0 && h<1700;
     aviso=Math.max(0,aviso-dt);
     const cubierto=noche && a.toldillo && Math.abs(p.speed)<.1;
     if(noche && (fraccion+=dt)>=1) {
       fraccion-=1;
-      if(++a.segundos>=30) {
-        a.segundos=0;
+      if(!estado.salud) estado.salud={...a};
+      if(++estado.salud.segundos>=30) {
+        estado.salud.segundos=0;
         const riesgo=zona(p.x/110585.9-81.9,13.5-p.z/111195.1,h);
         const prob=probabilidad({...a,toldillo:cubierto},hora,vegetacion(world,p));
         let pica;

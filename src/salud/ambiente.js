@@ -72,7 +72,7 @@ export function ambiente(ctx) {
     el.style.cssText='position:absolute;pointer-events:none;'+css;
     el.hidden=true; hud.prepend(el); return el;
   }
-  const velo=capa('inset:0;background:radial-gradient(ellipse,transparent 42%,#e283454d);backdrop-filter:blur(.65px)'),
+  const velo=capa('inset:0;background:radial-gradient(ellipse,transparent 38%,#da69345e);backdrop-filter:blur(.9px)'),
     red=capa('inset:0;background:repeating-linear-gradient(45deg,#caf8ff55 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#caf8ff55 0 1px,transparent 1px 9px);mask-image:radial-gradient(ellipse,transparent 37%,black 85%);box-shadow:inset 0 0 70px #b5eaf7'),
     aviso=capa('top:var(--acciones,90px);left:50%;transform:translateX(-50%);width:max-content;max-width:80%;padding:7px 12px;border-radius:12px;background:#112d3bea;color:#ffe6a6;font-size:14px;text-align:center'),
     insectos=Array.from({length:5},()=>capa(`width:15px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 15'%3E%3Cpath fill='%23fff4c1' d='M8 8Q-4 3 3 2Q6 2 8 8Q12 0 15 3Q17 6 8 8'/%3E%3Cpath stroke='%2326170f' stroke-width='1.6' fill='none' d='M7 4L10 13M4 12L8 7L14 10'/%3E%3C/svg%3E") center/contain no-repeat`));
@@ -91,9 +91,11 @@ export function ambiente(ctx) {
       }
       const puerta=ctx.lugares?.calle().find(l=>l.frente && l.d<15 && l.puerta);
       if(puerta) {
-        const [x,z]=puerta.puerta;
+        const {x:cx,z:cz,yaw,ancho}=puerta.frente;
+        const borde=ancho/2-.35;
+        const x=cx+borde*Math.cos(yaw), z=cz-borde*Math.sin(yaw);
         lampara ??= farol(ctx.scene);
-        lampara.luz.position.set(x-ctx.origen.x,ctx.world.space.ground(x,z)+2.65,z-ctx.origen.z);
+        lampara.luz.position.set(x-ctx.origen.x,ctx.world.space.ground(cx,cz)+2.55,z-ctx.origen.z);
         lampara.luz.visible=true;
         lampara.pintar(quieto.matches?0:tiempo);
       }
@@ -107,7 +109,7 @@ export function ambiente(ctx) {
       el.style.top=`${31+i*4+6*Math.cos(u*2.5+i*7)}%`;
       el.style.transform=`rotate(${Math.cos(u+i)*42}deg) scale(${.52+i*.13})`;
     });
-    const msg=ctx.paused?'':febril?t('Koorts · Ga naar de gezondheidspost','Fiebre · Ve al puesto de salud'):
+    const msg=ctx.paused?'':febril?t('Koorts · Menu › Muggen › Gezondheidspost','Fiebre · Menú › Zancudos › Puesto de salud'):
       cubierto?t('Onder de klamboe','Bajo el toldillo'):picadura?t('Muggenbeet','Picadura de zancudo'):
       cerca?t('Muggen','Zancudos')+(lado>0?' ↗':' ↖'):'';
     if(msg!==texto) { aviso.textContent=texto=msg; aviso.hidden=!msg; }

@@ -216,7 +216,7 @@ export async function iniciar(q, status) {
   };
   // Una visita de exploración sin conducir no crea una partida de historia.
   const guardarTanque=(periodico=false)=>{
-    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length) return true;
+    if (periodico && !disco.inicial && !ctx.motor.recorrido && !estado.ledger.length && !estado.salud) return true;
     try { return disco.guardar(JSON.stringify(estado)); } catch { return false; }
   };
   ctx.salud=salud(ctx,estado,guardarTanque);
@@ -242,7 +242,7 @@ export async function iniciar(q, status) {
     const luz = Math.max(0, Math.min(1, ctx.clock.hours - 5, 19 - ctx.clock.hours));
     scene.background.setHex(0xadd7ef).lerp(noche,1-luz);
     scene.fog.color.setHex(0xc9dfeb).lerp(noche,1-luz);
-    ambiente.intensity = .39 + 1.36*luz;
+    ambiente.intensity = ctx.lugares?.dentro ? 1.45 : .39 + 1.36*luz;
     sol.intensity = .19 + 1.91*luz;
     sol.position.set(amanecer ? 8 : 5, amanecer ? 3 : 8, 4);
     sol.color.setHex(amanecer ? 0xffd49c : 0xffedce);
