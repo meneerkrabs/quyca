@@ -31,7 +31,7 @@ def candidatos(raiz):
             yield dict(id=n*1000+i,edificio=k,extremos=extremos,foto=e['foto'])
 
 
-def proyectar(img, extremos, camara, rotacion, lado=640):
+def proyectar(img, extremos, camara, rotacion, lado=640, altura=None):
     a,b = (np.array(extremos)-camara)*[1,-1]
     ancho = np.linalg.norm(b-a)
     derecha = (b-a)/ancho
@@ -41,7 +41,8 @@ def proyectar(img, extremos, camara, rotacion, lado=640):
     centro = (a+b)/2
     if fondo<2 or abs(centro@derecha)>fondo: raise ValueError('Vista rasante')
     # Plano paralelo al muro; el margen representa 8 % del ancho a cada lado.
-    alto = max(10,1.25*ancho)
+    alto = altura or max(10,1.25*ancho)
+    if altura: lado = min(lado,round(1200*1.16*ancho/alto))
     escala = 1.16*ancho/lado
     y,x = np.ogrid[:min(1280,round(alto/escala)),:lado]
     horizontal = centro + (x.T-lado/2)*escala*derecha
